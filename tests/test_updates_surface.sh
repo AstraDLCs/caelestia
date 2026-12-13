@@ -549,6 +549,13 @@ test_the_outcome_of_a_run_comes_back() {
     assert_file_contains "$CHECKER" 'parseRecord' "from the record caelestia-update writes"
     assert_file_contains "$REPO_ROOT/src/bin/caelestia-update" 'record last-update' \
         "which the updater writes when it finishes"
+    # The shell is the notifier: it is the only party that can word the outcome in the
+    # user's language, and the only party that a notify-send from the updater would reach.
+    assert_file_contains "$CHECKER" 'announceResult' "and the shell announces it, translated"
+    assert_file_not_contains "$REPO_ROOT/src/bin/caelestia-update" 'notify-send' \
+        "instead of the updater sending an English notification of its own"
+    assert_file_contains "$REPO_ROOT/src/bin/caelestia-update" '"$(date +%s)"' \
+        "the record carries when it happened, so it is only announced while it is news"
 }
 
 test_a_failed_run_is_reported_as_a_failure() {

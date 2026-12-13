@@ -76,8 +76,14 @@ run_update() {
     printf '%s\n' "$?"
 }
 
+# The outcome without its trailing time, which is what the assertions below pin; the
+# stamp itself is checked once, where the shell's announcement depends on it.
 record_of() {
-    cat "$1/.local/state/caelestia/last-update" 2>/dev/null
+    cut -d'|' -f1-4 "$1/.local/state/caelestia/last-update" 2>/dev/null
+}
+
+record_time_of() {
+    cut -d'|' -f5 "$1/.local/state/caelestia/last-update" 2>/dev/null
 }
 
 test_update_runs_twice_in_an_isolated_home() {
@@ -100,7 +106,7 @@ test_update_runs_twice_in_an_isolated_home() {
 }
 
 test_a_finished_update_is_recorded_where_the_shell_reads_it() {
-    local root home status record
+    local root home status record stamp now
     root="$(new_tmpdir)"
     make_update_bundle "$root" "$root/steps.log"
     home="$(make_update_home "$root")"
@@ -111,6 +117,14 @@ test_a_finished_update_is_recorded_where_the_shell_reads_it() {
     record="$(record_of "$home")"
     assert_eq "ok|main|0|0" "$record" \
         "a run that restarted the shell should leave the record caelestia-update writes"
+
+    # The shell announces an outcome only while it is news, so the time has to be there
+    # and has to be the time of the run.
+    stamp="$(record_time_of "$home")"
+    now="$(date +%s)"
+    if ! [[ "$stamp" =~ ^[0-9]+$ ]] || ((stamp < now - 60 || stamp > now + 60)); then
+        fail "the record should carry the time of the run, got '$stamp'"
+    fi
 }
 
 test_a_failed_step_is_recorded_too() {

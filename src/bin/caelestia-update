@@ -647,11 +647,6 @@ ask_yes_no() {
     [[ "$answer" =~ ^[Yy]([Ee][Ss])?$ ]]
 }
 
-notify_update() {
-    command -v notify-send >/dev/null 2>&1 || return 0
-    notify-send -a "Caelestia Update" -i system-software-update -u normal "Caelestia updated" "${1:-}" 2>/dev/null || true
-}
-
 log_out_now() {
     if [[ -n "${CAELESTIA_LOGOUT_CMD:-}" ]]; then
         eval "$CAELESTIA_LOGOUT_CMD"
@@ -680,7 +675,6 @@ if [[ "${CAELESTIA_SKIP_BUILD:-0}" != "1" ]]; then
             log_run failed
             die "The installed files did not check out and the previous revision could not be restored."
         fi
-        notify_update "The update did not check out, so the previous version was restored. Log out if the shell does not reload."
         echo "---------------------------------------------"
         echo "  Update Rolled Back"
         echo "---------------------------------------------"
@@ -711,7 +705,10 @@ fi
 if [[ "${CAELESTIA_SKIP_BUILD:-0}" == "1" ]]; then
     info "Build skipped; the running shell is already what is installed."
 elif [[ "$SHELL_CHANGED" -eq 1 ]]; then
-    notify_update "Log out to load the new shell: it was rebuilt and a restart alone leaves it on the old plugin."
+    # No notification here: the shell announces the outcome itself, in the user's language,
+    # from the record this run writes. A popup raised from here would be the one string the
+    # shell cannot translate, and the restart would take it down with the old instance.
+    #
     # A logout closes everything the user has open, so it is never taken on their behalf; it
     # is reported instead, and the page says so after the restart.
     if ask_yes_no "The shell itself was rebuilt. Restarting it is not enough, so log out to load it. Log out now? [y/N] "; then
@@ -722,7 +719,6 @@ elif [[ "$SHELL_CHANGED" -eq 1 ]]; then
         info "Log out when convenient to load the new shell."
     fi
 else
-    notify_update "Restarting the shell to load it."
     # Nothing is lost by restarting the shell, and a run the shell started has nobody to
     # answer a prompt: it restarts, which is what asking for the update meant.
     if [ "$INTERACTIVE" -eq 0 ] || ask_yes_no "Restart the Caelestia shell to load the update? [y/N] "; then
