@@ -296,7 +296,8 @@ test_the_run_log_names_builds_on_dev() {
 test_the_surfaces_name_the_build() {
     assert_file_contains "$POPOUT" 'identityText' "the popout says which build the reader is on"
     assert_file_contains "$REPO_ROOT/src/bin/caelestia-check-updates" 'CAELESTIA_NEWEST_COMMIT' "the notification learns the newest commit"
-    assert_file_contains "$REPO_ROOT/src/bin/caelestia-check-updates" 'Newest: $CAELESTIA_NEWEST_COMMIT' "and prints it"
+    assert_file_contains "$REPO_ROOT/src/bin/caelestia-check-updates" '"$NOTICE_VERSION" "$CAELESTIA_NEWEST_COMMIT"' "and passes it on"
+    assert_file_contains "$CHECKER" 'qsTr("%1. Newest: %2")' "which the shell prints"
 }
 test_release_notes_are_readable_text() {
     check_js "markdown is reduced to lines" "$MODEL" "Model" "
@@ -855,6 +856,17 @@ test_the_state_fixture_writes_what_the_page_reads() {
 
     XDG_STATE_HOME="$dir" CAELESTIA_UPDATE_FIXTURE=1 "$fixture" clear >/dev/null
     assert_file_missing "$dir/caelestia/last-update" "clearing takes the whole fixture back"
+}
+
+# The timer only counts. A notify-send from it was the one string no catalogue could
+# reach, and the daemon that would display it is this shell: so the shell says it.
+test_the_timer_leaves_the_wording_to_the_shell() {
+    local timer="$REPO_ROOT/src/bin/caelestia-check-updates"
+
+    assert_file_not_contains "$timer" 'notify-send' "the timer no longer builds the text"
+    assert_file_contains "$timer" 'update-notice' "it leaves the counts in a one-shot record"
+    assert_file_contains "$CHECKER" 'announcePending' "which the shell announces"
+    assert_file_contains "$CHECKER" 'qsTr("Install updates")' "with the action it offers"
 }
 
 run_tests
