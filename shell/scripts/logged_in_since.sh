@@ -1,7 +1,4 @@
 #!/bin/sh
-# Succeeds when the graphical session began after <file> was last written: the user has logged
-# out and back in since, so a logout that file asked for has happened. Anything this cannot
-# read (no file, no systemd user session) answers no, which keeps asking for the logout.
 
 file="$1"
 [ -n "$file" ] && [ -f "$file" ] || exit 1
