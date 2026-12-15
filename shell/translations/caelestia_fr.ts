@@ -18293,7 +18293,7 @@ Cliquez pour continuer</translation>
 <context>
     <name>PluginCard</name>
     <message>
-        <location filename="../modules/nexus/common/PluginCard.qml" line="+52"/>
+        <location filename="../modules/nexus/common/PluginCard.qml" line="+50"/>
         <location line="+60"/>
         <source>by %1</source>
         <translation>par %1</translation>
@@ -18328,7 +18328,7 @@ Cliquez pour continuer</translation>
 <context>
     <name>PluginConsentDialog</name>
     <message>
-        <location filename="../modules/nexus/common/PluginConsentDialog.qml" line="+31"/>
+        <location filename="../modules/nexus/common/PluginConsentDialog.qml" line="+30"/>
         <source>Turn on %1?</source>
         <translation>Activer %1 ?</translation>
     </message>
@@ -18351,7 +18351,7 @@ Cliquez pour continuer</translation>
 <context>
     <name>PluginDetailPage</name>
     <message>
-        <location filename="../modules/nexus/pages/plugins/PluginDetailPage.qml" line="+50"/>
+        <location filename="../modules/nexus/pages/plugins/PluginDetailPage.qml" line="+48"/>
         <source>KWin effect</source>
         <translation>Effet KWin</translation>
     </message>
@@ -18570,7 +18570,7 @@ Cliquez pour continuer</translation>
 <context>
     <name>PluginRow</name>
     <message>
-        <location filename="../modules/nexus/common/PluginRow.qml" line="+51"/>
+        <location filename="../modules/nexus/common/PluginRow.qml" line="+50"/>
         <source>version %1</source>
         <translation>version %1</translation>
     </message>
@@ -18684,9 +18684,185 @@ Cliquez pour continuer</translation>
     </message>
 </context>
 <context>
+    <name>PluginWords</name>
+    <message>
+        <location filename="../modules/nexus/common/PluginWords.qml" line="+17"/>
+        <source>Appearance</source>
+        <translation>Apparence</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Widgets</source>
+        <translation>Widgets</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Utilities</source>
+        <translation>Utilitaires</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Fun</source>
+        <translation>Divertissement</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Commands</source>
+        <translation>Commandes</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Reads files</source>
+        <translation>Lit des fichiers</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Writes files</source>
+        <translation>Écrit des fichiers</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Network</source>
+        <translation>Réseau</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Session</source>
+        <translation>Session</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Clipboard</source>
+        <translation>Presse-papiers</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Notifications</source>
+        <translation>Notifications</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Theme</source>
+        <translation>Thème</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Bar widget</source>
+        <translation>Widget de barre</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Desktop widget</source>
+        <translation>Widget de bureau</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Menu entries</source>
+        <translation>Entrées de menu</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Runs commands and opens applications.</source>
+        <translation>Exécute des commandes et ouvre des applications.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Reads files outside its own folder.</source>
+        <translation>Lit des fichiers en dehors de son propre dossier.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Writes files outside its own folder.</source>
+        <translation>Écrit des fichiers en dehors de son propre dossier.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Sends and receives data over the network.</source>
+        <translation>Envoie et reçoit des données sur le réseau.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Can lock, log out, suspend, or restart.</source>
+        <translation>Peut verrouiller, déconnecter, mettre en veille ou redémarrer.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Reads what you copy, and writes to it.</source>
+        <translation>Lit ce que vous copiez et peut y écrire.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Posts notifications.</source>
+        <translation>Publie des notifications.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Changes colours, the wallpaper, and the scheme.</source>
+        <translation>Change les couleurs, le fond d&apos;écran et le schéma.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Adds a widget to the bar.</source>
+        <translation>Ajoute un widget à la barre.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Adds a widget to the desktop.</source>
+        <translation>Ajoute un widget au bureau.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Adds entries to menus.</source>
+        <translation>Ajoute des entrées aux menus.</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Full access</source>
+        <translation>Accès complet</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>%1 of %2 granted</source>
+        <translation>%1 sur %2 accordés</translation>
+    </message>
+    <message numerus="yes">
+        <location line="+1"/>
+        <source>%n capability(s)</source>
+        <translation>
+            <numerusform>%n capacité</numerusform>
+            <numerusform>%n capacités</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Official</source>
+        <translation>Officiel</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Community</source>
+        <translation>Communauté</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Made by the Caelestia plugin maintainers.</source>
+        <translation>Créé par les mainteneurs des plugins Caelestia.</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Made by a community contributor, not the Caelestia maintainers.</source>
+        <translation>Créé par un contributeur de la communauté, pas par les mainteneurs de Caelestia.</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Ships with Caelestia</source>
+        <translation>Fourni avec Caelestia</translation>
+    </message>
+</context>
+<context>
     <name>PluginsPage</name>
     <message>
-        <location filename="../modules/nexus/pages/PluginsPage.qml" line="+31"/>
+        <location filename="../modules/nexus/pages/PluginsPage.qml" line="+30"/>
         <source>Browse</source>
         <translation>Parcourir</translation>
     </message>
@@ -18838,7 +19014,7 @@ Cliquez pour continuer</translation>
     <message>
         <location line="-299"/>
         <source>Installed</source>
-        <translation>Installé</translation>
+        <translation>Installés</translation>
     </message>
     <message>
         <location line="+85"/>
