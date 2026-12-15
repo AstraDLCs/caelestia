@@ -18,7 +18,7 @@ MouseArea {
     signal activateRequested()
 
     hoverEnabled: true
-    cursorShape: pressed ? Qt.ClosedHandCursor : undefined
+    cursorShape: pressed ? Qt.ClosedHandCursor : GlobalConfig.notifs.actionOnClick ? Qt.PointingHandCursor : undefined
     acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
     preventStealing: root.preventStealingDrag
     enabled: !root.closed
