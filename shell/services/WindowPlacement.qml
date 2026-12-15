@@ -123,20 +123,10 @@ ${lines.join("\n")}
         }
     }
 
-    Connections {
-        target: Kwin
-
-        function onWindowListChanged(): void {
-            root.rememberCurrent();
-            saveDebounce.restart();
-        }
-    }
-
-    Timer {
-        id: saveDebounce
-
-        interval: 600
-        onTriggered: root.store()
+    function runKwinScript(body: string): void {
+        runScript.command = ["sh", "-c", "printf '%s' \"$1\" > \"$2\" && qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript \"$2\" && qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.start", "sh", body, root.scriptPath];
+        runScript.running = false;
+        runScript.running = true;
     }
 
     onSignatureChanged: {
@@ -147,6 +137,26 @@ ${lines.join("\n")}
             settleTimer.restart();
         }
         root._lastSignature = root.signature;
+    }
+
+    Component.onCompleted: {
+        root._lastSignature = root.signature;
+    }
+
+    Connections {
+        function onWindowListChanged(): void {
+            root.rememberCurrent();
+            saveDebounce.restart();
+        }
+
+        target: Kwin
+    }
+
+    Timer {
+        id: saveDebounce
+
+        interval: 600
+        onTriggered: root.store()
     }
 
     Timer {
@@ -177,15 +187,5 @@ ${lines.join("\n")}
         id: runScript
 
         onExited: root._restoring = false
-    }
-
-    function runKwinScript(body: string): void {
-        runScript.command = ["sh", "-c", "printf '%s' \"$1\" > \"$2\" && qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript \"$2\" && qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.start", "sh", body, root.scriptPath];
-        runScript.running = false;
-        runScript.running = true;
-    }
-
-    Component.onCompleted: {
-        root._lastSignature = root.signature;
     }
 }

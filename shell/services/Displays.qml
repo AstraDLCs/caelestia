@@ -30,6 +30,7 @@ Singleton {
     readonly property bool awaitingKeep: root.revertSecondsLeft > 0
     /// The settings that put the layout back; empty when nothing is provisional.
     property list<string> previousLayout: []
+    property string identifyTarget: ""
 
     /// Outputs reappear before KScreen has settled their priorities, and they can come back
     /// in a different order after sleep. The signature covers the order as well as the set,
@@ -240,17 +241,6 @@ Singleton {
         identifyTimer.restart();
     }
 
-    property string identifyTarget: ""
-
-    Timer {
-        id: identifyTimer
-
-        interval: 2000
-        repeat: false
-
-        onTriggered: root.identifyTarget = ""
-    }
-
     function setProjection(mode: string): void {
         const primaryName = root.primary?.name ?? root.enabled[0]?.name ?? "";
         if (!primaryName)
@@ -274,6 +264,10 @@ Singleton {
         root.apply(settings);
     }
 
+    Component.onCompleted: root.refresh()
+
+    onScreenSignatureChanged: settleTimer.restart()
+
     IpcHandler {
         function identify(name: string): void { root.identifyOutput(name); }
         function projection(): string { return root.projectionMode(); }
@@ -283,9 +277,14 @@ Singleton {
         target: "displays"
     }
 
-    Component.onCompleted: root.refresh()
+    Timer {
+        id: identifyTimer
 
-    onScreenSignatureChanged: settleTimer.restart()
+        interval: 2000
+        repeat: false
+
+        onTriggered: root.identifyTarget = ""
+    }
 
     Timer {
         id: settleTimer

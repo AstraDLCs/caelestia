@@ -79,6 +79,8 @@ Singleton {
         return root.monitorFor(root.screenForName(root.focusedOutputName()));
     }
 
+    signal configReloaded
+
     function focusedOutputName(): string {
         if (root.hasScreen(root.activeOutputName))
             return root.activeOutputName;
@@ -114,8 +116,6 @@ Singleton {
         if (ws)
             monitor.activeWorkspace = ws;
     }
-
-    signal configReloaded
 
     function focusWindow(address: string): void {
         KWinActiveWindowBridge.focusWindow(address);

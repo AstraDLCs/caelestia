@@ -39,7 +39,7 @@ Variants {
             anchors.centerIn: parent
             width: Math.min(parent.width, parent.height) * 0.45
             height: width
-            radius: width / 2
+            radius: Tokens.rounding.full
             color: Colours.palette.m3primary
 
             StyledText {

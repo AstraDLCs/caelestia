@@ -116,6 +116,9 @@ PageBase {
         }
     ]
 
+    property var primaryItems: []
+    property var mirrorItemsByOutput: ({})
+
     function projectionItem(): MenuItem {
         const value = Displays.projectionMode();
         return root.projectionItems.find(item => item.value === value) ?? null;
@@ -167,9 +170,6 @@ PageBase {
         }
         return best;
     }
-
-    property var primaryItems: []
-    property var mirrorItemsByOutput: ({})
 
     function rebuildLayoutMenuItems(): void {
         const nextPrimary = [];
@@ -234,11 +234,11 @@ PageBase {
         spacing: Tokens.spacing.large
 
         Connections {
-            target: Displays
-
             function onOutputsChanged(): void {
                 root.rebuildLayoutMenuItems();
             }
+
+            target: Displays
         }
 
         Component {
@@ -383,7 +383,7 @@ PageBase {
                 SelectRow {
                     visible: Displays.supportsRgbRange(outputSection.output)
                     label: qsTr("RGB range")
-                    subtext: qsTr("Automatic, full or limited colour levels")
+                    subtext: qsTr("Automatic, full or limited color levels")
                     menuItems: root.rgbRangeItems
                     active: root.rgbRangeItems.find(item => item.value === outputSection.output.rgbRange) ?? null
                     fallbackText: Displays.rgbRangeName(outputSection.output)
@@ -391,7 +391,7 @@ PageBase {
                 }
 
                 TextFieldRow {
-                    label: qsTr("Colour profile")
+                    label: qsTr("Color profile")
                     subtext: qsTr("Path to an ICC profile, or empty to use the display default")
                     placeholderText: qsTr("None")
                     value: Displays.iccProfileFor(outputSection.output)

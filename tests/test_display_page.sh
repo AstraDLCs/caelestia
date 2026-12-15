@@ -310,7 +310,7 @@ test_extra_display_controls_map_onto_kscreen_and_services() {
     assert_contains "$page" 'Displays.setVrr(outputSection.output.name, item.value)'
     assert_contains "$page" 'qsTr("RGB range")'
     assert_contains "$page" 'Displays.setRgbRange(outputSection.output.name, item.value)'
-    assert_contains "$page" 'qsTr("Colour profile")'
+    assert_contains "$page" 'qsTr("Color profile")'
     assert_contains "$page" 'Displays.setIccProfile(outputSection.output.name, text)'
     assert_contains "$page" 'qsTr("Identify")'
     assert_contains "$page" 'Displays.identifyOutput(outputSection.output.name)'
