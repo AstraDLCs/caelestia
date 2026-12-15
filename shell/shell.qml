@@ -97,6 +97,7 @@ ShellRoot {
     }
 
     Drawers {}
+    IdentifyOverlay {}
 
     IpcHandler {
         function screenshot(): void {

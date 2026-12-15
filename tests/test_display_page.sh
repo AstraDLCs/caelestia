@@ -317,8 +317,10 @@ test_extra_display_controls_map_onto_kscreen_and_services() {
     assert_contains "$page" 'qsTr("Remember window locations")'
     assert_contains "$page" 'qsTr("Minimize windows on disconnect")'
 
-    assert_contains "$overlay" 'Displays.identifyTarget === root.screen.name' \
+    assert_contains "$overlay" 'Displays.identifyTarget === win.modelData.name' \
         "the overlay only shows on the identified screen"
+    assert_contains "$overlay" 'WlrLayershell.layer: WlrLayer.Overlay' \
+        "and sits above ordinary windows"
     assert_contains "$loader" 'WindowPlacement;' "the placement service must start with the shell"
     assert_contains "$general" 'CONFIG_PROPERTY(bool, rememberWindowLocations, true)'
     assert_contains "$general" 'CONFIG_PROPERTY(bool, minimizeOnMonitorDisconnect, false)'

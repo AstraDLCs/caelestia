@@ -1,44 +1,53 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
+import Quickshell.Wayland
 import Caelestia.Config
 import qs.components
+import qs.components.containers
 import qs.services
 
-Item {
-    id: root
+Variants {
+    model: Screens.screens
 
-    required property ShellScreen screen
-    Config.screen: screen.name
-    readonly property bool shown: Displays.identifyTarget === root.screen.name
+    StyledWindow {
+        id: win
 
-    visible: root.shown
-    opacity: root.shown ? 1 : 0
-    z: 1000
+        required property ShellScreen modelData
+        readonly property bool shown: Displays.identifyTarget === win.modelData.name
 
-    Rectangle {
-        anchors.fill: parent
-        color: Qt.alpha(Colours.palette.m3scrim, 0.55)
-    }
+        screen: win.modelData
+        name: "identify-overlay"
+        WlrLayershell.namespace: "overlay"
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+        anchors.top: true
+        anchors.bottom: true
+        anchors.left: true
+        anchors.right: true
+        visible: win.shown
+        color: "transparent"
 
-    Rectangle {
-        anchors.centerIn: parent
-        width: Math.min(parent.width, parent.height) * 0.45
-        height: width
-        radius: width / 2
-        color: Colours.palette.m3primary
-
-        StyledText {
-            anchors.centerIn: parent
-            text: root.screen.name
-            color: Colours.palette.m3onPrimary
-            font.family: Tokens.font.family
-            font.pixelSize: Math.round(parent.height * 0.14)
+        Rectangle {
+            anchors.fill: parent
+            color: Qt.alpha(Colours.palette.m3scrim, 0.55)
         }
-    }
 
-    Behavior on opacity {
-        NumberAnimation {
-            duration: Tokens.anim.durations.normal
+        Rectangle {
+            anchors.centerIn: parent
+            width: Math.min(parent.width, parent.height) * 0.45
+            height: width
+            radius: width / 2
+            color: Colours.palette.m3primary
+
+            StyledText {
+                anchors.centerIn: parent
+                text: win.modelData.name
+                color: Colours.palette.m3onPrimary
+                font: Tokens.font.headline.large
+            }
         }
     }
 }

@@ -499,7 +499,4 @@ Item {
         screen: root.screen
         bar: root.bar
     }
-    IdentifyOverlay {
-        screen: root.screen
-    }
 }

@@ -274,6 +274,15 @@ Singleton {
         root.apply(settings);
     }
 
+    IpcHandler {
+        function identify(name: string): void { root.identifyOutput(name); }
+        function projection(): string { return root.projectionMode(); }
+        function setProjection(mode: string): void { root.setProjection(mode); }
+        function list(): string { return root.connected.map(o => o.name).join(", "); }
+
+        target: "displays"
+    }
+
     Component.onCompleted: root.refresh()
 
     onScreenSignatureChanged: settleTimer.restart()
