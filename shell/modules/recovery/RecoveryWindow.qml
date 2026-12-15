@@ -70,6 +70,7 @@ FloatingWindow {
     title: root.heading
     visible: true
 
+    // Closing from the title bar hides the window without going through `dismiss`.
     onClosed: root.dismissed()
 
     ColumnLayout {

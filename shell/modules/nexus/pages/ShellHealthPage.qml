@@ -135,7 +135,6 @@ PageBase {
         }
 
         SettingsSection {
-            Layout.fillWidth: true
             title: qsTr("Plugins that failed to load")
 
             Repeater {
@@ -168,7 +167,6 @@ PageBase {
         }
 
         SettingsSection {
-            Layout.fillWidth: true
             title: qsTr("Config issues")
             description: qsTr("Options the shell could not read. They keep their defaults until fixed.")
 

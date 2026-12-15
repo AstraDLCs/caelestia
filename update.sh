@@ -343,9 +343,9 @@ RESTART_SCRIPT="$BUNDLE_DIR/shell/scripts/restart_shell.sh"
 # The starts below do not go through the autostart wrapper, so they do not get the mode
 # the health record chose. Safe mode is the one mode that must still apply.
 SAFE_MODE_FLAG="${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/safe-mode"
-SAFE_MODE_ENV=()
+SAFE_MODE=0
 if [[ -e "$SAFE_MODE_FLAG" ]]; then
-    SAFE_MODE_ENV=(CAELESTIA_SAFE_MODE=1)
+    SAFE_MODE=1
 fi
 CRASHREPORT_URL="https://github.com/caelestia-kde/caelestia/issues/new?template=crash.yml"
 
@@ -356,7 +356,7 @@ elif [[ -n "$SHELL_IPC" ]]; then
 elif command -v systemd-run >/dev/null 2>&1; then
     mapfile -t SESSION_ENV < <(caelestia_env_args)
     SAFE_MODE_SETENV=()
-    if [[ -n "${SAFE_MODE_ENV[*]}" ]]; then
+    if [[ "$SAFE_MODE" == 1 ]]; then
         SAFE_MODE_SETENV=(--setenv=CAELESTIA_SAFE_MODE=1)
     fi
     systemd-run --user --quiet --collect --unit=caelestia-shell-update \
@@ -385,7 +385,7 @@ else
     export QSG_RENDER_LOOP=threaded
     export QT_QUICK_FLICKABLE_WHEEL_DECELERATION=10000
     export DISABLE_MANGOHUD=1
-    if [[ -n "${SAFE_MODE_ENV[*]}" ]]; then
+    if [[ "$SAFE_MODE" == 1 ]]; then
         export CAELESTIA_SAFE_MODE=1
     fi
     stdbuf -oL -eL "$QUICKSHELL_PATH" -n -p "$HOME/.config/quickshell/caelestia/shell.qml" >/dev/null 2>&1 &

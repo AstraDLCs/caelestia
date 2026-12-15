@@ -60,7 +60,7 @@ Singleton {
         case "rolled-back":
             return qsTr("Caelestia rolled back the update");
         case "native-crash":
-            return qsTr("Caelestia restarted without plugins after crashing twice");
+            return qsTr("Caelestia restarted without plugins after crashing %1 times").arg(root.crashLoopCount);
         case "safe-mode":
             return qsTr("Caelestia needed safe mode");
         default:
@@ -75,7 +75,7 @@ Singleton {
                 ? qsTr("The new build did not start, so the previous one was put back. Nothing you had was deleted.")
                 : qsTr("The new build did not start, so the previous one (%1) was put back. Nothing you had was deleted.").arg(root.recovery.detail);
         case "native-crash":
-            return qsTr("The shell crashed twice in a row, so it was started with plugins turned off. Nothing was deleted and your settings are unchanged.");
+            return qsTr("The shell crashed %1 times in a row, so it was started with plugins turned off. Nothing was deleted and your settings are unchanged.").arg(root.crashLoopCount);
         case "safe-mode":
             return qsTr("The shell failed to start 3 times in a row, so it was started with plugins turned off. Nothing was deleted and your settings are unchanged.");
         default:
