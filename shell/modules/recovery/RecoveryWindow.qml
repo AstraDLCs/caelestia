@@ -15,6 +15,13 @@ import qs.utils
 FloatingWindow {
     id: root
 
+    // A floating window keeps the size it is shown at: Quickshell only applies the implicit
+    // size while the window is hidden, and both the wrapped text and the plugins the suspect
+    // is picked from arrive after it is shown. So the height is the one the longest copy of
+    // each kind needs rather than a measurement of the current one: a heading, two
+    // paragraphs, and one or two rows of buttons against `contentWidth`.
+    readonly property int contentWidth: 520
+    readonly property int contentHeight: root.pluginRecovery ? 300 : 220
     readonly property var recovery: ShellHealth.recovery
     readonly property string kind: root.recovery === null ? "" : root.recovery.kind
     readonly property bool pluginRecovery: root.kind === "safe-mode" || root.kind === "native-crash"
@@ -80,8 +87,8 @@ FloatingWindow {
         root.dismiss();
     }
 
-    implicitWidth: 560
-    implicitHeight: layout.implicitHeight + Tokens.padding.largeIncreased * 2
+    implicitWidth: root.contentWidth + Tokens.padding.largeIncreased * 2
+    implicitHeight: root.contentHeight + Tokens.padding.largeIncreased * 2
     minimumSize.width: 420
     color: Colours.tPalette.m3surface
     surfaceFormat.opaque: false
@@ -93,10 +100,10 @@ FloatingWindow {
     ColumnLayout {
         id: layout
 
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.margins: Tokens.padding.largeIncreased
+        x: Tokens.padding.largeIncreased
+        y: Tokens.padding.largeIncreased
+        width: root.contentWidth
+        height: root.contentHeight
         spacing: Tokens.spacing.medium
 
         RowLayout {
@@ -136,6 +143,13 @@ FloatingWindow {
             font: Tokens.font.label.medium
             color: Colours.palette.m3onSurface
             wrapMode: Text.Wrap
+        }
+
+        // The height is the one the longest copy needs, so when this one is shorter the
+        // slack goes here instead of stretching the buttons.
+        Item {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
         }
 
         RowLayout {
