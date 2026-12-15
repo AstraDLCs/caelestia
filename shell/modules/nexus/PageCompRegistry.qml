@@ -657,16 +657,13 @@ QtObject {
                 description: qsTr("Caelestia shell plugins and extensions")
                 keywords: ["extensions", "addons", "plugins"]
                 component: Component { PluginsPage {} }
-            }
 
-            Page {
-                key: "pluginDetail"
-                label: qsTr("Plugin")
-                icon: "extension"
-                status: qsTr("What a plugin can reach, what it adds, and its settings")
-                description: qsTr("One plugin in detail")
-                keywords: ["plugin", "extension", "capabilities", "permissions"]
-                component: Component { PluginDetailPage {} }
+                SubPage {
+                    key: "pluginDetail"
+                    label: qsTr("Plugin")
+                    keywords: ["plugin", "extension", "capabilities", "permissions"]
+                    component: Component { PluginDetailPage {} }
+                }
             }
         }
     ]
