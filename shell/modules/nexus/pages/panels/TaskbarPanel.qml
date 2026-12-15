@@ -45,7 +45,10 @@ PageBase {
     readonly property list<ShellScreen> perMonitorRows: {
         if (Screens.screens.length > 1)
             return Screens.screens;
-        return Screens.screens.filter(s => GlobalConfig.forScreen(s.name).bar.overrides.includes("position"));
+        return Screens.screens.filter(s => {
+            const bar = GlobalConfig.forScreen(s.name).bar;
+            return bar.overrides.includes("position") || bar.overrides.includes("excludedScreens");
+        });
     }
 
     function itemForPosition(pos: string): MenuItem {
@@ -59,6 +62,39 @@ PageBase {
     function resetScreenPositionOverrides(): void {
         for (let i = 0; i < Quickshell.screens.length; i++)
             GlobalConfig.forScreen(Quickshell.screens[i].name).bar.resetOption("position");
+    }
+
+    function sameStringList(a: var, b: var): bool {
+        if (a.length !== b.length)
+            return false;
+        for (let i = 0; i < a.length; i++) {
+            if (a[i] !== b[i])
+                return false;
+        }
+        return true;
+    }
+
+    function barShownOn(screenName: string): bool {
+        return !Strings.testRegexList(GlobalConfig.forScreen(screenName).bar.excludedScreens, screenName);
+    }
+
+    // excludedScreens is the shell's own source of truth for bar visibility.
+    // The switch writes a per-screen override, so toggling one monitor leaves
+    // the global list and every other monitor untouched.
+    function setBarShownOn(screenName: string, shown: bool): void {
+        const config = GlobalConfig.forScreen(screenName).bar;
+        if (root.barShownOn(screenName) === shown)
+            return;
+
+        const globalList = GlobalConfig.bar.excludedScreens ?? [];
+        const list = Array.from(globalList).filter(pattern => !Strings.testRegex(pattern, screenName));
+        if (!shown)
+            list.push(screenName);
+
+        if (root.sameStringList(list, globalList))
+            config.resetOption("excludedScreens");
+        else
+            config.excludedScreens = list;
     }
 
     title: qsTr("Taskbar")
@@ -158,6 +194,7 @@ PageBase {
 
                     readonly property var screenConfig: GlobalConfig.forScreen(modelData.name)
                     readonly property bool hasOverride: screenConfig.bar.overrides.includes("position")
+                    readonly property bool barShown: !Strings.testRegexList(screenConfig.bar.excludedScreens, modelData.name)
 
                     first: index === 0
                     last: index === perMonitorRepeater.count - 1
@@ -166,6 +203,10 @@ PageBase {
                     subtext: hasOverride ? qsTr("Overridden for this monitor") : qsTr("Using global position")
                     active: root.itemForPosition(screenConfig.bar.position)
                     menuItems: hasOverride ? root.positionItems.concat(root.useGlobalItems) : root.positionItems
+                    switchVisible: true
+                    switchChecked: barShown
+                    switchAccessibleName: qsTr("Taskbar")
+                    onSwitchToggled: checked => root.setBarShownOn(modelData.name, checked)
                     onSelected: item => {
                         if (item === root.useGlobalItems[0])
                             screenConfig.bar.resetOption("position");
