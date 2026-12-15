@@ -272,7 +272,9 @@ Singleton {
                 newStreams.push(node);
 
                 const name = getStreamName(node);
-                if (name === root.selfAppName)
+                // Plasma's volume feedback is a transient libcanberra stream. It is not
+                // an app the user controls and would otherwise flash the Now Playing list.
+                if (name === root.selfAppName || name === "libcanberra")
                     continue;
                 if (!seenApps.has(name)) {
                     seenApps.add(name);
