@@ -5,6 +5,8 @@ import QtQuick
 QtObject {
     property string text: ""
     property string icon
+    // Optional preview image (a URL, usually a data URL) shown instead of the icon.
+    property string preview: ""
     property string trailingIcon
     property string activeIcon: icon
     property string activeText: text

@@ -27,6 +27,7 @@ Row {
     property string fallbackIcon
     property string fallbackText
     property real minLeftWidth
+    readonly property string preview: root.active?.preview ?? ""
 
     property alias menuItems: menu.items
     property alias active: menu.active
@@ -70,10 +71,22 @@ Row {
             anchors.horizontalCenterOffset: Math.floor(root.verticalPadding / 4)
             spacing: Tokens.spacing.small
 
+            Image {
+                Layout.alignment: Qt.AlignVCenter
+                Layout.preferredWidth: 20
+                Layout.preferredHeight: 20
+                visible: root.preview.length > 0
+                source: root.preview
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+                mipmap: true
+            }
+
             MaterialIcon {
                 id: iconLabel
 
                 Layout.alignment: Qt.AlignVCenter
+                visible: root.preview.length === 0
                 animate: true
                 text: root.active?.activeIcon ?? root.fallbackIcon
                 color: root.disabled ? Colours.disabledContent : root.textColour

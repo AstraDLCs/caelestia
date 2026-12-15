@@ -90,6 +90,8 @@ qml_module(caelestia-services
         globalshortcut.hpp
         krohnkiteconfig.cpp
         krohnkiteconfig.hpp
+        cursorthemebridge.cpp
+        cursorthemebridge.hpp
         launcherentry.cpp
         launcherentry.hpp
         windowscreencast.cpp
@@ -134,6 +136,11 @@ qml_module(caelestia-services
 if(KF6Runner_FOUND)
     target_link_libraries(caelestia-services PRIVATE KF6::Runner)
     target_compile_definitions(caelestia-services PRIVATE CAELESTIA_HAVE_KRUNNER)
+endif()
+
+if(TARGET X11::Xcursor)
+    target_link_libraries(caelestia-services PRIVATE X11::Xcursor)
+    target_compile_definitions(caelestia-services PRIVATE CAELESTIA_HAVE_XCURSOR)
 endif()
 
 qt6_generate_wayland_protocol_client_sources(caelestia-services FILES

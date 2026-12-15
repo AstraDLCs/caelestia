@@ -7,6 +7,7 @@ Scope {
     Component.onCompleted: {
         ConfigMigrations;
         Notifs;
+        Cursors;
     }
 
     Timer {
