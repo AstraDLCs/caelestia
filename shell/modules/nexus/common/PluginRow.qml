@@ -6,7 +6,6 @@ import Caelestia.Config
 import qs.components
 import qs.components.controls
 import qs.services
-import "PluginTeam.js" as Team
 
 StyledRect {
     id: root
@@ -29,7 +28,7 @@ StyledRect {
     // Why the plugin is not running, when it is switched on but failed to load.
     property string error: ""
 
-    readonly property var provenance: Team.mark(root.official)
+    readonly property var provenance: PluginWords.mark(root.official)
 
     signal activated
     signal toggleRequested(bool value)

@@ -6,8 +6,6 @@ import Caelestia.Config
 import qs.components
 import qs.components.controls
 import qs.services
-import "PluginTeam.js" as Team
-import "PluginCapabilities.js" as Capabilities
 
 StyledRect {
     id: root
@@ -25,7 +23,7 @@ StyledRect {
     property bool busy: false
     property bool blocked: false
 
-    readonly property var provenance: Team.mark(root.official)
+    readonly property var provenance: PluginWords.mark(root.official)
     readonly property var shownCapabilities: (root.capabilities || []).slice(0, 2)
     readonly property int overflow: Math.max(0, (root.capabilities || []).length - root.shownCapabilities.length)
 
@@ -51,7 +49,7 @@ StyledRect {
         root.provenance.text,
         root.author !== "" ? qsTr("by %1").arg(root.author) : "",
         root.version !== "" ? qsTr("version %1").arg(root.version) : "",
-        root.fullAccess ? qsTr("Full access") : root.shownCapabilities.map(capability => Capabilities.label(capability)).join(", ")
+        root.fullAccess ? qsTr("Full access") : root.shownCapabilities.map(capability => PluginWords.capability(capability)).join(", ")
     ].filter(part => part !== "").join(", ")
 
     StateLayer {
@@ -171,7 +169,7 @@ StyledRect {
                         id: capabilityLabel
 
                         anchors.centerIn: parent
-                        text: Capabilities.label(capabilityChip.modelData)
+                        text: PluginWords.capability(capabilityChip.modelData)
                         font: Tokens.font.label.small
                         color: Colours.palette.m3onSurfaceVariant
                     }

@@ -20,8 +20,12 @@ SettingsRow {
     property alias expanded: splitButton.expanded
 
     property var _savedActive: null
+    property bool switchVisible: false
+    property bool switchChecked: false
+    property string switchAccessibleName
 
     signal selected(item: MenuItem)
+    signal switchToggled(checked: bool)
 
     function findActiveIndex(): int {
         const items = (menuItems ?? []).filter(i => i && i.visible);
@@ -103,5 +107,15 @@ SettingsRow {
         type: SplitButton.Tonal
         stateLayer.onClicked: splitButton.expanded = !splitButton.expanded
         menu.onItemSelected: item => root.selected(item)
+    }
+
+    StyledSwitch {
+        id: visibilitySwitch
+
+        visible: root.switchVisible
+        checked: root.switchChecked
+        cLayer: 2
+        Accessible.name: root.switchAccessibleName
+        onToggled: root.switchToggled(checked)
     }
 }
