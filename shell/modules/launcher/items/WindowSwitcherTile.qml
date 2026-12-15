@@ -69,9 +69,11 @@ Item {
             id: preview
 
             anchors.fill: parent
+            anchors.topMargin: root.compact && actions.visible ? actions.height + actions.anchors.margins : 0
+            anchors.bottomMargin: root.compact && root.showTitle ? caption.height + caption.anchors.margins : 0
             address: root.modelData?.address ?? ""
             active: root.inView && !root.compact && GlobalConfig.tabSwitch.livePreviews
-            fallbackScale: root.compact ? 0.52 : 0.5
+            fallbackScale: root.compact ? 0.72 : 0.5
             fallbackIcon: root.appIconSource
             sourceAspect: root.windowAspect
         }
@@ -95,11 +97,12 @@ Item {
 
         anchors.left: previewBox.left
         anchors.bottom: previewBox.bottom
-        anchors.margins: Tokens.padding.small
+        anchors.margins: root.compact ? Tokens.padding.extraSmall : Tokens.padding.small
         width: iconOnly ? height : previewBox.width - anchors.margins * 2
-        height: Math.max(label.implicitHeight, root.showAppIcon ? appIcon.implicitHeight : 0) + Tokens.padding.small * 2
+        height: root.compact ? label.implicitHeight + Tokens.padding.extraSmall
+            : Math.max(label.implicitHeight, root.showAppIcon ? appIcon.implicitHeight : 0) + Tokens.padding.small * 2
         radius: Tokens.rounding.small
-        color: Colours.palette.m3surfaceContainer
+        color: root.compact ? "transparent" : Colours.palette.m3surfaceContainer
         opacity: root.showTitle || root.showAppIcon ? 1 : 0
         visible: opacity > 0.01
 
@@ -122,10 +125,10 @@ Item {
             id: label
 
             anchors.fill: parent
-            anchors.leftMargin: root.showAppIcon ? appIcon.width + Tokens.padding.small * 2 : Tokens.padding.medium
-            anchors.rightMargin: Tokens.padding.medium
+            anchors.leftMargin: root.showAppIcon ? appIcon.width + Tokens.padding.small * 2 : anchors.rightMargin
+            anchors.rightMargin: root.compact ? Tokens.padding.extraSmall : Tokens.padding.medium
             verticalAlignment: Text.AlignVCenter
-            horizontalAlignment: Text.AlignLeft
+            horizontalAlignment: root.compact ? Text.AlignHCenter : Text.AlignLeft
             elide: Text.ElideRight
             visible: !caption.iconOnly && root.titlePolicy !== "never"
             text: Windows.labelFor(root.modelData, root.compact)
@@ -133,7 +136,17 @@ Item {
         }
     }
 
+    Badge {
+        anchors.top: previewBox.top
+        anchors.right: previewBox.right
+        anchors.margins: Tokens.padding.extraSmall
+        visible: root.compact && root.modelData.windowCount > 1
+        text: String(root.modelData.windowCount)
+    }
+
     WindowSwitcherActions {
+        id: actions
+
         anchors.top: previewBox.top
         anchors.right: previewBox.right
         anchors.margins: root.compact ? Tokens.padding.extraSmall : Tokens.padding.small

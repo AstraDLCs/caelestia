@@ -119,7 +119,7 @@ Singleton {
     function labelFor(entry: var, compact: bool): string {
         const title = ((compact || entry.windowCount > 1) ? entry.appName : entry.title) || entry.appName || entry.title || qsTr("Untitled window");
         if (entry.windowCount > 1)
-            return qsTr("%1 (%n windows)", "", entry.windowCount).arg(title);
+            return compact ? title : qsTr("%1 (%n windows)", "", entry.windowCount).arg(title);
         const caption = !compact && GlobalConfig.tabSwitch.showAppName && entry.appName && entry.appName !== title
             ? qsTr("%1 · %2").arg(entry.appName).arg(title) : title;
         return entry.minimized ? `(${caption})` : caption;
