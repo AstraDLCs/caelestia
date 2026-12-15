@@ -24,6 +24,8 @@ GridLayout {
     readonly property int barThickness: Math.round(Tokens.sizes.bar.innerWidth * scaleFactor)
 
     readonly property bool isActive: activeWsId === ws
+    readonly property bool onOtherMonitor: !Config.bar.workspaces.perMonitor && Kwin.workspaceOnOtherScreen(root.ws, root.screenName)
+    readonly property color offMonitorColour: Colours.palette.m3outlineVariant
     // An inactive, empty workspace keeps its pill only when the user wants the
     // full strip; otherwise it collapses to nothing.
     readonly property bool shouldShow: Config.bar.workspaces.showUnoccupied || isOccupied || isActive
@@ -89,7 +91,7 @@ GridLayout {
                 const activeLabel = Config.bar.workspaces.activeLabel || (root.isOccupied ? occupiedLabel : label);
                 return root.activeWsId === root.ws ? activeLabel : root.isOccupied ? occupiedLabel : label;
             }
-            color: Config.bar.workspaces.occupiedBg || root.isOccupied || root.activeWsId === root.ws ? Colours.palette.m3onSurface : Colours.layer(Colours.palette.m3outlineVariant, 2)
+            color: root.onOtherMonitor ? root.offMonitorColour : Config.bar.workspaces.occupiedBg || root.isOccupied || root.activeWsId === root.ws ? Colours.palette.m3onSurface : Colours.layer(Colours.palette.m3outlineVariant, 2)
             horizontalAlignment: Qt.AlignHCenter
             verticalAlignment: Qt.AlignVCenter
             font.family: Tokens.font.workspaces
@@ -261,6 +263,8 @@ GridLayout {
                     return iconRoot.active ? 2 / 3 : 1 / 3;
                 }
                 color: {
+                    if (root.onOtherMonitor)
+                        return root.offMonitorColour;
                     const isActiveVisual = iconRoot.isSwiping ? (iconRoot.smoothSwipeWeight >= 0.8) : iconRoot.active;
                     return Config.bar.workspaces.occupiedBg || root.isOccupied || isActiveVisual ? Colours.palette.m3onSurface : Colours.layer(Colours.palette.m3outlineVariant, 2);
                 }

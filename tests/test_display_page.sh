@@ -246,4 +246,38 @@ PY
 
     rm -rf "$dir"
 }
+
+test_primary_position_and_mirror_map_onto_the_kscreen_cli() {
+    local service page
+    service="$(cat "$SERVICE")"
+    page="$(cat "$PAGE")"
+
+    assert_contains "$service" '`output.${name}.primary`' "setting the primary output"
+    assert_contains "$service" '`output.${name}.position.${x},${y}`' "positioning an output"
+    assert_contains "$service" '`output.${name}.mirror.${target || "none"}`' "mirroring an output"
+    assert_contains "$service" 'function setPrimary(name: string): void' \
+        "the page calls a setter rather than spelling the command"
+    assert_contains "$service" 'function setPosition(name: string, x: int, y: int): void'
+    assert_contains "$service" 'function setMirror(name: string, target: string): void'
+    assert_contains "$service" 'const pos = root.positionFor(output);' \
+        "the previous layout restores positions as well as modes"
+    assert_contains "$service" 'output.${output.name}.position.${pos.x},${pos.y}' \
+        "KScreen reports position as a pos object, not x/y"
+    assert_contains "$service" 'output.${output.name}.primary' \
+        "and which output was primary"
+    assert_contains "$service" 'const best = root.ordered.find(output => output.priority === 1);' \
+        "primary output is the enabled one with priority 1"
+
+    assert_contains "$page" 'label: qsTr("Primary display")'
+    assert_contains "$page" 'Displays.setPrimary(item.value)'
+    assert_contains "$page" 'label: qsTr("Mirror")'
+    assert_contains "$page" 'Displays.setMirror(outputSection.output.name, item.value)'
+    assert_contains "$page" 'visible: Displays.enabled.length > 1' \
+        "primary and mirror only mean something with two screens on"
+    assert_contains "$page" 'id: layoutMenuItem' \
+        "menu entries are real MenuItem objects, not plain data"
+    assert_contains "$page" 'root.rebuildLayoutMenuItems();' \
+        "and are rebuilt when the outputs change"
+}
+
 run_tests

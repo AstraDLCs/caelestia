@@ -118,15 +118,84 @@ PageBase {
         return best;
     }
 
-    title: qsTr("Displays")
+    property var primaryItems: []
+    property var mirrorItemsByOutput: ({})
 
-    Component.onCompleted: Displays.refresh()
+    function rebuildLayoutMenuItems(): void {
+        const nextPrimary = [];
+        for (const output of Displays.ordered) {
+            const item = layoutMenuItem.createObject(root, {
+                text: output.name,
+                value: output.name
+            });
+            if (item)
+                nextPrimary.push(item);
+        }
+        root.primaryItems = nextPrimary;
+
+        const nextMirror = {};
+        for (const output of Displays.enabled) {
+            const items = [];
+            const noneItem = layoutMenuItem.createObject(root, {
+                text: qsTr("None"),
+                value: "none"
+            });
+            if (noneItem)
+                items.push(noneItem);
+            for (const target of Displays.enabled) {
+                if (target.name === output.name)
+                    continue;
+                const item = layoutMenuItem.createObject(root, {
+                    text: target.name,
+                    value: target.name
+                });
+                if (item)
+                    items.push(item);
+            }
+            nextMirror[output.name] = items;
+        }
+        root.mirrorItemsByOutput = nextMirror;
+    }
+
+    function primaryItem(output: var): MenuItem {
+        return root.primaryItems.find(item => item?.value === output?.name) ?? null;
+    }
+
+    function mirrorItemsFor(output: var): var {
+        return root.mirrorItemsByOutput[output?.name] ?? [];
+    }
+
+    function mirrorItem(output: var): MenuItem {
+        const value = Displays.mirrorOf(output);
+        return root.mirrorItemsFor(output).find(item => item?.value === value) ?? null;
+    }
+
+    Component.onCompleted: {
+        Displays.refresh();
+        root.rebuildLayoutMenuItems();
+    }
+
+    title: qsTr("Displays")
 
     ColumnLayout {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
         spacing: Tokens.spacing.large
+
+        Connections {
+            target: Displays
+
+            function onOutputsChanged(): void {
+                root.rebuildLayoutMenuItems();
+            }
+        }
+
+        Component {
+            id: layoutMenuItem
+
+            MenuItem {}
+        }
 
         StyledText {
             Layout.fillWidth: true
@@ -196,6 +265,26 @@ PageBase {
                     subtext: qsTr("High dynamic range, and the wide color gamut that goes with it")
                     checked: outputSection.output.hdr
                     onToggled: Displays.setHdr(outputSection.output.name, checked)
+                }
+
+                SelectRow {
+                    visible: Displays.enabled.length > 1
+                    label: qsTr("Primary display")
+                    subtext: qsTr("Where new windows and the shell open by default")
+                    menuItems: root.primaryItems
+                    active: root.primaryItem(outputSection.output)
+                    fallbackText: outputSection.output.name
+                    onSelected: item => Displays.setPrimary(item.value)
+                }
+
+                SelectRow {
+                    visible: Displays.enabled.length > 1
+                    label: qsTr("Mirror")
+                    subtext: qsTr("Show the same picture as another screen")
+                    menuItems: root.mirrorItemsFor(outputSection.output)
+                    active: root.mirrorItem(outputSection.output)
+                    fallbackText: qsTr("None")
+                    onSelected: item => Displays.setMirror(outputSection.output.name, item.value)
                 }
             }
         }

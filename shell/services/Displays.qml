@@ -15,6 +15,11 @@ Singleton {
 
     readonly property var connected: root.outputs.filter(output => output.connected)
     readonly property var enabled: root.connected.filter(output => output.enabled)
+    readonly property var ordered: root.enabled.slice().sort((a, b) => (a.priority || 0) - (b.priority || 0))
+    readonly property var primary: {
+        const best = root.ordered.find(output => output.priority === 1);
+        return best ?? null;
+    }
 
     readonly property var rotations: ({ 1: "none", 2: "left", 4: "inverted", 8: "right" })
 
@@ -53,6 +58,42 @@ Singleton {
         return root.rotations[rotation] ?? "none";
     }
 
+    function isPrimary(output: var): bool {
+        return !!output && root.primary?.name === output.name;
+    }
+
+    function positionFor(output: var): point {
+        const pos = output?.pos;
+        if (!pos || pos.x === undefined || pos.y === undefined)
+            return null;
+        return Qt.point(pos.x, pos.y);
+    }
+
+    function positionLabel(output: var): string {
+        const pos = root.positionFor(output);
+        return pos ? `${pos.x}, ${pos.y}` : "";
+    }
+
+    function mirrorTargetsFor(output: var): var {
+        return root.enabled.filter(o => o.name !== output?.name);
+    }
+
+    function mirrorOf(output: var): string {
+        const sourceId = output?.replicationSource ?? 0;
+        if (sourceId > 0) {
+            const source = root.enabled.find(o => o.id === sourceId);
+            if (source)
+                return source.name;
+        }
+        const clones = output?.clones ?? [];
+        for (const cloneId of clones) {
+            const clone = root.enabled.find(o => o.id === cloneId);
+            if (clone)
+                return clone.name;
+        }
+        return "none";
+    }
+
     function refresh(): void {
         readProcess.running = false;
         readProcess.running = true;
@@ -87,6 +128,11 @@ Singleton {
             settings.push(`output.${output.name}.mode.${output.currentModeId}`);
             settings.push(`output.${output.name}.scale.${output.scale}`);
             settings.push(`output.${output.name}.rotation.${root.rotationName(output.rotation)}`);
+            const pos = root.positionFor(output);
+            if (pos)
+                settings.push(`output.${output.name}.position.${pos.x},${pos.y}`);
+            if (root.isPrimary(output))
+                settings.push(`output.${output.name}.primary`);
             if (root.supportsHdr(output))
                 settings.push(`output.${output.name}.hdr.${output.hdr ? "enable" : "disable"}`, `output.${output.name}.wcg.${output.wcg ? "enable" : "disable"}`);
         }
@@ -130,6 +176,18 @@ Singleton {
 
     function setHdr(name: string, on: bool): void {
         root.apply([`output.${name}.hdr.${on ? "enable" : "disable"}`, `output.${name}.wcg.${on ? "enable" : "disable"}`]);
+    }
+
+    function setPrimary(name: string): void {
+        root.apply([`output.${name}.primary`]);
+    }
+
+    function setPosition(name: string, x: int, y: int): void {
+        root.apply([`output.${name}.position.${x},${y}`]);
+    }
+
+    function setMirror(name: string, target: string): void {
+        root.apply([`output.${name}.mirror.${target || "none"}`]);
     }
 
     Component.onCompleted: root.refresh()
