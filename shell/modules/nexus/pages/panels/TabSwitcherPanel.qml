@@ -255,7 +255,7 @@ PageBase {
             }
 
             StepperRow {
-                label: qsTr("Show delay (ms)")
+                label: qsTr("Delay in milliseconds")
                 subtext: qsTr("A quick tap can switch windows before the panel opens.")
                 reset: ({ node: GlobalConfig.tabSwitch, setting: "revealDelay" })
                 from: 0
@@ -266,14 +266,14 @@ PageBase {
             }
 
             ToggleRow {
-                text: qsTr("Select with the pointer")
+                text: qsTr("Selection on hover")
                 reset: ({ node: GlobalConfig.tabSwitch, setting: "hoverSelect" })
                 checked: Config.tabSwitch.hoverSelect
                 onToggled: GlobalConfig.tabSwitch.hoverSelect = checked
             }
 
             ToggleRow {
-                text: qsTr("Use H, J, K, and L to navigate")
+                text: qsTr("H, J, K, and L navigation")
                 reset: ({ node: GlobalConfig.tabSwitch, setting: "vimNavigation" })
                 checked: Config.tabSwitch.vimNavigation
                 onToggled: GlobalConfig.tabSwitch.vimNavigation = checked
@@ -426,7 +426,7 @@ PageBase {
             }
 
             StepperRow {
-                label: qsTr("Tile size (%)")
+                label: qsTr("Tile size as a percentage")
                 reset: ({ node: GlobalConfig.tabSwitch, setting: "previewScale" })
                 from: 50
                 to: 150

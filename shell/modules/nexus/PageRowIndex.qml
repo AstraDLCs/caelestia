@@ -2922,20 +2922,20 @@ QtObject {
             subPage: "tabSwitcher"
         },
         {
-            label: qsTr("Show delay (ms)"),
+            label: qsTr("Delay in milliseconds"),
             description: qsTr("A quick tap can switch windows before the panel opens."),
             section: qsTr("Window Switcher"),
             pageIdx: 2,
             subPage: "tabSwitcher"
         },
         {
-            label: qsTr("Select with the pointer"),
+            label: qsTr("Selection on hover"),
             section: qsTr("Window Switcher"),
             pageIdx: 2,
             subPage: "tabSwitcher"
         },
         {
-            label: qsTr("Use H, J, K, and L to navigate"),
+            label: qsTr("H, J, K, and L navigation"),
             section: qsTr("Window Switcher"),
             pageIdx: 2,
             subPage: "tabSwitcher"
@@ -3014,7 +3014,7 @@ QtObject {
             subPage: "tabSwitcher"
         },
         {
-            label: qsTr("Tile size (%)"),
+            label: qsTr("Tile size as a percentage"),
             section: qsTr("Window Switcher"),
             pageIdx: 2,
             subPage: "tabSwitcher"
