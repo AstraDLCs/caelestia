@@ -22,6 +22,8 @@ Singleton {
     }
 
     readonly property var rotations: ({ 1: "none", 2: "left", 4: "inverted", 8: "right" })
+    readonly property var vrrPolicies: ({ 0: "never", 1: "always", 2: "automatic" })
+    readonly property var rgbRanges: ({ 0: "automatic", 1: "full", 2: "limited" })
 
     readonly property int revertSeconds: 10
     property int revertSecondsLeft: 0
@@ -56,6 +58,26 @@ Singleton {
 
     function rotationName(rotation: int): string {
         return root.rotations[rotation] ?? "none";
+    }
+
+    function supportsVrr(output: var): bool {
+        return output?.vrrPolicy !== undefined && output?.vrrPolicy !== null;
+    }
+
+    function vrrName(output: var): string {
+        return root.vrrPolicies[output?.vrrPolicy] ?? "never";
+    }
+
+    function supportsRgbRange(output: var): bool {
+        return output?.rgbRange !== undefined && output?.rgbRange !== null;
+    }
+
+    function rgbRangeName(output: var): string {
+        return root.rgbRanges[output?.rgbRange] ?? "automatic";
+    }
+
+    function iccProfileFor(output: var): string {
+        return output?.iccProfilePath ?? "";
     }
 
     function isPrimary(output: var): bool {
@@ -188,6 +210,68 @@ Singleton {
 
     function setMirror(name: string, target: string): void {
         root.apply([`output.${name}.mirror.${target || "none"}`]);
+    }
+
+    function setVrr(name: string, policy: int): void {
+        root.apply([`output.${name}.vrrpolicy.${root.vrrPolicies[policy] ?? "never"}`]);
+    }
+
+    function setRgbRange(name: string, range: int): void {
+        root.apply([`output.${name}.rgbrange.${root.rgbRanges[range] ?? "automatic"}`]);
+    }
+
+    function setIccProfile(name: string, path: string): void {
+        root.apply([`output.${name}.iccprofile.${path || ""}`]);
+    }
+
+    function projectionMode(): string {
+        const enabledCount = root.enabled.length;
+        if (enabledCount <= 1)
+            return "single";
+        for (const output of root.enabled) {
+            if (root.mirrorOf(output) !== "none")
+                return "duplicate";
+        }
+        return "extend";
+    }
+
+    function identifyOutput(name: string): void {
+        root.identifyTarget = name;
+        identifyTimer.restart();
+    }
+
+    property string identifyTarget: ""
+
+    Timer {
+        id: identifyTimer
+
+        interval: 2000
+        repeat: false
+
+        onTriggered: root.identifyTarget = ""
+    }
+
+    function setProjection(mode: string): void {
+        const primaryName = root.primary?.name ?? root.enabled[0]?.name ?? "";
+        if (!primaryName)
+            return;
+
+        const settings = [];
+        for (const output of root.connected) {
+            if (mode === "extend") {
+                settings.push(`output.${output.name}.enable`, `output.${output.name}.mirror.none`);
+            } else if (mode === "duplicate") {
+                if (output.name === primaryName)
+                    settings.push(`output.${output.name}.enable`, `output.${output.name}.mirror.none`);
+                else
+                    settings.push(`output.${output.name}.enable`, `output.${output.name}.mirror.${primaryName}`);
+            } else if (output.name === primaryName) {
+                settings.push(`output.${output.name}.enable`, `output.${output.name}.mirror.none`);
+            } else {
+                settings.push(`output.${output.name}.disable`);
+            }
+        }
+        root.apply(settings);
     }
 
     Component.onCompleted: root.refresh()

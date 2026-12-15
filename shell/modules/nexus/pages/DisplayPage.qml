@@ -71,6 +71,56 @@ PageBase {
         }
     ]
 
+    readonly property list<MenuItem> vrrItems: [
+        MenuItem {
+            text: qsTr("Never")
+            value: 0
+        },
+        MenuItem {
+            text: qsTr("Always")
+            value: 1
+        },
+        MenuItem {
+            text: qsTr("Automatic")
+            value: 2
+        }
+    ]
+
+    readonly property list<MenuItem> rgbRangeItems: [
+        MenuItem {
+            text: qsTr("Automatic")
+            value: 0
+        },
+        MenuItem {
+            text: qsTr("Full")
+            value: 1
+        },
+        MenuItem {
+            text: qsTr("Limited")
+            value: 2
+        }
+    ]
+
+    readonly property list<MenuItem> projectionItems: [
+        MenuItem {
+            text: qsTr("Extend")
+            value: "extend"
+        },
+        MenuItem {
+            text: qsTr("Duplicate")
+            value: "duplicate"
+        },
+        MenuItem {
+            text: qsTr("Single screen")
+            value: "single"
+        }
+    ]
+
+    function projectionItem(): MenuItem {
+        const value = Displays.projectionMode();
+        return root.projectionItems.find(item => item.value === value) ?? null;
+    }
+
     function targetDpi(diagonalInches: real): real {
         const distance = Math.max(30, 40 + 2.2 * (diagonalInches - 13.5));
         return 96 * 63 / distance;
@@ -206,6 +256,34 @@ PageBase {
             wrapMode: Text.Wrap
         }
 
+        SettingsSection {
+            visible: Displays.enabled.length > 1
+            title: qsTr("Layout")
+
+            SelectRow {
+                label: qsTr("Projection")
+                subtext: qsTr("Extend the desktop, show the same picture on every screen, or use one screen")
+                menuItems: root.projectionItems
+                active: root.projectionItem()
+                fallbackText: qsTr("Extend")
+                onSelected: item => Displays.setProjection(item.value)
+            }
+
+            ToggleRow {
+                text: qsTr("Remember window locations")
+                subtext: qsTr("Put windows back where they were when the same screens reconnect")
+                checked: GlobalConfig.general.rememberWindowLocations
+                onToggled: GlobalConfig.general.rememberWindowLocations = checked
+            }
+
+            ToggleRow {
+                text: qsTr("Minimize windows on disconnect")
+                subtext: qsTr("Hide windows that were on a screen when that screen goes away")
+                checked: GlobalConfig.general.minimizeOnMonitorDisconnect
+                onToggled: GlobalConfig.general.minimizeOnMonitorDisconnect = checked
+            }
+        }
+
         Repeater {
             model: Displays.connected
 
@@ -220,6 +298,11 @@ PageBase {
                 Layout.fillWidth: true
                 firstGroup: index === 0
                 title: outputSection.output.enabled ? outputSection.output.name : qsTr("%1 (off)").arg(outputSection.output.name)
+
+                action: SectionAction {
+                    text: qsTr("Identify")
+                    onClicked: Displays.identifyOutput(outputSection.output.name)
+                }
 
                 ToggleRow {
                     text: qsTr("Enabled")
@@ -285,6 +368,34 @@ PageBase {
                     active: root.mirrorItem(outputSection.output)
                     fallbackText: qsTr("None")
                     onSelected: item => Displays.setMirror(outputSection.output.name, item.value)
+                }
+
+                SelectRow {
+                    visible: Displays.supportsVrr(outputSection.output)
+                    label: qsTr("Variable refresh rate")
+                    subtext: qsTr("Follow the game's frame rate instead of a fixed refresh")
+                    menuItems: root.vrrItems
+                    active: root.vrrItems.find(item => item.value === outputSection.output.vrrPolicy) ?? null
+                    fallbackText: Displays.vrrName(outputSection.output)
+                    onSelected: item => Displays.setVrr(outputSection.output.name, item.value)
+                }
+
+                SelectRow {
+                    visible: Displays.supportsRgbRange(outputSection.output)
+                    label: qsTr("RGB range")
+                    subtext: qsTr("Automatic, full or limited colour levels")
+                    menuItems: root.rgbRangeItems
+                    active: root.rgbRangeItems.find(item => item.value === outputSection.output.rgbRange) ?? null
+                    fallbackText: Displays.rgbRangeName(outputSection.output)
+                    onSelected: item => Displays.setRgbRange(outputSection.output.name, item.value)
+                }
+
+                TextFieldRow {
+                    label: qsTr("Colour profile")
+                    subtext: qsTr("Path to an ICC profile, or empty to use the display default")
+                    placeholderText: qsTr("None")
+                    value: Displays.iccProfileFor(outputSection.output)
+                    onEditingFinished: text => Displays.setIccProfile(outputSection.output.name, text)
                 }
             }
         }

@@ -280,4 +280,59 @@ test_primary_position_and_mirror_map_onto_the_kscreen_cli() {
         "and are rebuilt when the outputs change"
 }
 
+test_extra_display_controls_map_onto_kscreen_and_services() {
+    local service page placement overlay loader general
+    service="$(cat "$SERVICE")"
+    page="$(cat "$PAGE")"
+    placement="$(cat "$REPO_ROOT/shell/services/WindowPlacement.qml")"
+    overlay="$(cat "$REPO_ROOT/shell/modules/drawers/IdentifyOverlay.qml")"
+    loader="$(cat "$REPO_ROOT/shell/modules/ServiceLoader.qml")"
+    general="$(cat "$REPO_ROOT/shell/plugin/src/Caelestia/Config/generalconfig.hpp")"
+
+    assert_contains "$service" '`output.${name}.vrrpolicy.${root.vrrPolicies[policy] ?? "never"}`' \
+        "variable refresh rate uses the kscreen vrrpolicy option"
+    assert_contains "$service" '`output.${name}.rgbrange.${root.rgbRanges[range] ?? "automatic"}`' \
+        "RGB range uses the kscreen rgbrange option"
+    assert_contains "$service" '`output.${name}.iccprofile.${path || ""}`' \
+        "the colour profile uses the kscreen iccprofile option"
+    assert_contains "$service" 'function setProjection(mode: string): void' \
+        "projection sets the whole desktop atomically"
+    assert_contains "$service" '`output.${output.name}.mirror.${primaryName}`' \
+        "duplicate mirrors every other output to the primary"
+    assert_contains "$service" 'function identifyOutput(name: string): void' \
+        "identify flashes a single screen"
+    assert_contains "$service" 'interval: 2000' \
+        "and clears itself after a moment"
+
+    assert_contains "$page" 'label: qsTr("Projection")'
+    assert_contains "$page" 'Displays.setProjection(item.value)'
+    assert_contains "$page" 'qsTr("Variable refresh rate")'
+    assert_contains "$page" 'Displays.setVrr(outputSection.output.name, item.value)'
+    assert_contains "$page" 'qsTr("RGB range")'
+    assert_contains "$page" 'Displays.setRgbRange(outputSection.output.name, item.value)'
+    assert_contains "$page" 'qsTr("Colour profile")'
+    assert_contains "$page" 'Displays.setIccProfile(outputSection.output.name, text)'
+    assert_contains "$page" 'qsTr("Identify")'
+    assert_contains "$page" 'Displays.identifyOutput(outputSection.output.name)'
+    assert_contains "$page" 'qsTr("Remember window locations")'
+    assert_contains "$page" 'qsTr("Minimize windows on disconnect")'
+
+    assert_contains "$overlay" 'Displays.identifyTarget === root.screen.name' \
+        "the overlay only shows on the identified screen"
+    assert_contains "$loader" 'WindowPlacement;' "the placement service must start with the shell"
+    assert_contains "$general" 'CONFIG_PROPERTY(bool, rememberWindowLocations, true)'
+    assert_contains "$general" 'CONFIG_PROPERTY(bool, minimizeOnMonitorDisconnect, false)'
+
+    assert_contains "$placement" 'function rememberCurrent(): void' \
+        "window geometry is remembered per screen set"
+    assert_contains "$placement" 'function restoreSaved(): void' \
+        "and restored when the same screens return"
+    assert_contains "$placement" 'workspace.windowList()' \
+        "restore goes through a KWin script, which is what can move a window"
+    assert_contains "$placement" 'function minimizeDisconnected(previous: string): void' \
+        "windows on a disappeared screen are minimized when asked"
+    assert_contains "$placement" 'root.placements[root.signature] = root._saved' \
+        "addresses are keyed by the sorted set of connected outputs"
+}
+
 run_tests

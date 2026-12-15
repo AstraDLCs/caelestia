@@ -41,6 +41,9 @@ Singleton {
     property string streamClaim: ""
     property DrawerVisibilities launcherScreen: null
     property string launcherMode: ""
+    property string identifyScreen: ""
+    property bool identifyAll: false
+    property int identifyCount: 0
     readonly property bool launcherOpen: launcherScreen !== null
 
     signal cycleOverview(bool backwards)

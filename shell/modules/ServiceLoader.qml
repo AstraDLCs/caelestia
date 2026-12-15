@@ -26,6 +26,7 @@ Scope {
             WorkspaceTrackerGuard;
             PlasmaWidgets;
             TrayRegistry;
+            WindowPlacement;
 
             if (GlobalConfig.utilities.vpn.enabled)
                 VPN;
