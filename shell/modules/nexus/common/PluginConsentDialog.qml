@@ -7,7 +7,6 @@ import qs.components
 import qs.components.controls
 import qs.services
 import qs.modules.nexus.common
-import "PluginCapabilities.js" as Capabilities
 
 NexusDialog {
     id: root
@@ -58,7 +57,7 @@ NexusDialog {
 
             StyledText {
                 Layout.fillWidth: true
-                text: Capabilities.label(capabilityRow.modelData) + ". " + Capabilities.detail(capabilityRow.modelData)
+                text: PluginWords.capability(capabilityRow.modelData) + ". " + PluginWords.capabilityDetail(capabilityRow.modelData)
                 color: Colours.palette.m3onSurfaceVariant
                 font: Tokens.font.body.small
                 wrapMode: Text.Wrap

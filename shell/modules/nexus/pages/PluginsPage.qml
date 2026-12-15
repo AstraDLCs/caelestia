@@ -9,7 +9,6 @@ import qs.components.controls
 import qs.services
 import qs.modules.nexus.common
 import "../common/PluginManifest.js" as Manifest
-import "../common/PluginCapabilities.js" as Capabilities
 import "../common/PluginCatalog.js" as Catalog
 
 PageBase {
@@ -81,7 +80,7 @@ PageBase {
         for (const id of facets.provenance)
             out.push({ id: id, label: id === "official" ? qsTr("Official") : qsTr("Community") });
         for (const id of facets.categories)
-            out.push({ id: id, label: Catalog.categoryLabel(id) });
+            out.push({ id: id, label: PluginWords.category(id) });
         return out;
     }
 
@@ -162,13 +161,13 @@ PageBase {
 
     function updatedText(value): string {
         const ms = Catalog.updatedMs(value);
-        return isNaN(ms) ? "" : qsTr("Updated %1").arg(Qt.formatDate(new Date(ms), "d MMM"));
+        return isNaN(ms) ? "" : qsTr("Updated %1").arg(Time.locale.toString(new Date(ms), "d MMM"));
     }
 
     function cardMeta(entry): string {
         const parts = [];
         if (entry.category !== "")
-            parts.push(Catalog.categoryLabel(entry.category));
+            parts.push(PluginWords.category(entry.category));
         const when = root.updatedText(entry.updated);
         if (when !== "")
             parts.push(when);
@@ -434,7 +433,7 @@ PageBase {
                     official: modelData.official
                     iconText: Manifest.iconText(modelData.icon)
                     iconUrl: Manifest.iconUrl(modelData.icon, modelData.path, "")
-                    capabilitySummary: Capabilities.summary(modelData.capabilities)
+                    capabilitySummary: PluginWords.capabilitySummary(modelData.capabilities)
                     fullAccess: modelData.capabilities.length === 0
                     isInstalled: true
                     enabled: modelData.enabled
