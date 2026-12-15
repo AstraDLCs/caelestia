@@ -26,6 +26,8 @@ StyledRect {
     property bool busy: false
     property bool selected: false
     property bool showTransition: false
+    // Why the plugin is not running, when it is switched on but failed to load.
+    property string error: ""
 
     readonly property var provenance: Team.mark(root.official)
 
@@ -48,7 +50,7 @@ StyledRect {
 
     Accessible.role: Accessible.ListItem
     Accessible.name: root.title
-    Accessible.description: [root.provenance.text, root.version !== "" ? qsTr("version %1").arg(root.version) : "", root.author !== "" ? qsTr("by %1").arg(root.author) : "", root.capabilitySummary, root.isInstalled ? qsTr("Installed") : qsTr("Not installed")].filter(part => part !== "").join(", ")
+    Accessible.description: [root.provenance.text, root.version !== "" ? qsTr("version %1").arg(root.version) : "", root.author !== "" ? qsTr("by %1").arg(root.author) : "", root.capabilitySummary, root.isInstalled ? qsTr("Installed") : qsTr("Not installed"), root.error !== "" ? qsTr("Failed to load") : ""].filter(part => part !== "").join(", ")
 
     StateLayer {
         anchors.fill: parent
@@ -98,6 +100,14 @@ StyledRect {
                     font: Tokens.font.label.small
                     color: Colours.palette.m3onSurfaceVariant
                 }
+
+                Badge {
+                    Layout.alignment: Qt.AlignVCenter
+                    visible: root.error !== ""
+                    text: qsTr("Failed")
+                    icon: "error"
+                    error: true
+                }
             }
 
             RowLayout {
@@ -135,6 +145,15 @@ StyledRect {
                 text: root.capabilitySummary
                 font: Tokens.font.label.small
                 color: root.fullAccess ? Colours.palette.m3tertiary : Colours.palette.m3outline
+                elide: Text.ElideRight
+            }
+
+            StyledText {
+                Layout.fillWidth: true
+                visible: root.error !== ""
+                text: root.error
+                font: Tokens.font.label.small
+                color: Colours.palette.m3error
                 elide: Text.ElideRight
             }
         }

@@ -340,21 +340,35 @@ SCHEME_BEFORE="$(stat -c %Y -- "$SCHEME_FILE" 2>/dev/null || echo 0)"
 QUICKSHELL_PATH="$(command -v quickshell 2>/dev/null || command -v qs 2>/dev/null || echo quickshell)"
 RESTART_SCRIPT="$BUNDLE_DIR/shell/scripts/restart_shell.sh"
 
+# The starts below do not go through the autostart wrapper, so they do not get the mode
+# the health record chose. Safe mode is the one mode that must still apply.
+SAFE_MODE_FLAG="${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/safe-mode"
+SAFE_MODE_ENV=()
+if [[ -e "$SAFE_MODE_FLAG" ]]; then
+    SAFE_MODE_ENV=(CAELESTIA_SAFE_MODE=1)
+fi
+CRASHREPORT_URL="https://github.com/caelestia-kde/caelestia/issues/new?template=crash.yml"
+
 if [[ -x "$RESTART_SCRIPT" ]] && bash "$RESTART_SCRIPT" 2>/dev/null; then
     :
 elif [[ -n "$SHELL_IPC" ]]; then
     "$SHELL_IPC" start 2>/dev/null &
 elif command -v systemd-run >/dev/null 2>&1; then
     mapfile -t SESSION_ENV < <(caelestia_env_args)
+    SAFE_MODE_SETENV=()
+    if [[ -n "${SAFE_MODE_ENV[*]}" ]]; then
+        SAFE_MODE_SETENV=(--setenv=CAELESTIA_SAFE_MODE=1)
+    fi
     systemd-run --user --quiet --collect --unit=caelestia-shell-update \
         --description="Caelestia Shell" \
         "${SESSION_ENV[@]}" \
         --setenv=QS_NO_RELOAD_POPUP=1 \
         --setenv=QS_DROP_EXPENSIVE_FONTS=1 \
-        --setenv=QS_DISABLE_CRASH_HANDLER=1 \
+        --setenv=QS_CRASHREPORT_URL="$CRASHREPORT_URL" \
         --setenv=QSG_RENDER_LOOP=threaded \
         --setenv=QT_QUICK_FLICKABLE_WHEEL_DECELERATION=10000 \
         --setenv=DISABLE_MANGOHUD=1 \
+        "${SAFE_MODE_SETENV[@]}" \
         -- "$QUICKSHELL_PATH" -n -p "$HOME/.config/quickshell/caelestia/shell.qml" &
 else
     if [[ -f "$HOME/.config/environment.d/caelestia.conf" ]]; then
@@ -367,10 +381,13 @@ else
     export CAELESTIA_LIB_DIR="${CAELESTIA_LIB_DIR:-$HOME/.local/lib/caelestia}"
     export QS_NO_RELOAD_POPUP=1
     export QS_DROP_EXPENSIVE_FONTS=1
-    export QS_DISABLE_CRASH_HANDLER=1
+    export QS_CRASHREPORT_URL="$CRASHREPORT_URL"
     export QSG_RENDER_LOOP=threaded
     export QT_QUICK_FLICKABLE_WHEEL_DECELERATION=10000
     export DISABLE_MANGOHUD=1
+    if [[ -n "${SAFE_MODE_ENV[*]}" ]]; then
+        export CAELESTIA_SAFE_MODE=1
+    fi
     stdbuf -oL -eL "$QUICKSHELL_PATH" -n -p "$HOME/.config/quickshell/caelestia/shell.qml" >/dev/null 2>&1 &
 fi
 

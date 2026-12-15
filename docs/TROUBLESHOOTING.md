@@ -154,19 +154,50 @@ The shell starts from the systemd user unit `caelestia-shell.service`, which `ca
 | Shell appears briefly then disappears | Quickshell crashed. Run manually from a terminal. |
 | `quickshell: command not found` | Quickshell not in PATH at login. The wrapper the unit runs resolves the binary path. |
 
-**Troubleshoot a plugin-related crash:** To restart Caelestia temporarily without loading plugins, run:
+**What the shell does on its own, in order.** A start that never becomes healthy is retried, then
+stepped down; the ledger that decides this is `${XDG_STATE_HOME:-$HOME/.local/state}/caelestia`
+(written by `scripts/shell-health.sh`, run by the launcher and the unit):
+
+1. A crash in a shell that had been running for a minute or more is restarted as it was, with
+   backoff, and nothing is taken away. You get a toast and a record on the Shell health page.
+2. **Three failed starts in a row** (each one dying before it had run for a minute) switch on
+   safe mode: the next start loads no plugins, and a recovery notice says so once. If a plugin
+   was switched on recently it is named as the first one to look at, and the notice can switch
+   it off for you.
+3. **Six failed starts**, the last three of them in safe mode, restore the build the updater
+   saved before its last install, once. A notice says which build came back.
+4. If nothing helps, the unit stops retrying (`StartLimitBurst=12` in five minutes) and
+   `caelestia-shell-failed.service` reports it once.
+
+Native crashes (SIGSEGV and friends) happen inside Quickshell's crash handler, which writes
+`${XDG_CACHE_HOME:-$HOME/.cache}/quickshell/crashes/<id>/report.txt` and relaunches the shell
+itself. Because it relaunches in place, neither the unit nor the launcher sees those deaths;
+two crash folders in a quarter of an hour are read as a crash loop, and the shell turns plugins
+off for itself.
+
+**Where to look.** Open **Nexus → System → Shell health** (or run `caelestia crash show`). It
+shows the last crash, why the shell recovered, which plugins failed to load, and any options the
+config could not read - the issues the "Config loaded with N issues" toast only counts. **Copy
+crash report** builds a markdown report (build, distro, kernel, crash signal, stack trace, end of
+the shell log) that you can paste into the crash issue template; **Open an issue** opens it.
+Nothing is sent anywhere unless you paste it yourself.
+
+**By hand.** To restart Caelestia without loading plugins, or to go back to loading them:
 
 ```bash
 caelestia safe-mode on
-```
-
-The installed plugins remain visible in Settings → Plugins, where you can disable the suspected plugin. Safe mode does not uninstall plugins or change their saved settings by itself. To return to normal loading:
-
-```bash
 caelestia safe-mode off
 ```
 
-The flag lasts for the current systemd user session. Safe mode does not identify the plugin responsible or disable KWin effects independently enabled in Plasma.
+The installed plugins remain visible in Plugins → Installed, where you can switch one off, and
+the Plugins page shows a switch to turn plugins back on instead of telling you to run a command.
+Safe mode does not uninstall plugins or change their saved settings, and it does not disable KWin
+effects enabled separately in Plasma. It stays on until you turn it off, or until a start becomes
+healthy.
+
+**Crashing a second time.** The shell keeps Quickshell's crash handler enabled (`QS_CRASHREPORT_URL`
+points its dialog at this repo's crash template); a real crash shows the report dialog on its own,
+and the crash folder it writes is linked from the Shell health page.
 
 **Missing libraries after a system update:** The login launcher checks Caelestia's installed QML modules, records unresolved library names in the shell journal, and attempts to show a notification:
 

@@ -1,0 +1,233 @@
+#!/usr/bin/env bash
+# suite: fast
+#
+# The shell's start record decides what the next start does: try again, leave plugins
+# out, or go back to the build the updater saved. What is checked here is that state
+# machine, driven through the real helper.
+
+set -uo pipefail
+
+source "$(dirname "${BASH_SOURCE[0]}")/helpers.sh"
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SCRIPT="$REPO_ROOT/shell/scripts/shell-health.sh"
+
+# Runs the helper against a throwaway state and config directory. A fresh stub dir is
+# placed first on PATH so the journal and the updater can be answered by the test.
+run_health() {
+    local fixture="$1"
+    shift
+    CAELESTIA_HEALTH_DIR="$fixture/state" \
+        CAELESTIA_SHELL_CONFIG="$fixture/config/shell.qml" \
+        CAELESTIA_HEALTH_UNIT="caelestia-shell.service" \
+        PATH="$fixture/bin:$PATH" \
+        bash "$SCRIPT" "$@"
+}
+
+new_fixture() {
+    local dir
+    dir="$(new_tmpdir)"
+    mkdir -p "$dir/state" "$dir/config" "$dir/bin" "$dir/runtime"
+    : > "$dir/config/shell.qml"
+    printf 'bbbbbbb2222222222\n' > "$dir/config/.current_commit"
+    stub_bin "$dir/bin" journalctl 'exit 0'
+    printf '%s\n' "$dir"
+}
+
+start_fails() { # <fixture> [result] [status]
+    local fixture="$1"
+    run_health "$fixture" prepare >/dev/null
+    SERVICE_RESULT="${2:-exit-code}" EXIT_STATUS="${3:-0}" run_health "$fixture" stop
+}
+
+test_a_clean_stop_is_not_a_failure() {
+    local fixture
+    fixture="$(new_fixture)"
+    run_health "$fixture" prepare >/dev/null
+    SERVICE_RESULT=success EXIT_STATUS=0 run_health "$fixture" stop
+
+    assert_file_missing "$fixture/state/shell-crash" "a clean stop writes no crash record"
+    assert_file_missing "$fixture/state/shell-streak" "and does not count toward the streak"
+}
+
+test_a_failed_start_counts_toward_the_streak() {
+    local fixture
+    fixture="$(new_fixture)"
+    start_fails "$fixture"
+    assert_eq "1" "$(cat "$fixture/state/shell-streak" | cut -d'|' -f1)" "the first failed start is one"
+    start_fails "$fixture"
+    assert_eq "2" "$(cat "$fixture/state/shell-streak" | cut -d'|' -f1)" "the second is two"
+
+    assert_file_contains "$fixture/state/shell-crash" 'exit-code' \
+        "and the crash record says what kind of exit it was"
+}
+
+test_a_crash_after_a_healthy_start_is_not_a_streak() {
+    local fixture now
+    fixture="$(new_fixture)"
+    now="$(date +%s)"
+    printf '%s|bbbbbbb\n' "$((now - 3600))" > "$fixture/state/shell-start"
+    printf '%s|bbbbbbb\n' "$((now - 120))" > "$fixture/state/shell-healthy"
+    SERVICE_RESULT=signal EXIT_STATUS=11 run_health "$fixture" stop
+
+    assert_file_exists "$fixture/state/shell-crash" "the crash is still recorded"
+    assert_file_missing "$fixture/state/shell-streak" \
+        "but a shell that was healthy and died is restarted, not counted against its plugins"
+}
+
+test_a_crash_right_after_the_healthy_mark_counts() {
+    local fixture
+    fixture="$(new_fixture)"
+    run_health "$fixture" prepare >/dev/null
+    run_health "$fixture" healthy
+    SERVICE_RESULT=signal EXIT_STATUS=11 run_health "$fixture" stop
+
+    assert_file_contains "$fixture/state/shell-streak" '1|' \
+        "a start that dies within a minute of becoming healthy is the same broken start"
+}
+
+test_the_last_error_line_of_the_run_is_kept() {
+    local fixture
+    fixture="$(new_fixture)"
+    stub_bin "$fixture/bin" journalctl "printf '%s\n' ' ERROR: Failed to load configuration' ' ERROR:   caused by @shell.qml[85:5]: Type Foo unavailable'"
+    start_fails "$fixture"
+
+    assert_file_contains "$fixture/state/shell-crash" \
+        'caused by @shell.qml[85:5]: Type Foo unavailable' \
+        "the most specific line of the error chain is the one kept"
+}
+
+test_three_failed_starts_switch_to_safe_mode() {
+    local fixture mode
+    fixture="$(new_fixture)"
+    start_fails "$fixture"
+    start_fails "$fixture"
+    start_fails "$fixture"
+
+    mode="$(run_health "$fixture" prepare)"
+    assert_eq "safe" "$mode" "the fourth start leaves plugins out"
+    assert_file_exists "$fixture/state/safe-mode" "the flag the wrapper exports is written"
+    assert_file_contains "$fixture/state/shell-recovery" 'safe-mode' \
+        "and the shell is told what happened, for the recovery notice"
+    assert_eq "safe" "$(run_health "$fixture" prepare)" \
+        "safe mode stays on for the next start too"
+}
+
+test_turning_safe_mode_off_tries_the_plugins_again() {
+    local fixture
+    fixture="$(new_fixture)"
+    start_fails "$fixture"
+    start_fails "$fixture"
+    start_fails "$fixture"
+    run_health "$fixture" prepare >/dev/null
+
+    run_health "$fixture" safe-mode off
+    assert_file_missing "$fixture/state/safe-mode" "off clears the flag"
+    assert_file_missing "$fixture/state/shell-streak" "and starts the count again"
+    assert_eq "normal" "$(run_health "$fixture" prepare)" "the next start is a normal one"
+}
+
+test_a_healthy_start_clears_the_streak_and_the_rollback_point() {
+    local fixture
+    fixture="$(new_fixture)"
+    start_fails "$fixture"
+    start_fails "$fixture"
+    printf 'aaaaaaa111|2.8.0|1700000000\n' > "$fixture/state/rollback-point"
+
+    run_health "$fixture" healthy
+    assert_file_missing "$fixture/state/shell-streak" "a working shell clears the streak"
+    assert_file_missing "$fixture/state/rollback-point" \
+        "and the build that went back is not kept as a rollback target forever"
+    assert_file_contains "$fixture/state/shell-healthy" 'bbbbbbb' "the healthy mark names the build"
+}
+
+test_safe_mode_still_failing_rolls_back_once() {
+    local fixture
+    fixture="$(new_fixture)"
+    : > "$fixture/state/safe-mode"
+    printf '6|100\n' > "$fixture/state/shell-streak"
+    printf 'aaaaaaa111|2.8.0|1700000000\n' > "$fixture/state/rollback-point"
+    recording_stub "$fixture/bin" caelestia-update "$fixture/calls.log" 0
+
+    assert_eq "normal" "$(run_health "$fixture" prepare)" \
+        "after a rollback the next start is a normal one"
+    assert_eq "--rollback" "$(calls_to "$fixture/calls.log" caelestia-update)" \
+        "the updater was asked for the rollback"
+    assert_file_missing "$fixture/state/safe-mode" "safe mode is lifted once the build went back"
+    assert_file_contains "$fixture/state/shell-recovery" 'rolled-back|aaaaaaa' \
+        "the shell is told which build it is running again"
+    assert_file_exists "$fixture/state/rollback-attempted" "the one rollback for this streak is marked used"
+}
+
+test_a_failed_rollback_is_not_tried_again() {
+    local fixture
+    fixture="$(new_fixture)"
+    : > "$fixture/state/safe-mode"
+    printf '6|100\n' > "$fixture/state/shell-streak"
+    printf 'aaaaaaa111|2.8.0|1700000000\n' > "$fixture/state/rollback-point"
+    recording_stub "$fixture/bin" caelestia-update "$fixture/calls.log" 1
+
+    assert_eq "safe" "$(run_health "$fixture" prepare)" "a rollback that failed leaves safe mode on"
+    run_health "$fixture" prepare >/dev/null
+    assert_eq "1" "$(grep -c '^caelestia-update' "$fixture/calls.log")" \
+        "and the same rollback is not tried again for this streak"
+}
+
+test_there_is_no_rollback_to_the_build_that_is_running() {
+    local fixture
+    fixture="$(new_fixture)"
+    : > "$fixture/state/safe-mode"
+    printf '6|100\n' > "$fixture/state/shell-streak"
+    printf 'bbbbbbb2222222222|2.8.0|1700000000\n' > "$fixture/state/rollback-point"
+    recording_stub "$fixture/bin" caelestia-update "$fixture/calls.log" 0
+
+    assert_eq "safe" "$(run_health "$fixture" prepare)" "a point naming the running build changes nothing"
+    assert_file_missing "$fixture/calls.log" "the updater is not called"
+}
+
+test_the_recovery_notice_can_be_acknowledged() {
+    local fixture
+    fixture="$(new_fixture)"
+    start_fails "$fixture"
+    start_fails "$fixture"
+    start_fails "$fixture"
+    run_health "$fixture" prepare >/dev/null
+
+    run_health "$fixture" ack
+    local line
+    line="$(cat "$fixture/state/shell-recovery")"
+    assert_contains "$line" 'safe-mode' "the record still says what happened"
+    assert_eq "1" "${line##*|}" "and acknowledging marks it read"
+}
+
+test_clearing_the_record_leaves_safe_mode_alone() {
+    local fixture
+    fixture="$(new_fixture)"
+    start_fails "$fixture"
+    run_health "$fixture" safe-mode on
+
+    run_health "$fixture" clear
+    assert_file_missing "$fixture/state/shell-crash" "the record is cleared"
+    assert_file_exists "$fixture/state/safe-mode" "but clearing the record does not turn plugins back on"
+}
+
+test_a_bad_command_says_how_to_use_it() {
+    local fixture status
+    fixture="$(new_fixture)"
+    run_health "$fixture" nonsense >/dev/null 2>&1
+    status=$?
+    assert_eq "2" "$status" "an unknown command is refused"
+}
+
+test_status_says_what_happened_in_words() {
+    local fixture out
+    fixture="$(new_fixture)"
+    start_fails "$fixture" signal 11
+
+    out="$(run_health "$fixture" status)"
+    assert_contains "$out" 'segmentation fault (SIGSEGV)' "the signal is named, not numbered"
+    assert_contains "$out" '1 failed start(s) in a row' "the streak is counted"
+    assert_contains "$out" 'plugins:     loaded' "and the plugin state is spelled out"
+}
+
+run_tests

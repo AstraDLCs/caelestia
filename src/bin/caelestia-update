@@ -70,9 +70,11 @@ if (exec </dev/tty >/dev/tty) 2>/dev/null; then
 fi
 
 STAGE_REQUEST=0
+ROLLBACK_REQUEST=0
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --stage) STAGE_REQUEST=1; shift ;;
+        --rollback) ROLLBACK_REQUEST=1; shift ;;
         --) shift; break ;;
         *) break ;;
     esac
@@ -86,6 +88,34 @@ run_stage() {
         timeout --foreground "$timeout_seconds" "$@"
     else
         "$@"
+    fi
+}
+
+rollback_install() {
+    local point prev_commit
+    point="$(cat "$STATE_DIR/rollback-point" 2>/dev/null || true)"
+    prev_commit="$(printf '%s' "$point" | cut -d'|' -f1)"
+    [ -n "$prev_commit" ] || return 1
+    if ! git -C "$UPD_DIR/repo" cat-file -e "$prev_commit^{commit}" 2>/dev/null; then
+        git -C "$UPD_DIR/repo" fetch -q --depth=50 --filter=blob:none origin "$BRANCH" || return 1
+    fi
+    git -C "$UPD_DIR/repo" reset --hard -q "$prev_commit" || return 1
+    run_stage 900 bash "$UPD_DIR/repo/scripts/03-deploy-configs.sh" || return 1
+    run_stage 3600 bash "$UPD_DIR/repo/scripts/08-build-shell.sh" || return 1
+    record_installed_revision "$UPD_DIR/repo" "$QUICKSHELL_DIR" "$BRANCH" || return 1
+    return 0
+}
+
+restart_shell_now() {
+    local restart_script="${QUICKSHELL_DIR}/scripts/restart_shell.sh"
+    if [[ -x "$restart_script" ]]; then
+        bash "$restart_script"
+    elif [[ -f "$BUNDLE_DIR/shell/scripts/restart_shell.sh" ]]; then
+        bash "$BUNDLE_DIR/shell/scripts/restart_shell.sh"
+    elif command -v systemctl >/dev/null 2>&1; then
+        systemctl --user restart caelestia-shell.service
+    else
+        return 1
     fi
 }
 
@@ -140,6 +170,41 @@ mkdir -p "$STATE_DIR" 2>/dev/null || true
 rm -f "$STATE_DIR/last-update" 2>/dev/null || true
 if [ "$STAGE_REQUEST" -eq 0 ]; then
     rm -f "$STATE_DIR/staged-update" 2>/dev/null || true
+fi
+
+# Going back to the build the last update replaced. The caller is the shell's own start when
+# the crash ladder made the call, so the updater must not also restart the unit underneath
+# it; a person running this in a terminal gets the restart like any other update.
+if [ "$ROLLBACK_REQUEST" -eq 1 ]; then
+    if [ -z "${1:-}" ] && [ -r "$QUICKSHELL_DIR/.update_branch" ]; then
+        BRANCH="$(tr -d '[:space:]' < "$QUICKSHELL_DIR/.update_branch" 2>/dev/null || true)"
+        case "$BRANCH" in
+            main | dev) ;;
+            *) BRANCH="main" ;;
+        esac
+    fi
+    POINT_LINE="$(cat "$STATE_DIR/rollback-point" 2>/dev/null || true)"
+    POINT_COMMIT="${POINT_LINE%%|*}"
+    POINT_VERSION="$(printf '%s' "${POINT_LINE#*|}" | cut -d'|' -f1)"
+    if [ -z "$POINT_COMMIT" ]; then
+        die "There is no previous build recorded to go back to."
+    fi
+
+    info "Rolling back to the build installed before the last update"
+    if rollback_install; then
+        TARGET_LABEL="$(update_state_build_label "$BRANCH" "$POINT_COMMIT" "$POINT_VERSION")"
+        record last-update rolled-back "$TARGET_LABEL" 0 0
+        log_run rolled-back
+        clear_progress
+        echo "---------------------------------------------"
+        echo "  Update Rolled Back"
+        echo "---------------------------------------------"
+        if [ "${CAELESTIA_ROLLBACK_NO_RESTART:-0}" != "1" ]; then
+            restart_shell_now || warn "Could not restart the shell automatically; restart it manually."
+        fi
+        exit 0
+    fi
+    die "The previous build could not be restored."
 fi
 
 echo "---------------------------------------------"
@@ -587,34 +652,6 @@ log_out_now() {
     else
         return 1
     fi
-}
-
-restart_shell_now() {
-    local restart_script="${QUICKSHELL_DIR}/scripts/restart_shell.sh"
-    if [[ -x "$restart_script" ]]; then
-        bash "$restart_script"
-    elif [[ -f "$BUNDLE_DIR/shell/scripts/restart_shell.sh" ]]; then
-        bash "$BUNDLE_DIR/shell/scripts/restart_shell.sh"
-    elif command -v systemctl >/dev/null 2>&1; then
-        systemctl --user restart caelestia-shell.service
-    else
-        return 1
-    fi
-}
-
-rollback_install() {
-    local point prev_commit
-    point="$(cat "$STATE_DIR/rollback-point" 2>/dev/null || true)"
-    prev_commit="$(printf '%s' "$point" | cut -d'|' -f1)"
-    [ -n "$prev_commit" ] || return 1
-    if ! git -C "$UPD_DIR/repo" cat-file -e "$prev_commit^{commit}" 2>/dev/null; then
-        git -C "$UPD_DIR/repo" fetch -q --depth=50 --filter=blob:none origin "$BRANCH" || return 1
-    fi
-    git -C "$UPD_DIR/repo" reset --hard -q "$prev_commit" || return 1
-    run_stage 900 bash "$UPD_DIR/repo/scripts/03-deploy-configs.sh" || return 1
-    run_stage 3600 bash "$UPD_DIR/repo/scripts/08-build-shell.sh" || return 1
-    record_installed_revision "$UPD_DIR/repo" "$QUICKSHELL_DIR" "$BRANCH" || return 1
-    return 0
 }
 
 if [[ "${CAELESTIA_SKIP_BUILD:-0}" != "1" ]]; then
