@@ -4,6 +4,9 @@ import qs.modules.drawers as Drawers
 import Quickshell
 import Quickshell.Io
 import qs.services
+import qs.components
+import qs.modules.launcher.services as Launcher
+import Caelestia.Config
 
 ShellRoot {
     id: root
@@ -17,6 +20,7 @@ ShellRoot {
 
     Drawers.ContentWindow { id: drawer; screen: Quickshell.screens[0] }
     TestCase { id: input; when: false }
+    DrawerVisibilities { id: other }
 
     function findItem(item: Item, matches: var): var {
         if (matches(item))
@@ -67,5 +71,22 @@ ShellRoot {
         function outputs(): string { return root.fullscreenOutputs; }
         function loadedAt(): string { return String(root.loadedAt); }
         function outsideOpen(): bool { return Kwin.windowList.some(w => w.title === "Outside game"); }
+        function switchScreens(): bool {
+            const second = Quickshell.screens[1];
+            Visibilities.load(second, other);
+            Visibilities.openLauncher("", drawer.screen.name);
+            const openedHere = drawer.visibilities.launcher;
+            Visibilities.openLauncher("windows", second.name);
+            const moved = other.launcher && !drawer.visibilities.launcher && Visibilities.launcherMode === "windows";
+            Visibilities.closeLauncher();
+            Visibilities.unload(other);
+            return openedHere && moved;
+        }
+        function quickTap(): void {
+            // The shortcut arrived after Alt was released.
+            GlobalConfig.tabSwitch.revealDelay = 100;
+            Launcher.Windows.start("windows", 1, "Alt+Tab", false);
+        }
+        function switcherClosed(): bool { return !Launcher.Windows.isSwitching && !Visibilities.launcherOpen; }
     }
 }

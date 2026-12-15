@@ -111,6 +111,10 @@ JS
 }
 
 expect ready true
+call() { qs ipc --pid "$qs_pid" call test "$@"; }
+[[ $(call switchScreens) == true ]] || { echo "Launcher lost its mode on the second screen" >&2; exit 1; }
+call quickTap
+expect switcherClosed true
 step foreground 'workspace.sendClientToScreen(game, first); workspace.sendClientToScreen(app, first); workspace.activeWindow = game;' Virtual-0
 step covered 'workspace.activeWindow = app;' none
 step lowered 'app.keepBelow = true;' Virtual-0
@@ -128,7 +132,6 @@ qdbus6 org.kde.ActivityManager /ActivityManager/Activities org.kde.ActivityManag
 step other_activity 'game.activities = workspace.activities.filter(id => id !== workspace.currentActivity);' none
 step current_activity 'game.activities = workspace.activities; workspace.activeWindow = game;' Virtual-1
 step drawer_output 'workspace.sendClientToScreen(game, first); workspace.activeWindow = game;' Virtual-0
-call() { qs ipc --pid "$qs_pid" call test "$@"; }
 call openLauncher
 expect launcherReady true
 [[ $(call crossDock) == true ]] || { echo "The pinned dock item is missing" >&2; exit 1; }

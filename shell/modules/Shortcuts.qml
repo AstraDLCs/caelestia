@@ -254,19 +254,10 @@ Scope {
     }
 
     Connections {
-        function onModifierReleased(): void {
-            if (Windows.isSwitching && Visibilities.launcherMode === "windows") {
-                const switcherKey = (typeof KeybindsModel !== "undefined" && KeybindsModel.getKey("windowSwitcher")) || "Alt+Tab";
-                if (!CUtils.isShortcutModifierPressed(switcherKey)) {
-                    Windows.focusSelectedWindow();
-                    Visibilities.closeLauncher();
-                }
-            }
-        }
+        function onModifierReleased(): void { Windows.release(); }
 
         target: CUtils
     }
-
 
     // qmllint disable unresolved-type
     CustomShortcut {
@@ -274,17 +265,7 @@ Scope {
         name: "windowSwitcher"
         description: qsTr("Open window switcher")
         enabled: Config.tabSwitch.enabled
-        onPressed: {
-            if (Windows.isSwitching && Visibilities.launcherMode === "windows") {
-                Windows.triggerCycleNext();
-            } else {
-                Windows.isSwitching = true;
-                Windows.updateItems();
-                Windows.selectedIndex = (Windows.items.length > 1) ? 1 : 0;
-                Windows.refreshHighlight();
-                Visibilities.openLauncher("windows");
-            }
-        }
+        onPressed: Windows.start("default", 1, KeybindsModel.getKey(name), false)
     }
     // qmllint disable unresolved-type
     CustomShortcut {
@@ -292,17 +273,23 @@ Scope {
         name: "windowSwitcherReverse"
         description: qsTr("Open window switcher (reverse)")
         enabled: Config.tabSwitch.enabled
-        onPressed: {
-            if (Windows.isSwitching && Visibilities.launcherMode === "windows") {
-                Windows.triggerCyclePrev();
-            } else {
-                Windows.isSwitching = true;
-                Windows.updateItems();
-                Windows.selectedIndex = (Windows.items.length > 1) ? Windows.items.length - 1 : 0;
-                Windows.refreshHighlight();
-                Visibilities.openLauncher("windows");
-            }
-        }
+        onPressed: Windows.start("default", -1, KeybindsModel.getKey(name), false)
+    }
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "windowSwitcherCurrentApp"
+        description: qsTr("Switch windows of the current application")
+        enabled: Config.tabSwitch.enabled
+        onPressed: Windows.start("currentApp", 1, KeybindsModel.getKey(name), false)
+    }
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "windowSwitcherApplications"
+        description: qsTr("Switch applications")
+        enabled: Config.tabSwitch.enabled
+        onPressed: Windows.start("applications", 1, KeybindsModel.getKey(name), false)
     }
     // qmllint disable unresolved-type
     CustomShortcut {

@@ -25,7 +25,7 @@ Item {
 
     readonly property int padding: Tokens.padding.large
     readonly property int rounding: Tokens.rounding.extraLarge
-    readonly property bool isClipboardMode: search.text.startsWith(`${GlobalConfig.launcher.actionPrefix}clipboard `)
+    readonly property bool isClipboardMode: !windowSwitcherMode && search.text.startsWith(`${GlobalConfig.launcher.actionPrefix}clipboard `)
     readonly property int footerSpacing: Tokens.spacing.small
 
     readonly property string userName: {
@@ -53,7 +53,50 @@ Item {
     }
 
     function searchTextForMode(mode: string): string {
+        if (mode === "windows" && Windows.showing)
+            return Windows.searchText;
         return mode ? `${GlobalConfig.launcher.actionPrefix}${mode} ` : "";
+    }
+
+    function handleSwitcherKey(event: var): bool {
+        if (event.key === Qt.Key_Backspace && !Windows.searchText && Windows.session?.fromLauncher) {
+            Windows.cancel(false);
+            Visibilities.launcherMode = "";
+            return true;
+        }
+        const modifiers = event.modifiers;
+        const ctrl = (modifiers & Qt.ControlModifier) !== 0;
+        const shift = (modifiers & Qt.ShiftModifier) !== 0;
+        if (ctrl && shift) {
+            switch (event.key) {
+            case Qt.Key_W: Windows.perform("close", ""); return true;
+            case Qt.Key_M: Windows.perform("minimize", ""); return true;
+            case Qt.Key_F: Windows.perform("fullscreen", ""); return true;
+            }
+        }
+        if ((ctrl && event.key === Qt.Key_F) || (!Windows.searching && event.key === Qt.Key_Slash)) {
+            Windows.enableSearch();
+            return true;
+        }
+        if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
+            // The compositor owns the configured global chord.
+            if (modifiers & (Qt.AltModifier | Qt.ControlModifier | Qt.MetaModifier))
+                return false;
+            Windows.cycle(shift || event.key === Qt.Key_Backtab ? -1 : 1);
+            return true;
+        }
+
+        if (!Windows.searching && GlobalConfig.tabSwitch.vimNavigation
+            && !(modifiers & (Qt.AltModifier | Qt.ControlModifier | Qt.MetaModifier))) {
+            const columns = list.currentList?.columns ?? 1;
+            switch (event.key) {
+            case Qt.Key_H: Windows.cycle(-1); return true;
+            case Qt.Key_J: Windows.cycle(columns); return true;
+            case Qt.Key_K: Windows.cycle(-columns); return true;
+            case Qt.Key_L: Windows.cycle(1); return true;
+            }
+        }
+        return false;
     }
 
     function triggerSessionCommand(command: list<string>): void {
@@ -379,6 +422,9 @@ Item {
     StyledRect {
         id: searchWrapper
 
+        // Keep keyboard focus while the search row is collapsed.
+        readonly property bool collapsed: root.windowSwitcherMode && !Windows.searching
+
         color: Colours.layer(Colours.palette.m3surfaceContainer, 2)
         radius: Tokens.rounding.full
 
@@ -417,8 +463,8 @@ Item {
             }
         ]
 
-        opacity: root.windowSwitcherMode ? 0 : 1
-        implicitHeight: root.windowSwitcherMode ? 0 : Math.max(searchIcon.implicitHeight, search.implicitHeight, clearClipboardIcon.implicitHeight, clearIcon.implicitHeight, commandsBtn.implicitHeight)
+        opacity: collapsed ? 0 : 1
+        implicitHeight: collapsed ? 0 : Math.max(searchIcon.implicitHeight, search.implicitHeight, clearClipboardIcon.implicitHeight, clearIcon.implicitHeight, commandsBtn.implicitHeight)
 
         MaterialIcon {
             id: searchIcon
@@ -442,9 +488,14 @@ Item {
             topPadding: Tokens.padding.medium
             bottomPadding: Tokens.padding.medium
 
-            placeholderText: qsTr("Type \"%1\" for commands").arg(GlobalConfig.launcher.actionPrefix)
+            readOnly: root.windowSwitcherMode && !GlobalConfig.tabSwitch.searchEnabled
+            placeholderText: root.windowSwitcherMode ? qsTr("Search windows") : qsTr("Type \"%1\" for commands").arg(GlobalConfig.launcher.actionPrefix)
 
             onAccepted: {
+                if (root.windowSwitcherMode) {
+                    Windows.accept("");
+                    return;
+                }
                 if (list.showAppsBrowser) {
                     list.currentList?.activateCurrent();
                     return;
@@ -463,15 +514,19 @@ Item {
             }
 
             Keys.onUpPressed: {
-                if (!list.showWallpapers)
+                if (root.windowSwitcherMode)
+                    Windows.cycle(-(list.currentList?.columns ?? 1));
+                else if (!list.showWallpapers)
                     list.currentList?.decrementCurrentIndex();
             }
             Keys.onDownPressed: {
-                if (!list.showWallpapers)
+                if (root.windowSwitcherMode)
+                    Windows.cycle(list.currentList?.columns ?? 1);
+                else if (!list.showWallpapers)
                     list.currentList?.incrementCurrentIndex();
             }
             Keys.onLeftPressed: event => {
-                if (list.showWallpapers || list.showWindowSwitcher) {
+                if (list.showWallpapers || (root.windowSwitcherMode && !Windows.searching)) {
                     list.currentList?.decrementCurrentIndex();
                     event.accepted = true;
                 } else if (list.showAppsBrowser) {
@@ -482,7 +537,7 @@ Item {
                 }
             }
             Keys.onRightPressed: event => {
-                if (list.showWallpapers || list.showWindowSwitcher) {
+                if (list.showWallpapers || (root.windowSwitcherMode && !Windows.searching)) {
                     list.currentList?.incrementCurrentIndex();
                     event.accepted = true;
                 } else if (list.showAppsBrowser) {
@@ -494,56 +549,21 @@ Item {
             }
 
             Keys.onEscapePressed: {
-                Windows.isSwitching = false;
-                Kwin.clearHighlight();
-                root.visibilities.launcher = false;
+                if (root.windowSwitcherMode)
+                    Windows.cancel(true);
+                else
+                    root.visibilities.launcher = false;
             }
 
             Keys.onReleased: event => {
-                if (Windows.isSwitching && text.startsWith(`${GlobalConfig.launcher.actionPrefix}windows `)) {
-                    const switcherKey = (typeof KeybindsModel !== "undefined" && KeybindsModel.getKey("windowSwitcher")) || "Alt+Tab";
-                    if (!CUtils.isShortcutModifierPressed(switcherKey)) {
-                        Windows.focusSelectedWindow();
-                        root.visibilities.launcher = false;
-                        event.accepted = true;
-                    }
-                }
+                if (root.windowSwitcherMode)
+                    Windows.release();
             }
 
             Keys.onPressed: event => {
-                if (Windows.isSwitching && text.startsWith(`${GlobalConfig.launcher.actionPrefix}windows `)) {
-                    if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
-                        if (event.modifiers & Qt.ShiftModifier || event.key === Qt.Key_Backtab) {
-                            Windows.triggerCyclePrev();
-                        } else {
-                            Windows.triggerCycleNext();
-                        }
-                        event.accepted = true;
-                        return;
-                    }
-                    if (event.key === Qt.Key_Left || event.key === Qt.Key_Up) {
-                        Windows.triggerCyclePrev();
-                        event.accepted = true;
-                        return;
-                    }
-                    if (event.key === Qt.Key_Right || event.key === Qt.Key_Down) {
-                        Windows.triggerCycleNext();
-                        event.accepted = true;
-                        return;
-                    }
-                    if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                        Windows.focusSelectedWindow();
-                        root.visibilities.launcher = false;
-                        event.accepted = true;
-                        return;
-                    }
-                    if (event.key === Qt.Key_Escape) {
-                        Windows.isSwitching = false;
-                        Kwin.clearHighlight();
-                        root.visibilities.launcher = false;
-                        event.accepted = true;
-                        return;
-                    }
+                if (root.windowSwitcherMode) {
+                    event.accepted = root.handleSwitcherKey(event);
+                    return;
                 }
 
                 if (list.showAppsBrowser && event.key === Qt.Key_Tab) {
@@ -573,11 +593,23 @@ Item {
             }
 
             onTextChanged: {
-                if (root.visibilities.launcher)
-                    Visibilities.launcherMode = Visibilities.modeForText(text);
-                if (!text.startsWith(`${GlobalConfig.launcher.actionPrefix}windows `)) {
-                    Windows.isSwitching = false;
-                    Kwin.clearHighlight();
+                if (!root.visibilities.launcher || Visibilities.launcherScreen !== root.visibilities)
+                    return;
+                if (Windows.showing && Visibilities.launcherMode === "windows") {
+                    Windows.setSearch(text);
+                    return;
+                }
+
+                const mode = Visibilities.modeForText(text);
+                if (mode === "windows") {
+                    const prefix = GlobalConfig.launcher.actionPrefix + "windows ";
+                    const query = GlobalConfig.tabSwitch.searchEnabled ? text.slice(prefix.length) : "";
+                    Windows.start("default", 1, "", true);
+                    Visibilities.launcherMode = "windows";
+                    Windows.setSearch(query);
+                    text = query;
+                } else {
+                    Visibilities.launcherMode = mode;
                 }
             }
 
@@ -613,8 +645,6 @@ Item {
                         search.forceActiveFocus();
                         keyboardRetry.restart();
                     } else {
-                        Windows.isSwitching = false;
-                        Kwin.clearHighlight();
                         Wallpapers.stopPreview();
                     }
                 }
@@ -629,8 +659,11 @@ Item {
 
             Connections {
                 function onLauncherOpened(mode: string): void {
-                    if (Visibilities.launcherScreen === root.visibilities)
-                        search.text = root.searchTextForMode(mode);
+                    if (Visibilities.launcherScreen !== root.visibilities)
+                        return;
+                    if (mode === "windows" && !Windows.showing)
+                        Windows.start("default", 1, "", true);
+                    search.text = root.searchTextForMode(mode);
                 }
 
                 target: Visibilities
@@ -638,7 +671,8 @@ Item {
 
             Connections {
                 function onClosed(): void {
-                    search.text = "";
+                    if (!root.visibilities.launcher)
+                        search.text = "";
                 }
 
                 target: root.panels.launcher
@@ -736,6 +770,8 @@ Item {
         IconButton {
             id: commandsBtn
 
+            visible: !root.windowSwitcherMode
+            width: visible ? implicitWidth : 0
             isToggle: true
             type: IconButton.Text
             implicitWidth: 32

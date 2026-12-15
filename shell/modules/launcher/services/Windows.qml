@@ -2,152 +2,315 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Caelestia
 import Caelestia.Config
+import Caelestia.Services
 import qs.services
+import "switcherModel.js" as SwitcherModel
 
 Singleton {
     id: root
 
-    property var items: []
-    property int selectedIndex: 0
-    property bool isSwitching: false
+    property var catalogue: []
+    property int nextOrdinal: 0
 
-    function triggerCycleNext(): void {
-        if (items.length === 0) return;
-        selectedIndex = (selectedIndex + 1) % items.length;
+    // The launcher command still consumes the flat window list. The session owns
+    // grouping, ordering and the selection independently of the visible layout.
+    readonly property var items: root.project(root.currentContext("windows"), "")
+    readonly property var rows: root.session ? root.project(root.session, root.searchText) : root.items
+
+    property var session: null
+    readonly property bool isSwitching: session !== null
+    property bool showing: false
+    property bool searching: false
+    property string searchText: ""
+    property string selectedKey: ""
+    property string keyBeforeSearch: ""
+    property int lastIndex: 0
+    readonly property int selectedIndex: rows.findIndex(row => row.key === selectedKey)
+    readonly property var selected: rows[selectedIndex] ?? null
+
+    function currentContext(scope: string): var {
+        const active = Kwin.activeWindow?.address ? Kwin.activeWindow : Kwin.lastActiveWindow;
+        const output = Kwin.activeOutputName || Kwin.cursorOutputName();
+        return {
+            scope,
+            address: active?.address ?? "",
+            appKey: SwitcherModel.appKey(active?.class),
+            output,
+            workspace: Kwin.activeWorkspaceUuidFor(output) || Kwin.activeWsId
+        };
     }
 
-    function triggerCyclePrev(): void {
-        if (items.length === 0) return;
-        selectedIndex = (selectedIndex - 1 + items.length) % items.length;
-    }
-
-    function focusSelectedWindow(): void {
-        if (selectedIndex >= 0 && selectedIndex < items.length) {
-            focusWindow(items[selectedIndex].address);
+    function project(context: var, queryText: string): var {
+        const config = GlobalConfig.tabSwitch;
+        let addresses = null;
+        if (config.currentDesktopOnly && context.workspace) {
+            // The helper handles pinned windows and accepts both UUIDs and indices.
+            const _ = Kwin.windowList;
+            addresses = new Set(Kwin.windowsForWorkspace(context.workspace, true).map(w => w.address));
         }
+        return SwitcherModel.project(root.catalogue, config, context, queryText, addresses);
     }
 
-    function reload(): void {
-        updateItems();
-    }
-
-    function refreshHighlight(): void {
-        if (!root.isSwitching || !GlobalConfig.tabSwitch?.previewOnDesktop) {
-            Kwin.clearHighlight();
-            return;
-        }
-        if (selectedIndex >= 0 && selectedIndex < items.length) {
-            Kwin.highlightWindow(items[selectedIndex].address);
-        } else {
-            Kwin.clearHighlight();
-        }
-    }
-
-    function getDesktopName(client: var): string {
-        if (!client || !client.workspace) return "";
-        const wsId = client.workspace.id;
-        const wsUuid = client.workspace.uuid;
-        if (Kwin.workspaces) {
-            for (let i = 0; i < Kwin.workspaces.length; ++i) {
-                const ws = Kwin.workspaces[i];
-                if ((wsUuid && ws.id === wsUuid) || (wsId !== undefined && wsId !== -1 && ws.index === wsId)) {
-                    return ws.name || ("Desktop " + ws.index);
-                }
-            }
-        }
-        if (typeof wsId === "number" && wsId > 0) return "Desktop " + wsId;
-        return wsUuid ? String(wsUuid) : "";
+    function desktopName(client: var): string {
+        const ws = Kwin.workspaces.find(w => w.id === client.workspace?.uuid || w.index === client.workspace?.id);
+        return ws?.name || "";
     }
 
     function updateItems(): void {
-        const activeAddress = Kwin.activeWindow ? Kwin.activeWindow.address : "";
-        const winList = (Kwin.windowList || []).filter(w => !(w.class && w.class.toLowerCase().includes("xwaylandvideobridge")));
-
-        let currentItems = root.items.slice();
-
-        currentItems = currentItems.filter(item => {
-            for (let i = 0; i < winList.length; i++) {
-                if (winList[i].address === item.address) return true;
-            }
-            return false;
-        });
-
-        const formatClient = (client) => {
-            return {
+        const previous = new Map(root.catalogue.map(window => [window.address, window]));
+        const current = new Map();
+        for (const client of Kwin.windowList) {
+            if (!client.address || client.class?.toLowerCase().includes("xwaylandvideobridge"))
+                continue;
+            const old = previous.get(client.address);
+            const app = client.class || "";
+            current.set(client.address, {
                 address: client.address,
                 title: client.title || "",
-                class: client.class || "",
-                iconName: client.iconName || client.class || "",
+                class: app,
+                appKey: SwitcherModel.appKey(app),
+                appName: (old?.class === app ? old.appName : DesktopEntries.heuristicLookup(app)?.name) || app,
+                iconName: client.iconName || app,
                 workspace: client.workspace?.id ?? "",
                 workspaceUuid: client.workspace?.uuid ?? "",
-                desktopName: getDesktopName(client),
+                desktopName: root.desktopName(client),
                 minimized: !!client.minimized,
+                fullscreen: !!client.fullscreen,
                 closeable: true,
                 pid: client.pid || 0,
                 monitor: client.output || "",
                 wayland: true,
+                firstSeen: old?.firstSeen ?? root.nextOrdinal++,
                 size: [client.width || 0, client.height || 0],
                 at: [client.x || 0, client.y || 0]
-            };
-        };
-
-        for (let i = 0; i < winList.length; ++i) {
-            const client = winList[i];
-            let found = false;
-            for (let j = 0; j < currentItems.length; ++j) {
-                if (currentItems[j].address === client.address) {
-                    currentItems[j] = formatClient(client);
-                    found = true;
-                    break;
-                }
-            }
-            if (!found) {
-                currentItems.push(formatClient(client));
-            }
+            });
         }
 
-        if (activeAddress) {
-            for (let i = 0; i < currentItems.length; i++) {
-                if (currentItems[i].address === activeAddress) {
-                    const activeWin = currentItems.splice(i, 1)[0];
-                    currentItems.unshift(activeWin);
-                    break;
-                }
-            }
+        const recent = root.catalogue.map(row => row.address).filter(address => current.has(address));
+        const retained = new Set(recent);
+        for (const address of current.keys()) {
+            if (!retained.has(address))
+                recent.push(address);
         }
 
-        if (GlobalConfig.tabSwitch?.currentDesktopOnly) {
-            currentItems = Kwin.filterWindows(currentItems, Kwin.activeWsId, "", true);
+        const active = Kwin.activeWindow?.address;
+        const index = recent.indexOf(active);
+        if (index > 0) {
+            recent.splice(index, 1);
+            recent.unshift(active);
         }
+        root.catalogue = recent.map(address => current.get(address));
+    }
 
-        if (GlobalConfig.tabSwitch && !GlobalConfig.tabSwitch.allScreens) {
-            const activeOut = Kwin.activeOutputName || Kwin.cursorOutputName();
-            if (activeOut) {
-                currentItems = Kwin.filterWindows(currentItems, null, activeOut, true);
-            }
-        }
-
-        if (GlobalConfig.tabSwitch && !GlobalConfig.tabSwitch.showMinimized) {
-            currentItems = currentItems.filter(item => !item.minimized);
-        }
-
-        items = currentItems;
-
-        if (root.selectedIndex >= currentItems.length)
-            root.selectedIndex = Math.max(0, currentItems.length - 1);
+    function reload(): void {
+        root.updateItems();
     }
 
     function query(search: string): var {
-        if (!search)
-            return items;
-        const lower = search.toLowerCase();
-        return items.filter(w => (w.title && w.title.toLowerCase().includes(lower)) || (w.class && w.class.toLowerCase().includes(lower)) || (w.desktopName && w.desktopName.toLowerCase().includes(lower)));
+        return root.project(root.currentContext("windows"), search);
+    }
+
+    function labelFor(entry: var, compact: bool): string {
+        const title = ((compact || entry.windowCount > 1) ? entry.appName : entry.title) || entry.appName || entry.title || qsTr("Untitled window");
+        if (entry.windowCount > 1)
+            return qsTr("%1 (%n windows)", "", entry.windowCount).arg(title);
+        const caption = !compact && GlobalConfig.tabSwitch.showAppName && entry.appName && entry.appName !== title
+            ? qsTr("%1 · %2").arg(entry.appName).arg(title) : title;
+        return entry.minimized ? `(${caption})` : caption;
+    }
+
+    function targetOutput(context: var): string {
+        const config = GlobalConfig.tabSwitch;
+        switch (config.placement) {
+        case "active":
+            return context.output;
+        case "named":
+            if (Quickshell.screens.some(screen => screen.name === config.outputName))
+                return config.outputName;
+            break;
+        }
+        return Kwin.cursorOutputName() || context.output;
+    }
+
+    function select(key: string): void {
+        const index = rows.findIndex(row => row.key === key);
+        if (index < 0)
+            return;
+        lastIndex = index;
+        selectedKey = key;
+        refreshHighlight();
+    }
+
+    function cycle(delta: int): void {
+        const index = SwitcherModel.indexAfter(rows, selectedIndex < 0 && delta < 0 ? 0 : selectedIndex, delta);
+        if (index >= 0)
+            select(rows[index].key);
+    }
+
+    function triggerCycleNext(): void { cycle(1); }
+    function triggerCyclePrev(): void { cycle(-1); }
+
+    function modifierPressed(modifier: string): bool {
+        switch (modifier) {
+        case "alt": return CUtils.isAltPressed();
+        case "ctrl": return CUtils.isCtrlPressed();
+        case "meta": return CUtils.isMetaPressed();
+        case "shift": return CUtils.isShiftPressed();
+        default: return false;
+        }
+    }
+
+    function start(scope: string, direction: int, shortcut: string, fromLauncher: bool): void {
+        if (!GlobalConfig.launcher.enabled)
+            return;
+        const resolvedScope = scope === "default" ? (GlobalConfig.tabSwitch.groupByApp ? "applications" : "windows") : scope;
+        if (root.session && root.session.scope === resolvedScope && !fromLauncher) {
+            root.cycle(direction);
+            return;
+        }
+        root.updateItems();
+        const context = root.currentContext(resolvedScope);
+        const initial = root.project(context, "");
+        if (!initial.length && !fromLauncher)
+            return;
+        root.cancel(false);
+        context.order = new Map(initial.map((row, i) => [row.key, i]));
+        context.hold = !fromLauncher && GlobalConfig.tabSwitch.activateOnRelease
+            ? SwitcherModel.holdModifiers(shortcut, modifier => root.modifierPressed(modifier)) : [];
+        context.target = root.targetOutput(context);
+        context.fromLauncher = fromLauncher;
+        root.session = context;
+        root.searching = fromLauncher || (GlobalConfig.tabSwitch.searchEnabled && GlobalConfig.tabSwitch.searchOnOpen);
+        const active = initial.findIndex(row => row.active);
+        const index = !fromLauncher && GlobalConfig.tabSwitch.startOnSecond && active >= 0
+            ? SwitcherModel.indexAfter(initial, active, direction)
+            : (direction < 0 ? initial.length - 1 : 0);
+        if (initial.length)
+            root.select(initial[index].key);
+
+        // D-Bus may deliver the shortcut after the modifier was released.
+        // Check the state again once the current batch of input events settles.
+        if (context.hold.length)
+            Qt.callLater(() => {
+                if (root.session === context)
+                    root.release();
+            });
+
+        if (fromLauncher) {
+            root.showing = true;
+        } else if (GlobalConfig.tabSwitch.revealDelay > 0) {
+            revealTimer.restart();
+        } else {
+            root.reveal();
+        }
+    }
+
+    function reveal(): void {
+        if (!root.session)
+            return;
+        root.showing = true;
+        Visibilities.openLauncher("windows", root.session.target);
+        root.refreshHighlight();
+    }
+
+    function enableSearch(): void {
+        if (!root.session || !GlobalConfig.tabSwitch.searchEnabled)
+            return;
+        root.searching = true;
+        // A search can outlive the invocation chord.
+        if (root.session.hold.length)
+            root.session = Object.assign({}, root.session, { hold: [] });
+    }
+
+    function setSearch(value: string): void {
+        if (!root.session || root.searchText === value)
+            return;
+        if (value.length) {
+            if (!root.searchText.length)
+                root.keyBeforeSearch = root.selectedKey;
+            root.enableSearch();
+        }
+        root.searchText = value;
+        if (!value.length && root.keyBeforeSearch) {
+            root.select(root.keyBeforeSearch);
+            root.keyBeforeSearch = "";
+        }
+    }
+
+    function accept(key: string): void {
+        const entry = key ? rows.find(row => row.key === key) : root.selected;
+        if (!entry || !root.catalogue.some(window => window.address === entry.address))
+            return;
+        root.cancel(true);
+        Kwin.focusWindow(entry.address);
+    }
+
+    function release(): void {
+        const hold = root.session?.hold ?? [];
+        if (!hold.length)
+            return;
+        if (hold.some(modifier => root.modifierPressed(modifier)))
+            return;
+
+        if (root.selected)
+            root.accept(root.selectedKey);
+        else
+            root.cancel(true);
+    }
+
+    function cancel(closeDrawer: bool): void {
+        revealTimer.stop();
+        // Close while the drawer still knows it is displaying the switcher.
+        if (closeDrawer && root.showing)
+            Visibilities.closeLauncher();
+        root.showing = false;
+        root.session = null;
+        root.selectedKey = "";
+        root.lastIndex = 0;
+        root.keyBeforeSearch = "";
+        root.searchText = "";
+        root.searching = false;
+        Kwin.clearHighlight();
+    }
+
+    function cancelIfSuperseded(): void {
+        if (root.showing && (!Visibilities.launcherOpen || Visibilities.launcherMode !== "windows"))
+            root.cancel(false);
+    }
+
+    function refreshHighlight(): void {
+        if (root.showing && root.selected && GlobalConfig.tabSwitch.previewOnDesktop)
+            Kwin.highlightWindow(root.selected.address);
+        else
+            Kwin.clearHighlight();
+    }
+
+    function perform(action: string, key: string): void {
+        const row = key ? root.rows.find(entry => entry.key === key) : root.selected;
+        const window = row ? root.catalogue.find(entry => entry.address === row.address) : null;
+        if (!window || row.windowCount > 1)
+            return;
+        switch (action) {
+        case "close":
+            Kwin.closeWindow(window.address);
+            break;
+        case "minimize":
+            if (window.minimized) {
+                root.accept(row.key);
+            } else {
+                Kwin.minimizeWindow(window.address);
+            }
+            break;
+        case "fullscreen":
+            Kwin.setFullscreen(window.address, !window.fullscreen);
+            break;
+        }
     }
 
     function focusWindow(address: string): void {
-        root.isSwitching = false;
-        Kwin.clearHighlight();
+        root.cancel(false);
         Kwin.focusWindow(address);
     }
 
@@ -155,56 +318,52 @@ Singleton {
         Kwin.closeWindow(address);
     }
 
-    onSelectedIndexChanged: {
-        if (root.isSwitching)
-            refreshHighlight();
+    onRowsChanged: {
+        if (!root.session)
+            return;
+        const index = SwitcherModel.selectionAfter(rows, selectedKey, lastIndex);
+        selectedKey = rows[index]?.key ?? "";
+        lastIndex = Math.max(0, index);
+        refreshHighlight();
     }
 
-    onIsSwitchingChanged: {
-        if (root.isSwitching)
-            refreshHighlight();
-        else
-            Kwin.clearHighlight();
-    }
+    Component.onCompleted: root.updateItems()
 
-    Component.onCompleted: {
-        updateItems();
+    Timer {
+        id: revealTimer
+
+        interval: Math.max(0, Math.min(750, GlobalConfig.tabSwitch.revealDelay))
+        onTriggered: root.reveal()
     }
 
     Connections {
-        function onWindowListChanged(): void {
-            root.updateItems();
-        }
-
-        function onActiveWindowChanged(): void {
-            root.updateItems();
-        }
+        function onWindowListChanged(): void { root.updateItems(); }
+        function onActiveWindowChanged(): void { root.updateItems(); }
+        function onWorkspacesChanged(): void { root.updateItems(); }
 
         target: Kwin
     }
 
     Connections {
-        function onCurrentDesktopOnlyChanged(): void {
-            root.updateItems();
+        function onLauncherOpened(mode: string): void {
+            if (root.session && mode !== "windows")
+                root.cancel(false);
         }
 
-        function onAllScreensChanged(): void {
-            root.updateItems();
+        function onLauncherScreenChanged(): void { Qt.callLater(root.cancelIfSuperseded); }
+        function onLauncherModeChanged(): void { Qt.callLater(root.cancelIfSuperseded); }
+
+        target: Visibilities
+    }
+
+    Connections {
+        function onEnabledChanged(): void {
+            if (!GlobalConfig.tabSwitch.enabled && root.session)
+                root.cancel(true);
         }
 
-        function onShowMinimizedChanged(): void {
-            root.updateItems();
-        }
-
-        function onPreviewOnDesktopChanged(): void {
-            if (!GlobalConfig.tabSwitch.previewOnDesktop || !root.isSwitching) {
-                Kwin.clearHighlight();
-            } else {
-                root.refreshHighlight();
-            }
-        }
+        function onPreviewOnDesktopChanged(): void { root.refreshHighlight(); }
 
         target: GlobalConfig.tabSwitch
     }
 }
-
