@@ -253,11 +253,9 @@ test_primary_position_and_mirror_map_onto_the_kscreen_cli() {
     page="$(cat "$PAGE")"
 
     assert_contains "$service" '`output.${name}.primary`' "setting the primary output"
-    assert_contains "$service" '`output.${name}.position.${x},${y}`' "positioning an output"
     assert_contains "$service" '`output.${name}.mirror.${target || "none"}`' "mirroring an output"
     assert_contains "$service" 'function setPrimary(name: string): void' \
         "the page calls a setter rather than spelling the command"
-    assert_contains "$service" 'function setPosition(name: string, x: int, y: int): void'
     assert_contains "$service" 'function setMirror(name: string, target: string): void'
     assert_contains "$service" 'const pos = root.positionFor(output);' \
         "the previous layout restores positions as well as modes"
@@ -335,6 +333,24 @@ test_extra_display_controls_map_onto_kscreen_and_services() {
         "windows on a disappeared screen are minimized when asked"
     assert_contains "$placement" 'root.placements[root.signature] = root._saved' \
         "addresses are keyed by the sorted set of connected outputs"
+    assert_contains "$placement" 'property bool _pendingRestore: false' \
+        "a reconnect must not let the debounced save overwrite the placement it is about to restore"
+    assert_contains "$placement" 'if (root._pendingRestore || !GlobalConfig.general.rememberWindowLocations)' \
+        "store() has to hold off while a restore is pending"
+    assert_not_contains "$placement" 'if (win.output !== target.output)' \
+        "a window KWin moved to another screen during the disconnect still has to be restored"
+    assert_contains "$placement" 'for (const entry of root.indexWindows(Kwin.windowList))' \
+        "minimize-on-disconnect matches windows by identity against the last saved placement"
+
+    assert_contains "$service" 'const source = root.enabled.find(o => o.id === sourceId);' \
+        "only the clone carries replicationSource; the mirror source must not look mirrored"
+    assert_not_contains "$service" 'output?.clones' \
+        "the source's clones list is not what it mirrors"
+    assert_contains "$service" 'const primaryName = root.primary?.name ?? root.ordered[0]?.name ?? "";' \
+        "projection falls back to the KDE-ordered first output, not kscreen's list order"
+
+    assert_contains "$page" 'item?.destroy();' \
+        "rebuilt menu items must not leak their previous instances"
 }
 
 run_tests

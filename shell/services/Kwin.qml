@@ -605,7 +605,6 @@ Singleton {
     }
     onWorkspacesChanged: root.refreshWindows()
     onActiveOutputNameChanged: root.refreshCursorOutputName()
-    onActiveByOutputChanged: root.refreshCursorOutputName()
     onScreenNamesChanged: root.refreshCursorOutputName()
     Component.onCompleted: root.refreshCursorOutputName()
 

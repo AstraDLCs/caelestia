@@ -17,6 +17,7 @@ Singleton {
     property var _saved: ({})
     property string _lastSignature: ""
     property bool _restoring: false
+    property bool _pendingRestore: false
 
     readonly property string signature: root.signatureFor(Quickshell.screens.map(s => s.name))
 
@@ -43,7 +44,7 @@ Singleton {
     }
 
     function rememberCurrent(): void {
-        if (root._restoring || !GlobalConfig.general.rememberWindowLocations)
+        if (root._restoring || root._pendingRestore || !GlobalConfig.general.rememberWindowLocations)
             return;
         const map = ({});
         for (const entry of root.indexWindows(Kwin.windowList)) {
@@ -62,13 +63,14 @@ Singleton {
     }
 
     function store(): void {
-        if (!GlobalConfig.general.rememberWindowLocations)
+        if (root._pendingRestore || !GlobalConfig.general.rememberWindowLocations)
             return;
         root.placements[root.signature] = root._saved;
         storeFile.setText(JSON.stringify(root.placements));
     }
 
     function restoreSaved(): void {
+        root._pendingRestore = false;
         if (!GlobalConfig.general.rememberWindowLocations)
             return;
         const saved = root.placements[root.signature];
@@ -80,8 +82,6 @@ Singleton {
             const target = saved[entry.identity];
             const win = entry.win;
             if (!target || !win || win.minimized || !root.hasOutput(target.output))
-                continue;
-            if (win.output !== target.output)
                 continue;
             if (Math.abs(win.x - target.x) <= 1 && Math.abs(win.y - target.y) <= 1 && Math.abs(win.width - target.width) <= 1 && Math.abs(win.height - target.height) <= 1)
                 continue;
@@ -112,14 +112,17 @@ ${lines.join("\n")}
     }
 
     function minimizeDisconnected(previous: string): void {
-        const prev = previous.split(",").filter(n => n.length > 0);
-        if (prev.length === 0)
+        const saved = root.placements[previous] ?? root._saved;
+        if (!saved)
             return;
-        for (const win of Kwin.windowList) {
-            if (!win || win.minimized || !win.output)
+        for (const entry of root.indexWindows(Kwin.windowList)) {
+            const target = saved[entry.identity];
+            const win = entry.win;
+            if (!target || !win || win.minimized)
                 continue;
-            if (prev.includes(win.output) && !root.hasOutput(win.output))
-                Kwin.minimizeWindow(String(win.address ?? ""));
+            if (root.hasOutput(target.output))
+                continue;
+            Kwin.minimizeWindow(String(win.address ?? ""));
         }
     }
 
@@ -131,9 +134,11 @@ ${lines.join("\n")}
 
     onSignatureChanged: {
         if (root._lastSignature.length > 0 && root._lastSignature !== root.signature) {
+            const previous = root._lastSignature;
+            root._lastSignature = root.signature;
             if (GlobalConfig.general.minimizeOnMonitorDisconnect)
-                root.minimizeDisconnected(root._lastSignature);
-            root.rememberCurrent();
+                root.minimizeDisconnected(previous);
+            root._pendingRestore = true;
             settleTimer.restart();
         }
         root._lastSignature = root.signature;

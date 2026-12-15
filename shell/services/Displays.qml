@@ -92,29 +92,12 @@ Singleton {
         return Qt.point(pos.x, pos.y);
     }
 
-    function positionLabel(output: var): string {
-        const pos = root.positionFor(output);
-        return pos ? `${pos.x}, ${pos.y}` : "";
-    }
-
-    function mirrorTargetsFor(output: var): var {
-        return root.enabled.filter(o => o.name !== output?.name);
-    }
-
     function mirrorOf(output: var): string {
         const sourceId = output?.replicationSource ?? 0;
-        if (sourceId > 0) {
-            const source = root.enabled.find(o => o.id === sourceId);
-            if (source)
-                return source.name;
-        }
-        const clones = output?.clones ?? [];
-        for (const cloneId of clones) {
-            const clone = root.enabled.find(o => o.id === cloneId);
-            if (clone)
-                return clone.name;
-        }
-        return "none";
+        if (sourceId <= 0)
+            return "none";
+        const source = root.enabled.find(o => o.id === sourceId);
+        return source?.name ?? "none";
     }
 
     function refresh(): void {
@@ -205,10 +188,6 @@ Singleton {
         root.apply([`output.${name}.primary`]);
     }
 
-    function setPosition(name: string, x: int, y: int): void {
-        root.apply([`output.${name}.position.${x},${y}`]);
-    }
-
     function setMirror(name: string, target: string): void {
         root.apply([`output.${name}.mirror.${target || "none"}`]);
     }
@@ -242,7 +221,7 @@ Singleton {
     }
 
     function setProjection(mode: string): void {
-        const primaryName = root.primary?.name ?? root.enabled[0]?.name ?? "";
+        const primaryName = root.primary?.name ?? root.ordered[0]?.name ?? "";
         if (!primaryName)
             return;
 

@@ -172,6 +172,9 @@ PageBase {
     }
 
     function rebuildLayoutMenuItems(): void {
+        const oldPrimary = root.primaryItems;
+        const oldMirror = root.mirrorItemsByOutput;
+
         const nextPrimary = [];
         for (const output of Displays.ordered) {
             const item = layoutMenuItem.createObject(root, {
@@ -181,7 +184,6 @@ PageBase {
             if (item)
                 nextPrimary.push(item);
         }
-        root.primaryItems = nextPrimary;
 
         const nextMirror = {};
         for (const output of Displays.enabled) {
@@ -204,7 +206,15 @@ PageBase {
             }
             nextMirror[output.name] = items;
         }
+
+        root.primaryItems = nextPrimary;
         root.mirrorItemsByOutput = nextMirror;
+
+        for (const item of oldPrimary)
+            item?.destroy();
+        for (const items of Object.values(oldMirror))
+            for (const item of items)
+                item?.destroy();
     }
 
     function primaryItem(output: var): MenuItem {
