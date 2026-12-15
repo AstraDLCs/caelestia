@@ -120,7 +120,8 @@ Singleton {
         const plugin = PluginLoader.lastEnabledPlugin();
         if (plugin === null || PluginLoader.lastEnabledAt <= 0)
             return null;
-        return PluginLoader.lastEnabledAt >= since - 86400000 ? plugin : null;
+        // lastEnabledAt is a millisecond clock; the ledger counts seconds.
+        return PluginLoader.lastEnabledAt >= since * 1000 - 86400000 ? plugin : null;
     }
 
     // A shell that was working and then died: the unit restarted it, nothing was taken
@@ -345,7 +346,9 @@ Singleton {
 
         blockLoading: true
         printErrors: false
-        path: `${Quickshell.shellDir}/.current_commit`
+        // Where the updater records what it installed, the same file UpdateChecker reads: a
+        // packaged install keeps its shell config in /etc, but not the revision it is running.
+        path: `${Quickshell.env("HOME")}/.config/quickshell/caelestia/.current_commit`
         onLoaded: root.commit = text().trim().slice(0, 7)
     }
 

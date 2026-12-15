@@ -254,7 +254,7 @@ Item {
         // Remember when a plugin was switched on: if the shell then has to enter safe mode,
         // this is the last change that was made and the first thing to look at.
         if (enable) {
-            root.pluginSettings.lastEnabledId = plugin.id;
+            root.pluginSettings.lastEnabledId = plugin.id || plugin.name;
             root.pluginSettings.lastEnabledAt = Date.now();
         }
 

@@ -21,6 +21,8 @@ run_health() {
     CAELESTIA_HEALTH_DIR="$fixture/state" \
         CAELESTIA_SHELL_CONFIG="$fixture/config/shell.qml" \
         CAELESTIA_HEALTH_UNIT="caelestia-shell.service" \
+        HOME="$fixture/home" \
+        XDG_CONFIG_HOME="$fixture/home/.config" \
         PATH="$fixture/bin:$PATH" \
         bash "$SCRIPT" "$@"
 }
@@ -28,7 +30,7 @@ run_health() {
 new_fixture() {
     local dir
     dir="$(new_tmpdir)"
-    mkdir -p "$dir/state" "$dir/config" "$dir/bin" "$dir/runtime"
+    mkdir -p "$dir/state" "$dir/config" "$dir/bin" "$dir/runtime" "$dir/home/.config"
     : > "$dir/config/shell.qml"
     printf 'bbbbbbb2222222222\n' > "$dir/config/.current_commit"
     stub_bin "$dir/bin" journalctl 'exit 0'
@@ -206,10 +208,27 @@ test_clearing_the_record_leaves_safe_mode_alone() {
     fixture="$(new_fixture)"
     start_fails "$fixture"
     run_health "$fixture" safe-mode on
+    printf '%s|bbbbbbb\n' "$(date +%s)" > "$fixture/state/shell-healthy"
+    : > "$fixture/state/rollback-attempted"
 
     run_health "$fixture" clear
     assert_file_missing "$fixture/state/shell-crash" "the record is cleared"
     assert_file_exists "$fixture/state/safe-mode" "but clearing the record does not turn plugins back on"
+    assert_file_exists "$fixture/state/shell-healthy" \
+        "the healthy mark is a fact about the last working start, not a record to hide"
+    assert_file_exists "$fixture/state/rollback-attempted" \
+        "and the rollback already spent stays spent"
+}
+
+test_the_build_is_read_where_the_updater_records_it() {
+    local fixture out
+    fixture="$(new_fixture)"
+    mkdir -p "$fixture/home/.config/quickshell/caelestia"
+    printf 'ccccccc3333333333\n' > "$fixture/home/.config/quickshell/caelestia/.current_commit"
+
+    out="$(run_health "$fixture" status)"
+    assert_contains "$out" 'build:       ccccccc' \
+        "the recorded revision is reported even when the shell config lives elsewhere"
 }
 
 test_a_bad_command_says_how_to_use_it() {
@@ -273,6 +292,8 @@ run_report() {
         CAELESTIA_CRASHES_DIR="$fixture/crashes" \
         CAELESTIA_PLUGINS_DIR="$fixture/plugins" \
         CAELESTIA_HEALTH_UNIT="caelestia-shell.service" \
+        HOME="$fixture/home" \
+        XDG_CONFIG_HOME="$fixture/home/.config" \
         PATH="$fixture/bin:$PATH" \
         bash "$REPORT" "$@"
 }

@@ -56,6 +56,26 @@ shell_health_unit() {
     printf '%s\n' "${CAELESTIA_HEALTH_UNIT:-caelestia-shell.service}"
 }
 
+# Where the updater records what it installed. It always writes there, in the user's own
+# config directory, even for a packaged install whose shell config itself lives in /etc.
+shell_health_install_dir() {
+    local candidate state="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/caelestia"
+    for candidate in "$state" "$(shell_health_config_dir)"; do
+        if [ -e "$candidate/.current_commit" ] || [ -e "$candidate/.current_version" ]; then
+            printf '%s\n' "$candidate"
+            return 0
+        fi
+    done
+    printf '%s\n' "$state"
+}
+
+shell_health_installed_commit() {
+    local file
+    file="$(shell_health_install_dir)/.current_commit"
+    [ -r "$file" ] || return 0
+    tr -d '[:space:]' < "$file" 2>/dev/null || true
+}
+
 shell_health_read() { # <file>
     cat "$(shell_health_dir)/$1" 2>/dev/null || true
 }
@@ -76,16 +96,13 @@ shell_health_touch() { # <file>
 }
 
 shell_health_build() {
-    local dir commit
-    dir="$(shell_health_config_dir)"
-    if [ -r "$dir/.current_commit" ]; then
-        commit="$(tr -d '[:space:]' < "$dir/.current_commit" 2>/dev/null)"
-        if [ -n "$commit" ]; then
-            printf '%s\n' "${commit:0:7}"
-            return 0
-        fi
+    local commit
+    commit="$(shell_health_installed_commit)"
+    if [ -n "$commit" ]; then
+        printf '%s\n' "${commit:0:7}"
+    else
+        printf 'unknown\n'
     fi
-    printf '%s\n' "unknown"
 }
 
 shell_health_streak_count() {
@@ -161,13 +178,12 @@ shell_health_record_failure() { # <result> <status>
 }
 
 shell_health_rollback() {
-    local state point previous current dir updater
+    local state point previous current updater
     state="$(shell_health_dir)"
-    dir="$(shell_health_config_dir)"
     point="$(cat "$state/rollback-point" 2>/dev/null || true)"
     previous="${point%%|*}"
     [ -n "$previous" ] || return 1
-    current="$(tr -d '[:space:]' < "$dir/.current_commit" 2>/dev/null || true)"
+    current="$(shell_health_installed_commit)"
     [ -n "$current" ] || return 1
     [ "$previous" != "$current" ] || return 1
     updater="$(command -v caelestia-update 2>/dev/null || true)"
@@ -370,11 +386,14 @@ shell_health_status() {
     fi
 }
 
+# Clears what the shell has to say about its trouble. The healthy mark and the rollback
+# already spent are state the ladder reasons with, not records to hide: without the mark a
+# later crash would read as a start that never got up, and without the rollback flag the
+# same build would be restored again and again.
 shell_health_clear() {
     local dir
     dir="$(shell_health_dir)"
-    rm -f "$dir/shell-start" "$dir/shell-healthy" "$dir/shell-crash" "$dir/shell-streak" \
-        "$dir/shell-recovery" "$dir/rollback-attempted" 2>/dev/null || true
+    rm -f "$dir/shell-start" "$dir/shell-crash" "$dir/shell-streak" "$dir/shell-recovery" 2>/dev/null || true
 }
 
 main() {

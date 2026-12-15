@@ -11,10 +11,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/shell-health.sh"
 
 crash_report_version() {
-    local dir version=""
-    dir="$(shell_health_config_dir)"
-    if [ -r "$dir/.current_version" ]; then
-        version="$(tr -d '[:space:]' < "$dir/.current_version" 2>/dev/null)"
+    local file version=""
+    file="$(shell_health_install_dir)/.current_version"
+    if [ -r "$file" ]; then
+        version="$(tr -d '[:space:]' < "$file" 2>/dev/null)"
     fi
     if [ -n "$version" ]; then
         printf 'v%s' "${version#v}"
