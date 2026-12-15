@@ -30,6 +30,10 @@ Singleton {
     readonly property int selectedIndex: rows.findIndex(row => row.key === selectedKey)
     readonly property var selected: rows[selectedIndex] ?? null
 
+    // A D-Bus shortcut can arrive before the Wayland press or after the
+    // release. Only an observed, unconsumed release identifies a quick tap.
+    readonly property var recentReleases: new Map()
+
     function currentContext(scope: string): var {
         const active = Kwin.activeWindow?.address ? Kwin.activeWindow : Kwin.lastActiveWindow;
         const output = Kwin.activeOutputName || Kwin.cursorOutputName();
@@ -161,10 +165,6 @@ Singleton {
         default: return false;
         }
     }
-
-    // A D-Bus shortcut can arrive before the Wayland press or after the
-    // release. Only an observed, unconsumed release identifies a quick tap.
-    readonly property var recentReleases: new Map()
 
     function modifierChanged(modifier: string, pressed: bool): void {
         if (pressed || root.session?.hold.includes(modifier))
