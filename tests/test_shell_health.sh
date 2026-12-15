@@ -11,6 +11,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/helpers.sh"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SCRIPT="$REPO_ROOT/shell/scripts/shell-health.sh"
+REPORT="$REPO_ROOT/shell/scripts/crash-report.sh"
 
 # Runs the helper against a throwaway state and config directory. A fresh stub dir is
 # placed first on PATH so the journal and the updater can be answered by the test.
@@ -228,6 +229,36 @@ test_status_says_what_happened_in_words() {
     assert_contains "$out" 'segmentation fault (SIGSEGV)' "the signal is named, not numbered"
     assert_contains "$out" '1 failed start(s) in a row' "the streak is counted"
     assert_contains "$out" 'plugins:     loaded' "and the plugin state is spelled out"
+}
+
+# Runs the report builder against the same throwaway state, with a crash folder the crash
+# handler would have written.
+run_report() {
+    local fixture="$1"
+    shift
+    CAELESTIA_HEALTH_DIR="$fixture/state" \
+        CAELESTIA_SHELL_CONFIG="$fixture/config/shell.qml" \
+        CAELESTIA_CRASHES_DIR="$fixture/crashes" \
+        CAELESTIA_PLUGINS_DIR="$fixture/plugins" \
+        CAELESTIA_HEALTH_UNIT="caelestia-shell.service" \
+        PATH="$fixture/bin:$PATH" \
+        bash "$REPORT" "$@"
+}
+
+test_the_report_says_what_happened_and_carries_the_trace() {
+    local fixture out
+    fixture="$(new_fixture)"
+    mkdir -p "$fixture/crashes/run-1" "$fixture/plugins/snowfall"
+    printf 'Thread 1 received signal 11\n#0 0x00007f in QQuickItem::polish\n' > "$fixture/crashes/run-1/report.txt"
+    printf '2.8.0\n' > "$fixture/config/.current_version"
+    start_fails "$fixture" signal 11
+
+    out="$(run_report "$fixture")"
+    assert_contains "$out" '- Version: v2.8.0 (bbbbbbb)' "the build is named"
+    assert_contains "$out" 'Last crash: segmentation fault (SIGSEGV)' "the crash is in words"
+    assert_contains "$out" '#0 0x00007f in QQuickItem::polish' "the stack trace comes with it"
+    assert_contains "$out" '1 installed' "and how many plugins were installed"
+    assert_contains "$out" '```' "in a pasteable block"
 }
 
 run_tests

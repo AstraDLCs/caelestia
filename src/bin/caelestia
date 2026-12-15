@@ -419,24 +419,24 @@ cmd_safe_mode() {
 }
 
 cmd_crash() {
-    local helper
-    helper="$(dirname -- "$CAELESTIA_SHELL_CONFIG")/scripts/shell-health.sh"
+    local dir helper report
+    dir="$(dirname -- "$CAELESTIA_SHELL_CONFIG")"
+    helper="$dir/scripts/shell-health.sh"
     case "${1:-show}" in
         show) bash "$helper" status ;;
         clear) bash "$helper" clear ;;
         copy)
-            local report
-            report="$(bash "$helper" status)"
+            report="$(bash "$dir/scripts/crash-report.sh")"
             if command -v wl-copy >/dev/null 2>&1; then
                 printf '%s\n' "$report" | wl-copy
             elif command -v xclip >/dev/null 2>&1; then
                 printf '%s\n' "$report" | xclip -selection clipboard
             else
                 printf '%s\n' "$report"
-                printf '[ERR] No clipboard tool found; the record is above.\n' >&2
+                printf '[ERR] No clipboard tool found; the report is above.\n' >&2
                 return 1
             fi
-            printf 'Crash record copied to the clipboard.\n'
+            printf 'Crash report copied to the clipboard. Paste it into the crash issue template.\n'
             ;;
         *)
             printf 'Usage: caelestia crash <show|copy|clear>\n' >&2

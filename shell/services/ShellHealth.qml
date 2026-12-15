@@ -5,6 +5,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Caelestia
+import Caelestia.Config
 import qs.services
 import qs.utils
 
@@ -154,43 +155,19 @@ Singleton {
         logProcess.running = true;
     }
 
-    // The report is assembled here and copied to the clipboard: nothing is sent anywhere by
-    // the shell itself, and the issue template is what the pasted text goes into.
+    // The report is built by scripts/crash-report.sh, which the CLI uses too, and copied to
+    // the clipboard: nothing is sent anywhere by the shell itself, and the issue template is
+    // what the pasted text goes into.
     function copyReport(): void {
         if (reportProcess.running)
             return;
-        const recovery = root.recovery === null ? "" : `${root.recovery.kind}${root.recovery.detail === "" ? "" : ` (${root.recovery.detail})`}`;
-        const what = root.recovery !== null ? root.recovery.kind : (root.crash !== null ? root.crash.result : "unknown");
-        const crashLine = root.crash === null ? "" : `${root.crash.result} ${root.crash.status} - ${root.crash.detail}`;
-        reportProcess.command = [
-            "bash", "-c",
-            `set -u
-printf '%s\\n' '### Caelestia shell crash report' ''
-printf '%s\\n' "- Version: $1 (\${2:-unknown})"
-printf '%s\\n' "- Kernel: $(uname -sr 2>/dev/null || echo unknown)"
-if [ -r /etc/os-release ]; then
-    . /etc/os-release 2>/dev/null || true
-    [ -n "\${PRETTY_NAME:-}" ] && printf '%s\\n' "- Distro: $PRETTY_NAME"
-fi
-printf '%s\\n' "- What happened: \${3:-a crash}" "- Recovery: \${4:-none}" "- Last crash record: \${5:-none}"
-if [ -n "$6" ] && [ -r "$6/report.txt" ]; then
-    printf '\\n%s\\n' '#### Native crash report'
-    printf '%s\\n' '```'
-    head -c 6000 "$6/report.txt" 2>/dev/null || true
-    printf '\\n%s\\n' '```'
-fi
-printf '\\n%s\\n' '#### Shell log tail'
-printf '%s\\n' '```'
-journalctl --user -u caelestia-shell.service -n 60 --no-pager -o cat 2>/dev/null | tail -n 60 || true
-printf '%s\\n' '```'`,
-            "_",
-            CUtils.version ? `v${CUtils.version}` : "unknown",
-            root.commit,
-            what,
-            recovery,
-            crashLine,
-            root.lastCrashFolder === null ? "" : root.lastCrashFolder.path
-        ];
+        const configIssues = GlobalConfig.diagnostics.length;
+        reportProcess.environment = {
+            CAELESTIA_SHELL_CONFIG: root.configPath,
+            CAELESTIA_REPORT_CONFIG_ISSUES: configIssues === 0 ? "none" : `${configIssues}`,
+            CAELESTIA_REPORT_PLUGIN_FAILURES: Object.keys(PluginLoader.loadErrors).length === 0 ? "none" : `${Object.keys(PluginLoader.loadErrors).length}`
+        };
+        reportProcess.command = ["bash", Quickshell.shellPath("scripts/crash-report.sh")];
         reportProcess.running = true;
     }
 
