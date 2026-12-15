@@ -38,14 +38,8 @@ PageBase {
             wrapMode: Text.WordWrap
         }
 
-        SectionHeader {
-            first: true
-            text: qsTr("Cursor theme")
-        }
-
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 0
+        SettingsSection {
+            title: qsTr("Cursor theme")
 
             Variants {
                 id: lightVariants
@@ -63,7 +57,6 @@ PageBase {
             }
 
             SelectRow {
-                first: true
                 label: qsTr("Light mode")
                 subtext: qsTr("Used while the shell is in light mode")
                 menuItems: lightVariants.instances
@@ -89,7 +82,6 @@ PageBase {
             }
 
             SelectRow {
-                last: true
                 label: qsTr("Dark mode")
                 subtext: qsTr("Used while the shell is in dark mode")
                 menuItems: darkVariants.instances
@@ -100,17 +92,10 @@ PageBase {
             }
         }
 
-        SectionHeader {
-            text: qsTr("Cursor size")
-        }
-
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 0
+        SettingsSection {
+            title: qsTr("Cursor size")
 
             StepperRow {
-                first: true
-                last: true
                 label: qsTr("Size")
                 subtext: qsTr("In pixels; a theme uses its nearest available size")
                 reset: ({ node: GlobalConfig.appearance, setting: "cursorSize" })
