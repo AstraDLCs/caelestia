@@ -13,7 +13,11 @@ import "../modules/nexus/common/PluginCapabilities.js" as Capabilities
 Item {
     id: root
 
-    readonly property bool safeMode: Quickshell.env("CAELESTIA_SAFE_MODE") === "1"
+    // The wrapper exports CAELESTIA_SAFE_MODE from the health record. A native crash loop
+    // is found by the shell itself (no wrapper runs on the crash reporter's relaunch), so
+    // that case has to be able to leave plugins out in the running process too.
+    property bool forcedSafeMode: false
+    readonly property bool safeMode: Quickshell.env("CAELESTIA_SAFE_MODE") === "1" || root.forcedSafeMode
 
     property var plugins: []
     property bool loaded: false
@@ -23,6 +27,16 @@ Item {
 
     readonly property int enabledCount: root.plugins.filter(plugin => plugin.enabled && (plugin.type === "quickshell" || plugin.type === "kwineffect")).length
 
+    // What failed to load, by plugin id or name: a manifest that could not be read, or a
+    // component that did not compile. The Plugins page and the health page read this so a
+    // broken plugin is named instead of only logged.
+    property var loadErrors: ({})
+
+    // The last plugin the person switched on. When the shell had to enter safe mode, this
+    // is the one change that was made just before things broke, so it is the first suspect.
+    property string lastEnabledId: root.pluginSettings.lastEnabledId || ""
+    property double lastEnabledAt: Number(root.pluginSettings.lastEnabledAt || 0)
+
     // A load that is asked for while one is running is remembered, not dropped: dropping it left
     // `loaded` false for ever and the page showing placeholders with nothing behind them.
     property bool _loading: false
@@ -31,11 +45,28 @@ Item {
     property Settings pluginSettings: Settings {
         property var disabledPlugins: []
         property var consented: []
+        property string lastEnabledId: ""
+        property double lastEnabledAt: 0
 
         category: "Plugins"
     }
 
     signal pluginsReloaded()
+
+    function errorFor(idOrName): string {
+        return root.loadErrors[idOrName] || "";
+    }
+
+    function lastEnabledPlugin(): var {
+        return root.lastEnabledId === "" ? null : root.pluginById(root.lastEnabledId);
+    }
+
+    function enterSafeMode(): void {
+        if (root.forcedSafeMode)
+            return;
+        root.forcedSafeMode = true;
+        root._apply();
+    }
 
     function pluginById(idOrName): var {
         for (const plugin of root.plugins) {
@@ -86,21 +117,40 @@ Item {
         }
     }
 
+    function _setLoadError(key: string, message: string): void {
+        const next = Object.assign({}, root.loadErrors);
+        if (message === "")
+            delete next[key];
+        else
+            next[key] = message;
+        if (JSON.stringify(next) === JSON.stringify(root.loadErrors))
+            return;
+        root.loadErrors = next;
+    }
+
     // One read, one result. The list arrives with its manifests, so nothing is left half-applied
     // waiting for a per-file signal: a plugin folder that cannot be read is reported and skipped,
     // and the rest of the list still becomes the list the shell runs.
     function _read(records): void {
         const disabled = root.pluginSettings.disabledPlugins || [];
         const next = [];
+        // Rebuilt from scratch on every read: a plugin whose manifest was fixed in place must
+        // not keep the failure the earlier read recorded for it.
+        const errors = {};
         for (const record of records) {
             const parsed = root._parse(record);
             const entry = parsed === null ? null : Manifest.normalize(parsed, record.path, record.source, disabled);
             if (entry === null) {
+                // Kept under the name the folder would have loaded as, so a plugin that once
+                // loaded and now cannot still has a row to carry the message.
+                const key = parsed && (parsed.id || parsed.name) ? String(parsed.id || parsed.name) : record.path;
+                errors[key] = parsed === null ? qsTr("The manifest is not valid JSON.") : qsTr("The manifest is missing an id or a name.");
                 console.log("Plugin manifest rejected:", record.path);
                 continue;
             }
             next.push(entry);
         }
+        root.loadErrors = errors;
         root.plugins = next;
         root._apply();
     }
@@ -163,10 +213,13 @@ Item {
                 if (object !== null) {
                     root.pluginInstances[key] = object;
                     root.pluginInstances = root.pluginInstances;
+                    root._setLoadError(key, "");
                 } else {
+                    root._setLoadError(key, qsTr("The plugin could not be created."));
                     console.log("Plugin createObject failed:", url);
                 }
             } else if (component.status === Component.Error) {
+                root._setLoadError(key, component.errorString());
                 console.log("Plugin compile error:", url, component.errorString());
             }
         };
@@ -197,6 +250,13 @@ Item {
         else if (disabled.indexOf(plugin.id) === -1 && disabled.indexOf(plugin.name) === -1)
             disabled.push(plugin.id);
         root.pluginSettings.disabledPlugins = disabled;
+
+        // Remember when a plugin was switched on: if the shell then has to enter safe mode,
+        // this is the last change that was made and the first thing to look at.
+        if (enable) {
+            root.pluginSettings.lastEnabledId = plugin.id || plugin.name;
+            root.pluginSettings.lastEnabledAt = Date.now();
+        }
 
         for (const entry of root.plugins) {
             if (entry.id === plugin.id)

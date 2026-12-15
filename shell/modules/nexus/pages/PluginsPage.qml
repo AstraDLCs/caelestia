@@ -40,6 +40,7 @@ PageBase {
     ]
 
     readonly property var installedIds: PluginLoader.plugins.map(plugin => plugin.id)
+    readonly property var suspect: ShellHealth.suspect
 
     readonly property int columns: root.cappedWidth >= 640 ? 2 : 1
 
@@ -326,10 +327,17 @@ PageBase {
             first: true
             last: true
             visible: PluginLoader.safeMode
-            icon: "info"
+            icon: "health_and_safety"
+            iconColour: Colours.palette.m3primary
             label: qsTr("Plugin safe mode is active")
-            subtext: qsTr("Plugins are not loaded. Disable a problematic plugin, then run caelestia safe-mode off to restore normal operation.")
+            subtext: root.suspect === null ? qsTr("Plugins are not loaded. Switch off the plugin that broke the shell, then turn plugins back on.") : qsTr("Plugins are not loaded. %1 was the last plugin switched on, so start there.").arg(root.suspect.name)
             wrapSubtext: true
+
+            TextButton {
+                text: qsTr("Turn plugins back on")
+                type: TextButton.Tonal
+                onClicked: ShellHealth.turnPluginsBackOn()
+            }
         }
 
         GridLayout {
@@ -432,6 +440,7 @@ PageBase {
                     enabled: modelData.enabled
                     updateVersion: PluginStore.updateVersionFor(modelData.id, modelData.version)
                     showTransition: root.filter === 2
+                    error: PluginLoader.errorFor(modelData.id || modelData.name)
                     busy: PluginStore.installing && PluginStore.installingId === modelData.id
                     onActivated: root.nState.openPluginDetail(modelData.id)
                     onToggleRequested: value => root.setEnabled(modelData, value)

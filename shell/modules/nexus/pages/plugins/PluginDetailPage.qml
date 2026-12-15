@@ -98,6 +98,7 @@ PageBase {
     }
 
     readonly property string updateVersion: root.installed ? PluginStore.updateVersionFor(root.facts.id, root.facts.version) : ""
+    readonly property string loadError: root.installed ? PluginLoader.errorFor(root.facts.id || root.facts.name) : ""
 
     // Install and update are the same act here: the store's row names the files to put on disk
     // and whether replacing them needs a restart. A page that has no row has nothing to run.
@@ -269,6 +270,52 @@ PageBase {
                     font: Tokens.font.label.small
                     color: Colours.palette.m3outline
                     wrapMode: Text.Wrap
+                }
+
+                StyledRect {
+                    Layout.fillWidth: true
+                    visible: root.loadError !== ""
+                    implicitHeight: failure.implicitHeight + Tokens.padding.medium * 2
+                    radius: Tokens.rounding.medium
+                    color: Colours.palette.m3errorContainer
+
+                    RowLayout {
+                        id: failure
+
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.margins: Tokens.padding.medium
+                        spacing: Tokens.spacing.small
+
+                        MaterialIcon {
+                            Layout.alignment: Qt.AlignTop
+                            text: "error"
+                            color: Colours.palette.m3onErrorContainer
+                            fontStyle: Tokens.font.icon.medium
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 2
+
+                            StyledText {
+                                Layout.fillWidth: true
+                                text: qsTr("This plugin is switched on but did not load")
+                                font: Tokens.font.body.medium
+                                color: Colours.palette.m3onErrorContainer
+                                wrapMode: Text.Wrap
+                            }
+
+                            StyledText {
+                                Layout.fillWidth: true
+                                text: root.loadError
+                                font: Tokens.font.label.small
+                                color: Colours.palette.m3onErrorContainer
+                                wrapMode: Text.Wrap
+                            }
+                        }
+                    }
                 }
             }
         }

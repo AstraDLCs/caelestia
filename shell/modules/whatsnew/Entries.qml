@@ -92,6 +92,17 @@ QtObject {
             "settingsPage": "panels",
             "settingsSubPage": "barComponents",
             "description": qsTr("Drag bar components from the library onto the bar, move them between zones, or drop one back to remove it.")
+        },
+        {
+            "id": "crash_recovery",
+            "revision": 106,
+            "version": "2.8.0",
+            "date": "2026-12-15",
+            "icon": "health_and_safety",
+            "title": qsTr("A Shell That Recovers"),
+            "settingsPage": "system",
+            "settingsSubPage": "shellHealth",
+            "description": qsTr("Three failed starts turn plugins off and say which one broke it; a plugin that will not load is marked in its row; a crash after an update puts the previous build back. Everything it tried is on the Shell health page, with a report you can copy.")
         }
     ]
 

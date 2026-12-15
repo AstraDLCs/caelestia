@@ -12,8 +12,9 @@ pragma ComponentBehavior: Bound
 
 // Environment variables originally set via //@ pragma directives moved to
 // the launcher scripts (08-build-shell.sh, 10-autostart.sh) for broader
-// quickshell version compatibility.
-//@ pragma Env QS_CRASHREPORT_URL=https://github.com/caelestia-kde/caelestia/issues/new?template=crash.yml
+// quickshell version compatibility. QS_CRASHREPORT_URL lives there too: it has
+// to be in the environment of every start, and the crash handler reads it before
+// any QML is parsed.
 // //@ pragma DefaultEnv QS_NO_RELOAD_POPUP=1
 // //@ pragma DefaultEnv QS_DROP_EXPENSIVE_FONTS=1
 // //@ pragma DefaultEnv QSG_RENDER_LOOP=threaded
@@ -36,6 +37,7 @@ import "modules/background"
 import "modules/screenshot/regionSelector"
 import "modules/overview"
 import "modules/whatsnew" as WhatsNew
+import "modules/recovery" as Recovery
 
 ShellRoot {
     id: root
@@ -52,10 +54,12 @@ ShellRoot {
     property var _focusInit: null
     property var _accessibilityInit: null
     property var _pluginStoreInit: null
+    property var _shellHealthInit: null
 
     settings.watchFiles: false
 
     Component.onCompleted: {
+        root._shellHealthInit = ShellHealth;
         deferredStartup.start();
     }
 
@@ -161,6 +165,7 @@ ShellRoot {
 
     Services.StartupTasks {}
     WhatsNew.WhatsNewGate {}
+    Recovery.RecoveryGate {}
 
     Process {
         id: bbdxCheckProcess

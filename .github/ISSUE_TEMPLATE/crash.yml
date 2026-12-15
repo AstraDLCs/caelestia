@@ -1,0 +1,75 @@
+name: Crash report
+description: The shell crashed, restarted on its own, or came up without plugins
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a crash!
+
+        The shell keeps a record of its own last start. Open **System → Shell health** in Nexus (or run
+        `caelestia crash copy`) and paste what **Copy crash report** puts on your clipboard into the
+        field below - it has the build, the crash signal or exit code, the stack trace when there is
+        one, and the end of the shell log.
+
+        Nothing was sent by itself: only what you paste here leaves your machine.
+
+  - type: textarea
+    attributes:
+      label: Crash report
+      description: Paste the report from **Copy crash report** here.
+      placeholder: |
+        ### Caelestia shell crash report
+
+        - Version: v...
+        - Kernel: ...
+        - Distro: ...
+        - What happened: ...
+        - Recovery: ...
+      render: markdown
+    validations:
+      required: true
+
+  - type: textarea
+    attributes:
+      label: What were you doing?
+      description: What happened just before it crashed? A plugin you switched on, an update you installed, a window you opened?
+      placeholder: |
+        I turned on the snowfall plugin, then the shell restarted twice and came back without plugins.
+    validations:
+      required: false
+
+  - type: textarea
+    attributes:
+      label: Steps to reproduce
+      description: How can someone else trigger this?
+      placeholder: |
+        1. Install the snowfall plugin
+        2. Switch it on in Plugins → Installed
+        3. The shell restarts
+    validations:
+      required: false
+
+  - type: input
+    attributes:
+      label: Caelestia version
+      description: What version of Caelestia are you running? It is at the top of the pasted report as well.
+      placeholder: e.g. v2.2.2
+    validations:
+      required: true
+
+  - type: input
+    attributes:
+      label: Distro
+      description: Which Linux distribution are you on?
+      placeholder: e.g. CachyOS, Arch, Fedora
+    validations:
+      required: true
+
+  - type: input
+    attributes:
+      label: Quickshell version
+      description: The output of `quickshell --version`.
+      placeholder: e.g. 0.2.1
+    validations:
+      required: false
