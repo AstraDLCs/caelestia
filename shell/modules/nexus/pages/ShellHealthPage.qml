@@ -4,7 +4,6 @@ import QtQuick
 import QtQuick.Layouts
 import Caelestia
 import Caelestia.Config
-import Caelestia.Settings
 import qs.components
 import qs.components.controls
 import qs.services
@@ -28,27 +27,14 @@ PageBase {
             enabled: plugin !== null && plugin.enabled
         };
     })
-    readonly property var recovery: ShellHealth.recovery
     readonly property var crash: ShellHealth.crash
 
     readonly property bool clean: !PluginLoader.safeMode && root.failures.length === 0 && root.diagnostics.length === 0
 
-    readonly property string statusTitle: root.recovery !== null ? root.recoveryTitle : (PluginLoader.safeMode ? qsTr("Safe mode") : qsTr("Running"))
-    readonly property string recoveryTitle: {
-        if (root.recovery === null)
-            return "";
-        if (root.recovery.kind === "rolled-back")
-            return qsTr("Rolled back");
-        if (root.recovery.kind === "native-crash")
-            return qsTr("Restarted without plugins");
-        return qsTr("Needed safe mode");
-    }
+    readonly property string statusTitle: ShellHealth.recoveryTitle !== "" ? ShellHealth.recoveryTitle : (PluginLoader.safeMode ? qsTr("Safe mode") : qsTr("Running"))
     readonly property string statusDetail: {
-        if (root.recovery !== null) {
-            if (root.recovery.kind === "rolled-back")
-                return root.recovery.detail === "" ? qsTr("The update did not start, so the previous build was put back.") : qsTr("The update to %1 did not start, so the previous build was put back.").arg(root.recovery.detail);
-            return root.recovery.kind === "native-crash" ? qsTr("The shell crashed twice in a row, so it was started with plugins turned off.") : qsTr("The shell failed to start 3 times in a row, so it was started with plugins turned off.");
-        }
+        if (ShellHealth.recoveryTitle !== "")
+            return ShellHealth.recoveryDetail;
         if (PluginLoader.safeMode)
             return qsTr("Plugins are turned off.");
         if (root.clean)
@@ -58,31 +44,13 @@ PageBase {
     readonly property string crashWhen: root._when(root.crash === null ? 0 : root.crash.epoch)
     readonly property string healthyWhen: root._when(ShellHealth.healthyAt)
 
+    // Reads UpdateStatus.now as well as the stamp, so the relative half follows the clock the
+    // rest of the settings read from rather than the moment the page opened.
     function _when(seconds): string {
         if (seconds <= 0)
             return qsTr("never");
-        return `${Qt.formatDateTime(new Date(seconds * 1000), "d MMM yyyy, HH:mm")} (${root._ago(seconds)})`;
-    }
-
-    function _ago(seconds): string {
-        const minutes = Math.max(0, Math.round(Date.now() / 1000 - seconds));
-        if (minutes < 2)
-            return qsTr("just now");
-        if (minutes < 60)
-            return qsTr("%1 min ago").arg(minutes);
-        const hours = Math.round(minutes / 60);
-        if (hours < 24)
-            return hours === 1 ? qsTr("an hour ago") : qsTr("%1 hours ago").arg(hours);
-        const days = Math.round(hours / 24);
-        return days === 1 ? qsTr("yesterday") : qsTr("%1 days ago").arg(days);
-    }
-
-    function _diagnosticType(type): string {
-        try {
-            return DiagnosticType.toString(type);
-        } catch (e) {
-            return String(type);
-        }
+        const ago = qsTr("%1 ago").arg(UpdateStatus.formatDuration(UpdateStatus.now - seconds * 1000));
+        return `${Qt.formatDateTime(new Date(seconds * 1000), "d MMM yyyy, HH:mm")} · ${ago}`;
     }
 
     title: qsTr("Shell health")
@@ -131,8 +99,8 @@ PageBase {
                 icon: "error"
                 iconColour: Colours.palette.m3error
                 label: qsTr("What happened")
-                readout: root.crash === null ? "" : root.crash.result
-                subtext: root.crash === null ? "" : `${root.crash.status}${root.crash.detail === "" ? "" : ` - ${root.crash.detail}`}`
+                readout: ShellHealth.crashText
+                subtext: root.crash === null ? "" : root.crash.detail
                 wrapSubtext: true
             }
 
@@ -213,7 +181,7 @@ PageBase {
                     icon: "rule_settings"
                     iconColour: Colours.palette.m3error
                     label: modelData.option === "" ? qsTr("Config") : modelData.option
-                    subtext: `${root._diagnosticType(modelData.type)}: ${modelData.message}`
+                    subtext: modelData.message
                     wrapSubtext: true
                 }
             }

@@ -49,9 +49,7 @@ crash_report_crash() {
 
 # The newest crash folder the crash handler wrote, if it wrote one.
 crash_report_folder() {
-    local dir="${CAELESTIA_CRASHES_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/quickshell/crashes}"
-    [ -d "$dir" ] || return 0
-    find "$dir" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -n 1 | cut -d' ' -f2-
+    shell_health_crashes 1 | cut -d'|' -f2-
 }
 
 crash_report_distro() {

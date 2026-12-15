@@ -151,7 +151,7 @@ StyledRect {
             StyledText {
                 Layout.fillWidth: true
                 visible: root.error !== ""
-                text: root.error
+                text: root.error.split("\n")[0]
                 font: Tokens.font.label.small
                 color: Colours.palette.m3error
                 elide: Text.ElideRight

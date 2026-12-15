@@ -12,34 +12,48 @@ import qs.utils
 Scope {
     id: root
 
-    property bool windowActive: false
-    property bool acknowledged: false
+    // The notice is built from the ledger and the plugin list, and a floating window cannot
+    // be resized once it is shown, so the notice is only built once both have loaded: the
+    // layout it measures is then the layout it keeps.
+    readonly property bool settled: ShellHealth.scanned && PluginLoader.loaded
 
-    function open(): void {
-        if (ShellHealth.needsRecoveryWindow && !root.acknowledged)
+    property bool windowActive: false
+
+    function maybeOpen(): void {
+        if (root.settled && ShellHealth.needsRecoveryWindow)
             root.windowActive = true;
     }
 
+    function open(): void {
+        root.windowActive = true;
+    }
+
     function acknowledge(): void {
-        root.acknowledged = true;
         root.windowActive = false;
         ShellHealth.acknowledge();
         Qt.callLater(() => CUtils.trimComponentCache());
     }
 
-    Component.onCompleted: root.open()
+    Component.onCompleted: root.maybeOpen()
 
     Connections {
         function onChanged(): void {
-            root.open();
+            root.maybeOpen();
         }
 
         target: ShellHealth
     }
 
+    Connections {
+        function onPluginsReloaded(): void {
+            root.maybeOpen();
+        }
+
+        target: PluginLoader
+    }
+
     IpcHandler {
         function open(): void {
-            root.acknowledged = false;
             root.open();
         }
 

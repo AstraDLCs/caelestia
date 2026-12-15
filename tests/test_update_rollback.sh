@@ -105,4 +105,18 @@ test_rollback_with_nothing_to_go_back_to_fails_and_says_so() {
     assert_file_missing "$root/steps.log" "nothing is rebuilt"
 }
 
+test_a_rollback_to_the_running_build_changes_nothing() {
+    command -v git >/dev/null 2>&1 || { skip_test "git is not installed"; return 0; }
+    local root status
+    root="$(make_rollback_fixture)"
+    printf '%s|2.8.0|1700000000\n' "$(cat "$root/new")" > "$root/home/.local/state/caelestia/rollback-point"
+    printf 'ok|2.8.0|0|0\n' > "$root/home/.local/state/caelestia/last-update"
+
+    status="$(run_rollback "$root")"
+    assert_eq "0" "$status" "the recorded build already being installed is not an error"
+    assert_file_missing "$root/steps.log" "nothing is rebuilt for it"
+    assert_eq "ok|2.8.0|0|0" "$(cat "$root/home/.local/state/caelestia/last-update")" \
+        "and the outcome on the page is left as it was"
+}
+
 run_tests

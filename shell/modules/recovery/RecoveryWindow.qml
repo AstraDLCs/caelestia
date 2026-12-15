@@ -15,42 +15,16 @@ import qs.utils
 FloatingWindow {
     id: root
 
-    // A floating window keeps the size it is shown at: Quickshell only applies the implicit
-    // size while the window is hidden, and both the wrapped text and the plugins the suspect
-    // is picked from arrive after it is shown. So the height is the one the longest copy of
-    // each kind needs rather than a measurement of the current one: a heading, two
-    // paragraphs, and one or two rows of buttons against `contentWidth`.
+    // The gate holds the notice back until the record and the plugin list are both loaded,
+    // so the copy is final by the time this window exists: the height it measures while
+    // hidden is the height it keeps, which matters because a floating window cannot be
+    // resized once it is shown.
     readonly property int contentWidth: 520
-    readonly property int contentHeight: root.pluginRecovery ? 300 : 220
-    readonly property var recovery: ShellHealth.recovery
-    readonly property string kind: root.recovery === null ? "" : root.recovery.kind
+    readonly property string kind: ShellHealth.recovery === null ? "" : ShellHealth.recovery.kind
     readonly property bool pluginRecovery: root.kind === "safe-mode" || root.kind === "native-crash"
     readonly property var suspect: ShellHealth.suspect
-
-    readonly property string heading: {
-        switch (root.kind) {
-        case "rolled-back":
-            return qsTr("Caelestia rolled back the update");
-        case "native-crash":
-            return qsTr("Caelestia restarted without plugins after crashing twice");
-        default:
-            return qsTr("Caelestia needed safe mode");
-        }
-    }
-
-    readonly property string body: {
-        switch (root.kind) {
-        case "rolled-back":
-            return root.recovery !== null && root.recovery.detail !== ""
-                ? qsTr("The new build did not start, so the previous one (%1) was put back. Nothing you had was deleted.").arg(root.recovery.detail)
-                : qsTr("The new build did not start, so the previous one was put back. Nothing you had was deleted.");
-        case "native-crash":
-            return qsTr("The shell crashed twice in a row, so it was started with plugins turned off. Nothing was deleted and your settings are unchanged.");
-        default:
-            return qsTr("The shell failed to start 3 times in a row, so it was started with plugins turned off. Nothing was deleted and your settings are unchanged.");
-        }
-    }
-
+    readonly property string heading: ShellHealth.recoveryTitle
+    readonly property string body: ShellHealth.recoveryDetail
     readonly property string suspectLine: root.suspect === null ? "" : qsTr("The last plugin you turned on was %1, so it is the first one to look at.").arg(root.suspect.name)
 
     signal dismissed
@@ -88,8 +62,9 @@ FloatingWindow {
     }
 
     implicitWidth: root.contentWidth + Tokens.padding.largeIncreased * 2
-    implicitHeight: root.contentHeight + Tokens.padding.largeIncreased * 2
-    minimumSize.width: 420
+    implicitHeight: layout.implicitHeight + Tokens.padding.largeIncreased * 2
+    minimumSize.width: root.implicitWidth
+    minimumSize.height: root.implicitHeight
     color: Colours.tPalette.m3surface
     surfaceFormat.opaque: false
     title: root.heading
@@ -103,7 +78,6 @@ FloatingWindow {
         x: Tokens.padding.largeIncreased
         y: Tokens.padding.largeIncreased
         width: root.contentWidth
-        height: root.contentHeight
         spacing: Tokens.spacing.medium
 
         RowLayout {
@@ -145,20 +119,13 @@ FloatingWindow {
             wrapMode: Text.Wrap
         }
 
-        // The height is the one the longest copy needs, so when this one is shorter the
-        // slack goes here instead of stretching the buttons.
-        Item {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-        }
-
         RowLayout {
             Layout.fillWidth: true
             Layout.topMargin: Tokens.spacing.small
             spacing: Tokens.spacing.small
 
             TextButton {
-                visible: root.pluginRecovery && root.suspect !== null
+                visible: root.suspect !== null
                 text: root.suspect === null ? "" : qsTr("Disable %1").arg(root.suspect.name)
                 type: TextButton.Tonal
                 onClicked: root.disableSuspect()
@@ -193,7 +160,7 @@ FloatingWindow {
             }
 
             TextButton {
-                visible: root.pluginRecovery
+                visible: PluginLoader.safeMode
                 text: qsTr("Turn plugins back on")
                 onClicked: root.turnPluginsBackOn()
             }

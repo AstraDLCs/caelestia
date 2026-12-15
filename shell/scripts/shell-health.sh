@@ -18,6 +18,14 @@
 # the streak is left alone. Only starts that never became healthy count toward safe mode.
 set -uo pipefail
 
+# Starts in a row that never became healthy before plugins are left out, and again before
+# the build the update replaced is put back.
+SAFE_MODE_AFTER=3
+ROLLBACK_AFTER=6
+# A start that dies within this many seconds of its healthy mark is the same broken start,
+# not a working shell that crashed later.
+HEALTHY_RUN_SECONDS=60
+
 shell_health_dir() {
     if [ -n "${CAELESTIA_HEALTH_DIR:-}" ]; then
         printf '%s\n' "$CAELESTIA_HEALTH_DIR"
@@ -52,11 +60,19 @@ shell_health_read() { # <file>
     cat "$(shell_health_dir)/$1" 2>/dev/null || true
 }
 
+shell_health_mkdir() {
+    mkdir -p -- "$(shell_health_dir)" 2>/dev/null
+}
+
 shell_health_write() { # <file> <line>
-    local dir
-    dir="$(shell_health_dir)"
-    mkdir -p -- "$dir" 2>/dev/null || return 1
-    printf '%s\n' "$2" > "$dir/$1" 2>/dev/null || return 1
+    shell_health_mkdir || return 1
+    printf '%s\n' "$2" > "$(shell_health_dir)/$1" 2>/dev/null || return 1
+}
+
+# A flag file: the file being there is the fact, its contents say nothing.
+shell_health_touch() { # <file>
+    shell_health_mkdir || return 1
+    : > "$(shell_health_dir)/$1" 2>/dev/null || return 1
 }
 
 shell_health_build() {
@@ -133,7 +149,7 @@ shell_health_record_failure() { # <result> <status>
     # is the whole fix. Nothing about its plugins or its update is suspect yet. A crash in
     # the first minute is not that: it is the same broken start, and the healthy mark five
     # seconds in is what the broken start still gets.
-    if [ -n "$healthy_epoch" ] && [ "$healthy_epoch" -ge "$start_epoch" ] && [ $((now - start_epoch)) -ge 60 ]; then
+    if [ -n "$healthy_epoch" ] && [ "$healthy_epoch" -ge "$start_epoch" ] && [ $((now - start_epoch)) -ge "$HEALTHY_RUN_SECONDS" ]; then
         return 0
     fi
 
@@ -171,20 +187,19 @@ shell_health_rollback() {
 shell_health_prepare() {
     local dir count
     dir="$(shell_health_dir)"
-    mkdir -p -- "$dir" 2>/dev/null || true
     count="$(shell_health_streak_count)"
 
-    # Three starts in a row have now failed without ever becoming a working shell. The
-    # same configuration has been tried three times, so the next one leaves plugins out.
-    if [ "$count" -ge 3 ] && [ ! -e "$dir/safe-mode" ]; then
-        : > "$dir/safe-mode" 2>/dev/null || true
+    # This many starts in a row have now failed without ever becoming a working shell. The
+    # same configuration has been tried over and over, so the next one leaves plugins out.
+    if [ "$count" -ge "$SAFE_MODE_AFTER" ] && [ ! -e "$dir/safe-mode" ]; then
+        shell_health_touch safe-mode || true
         shell_health_write shell-recovery "safe-mode||$(date +%s)|0" || true
     fi
 
     # Safe mode did not help either and the updater left a build to go back to: restore
     # it, once for this streak, then try again normally.
-    if [ -e "$dir/safe-mode" ] && [ "$count" -ge 6 ] && [ ! -e "$dir/rollback-attempted" ]; then
-        : > "$dir/rollback-attempted" 2>/dev/null || true
+    if [ -e "$dir/safe-mode" ] && [ "$count" -ge "$ROLLBACK_AFTER" ] && [ ! -e "$dir/rollback-attempted" ]; then
+        shell_health_touch rollback-attempted || true
         if shell_health_rollback; then
             rm -f "$dir/safe-mode" 2>/dev/null || true
         fi
@@ -205,11 +220,27 @@ shell_health_healthy() {
     rm -f "$dir/shell-streak" "$dir/rollback-attempted" "$dir/rollback-point" 2>/dev/null || true
 }
 
+# Folders the Quickshell crash handler wrote, newest first, as <epoch>|<path>. The handler
+# relaunches the shell in place, so no wrapper runs and these folders are the only trace a
+# signal crash leaves.
+shell_health_crashes() { # [count]
+    local dir="${CAELESTIA_CRASHES_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/quickshell/crashes}"
+    [ -d "$dir" ] || return 0
+    find "$dir" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\n' 2>/dev/null |
+        sort -rn | head -n "${1:-20}" |
+        while IFS=' ' read -r time path; do
+            printf '%s|%s\n' "${time%%.*}" "$path"
+        done
+}
+
+# A crash loop the handler relaunched through. The flag goes on directly; the notice is
+# recorded on the transition only, so a shell that is already in safe mode does not show a
+# fresh notice on every start.
 shell_health_native_loop() {
     local dir
     dir="$(shell_health_dir)"
-    mkdir -p -- "$dir" 2>/dev/null || true
-    : > "$dir/safe-mode" 2>/dev/null || true
+    [ -e "$dir/safe-mode" ] && return 0
+    shell_health_touch safe-mode || true
     shell_health_write shell-recovery "native-crash||$(date +%s)|0" || true
 }
 
@@ -225,13 +256,8 @@ shell_health_safe_mode() { # <on|off>
     local dir
     dir="$(shell_health_dir)"
     case "${1:-}" in
-        on)
-            mkdir -p -- "$dir" 2>/dev/null || true
-            : > "$dir/safe-mode" 2>/dev/null || true
-            ;;
-        off)
-            rm -f "$dir/safe-mode" "$dir/shell-streak" "$dir/rollback-attempted" 2>/dev/null || true
-            ;;
+        on) shell_health_touch safe-mode || return 2 ;;
+        off) rm -f "$dir/safe-mode" "$dir/shell-streak" "$dir/rollback-attempted" 2>/dev/null || true ;;
         *)
             printf 'Usage: caelestia safe-mode <on|off>\n' >&2
             return 2
@@ -358,12 +384,13 @@ main() {
         healthy) shell_health_healthy ;;
         ack) shell_health_ack ;;
         native-loop) shell_health_native_loop ;;
+        crashes) shell_health_crashes ;;
         failed) shell_health_failed ;;
         safe-mode) shell_health_safe_mode "${2:-}" ;;
         status) shell_health_status ;;
         clear) shell_health_clear ;;
         *)
-            printf 'Usage: shell-health.sh <prepare|stop|healthy|ack|native-loop|failed|safe-mode on|off|status|clear>\n' >&2
+            printf 'Usage: shell-health.sh <prepare|stop|healthy|ack|native-loop|crashes|failed|safe-mode on|off|status|clear>\n' >&2
             return 2
             ;;
     esac

@@ -11,42 +11,102 @@ import qs.utils
 
 // The shell's half of the health ledger. The record itself belongs to
 // shell/scripts/shell-health.sh - the autostart wrapper writes the attempts, the unit's
-// ExecStopPost writes the outcomes - and this service only reads the files back, writes
-// the healthy mark once the shell is up, and runs the two commands the recovery notice
-// and the health page offer.
+// ExecStopPost writes the outcomes - and this service reads the files back, marks the start
+// healthy once the shell is up, and turns the record into the words the recovery notice and
+// the health page both show.
 Singleton {
     id: root
 
     readonly property string helper: Quickshell.shellPath("scripts/shell-health.sh")
     readonly property string configPath: Quickshell.shellPath("shell.qml")
-    readonly property string crashesDir: (Quickshell.env("XDG_CACHE_HOME") || (Quickshell.env("HOME") + "/.cache")) + "/quickshell/crashes"
 
     // What the launcher had to change for this start: null, or { kind, detail, epoch, ack }.
     property var recovery: null
     // The last run that died: null, or { epoch, result, status, detail }.
     property var crash: null
-    // Crash folders the Quickshell crash reporter left, newest first: [{ path, time }].
+    // Crash folders the Quickshell crash reporter left, newest first: [{ time, path }].
     property var crashFolders: []
-    // Consecutive failed starts, and when the first of them was.
+    // Consecutive starts that never became healthy, and when the first of them was.
     property int streak: 0
     property double streakFirst: 0
-    // The healthy mark from before this start, captured before this start writes its own.
-    property double previousHealthy: 0
-    // When the shell was last marked healthy, as the ledger has it.
+    // When the shell was last marked healthy, as the ledger has it. At startup this is the
+    // mark the previous run left: this run only writes its own once it is up.
     property double healthyAt: 0
-    // The native crash loop check has finished.
-    property bool checked: false
-    property bool _nativeLoopHandled: false
+    // The startup scan of the crash folders has finished, so the notice knows everything it
+    // is going to say before it is built.
+    property bool scanned: false
+    property bool _loopHandled: false
+    // Helper commands waiting for the one before them to finish.
+    property var _pending: []
 
     // The installed build, for the record and the report.
     property string commit: ""
+
+    // The crash handler relaunches the shell in place, so nothing counts those deaths: this
+    // many crash folders inside this window are a crash loop.
+    readonly property int crashLoopCount: 2
+    readonly property int crashLoopWindowSeconds: 900
 
     readonly property string issueUrl: "https://github.com/caelestia-kde/caelestia/issues/new?template=crash.yml"
     readonly property var lastCrashFolder: root.crashFolders.length > 0 ? root.crashFolders[0] : null
 
     readonly property bool safeMode: PluginLoader.safeMode
-    readonly property bool hasRecovery: root.recovery !== null
     readonly property bool needsRecoveryWindow: root.recovery !== null && !root.recovery.ack
+
+    // The recovery record in words. The notice and the health page both show these, so the
+    // two cannot describe the same recovery differently.
+    readonly property string recoveryTitle: {
+        switch (root.recovery === null ? "" : root.recovery.kind) {
+        case "rolled-back":
+            return qsTr("Caelestia rolled back the update");
+        case "native-crash":
+            return qsTr("Caelestia restarted without plugins after crashing twice");
+        case "safe-mode":
+            return qsTr("Caelestia needed safe mode");
+        default:
+            return "";
+        }
+    }
+
+    readonly property string recoveryDetail: {
+        switch (root.recovery === null ? "" : root.recovery.kind) {
+        case "rolled-back":
+            return root.recovery.detail === ""
+                ? qsTr("The new build did not start, so the previous one was put back. Nothing you had was deleted.")
+                : qsTr("The new build did not start, so the previous one (%1) was put back. Nothing you had was deleted.").arg(root.recovery.detail);
+        case "native-crash":
+            return qsTr("The shell crashed twice in a row, so it was started with plugins turned off. Nothing was deleted and your settings are unchanged.");
+        case "safe-mode":
+            return qsTr("The shell failed to start 3 times in a row, so it was started with plugins turned off. Nothing was deleted and your settings are unchanged.");
+        default:
+            return "";
+        }
+    }
+
+    // The crash record in words. The shell script names signals for the terminal and the
+    // report; this is the same naming for the page.
+    readonly property string crashText: {
+        if (root.crash === null)
+            return "";
+        if (root.crash.result === "timeout")
+            return qsTr("timed out");
+        if (root.crash.result !== "signal")
+            return qsTr("exited with status %1").arg(root.crash.status);
+        switch (Number(root.crash.status)) {
+        case 4:
+            return qsTr("illegal instruction (SIGILL)");
+        case 6:
+            return qsTr("aborted (SIGABRT)");
+        case 7:
+            return qsTr("bus error (SIGBUS)");
+        case 8:
+            return qsTr("floating point error (SIGFPE)");
+        case 11:
+            return qsTr("segmentation fault (SIGSEGV)");
+        default:
+            return qsTr("killed by signal %1").arg(root.crash.status);
+        }
+    }
 
     // The last plugin switched on, when it was switched on close enough to the first
     // failure to be worth naming as the suspect. A native crash loop has no streak, so the
@@ -63,12 +123,12 @@ Singleton {
         return PluginLoader.lastEnabledAt >= since - 86400000 ? plugin : null;
     }
 
-    // A crash after a working shell: the unit restarted it, nothing was taken away, and
-    // the only thing to say is that it happened once.
+    // A shell that was working and then died: the unit restarted it, nothing was taken
+    // away, and the only thing to say is that it happened once.
     readonly property bool restartedAfterCrash: {
-        if (root.previousHealthy <= 0 || root.crash === null || root.safeMode)
+        if (root.healthyAt <= 0 || root.crash === null || root.safeMode)
             return false;
-        if (root.crash.epoch <= root.previousHealthy)
+        if (root.crash.epoch <= root.healthyAt)
             return false;
         if (root.recovery !== null && root.recovery.epoch >= root.crash.epoch)
             return false;
@@ -107,12 +167,18 @@ Singleton {
     }
 
     function _applyRecovery(text): void {
-        root.recovery = root.parseRecovery(text);
+        const next = root.parseRecovery(text);
+        if (JSON.stringify(next) === JSON.stringify(root.recovery))
+            return;
+        root.recovery = next;
         root.changed();
     }
 
     function _applyCrash(text): void {
-        root.crash = root.parseCrash(text);
+        const next = root.parseCrash(text);
+        if (JSON.stringify(next) === JSON.stringify(root.crash))
+            return;
+        root.crash = next;
         root.changed();
     }
 
@@ -120,7 +186,6 @@ Singleton {
         const parts = String(text || "").trim().split("|");
         root.streak = root._number(parts[0]);
         root.streakFirst = root._number(parts[1]);
-        root.changed();
     }
 
     function refresh(): void {
@@ -130,14 +195,28 @@ Singleton {
         healthyFile.reload();
     }
 
+    // The state transitions are quick writes to the same handful of files, so they run one
+    // at a time. A call that arrives while another runs waits for it instead of being
+    // dropped: a dropped `ack` would bring the notice back on the next start, and a dropped
+    // `healthy` would count this start as one that never got up.
     function runHelper(args): void {
-        if (helperProcess.running)
+        root._pending = root._pending.concat([args]);
+        root._runPending();
+    }
+
+    function _runPending(): void {
+        if (helperProcess.running || root._pending.length === 0)
             return;
-        helperProcess.command = ["bash", root.helper].concat(args);
+        helperProcess.command = ["bash", root.helper].concat(root._pending[0]);
+        root._pending = root._pending.slice(1);
         helperProcess.running = true;
     }
 
     function acknowledge(): void {
+        // Marked read here as well as on disk, so the notice cannot reopen in the gap before
+        // the helper's write lands.
+        if (root.recovery !== null)
+            root.recovery = Object.assign({}, root.recovery, { ack: true });
         root.runHelper(["ack"]);
     }
 
@@ -157,15 +236,17 @@ Singleton {
 
     // The report is built by scripts/crash-report.sh, which the CLI uses too, and copied to
     // the clipboard: nothing is sent anywhere by the shell itself, and the issue template is
-    // what the pasted text goes into.
+    // what the pasted text goes into. What only the running shell knows - the options the
+    // config could not read, the plugins that failed - is handed to it as it prints.
     function copyReport(): void {
         if (reportProcess.running)
             return;
         const configIssues = GlobalConfig.diagnostics.length;
+        const failures = Object.keys(PluginLoader.loadErrors);
         reportProcess.environment = {
             CAELESTIA_SHELL_CONFIG: root.configPath,
-            CAELESTIA_REPORT_CONFIG_ISSUES: configIssues === 0 ? "none" : `${configIssues}`,
-            CAELESTIA_REPORT_PLUGIN_FAILURES: Object.keys(PluginLoader.loadErrors).length === 0 ? "none" : `${Object.keys(PluginLoader.loadErrors).length}`
+            CAELESTIA_REPORT_CONFIG_ISSUES: configIssues === 0 ? "none" : String(configIssues),
+            CAELESTIA_REPORT_PLUGIN_FAILURES: failures.length === 0 ? "none" : failures.join(", ")
         };
         reportProcess.command = ["bash", Quickshell.shellPath("scripts/crash-report.sh")];
         reportProcess.running = true;
@@ -177,29 +258,29 @@ Singleton {
 
     // The Quickshell crash reporter relaunches the shell itself after a signal crash, so
     // neither the wrapper's ladder nor the unit's ExecStopPost sees those deaths. The crash
-    // folders are the only trace left: two of them within a quarter of an hour is a loop,
-    // and the shell leaves plugins out for itself rather than crash again.
-    function _nativeCrashCheck(): void {
-        if (root._nativeLoopHandled || root.safeMode)
+    // folders are the only trace left, and a run of them is a loop: the shell leaves plugins
+    // out for itself rather than crash again.
+    function _checkCrashLoop(): void {
+        if (root._loopHandled || root.safeMode)
             return;
-        const cutoff = Date.now() / 1000 - 900;
+        const cutoff = Date.now() / 1000 - root.crashLoopWindowSeconds;
         var recent = 0;
         for (const folder of root.crashFolders) {
             if (folder.time >= cutoff)
                 recent++;
         }
-        if (recent < 2)
+        if (recent < root.crashLoopCount)
             return;
-        root._nativeLoopHandled = true;
+        root._loopHandled = true;
         root.runHelper(["native-loop"]);
         PluginLoader.enterSafeMode();
     }
 
     Component.onCompleted: {
-        // Read synchronously before this start's healthy mark overwrites the record of the
-        // start before it: "was the shell working then?" is what tells a restart from a
-        // start that never got up.
-        root.previousHealthy = root._number(healthyFile.text().split("|")[0]);
+        // The healthy mark on disk still belongs to the previous run: this one writes its own
+        // five seconds in. Reading the records here is what tells a restart of a working
+        // shell from a start that never got up.
+        root.healthyAt = root._number(healthyFile.text().split("|")[0]);
         root._applyRecovery(recoveryFile.text());
         root._applyCrash(crashFile.text());
         root._applyStreak(streakFile.text());
@@ -302,30 +383,28 @@ Singleton {
 
         onExited: {
             root.refresh();
-            root.changed();
+            root._runPending();
         }
     }
 
     Process {
         id: scanProcess
 
+        command: ["bash", root.helper, "crashes"]
         stdout: StdioCollector { id: scanOut }
-        stderr: StdioCollector { id: scanErr }
-        command: ["bash", "-c", `[ -d "$1" ] || exit 0
-find "$1" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\\n' 2>/dev/null | sort -rn | head -n 20`, "_", root.crashesDir]
 
         onExited: {
             const folders = [];
             for (const line of String(scanOut.text || "").split("\n")) {
-                const trimmed = line.trim();
-                const space = trimmed.indexOf(" ");
-                if (space <= 0)
+                const parts = line.trim().split("|");
+                if (parts.length < 2 || parts[1] === "")
                     continue;
-                folders.push({ time: root._number(trimmed.slice(0, space)), path: trimmed.slice(space + 1) });
+                folders.push({ time: root._number(parts[0]), path: parts.slice(1).join("|") });
             }
             root.crashFolders = folders;
-            root.checked = true;
-            root._nativeCrashCheck();
+            root.scanned = true;
+            root._checkCrashLoop();
+            root.changed();
         }
     }
 

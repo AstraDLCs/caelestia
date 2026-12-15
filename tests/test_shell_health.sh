@@ -220,6 +220,38 @@ test_a_bad_command_says_how_to_use_it() {
     assert_eq "2" "$status" "an unknown command is refused"
 }
 
+test_the_crash_folders_are_listed_newest_first() {
+    local fixture out
+    fixture="$(new_fixture)"
+    mkdir -p "$fixture/crashes/older" "$fixture/crashes/newer"
+    touch -d '2026-01-01 00:00:00' "$fixture/crashes/older"
+    touch -d '2026-01-02 00:00:00' "$fixture/crashes/newer"
+
+    out="$(CAELESTIA_CRASHES_DIR="$fixture/crashes" run_health "$fixture" crashes)"
+    assert_eq "$fixture/crashes/newer" "$(printf '%s\n' "$out" | head -n 1 | cut -d'|' -f2)" \
+        "the newest crash folder comes first, which is the one a notice points at"
+    assert_eq "$fixture/crashes/older" "$(printf '%s\n' "$out" | tail -n 1 | cut -d'|' -f2)" \
+        "and the older one follows it"
+    assert_eq "$(date -d '2026-01-02 00:00:00' +%s)" "$(printf '%s\n' "$out" | head -n 1 | cut -d'|' -f1)" \
+        "each folder is stamped with the epoch its report was written"
+}
+
+test_a_crash_loop_is_turned_into_safe_mode_once() {
+    local fixture first second
+    fixture="$(new_fixture)"
+
+    run_health "$fixture" native-loop
+    first="$(cat "$fixture/state/shell-recovery")"
+    assert_file_exists "$fixture/state/safe-mode" "the crash loop leaves plugins out"
+    assert_contains "$first" 'native-crash' "and says what happened"
+
+    sleep 1
+    run_health "$fixture" native-loop
+    second="$(cat "$fixture/state/shell-recovery")"
+    assert_eq "$first" "$second" \
+        "entering safe mode again is not a new recovery, so the notice is not shown again"
+}
+
 test_status_says_what_happened_in_words() {
     local fixture out
     fixture="$(new_fixture)"

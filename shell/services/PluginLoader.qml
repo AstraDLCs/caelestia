@@ -57,10 +57,6 @@ Item {
         return root.loadErrors[idOrName] || "";
     }
 
-    function anyLoadErrors(): bool {
-        return Object.keys(root.loadErrors).length > 0;
-    }
-
     function lastEnabledPlugin(): var {
         return root.lastEnabledId === "" ? null : root.pluginById(root.lastEnabledId);
     }
@@ -138,19 +134,23 @@ Item {
     function _read(records): void {
         const disabled = root.pluginSettings.disabledPlugins || [];
         const next = [];
+        // Rebuilt from scratch on every read: a plugin whose manifest was fixed in place must
+        // not keep the failure the earlier read recorded for it.
+        const errors = {};
         for (const record of records) {
             const parsed = root._parse(record);
             const entry = parsed === null ? null : Manifest.normalize(parsed, record.path, record.source, disabled);
             if (entry === null) {
-                // Keep the failure under the name the folder would have loaded as, so a plugin
-                // that once loaded and now cannot still has a row to carry the message.
+                // Kept under the name the folder would have loaded as, so a plugin that once
+                // loaded and now cannot still has a row to carry the message.
                 const key = parsed && (parsed.id || parsed.name) ? String(parsed.id || parsed.name) : record.path;
-                root._setLoadError(key, parsed === null ? qsTr("The manifest is not valid JSON.") : qsTr("The manifest is missing an id or a name."));
+                errors[key] = parsed === null ? qsTr("The manifest is not valid JSON.") : qsTr("The manifest is missing an id or a name.");
                 console.log("Plugin manifest rejected:", record.path);
                 continue;
             }
             next.push(entry);
         }
+        root.loadErrors = errors;
         root.plugins = next;
         root._apply();
     }
