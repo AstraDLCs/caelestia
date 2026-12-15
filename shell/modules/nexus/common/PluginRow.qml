@@ -6,7 +6,6 @@ import Caelestia.Config
 import qs.components
 import qs.components.controls
 import qs.services
-import "PluginTeam.js" as Team
 
 StyledRect {
     id: root
@@ -27,7 +26,7 @@ StyledRect {
     property bool selected: false
     property bool showTransition: false
 
-    readonly property var provenance: Team.mark(root.official)
+    readonly property var provenance: PluginWords.mark(root.official)
 
     signal activated
     signal toggleRequested(bool value)

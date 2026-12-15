@@ -212,7 +212,7 @@ test_an_installed_plugin_lands_switched_off() {
 test_turning_one_on_asks_first() {
     assert_file_contains "$DIALOG" 'NexusDialog {' "the question uses the frame every confirmation uses"
     assert_file_contains "$DIALOG" 'qsTr("Turn on %1?")' "and names what it is turning on"
-    assert_file_contains "$DIALOG" 'Capabilities.detail(' "listing what each capability means"
+    assert_file_contains "$DIALOG" 'PluginWords.capabilityDetail(' "listing what each capability means"
     assert_file_contains "$DIALOG" 'It runs inside the shell' "while saying what the declaration is worth"
     assert_file_contains "$DIALOG" 'PluginLoader.needsConsent(target)' \
         "the one place that switches a plugin on asks before it does"
@@ -398,6 +398,18 @@ assert.strictEqual(Manifest.restartAfterInstall(false, true), true,
 '
     assert_file_contains "$STORE" 'Manifest.restartAfterInstall(' \
         "the store asks the rule rather than keeping a second copy of it"
+}
+
+test_every_word_on_screen_is_translatable() {
+    local words="$COMMON/PluginWords.qml" id
+    for id in $(grep -oE 'id: "[^"]+"' "$COMMON/PluginCapabilities.js" | cut -d'"' -f2); do
+        assert_file_contains "$words" "case \"$id\":" "the capability $id has a translated label"
+    done
+    for id in $(sed -n '/^var categoryNames/,/^};/p' "$COMMON/PluginCatalog.js" | grep -oE '^ *[a-z]+:' | tr -d ' :'); do
+        assert_file_contains "$words" "case \"$id\":" "the category $id has a translated name"
+    done
+    assert_file_contains "$words" 'qsTr("Official")' "the provenance marker is translated"
+    assert_file_contains "$words" 'qsTr("Community")' "on both sides"
 }
 
 run_tests

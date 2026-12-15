@@ -8,9 +8,7 @@ import qs.components.controls
 import qs.services
 import qs.modules.nexus.common
 import "../../common/PluginManifest.js" as Manifest
-import "../../common/PluginCapabilities.js" as Capabilities
 import "../../common/PluginCatalog.js" as Catalog
-import "../../common/PluginTeam.js" as Team
 
 PageBase {
     id: root
@@ -41,8 +39,8 @@ PageBase {
     readonly property var capabilities: root.facts.capabilities
     readonly property var unknownCapabilities: root.facts.unknownCapabilities
     readonly property bool official: root.facts.official
-    readonly property var provenance: Team.mark(root.official)
-    readonly property string origin: Team.originMark(root.facts.source)
+    readonly property var provenance: PluginWords.mark(root.official)
+    readonly property string origin: PluginWords.origin(root.facts.source)
 
     readonly property string typeName: {
         const type = root.facts.type;
@@ -63,7 +61,7 @@ PageBase {
         if (root.typeName !== "")
             parts.push(root.typeName);
         if (root.category !== "")
-            parts.push(Catalog.categoryLabel(root.category));
+            parts.push(PluginWords.category(root.category));
         return parts.join(" · ");
     }
 
@@ -81,7 +79,7 @@ PageBase {
     readonly property string requiresShell: root.facts.shellCompat.min
     readonly property string updatedLabel: {
         const ms = Catalog.updatedMs(root.updated);
-        return isNaN(ms) ? "" : Qt.formatDate(new Date(ms), "d MMM yyyy");
+        return isNaN(ms) ? "" : Time.locale.toString(new Date(ms), "d MMM yyyy");
     }
     readonly property bool hasInformation: root.typeName !== "" || root.category !== "" || root.license !== "" || root.requiresShell !== "" || root.updatedLabel !== "" || root.repository !== "" || root.homepage !== "" || root.keywords.length > 0
 
@@ -344,8 +342,8 @@ PageBase {
 
                     last: root.unknownCapabilities.length === 0 && index === root.capabilities.length - 1
                     icon: "check"
-                    label: Capabilities.label(modelData)
-                    subtext: Capabilities.detail(modelData)
+                    label: PluginWords.capability(modelData)
+                    subtext: PluginWords.capabilityDetail(modelData)
                     wrapSubtext: true
                 }
             }
@@ -390,7 +388,7 @@ PageBase {
                 visible: root.category !== ""
                 icon: "label"
                 label: qsTr("Category")
-                readout: Catalog.categoryLabel(root.category)
+                readout: PluginWords.category(root.category)
             }
 
             SettingsRow {
