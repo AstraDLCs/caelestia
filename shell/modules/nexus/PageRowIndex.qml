@@ -1352,6 +1352,27 @@ QtObject {
             subPage: "desktop"
         },
         {
+            label: qsTr("Projection"),
+            description: qsTr("Extend the desktop, show the same picture on every screen, or use one screen"),
+            section: qsTr("Displays"),
+            pageIdx: 3,
+            subPage: "displays"
+        },
+        {
+            label: qsTr("Remember window locations"),
+            description: qsTr("Put windows back where they were when the same screens reconnect"),
+            section: qsTr("Displays"),
+            pageIdx: 3,
+            subPage: "displays"
+        },
+        {
+            label: qsTr("Minimize windows on disconnect"),
+            description: qsTr("Hide windows that were on a screen when that screen goes away"),
+            section: qsTr("Displays"),
+            pageIdx: 3,
+            subPage: "displays"
+        },
+        {
             label: qsTr("Enabled"),
             section: qsTr("Displays"),
             pageIdx: 3,
@@ -1380,6 +1401,41 @@ QtObject {
         {
             label: qsTr("HDR"),
             description: qsTr("High dynamic range, and the wide color gamut that goes with it"),
+            section: qsTr("Displays"),
+            pageIdx: 3,
+            subPage: "displays"
+        },
+        {
+            label: qsTr("Primary display"),
+            description: qsTr("Where new windows and the shell open by default"),
+            section: qsTr("Displays"),
+            pageIdx: 3,
+            subPage: "displays"
+        },
+        {
+            label: qsTr("Mirror"),
+            description: qsTr("Show the same picture as another screen"),
+            section: qsTr("Displays"),
+            pageIdx: 3,
+            subPage: "displays"
+        },
+        {
+            label: qsTr("Variable refresh rate"),
+            description: qsTr("Follow the game's frame rate instead of a fixed refresh"),
+            section: qsTr("Displays"),
+            pageIdx: 3,
+            subPage: "displays"
+        },
+        {
+            label: qsTr("RGB range"),
+            description: qsTr("Automatic, full or limited color levels"),
+            section: qsTr("Displays"),
+            pageIdx: 3,
+            subPage: "displays"
+        },
+        {
+            label: qsTr("Color profile"),
+            description: qsTr("Path to an ICC profile, or empty to use the display default"),
             section: qsTr("Displays"),
             pageIdx: 3,
             subPage: "displays"

@@ -71,6 +71,59 @@ PageBase {
         }
     ]
 
+    readonly property list<MenuItem> vrrItems: [
+        MenuItem {
+            text: qsTr("Never")
+            value: 0
+        },
+        MenuItem {
+            text: qsTr("Always")
+            value: 1
+        },
+        MenuItem {
+            text: qsTr("Automatic")
+            value: 2
+        }
+    ]
+
+    readonly property list<MenuItem> rgbRangeItems: [
+        MenuItem {
+            text: qsTr("Automatic")
+            value: 0
+        },
+        MenuItem {
+            text: qsTr("Full")
+            value: 1
+        },
+        MenuItem {
+            text: qsTr("Limited")
+            value: 2
+        }
+    ]
+
+    readonly property list<MenuItem> projectionItems: [
+        MenuItem {
+            text: qsTr("Extend")
+            value: "extend"
+        },
+        MenuItem {
+            text: qsTr("Duplicate")
+            value: "duplicate"
+        },
+        MenuItem {
+            text: qsTr("Single screen")
+            value: "single"
+        }
+    ]
+
+    property var primaryItems: []
+    property var mirrorItemsByOutput: ({})
+
+    function projectionItem(): MenuItem {
+        const value = Displays.projectionMode();
+        return root.projectionItems.find(item => item.value === value) ?? null;
+    }
+
     function targetDpi(diagonalInches: real): real {
         const distance = Math.max(30, 40 + 2.2 * (diagonalInches - 13.5));
         return 96 * 63 / distance;
@@ -118,15 +171,91 @@ PageBase {
         return best;
     }
 
-    title: qsTr("Displays")
+    function rebuildLayoutMenuItems(): void {
+        const oldPrimary = root.primaryItems;
+        const oldMirror = root.mirrorItemsByOutput;
 
-    Component.onCompleted: Displays.refresh()
+        const nextPrimary = [];
+        for (const output of Displays.ordered) {
+            const item = layoutMenuItem.createObject(root, {
+                text: output.name,
+                value: output.name
+            });
+            if (item)
+                nextPrimary.push(item);
+        }
+
+        const nextMirror = {};
+        for (const output of Displays.enabled) {
+            const items = [];
+            const noneItem = layoutMenuItem.createObject(root, {
+                text: qsTr("None"),
+                value: "none"
+            });
+            if (noneItem)
+                items.push(noneItem);
+            for (const target of Displays.enabled) {
+                if (target.name === output.name)
+                    continue;
+                const item = layoutMenuItem.createObject(root, {
+                    text: target.name,
+                    value: target.name
+                });
+                if (item)
+                    items.push(item);
+            }
+            nextMirror[output.name] = items;
+        }
+
+        root.primaryItems = nextPrimary;
+        root.mirrorItemsByOutput = nextMirror;
+
+        for (const item of oldPrimary)
+            item?.destroy();
+        for (const items of Object.values(oldMirror))
+            for (const item of items)
+                item?.destroy();
+    }
+
+    function primaryItem(output: var): MenuItem {
+        return root.primaryItems.find(item => item?.value === output?.name) ?? null;
+    }
+
+    function mirrorItemsFor(output: var): var {
+        return root.mirrorItemsByOutput[output?.name] ?? [];
+    }
+
+    function mirrorItem(output: var): MenuItem {
+        const value = Displays.mirrorOf(output);
+        return root.mirrorItemsFor(output).find(item => item?.value === value) ?? null;
+    }
+
+    Component.onCompleted: {
+        Displays.refresh();
+        root.rebuildLayoutMenuItems();
+    }
+
+    title: qsTr("Displays")
 
     ColumnLayout {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
         spacing: Tokens.spacing.large
+
+        Connections {
+            function onOutputsChanged(): void {
+                root.rebuildLayoutMenuItems();
+            }
+
+            target: Displays
+        }
+
+        Component {
+            id: layoutMenuItem
+
+            MenuItem {}
+        }
 
         StyledText {
             Layout.fillWidth: true
@@ -135,6 +264,34 @@ PageBase {
             color: Colours.palette.m3onSurfaceVariant
             font: NexusStyle.secondaryFont
             wrapMode: Text.Wrap
+        }
+
+        SettingsSection {
+            visible: Displays.enabled.length > 1
+            title: qsTr("Layout")
+
+            SelectRow {
+                label: qsTr("Projection")
+                subtext: qsTr("Extend the desktop, show the same picture on every screen, or use one screen")
+                menuItems: root.projectionItems
+                active: root.projectionItem()
+                fallbackText: qsTr("Extend")
+                onSelected: item => Displays.setProjection(item.value)
+            }
+
+            ToggleRow {
+                text: qsTr("Remember window locations")
+                subtext: qsTr("Put windows back where they were when the same screens reconnect")
+                checked: GlobalConfig.general.rememberWindowLocations
+                onToggled: GlobalConfig.general.rememberWindowLocations = checked
+            }
+
+            ToggleRow {
+                text: qsTr("Minimize windows on disconnect")
+                subtext: qsTr("Hide windows that were on a screen when that screen goes away")
+                checked: GlobalConfig.general.minimizeOnMonitorDisconnect
+                onToggled: GlobalConfig.general.minimizeOnMonitorDisconnect = checked
+            }
         }
 
         Repeater {
@@ -151,6 +308,11 @@ PageBase {
                 Layout.fillWidth: true
                 firstGroup: index === 0
                 title: outputSection.output.enabled ? outputSection.output.name : qsTr("%1 (off)").arg(outputSection.output.name)
+
+                action: SectionAction {
+                    text: qsTr("Identify")
+                    onClicked: Displays.identifyOutput(outputSection.output.name)
+                }
 
                 ToggleRow {
                     text: qsTr("Enabled")
@@ -196,6 +358,54 @@ PageBase {
                     subtext: qsTr("High dynamic range, and the wide color gamut that goes with it")
                     checked: outputSection.output.hdr
                     onToggled: Displays.setHdr(outputSection.output.name, checked)
+                }
+
+                SelectRow {
+                    visible: Displays.enabled.length > 1
+                    label: qsTr("Primary display")
+                    subtext: qsTr("Where new windows and the shell open by default")
+                    menuItems: root.primaryItems
+                    active: root.primaryItem(outputSection.output)
+                    fallbackText: outputSection.output.name
+                    onSelected: item => Displays.setPrimary(item.value)
+                }
+
+                SelectRow {
+                    visible: Displays.enabled.length > 1
+                    label: qsTr("Mirror")
+                    subtext: qsTr("Show the same picture as another screen")
+                    menuItems: root.mirrorItemsFor(outputSection.output)
+                    active: root.mirrorItem(outputSection.output)
+                    fallbackText: qsTr("None")
+                    onSelected: item => Displays.setMirror(outputSection.output.name, item.value)
+                }
+
+                SelectRow {
+                    visible: Displays.supportsVrr(outputSection.output)
+                    label: qsTr("Variable refresh rate")
+                    subtext: qsTr("Follow the game's frame rate instead of a fixed refresh")
+                    menuItems: root.vrrItems
+                    active: root.vrrItems.find(item => item.value === outputSection.output.vrrPolicy) ?? null
+                    fallbackText: Displays.vrrName(outputSection.output)
+                    onSelected: item => Displays.setVrr(outputSection.output.name, item.value)
+                }
+
+                SelectRow {
+                    visible: Displays.supportsRgbRange(outputSection.output)
+                    label: qsTr("RGB range")
+                    subtext: qsTr("Automatic, full or limited color levels")
+                    menuItems: root.rgbRangeItems
+                    active: root.rgbRangeItems.find(item => item.value === outputSection.output.rgbRange) ?? null
+                    fallbackText: Displays.rgbRangeName(outputSection.output)
+                    onSelected: item => Displays.setRgbRange(outputSection.output.name, item.value)
+                }
+
+                TextFieldRow {
+                    label: qsTr("Color profile")
+                    subtext: qsTr("Path to an ICC profile, or empty to use the display default")
+                    placeholderText: qsTr("None")
+                    value: Displays.iccProfileFor(outputSection.output)
+                    onEditingFinished: text => Displays.setIccProfile(outputSection.output.name, text)
                 }
             }
         }

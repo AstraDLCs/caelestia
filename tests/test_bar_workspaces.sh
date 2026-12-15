@@ -26,4 +26,19 @@ test_the_focused_shape_comes_from_one_pool() {
     assert_contains "$qml" 'wsShape.shape = root.isOccupied ? MaterialShape.Square : MaterialShape.Circle' "while an unfocused workspace keeps the square it occupies and the circle it does not"
 }
 
+test_a_workspace_on_another_screen_is_marked_and_dimmed() {
+    local qml kwin
+    qml="$(cat "$WORKSPACE_QML")"
+    kwin="$(cat "$REPO_ROOT/shell/services/Kwin.qml")"
+
+    assert_contains "$qml" 'readonly property bool onOtherMonitor: !Config.bar.workspaces.perMonitor && Kwin.workspaceOnOtherScreen(root.ws, root.screenName)' \
+        "the shared workspace strip marks a workspace whose active desktop is on another screen"
+    assert_contains "$qml" 'root.onOtherMonitor ? root.offMonitorColour' \
+        "and dims its indicator"
+    assert_contains "$kwin" 'function workspaceOnOtherScreen(wsId: int, screenName: string): bool' \
+        "the ownership check lives in the service, next to the per-output active desktop map"
+    assert_contains "$kwin" 'if (name !== screenName && root.activeByOutput[name] === wsId)' \
+        "a workspace is on another screen when it is the active one there, not here"
+}
+
 run_tests

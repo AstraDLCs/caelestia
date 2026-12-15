@@ -246,4 +246,111 @@ PY
 
     rm -rf "$dir"
 }
+
+test_primary_position_and_mirror_map_onto_the_kscreen_cli() {
+    local service page
+    service="$(cat "$SERVICE")"
+    page="$(cat "$PAGE")"
+
+    assert_contains "$service" '`output.${name}.primary`' "setting the primary output"
+    assert_contains "$service" '`output.${name}.mirror.${target || "none"}`' "mirroring an output"
+    assert_contains "$service" 'function setPrimary(name: string): void' \
+        "the page calls a setter rather than spelling the command"
+    assert_contains "$service" 'function setMirror(name: string, target: string): void'
+    assert_contains "$service" 'const pos = root.positionFor(output);' \
+        "the previous layout restores positions as well as modes"
+    assert_contains "$service" 'output.${output.name}.position.${pos.x},${pos.y}' \
+        "KScreen reports position as a pos object, not x/y"
+    assert_contains "$service" 'output.${output.name}.primary' \
+        "and which output was primary"
+    assert_contains "$service" 'const best = root.ordered.find(output => output.priority === 1);' \
+        "primary output is the enabled one with priority 1"
+
+    assert_contains "$page" 'label: qsTr("Primary display")'
+    assert_contains "$page" 'Displays.setPrimary(item.value)'
+    assert_contains "$page" 'label: qsTr("Mirror")'
+    assert_contains "$page" 'Displays.setMirror(outputSection.output.name, item.value)'
+    assert_contains "$page" 'visible: Displays.enabled.length > 1' \
+        "primary and mirror only mean something with two screens on"
+    assert_contains "$page" 'id: layoutMenuItem' \
+        "menu entries are real MenuItem objects, not plain data"
+    assert_contains "$page" 'root.rebuildLayoutMenuItems();' \
+        "and are rebuilt when the outputs change"
+}
+
+test_extra_display_controls_map_onto_kscreen_and_services() {
+    local service page placement overlay loader general
+    service="$(cat "$SERVICE")"
+    page="$(cat "$PAGE")"
+    placement="$(cat "$REPO_ROOT/shell/services/WindowPlacement.qml")"
+    overlay="$(cat "$REPO_ROOT/shell/modules/drawers/IdentifyOverlay.qml")"
+    loader="$(cat "$REPO_ROOT/shell/modules/ServiceLoader.qml")"
+    general="$(cat "$REPO_ROOT/shell/plugin/src/Caelestia/Config/generalconfig.hpp")"
+
+    assert_contains "$service" '`output.${name}.vrrpolicy.${root.vrrPolicies[policy] ?? "never"}`' \
+        "variable refresh rate uses the kscreen vrrpolicy option"
+    assert_contains "$service" '`output.${name}.rgbrange.${root.rgbRanges[range] ?? "automatic"}`' \
+        "RGB range uses the kscreen rgbrange option"
+    assert_contains "$service" '`output.${name}.iccprofile.${path || ""}`' \
+        "the colour profile uses the kscreen iccprofile option"
+    assert_contains "$service" 'function setProjection(mode: string): void' \
+        "projection sets the whole desktop atomically"
+    assert_contains "$service" '`output.${output.name}.mirror.${primaryName}`' \
+        "duplicate mirrors every other output to the primary"
+    assert_contains "$service" 'function identifyOutput(name: string): void' \
+        "identify flashes a single screen"
+    assert_contains "$service" 'interval: 2000' \
+        "and clears itself after a moment"
+
+    assert_contains "$page" 'label: qsTr("Projection")'
+    assert_contains "$page" 'Displays.setProjection(item.value)'
+    assert_contains "$page" 'qsTr("Variable refresh rate")'
+    assert_contains "$page" 'Displays.setVrr(outputSection.output.name, item.value)'
+    assert_contains "$page" 'qsTr("RGB range")'
+    assert_contains "$page" 'Displays.setRgbRange(outputSection.output.name, item.value)'
+    assert_contains "$page" 'qsTr("Color profile")'
+    assert_contains "$page" 'Displays.setIccProfile(outputSection.output.name, text)'
+    assert_contains "$page" 'qsTr("Identify")'
+    assert_contains "$page" 'Displays.identifyOutput(outputSection.output.name)'
+    assert_contains "$page" 'qsTr("Remember window locations")'
+    assert_contains "$page" 'qsTr("Minimize windows on disconnect")'
+
+    assert_contains "$overlay" 'Displays.identifyTarget === win.modelData.name' \
+        "the overlay only shows on the identified screen"
+    assert_contains "$overlay" 'WlrLayershell.layer: WlrLayer.Overlay' \
+        "and sits above ordinary windows"
+    assert_contains "$loader" 'WindowPlacement;' "the placement service must start with the shell"
+    assert_contains "$general" 'CONFIG_PROPERTY(bool, rememberWindowLocations, true)'
+    assert_contains "$general" 'CONFIG_PROPERTY(bool, minimizeOnMonitorDisconnect, false)'
+
+    assert_contains "$placement" 'function rememberCurrent(): void' \
+        "window geometry is remembered per screen set"
+    assert_contains "$placement" 'function restoreSaved(): void' \
+        "and restored when the same screens return"
+    assert_contains "$placement" 'workspace.windowList()' \
+        "restore goes through a KWin script, which is what can move a window"
+    assert_contains "$placement" 'function minimizeDisconnected(previous: string): void' \
+        "windows on a disappeared screen are minimized when asked"
+    assert_contains "$placement" 'root.placements[root.signature] = root._saved' \
+        "addresses are keyed by the sorted set of connected outputs"
+    assert_contains "$placement" 'property bool _pendingRestore: false' \
+        "a reconnect must not let the debounced save overwrite the placement it is about to restore"
+    assert_contains "$placement" 'if (root._pendingRestore || !GlobalConfig.general.rememberWindowLocations)' \
+        "store() has to hold off while a restore is pending"
+    assert_not_contains "$placement" 'if (win.output !== target.output)' \
+        "a window KWin moved to another screen during the disconnect still has to be restored"
+    assert_contains "$placement" 'for (const entry of root.indexWindows(Kwin.windowList))' \
+        "minimize-on-disconnect matches windows by identity against the last saved placement"
+
+    assert_contains "$service" 'const source = root.enabled.find(o => o.id === sourceId);' \
+        "only the clone carries replicationSource; the mirror source must not look mirrored"
+    assert_not_contains "$service" 'output?.clones' \
+        "the source's clones list is not what it mirrors"
+    assert_contains "$service" 'const primaryName = root.primary?.name ?? root.ordered[0]?.name ?? "";' \
+        "projection falls back to the KDE-ordered first output, not kscreen's list order"
+
+    assert_contains "$page" 'item?.destroy();' \
+        "rebuilt menu items must not leak their previous instances"
+}
+
 run_tests

@@ -15,14 +15,22 @@ Singleton {
 
     readonly property var connected: root.outputs.filter(output => output.connected)
     readonly property var enabled: root.connected.filter(output => output.enabled)
+    readonly property var ordered: root.enabled.slice().sort((a, b) => (a.priority || 0) - (b.priority || 0))
+    readonly property var primary: {
+        const best = root.ordered.find(output => output.priority === 1);
+        return best ?? null;
+    }
 
     readonly property var rotations: ({ 1: "none", 2: "left", 4: "inverted", 8: "right" })
+    readonly property var vrrPolicies: ({ 0: "never", 1: "always", 2: "automatic" })
+    readonly property var rgbRanges: ({ 0: "automatic", 1: "full", 2: "limited" })
 
     readonly property int revertSeconds: 10
     property int revertSecondsLeft: 0
     readonly property bool awaitingKeep: root.revertSecondsLeft > 0
     /// The settings that put the layout back; empty when nothing is provisional.
     property list<string> previousLayout: []
+    property string identifyTarget: ""
 
     /// Outputs reappear before KScreen has settled their priorities, and they can come back
     /// in a different order after sleep. The signature covers the order as well as the set,
@@ -51,6 +59,45 @@ Singleton {
 
     function rotationName(rotation: int): string {
         return root.rotations[rotation] ?? "none";
+    }
+
+    function supportsVrr(output: var): bool {
+        return output?.vrrPolicy !== undefined && output?.vrrPolicy !== null;
+    }
+
+    function vrrName(output: var): string {
+        return root.vrrPolicies[output?.vrrPolicy] ?? "never";
+    }
+
+    function supportsRgbRange(output: var): bool {
+        return output?.rgbRange !== undefined && output?.rgbRange !== null;
+    }
+
+    function rgbRangeName(output: var): string {
+        return root.rgbRanges[output?.rgbRange] ?? "automatic";
+    }
+
+    function iccProfileFor(output: var): string {
+        return output?.iccProfilePath ?? "";
+    }
+
+    function isPrimary(output: var): bool {
+        return !!output && root.primary?.name === output.name;
+    }
+
+    function positionFor(output: var): point {
+        const pos = output?.pos;
+        if (!pos || pos.x === undefined || pos.y === undefined)
+            return null;
+        return Qt.point(pos.x, pos.y);
+    }
+
+    function mirrorOf(output: var): string {
+        const sourceId = output?.replicationSource ?? 0;
+        if (sourceId <= 0)
+            return "none";
+        const source = root.enabled.find(o => o.id === sourceId);
+        return source?.name ?? "none";
     }
 
     function refresh(): void {
@@ -87,6 +134,11 @@ Singleton {
             settings.push(`output.${output.name}.mode.${output.currentModeId}`);
             settings.push(`output.${output.name}.scale.${output.scale}`);
             settings.push(`output.${output.name}.rotation.${root.rotationName(output.rotation)}`);
+            const pos = root.positionFor(output);
+            if (pos)
+                settings.push(`output.${output.name}.position.${pos.x},${pos.y}`);
+            if (root.isPrimary(output))
+                settings.push(`output.${output.name}.primary`);
             if (root.supportsHdr(output))
                 settings.push(`output.${output.name}.hdr.${output.hdr ? "enable" : "disable"}`, `output.${output.name}.wcg.${output.wcg ? "enable" : "disable"}`);
         }
@@ -132,9 +184,86 @@ Singleton {
         root.apply([`output.${name}.hdr.${on ? "enable" : "disable"}`, `output.${name}.wcg.${on ? "enable" : "disable"}`]);
     }
 
+    function setPrimary(name: string): void {
+        root.apply([`output.${name}.primary`]);
+    }
+
+    function setMirror(name: string, target: string): void {
+        root.apply([`output.${name}.mirror.${target || "none"}`]);
+    }
+
+    function setVrr(name: string, policy: int): void {
+        root.apply([`output.${name}.vrrpolicy.${root.vrrPolicies[policy] ?? "never"}`]);
+    }
+
+    function setRgbRange(name: string, range: int): void {
+        root.apply([`output.${name}.rgbrange.${root.rgbRanges[range] ?? "automatic"}`]);
+    }
+
+    function setIccProfile(name: string, path: string): void {
+        root.apply([`output.${name}.iccprofile.${path || ""}`]);
+    }
+
+    function projectionMode(): string {
+        const enabledCount = root.enabled.length;
+        if (enabledCount <= 1)
+            return "single";
+        for (const output of root.enabled) {
+            if (root.mirrorOf(output) !== "none")
+                return "duplicate";
+        }
+        return "extend";
+    }
+
+    function identifyOutput(name: string): void {
+        root.identifyTarget = name;
+        identifyTimer.restart();
+    }
+
+    function setProjection(mode: string): void {
+        const primaryName = root.primary?.name ?? root.ordered[0]?.name ?? "";
+        if (!primaryName)
+            return;
+
+        const settings = [];
+        for (const output of root.connected) {
+            if (mode === "extend") {
+                settings.push(`output.${output.name}.enable`, `output.${output.name}.mirror.none`);
+            } else if (mode === "duplicate") {
+                if (output.name === primaryName)
+                    settings.push(`output.${output.name}.enable`, `output.${output.name}.mirror.none`);
+                else
+                    settings.push(`output.${output.name}.enable`, `output.${output.name}.mirror.${primaryName}`);
+            } else if (output.name === primaryName) {
+                settings.push(`output.${output.name}.enable`, `output.${output.name}.mirror.none`);
+            } else {
+                settings.push(`output.${output.name}.disable`);
+            }
+        }
+        root.apply(settings);
+    }
+
     Component.onCompleted: root.refresh()
 
     onScreenSignatureChanged: settleTimer.restart()
+
+    IpcHandler {
+        function identify(name: string): void { root.identifyOutput(name); }
+        function projection(): string { return root.projectionMode(); }
+        function setProjection(mode: string): void { root.setProjection(mode); }
+        function list(): string { return root.connected.map(o => o.name).join(", "); }
+
+        target: "displays"
+    }
+
+    Timer {
+        id: identifyTimer
+
+        interval: 2000
+        repeat: false
+
+        onTriggered: root.identifyTarget = ""
+    }
 
     Timer {
         id: settleTimer
