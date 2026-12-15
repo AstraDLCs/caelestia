@@ -456,12 +456,26 @@ exit 1
             root.lastResultLabel = record === null ? "" : record.label;
             root.lastResultCode = record === null ? "" : record.code;
             root.lastResultLogout = record !== null && record.logout;
+            if (root.lastResultLogout)
+                loggedInSinceProcess.running = true;
         }
         onLoadFailed: {
             root.lastResultStatus = "";
             root.lastResultLabel = "";
             root.lastResultCode = "";
             root.lastResultLogout = false;
+        }
+    }
+
+    // The record keeps asking for a logout, so it is the session's start that says it happened:
+    // a session that began after the update wrote its record has loaded the new shell.
+    Process {
+        id: loggedInSinceProcess
+
+        command: ["sh", Quickshell.shellPath("scripts/logged_in_since.sh"), `${root.stateDir}/last-update`]
+        onExited: code => {
+            if (code === 0)
+                root.lastResultLogout = false;
         }
     }
 
