@@ -52,8 +52,8 @@ PageBase {
         if (PluginLoader.safeMode)
             return qsTr("Plugins are turned off.");
         if (root.clean)
-            return qsTr("%1 plugins loaded, nothing failed.").arg(PluginLoader.loadedCount);
-        return qsTr("%1 plugins loaded, %2 need attention.").arg(PluginLoader.loadedCount).arg(root.failures.length + root.diagnostics.length);
+            return qsTr("%1 plugins on, nothing failed.").arg(PluginLoader.enabledCount);
+        return qsTr("%1 plugins on, %2 need attention.").arg(PluginLoader.enabledCount).arg(root.failures.length + root.diagnostics.length);
     }
     readonly property string crashWhen: root._when(root.crash === null ? 0 : root.crash.epoch)
     readonly property string healthyWhen: root._when(ShellHealth.healthyAt)
