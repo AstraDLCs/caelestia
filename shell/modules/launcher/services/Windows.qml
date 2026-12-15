@@ -162,6 +162,17 @@ Singleton {
         }
     }
 
+    // A D-Bus shortcut can arrive before the Wayland press or after the
+    // release. Only an observed, unconsumed release identifies a quick tap.
+    readonly property var recentReleases: new Map()
+
+    function modifierChanged(modifier: string, pressed: bool): void {
+        if (pressed || root.session?.hold.includes(modifier))
+            root.recentReleases.delete(modifier);
+        else
+            root.recentReleases.set(modifier, Date.now());
+    }
+
     function start(scope: string, direction: int, shortcut: string, fromLauncher: bool): void {
         if (!GlobalConfig.launcher.enabled)
             return;
@@ -190,13 +201,20 @@ Singleton {
         if (initial.length)
             root.select(initial[index].key);
 
-        // D-Bus may deliver the shortcut after the modifier was released.
-        // Check the state again once the current batch of input events settles.
-        if (context.hold.length)
+        const now = Date.now();
+        const tapped = context.hold.some(modifier => now - root.recentReleases.get(modifier) < 250);
+        for (const modifier of context.hold)
+            root.recentReleases.delete(modifier);
+        if (tapped && !context.hold.some(modifier => root.modifierPressed(modifier))) {
             Qt.callLater(() => {
+                if (root.session !== context)
+                    return;
+                root.release();
                 if (root.session === context)
-                    root.release();
+                    root.reveal();
             });
+            return;
+        }
 
         if (fromLauncher) {
             root.showing = true;

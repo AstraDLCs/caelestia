@@ -82,11 +82,18 @@ ShellRoot {
             Visibilities.unload(other);
             return openedHere && moved;
         }
-        function quickTap(): void {
-            // The shortcut arrived after Alt was released.
-            GlobalConfig.tabSwitch.revealDelay = 100;
+        function quickTap(delay: int): bool {
+            GlobalConfig.tabSwitch.revealDelay = delay;
+            Launcher.Windows.modifierChanged("alt", false);
+            Launcher.Windows.start("windows", 1, "Alt+Tab", false);
+            return Launcher.Windows.isSwitching && !Visibilities.launcherOpen;
+        }
+        function beforePress(): void {
+            GlobalConfig.tabSwitch.revealDelay = 0;
             Launcher.Windows.start("windows", 1, "Alt+Tab", false);
         }
+        function switcherVisible(): bool { return Launcher.Windows.isSwitching && Visibilities.launcherOpen; }
+        function cancelSwitcher(): void { Launcher.Windows.cancel(true); }
         function switcherClosed(): bool { return !Launcher.Windows.isSwitching && !Visibilities.launcherOpen; }
     }
 }

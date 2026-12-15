@@ -113,7 +113,14 @@ JS
 expect ready true
 call() { qs ipc --pid "$qs_pid" call test "$@"; }
 [[ $(call switchScreens) == true ]] || { echo "Launcher lost its mode on the second screen" >&2; exit 1; }
-call quickTap
+for delay in 100 0; do
+    [[ $(call quickTap "$delay") == true ]] || { echo "Quick tap did not start a hidden session" >&2; exit 1; }
+    expect switcherClosed true
+done
+# Without a release event, missing modifier state can mean the press is still in flight.
+call beforePress
+expect switcherVisible true
+call cancelSwitcher
 expect switcherClosed true
 step foreground 'workspace.sendClientToScreen(game, first); workspace.sendClientToScreen(app, first); workspace.activeWindow = game;' Virtual-0
 step covered 'workspace.activeWindow = app;' none

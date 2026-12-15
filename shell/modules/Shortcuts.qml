@@ -254,6 +254,10 @@ Scope {
     }
 
     Connections {
+        function onAltPressedChanged(pressed: bool): void { Windows.modifierChanged("alt", pressed); }
+        function onCtrlPressedChanged(pressed: bool): void { Windows.modifierChanged("ctrl", pressed); }
+        function onMetaPressedChanged(pressed: bool): void { Windows.modifierChanged("meta", pressed); }
+        function onShiftPressedChanged(pressed: bool): void { Windows.modifierChanged("shift", pressed); }
         function onModifierReleased(): void { Windows.release(); }
 
         target: CUtils
