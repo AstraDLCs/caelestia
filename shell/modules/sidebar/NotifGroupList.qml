@@ -70,7 +70,7 @@ LazyListView {
             opacity: LazyListView.removing || LazyListView.adding ? 0 : 1
             scale: LazyListView.removing || LazyListView.adding ? 0.7 : 1
 
-            cursorShape: notifInner.body?.hoveredLink ? Qt.PointingHandCursor : pressed ? Qt.ClosedHandCursor : undefined
+            cursorShape: notifInner.body?.hoveredLink ? Qt.PointingHandCursor : pressed ? Qt.ClosedHandCursor : GlobalConfig.notifs.actionOnClick ? Qt.PointingHandCursor : undefined
             preventStealingDrag: true
             allowExpandGesture: false
             enabled: root.expanded && !(modelData?.closed ?? true)

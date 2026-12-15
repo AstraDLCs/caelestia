@@ -9,6 +9,15 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 NOTIF_DATA="$REPO_ROOT/shell/services/NotifData.qml"
 NOTIF_POPUP="$REPO_ROOT/shell/modules/notifications/Notification.qml"
 SWIPE_DELEGATE="$REPO_ROOT/shell/modules/sidebar/NotifSwipeDelegate.qml"
+NOTIFS_SCHEMA="$REPO_ROOT/shell/plugin/src/Caelestia/Config/notifsconfig.hpp"
+
+test_click_activation_is_on_by_default() {
+    local schema
+    schema="$(cat "$NOTIFS_SCHEMA")"
+
+    assert_contains "$schema" 'CONFIG_GLOBAL_PROPERTY(bool, actionOnClick, true)' \
+        "clicking a notification must activate it by default"
+}
 
 test_notif_data_defines_activate_failsafes() {
     local content
