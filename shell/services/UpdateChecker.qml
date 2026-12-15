@@ -467,8 +467,6 @@ exit 1
         }
     }
 
-    // The record keeps asking for a logout, so it is the session's start that says it happened:
-    // a session that began after the update wrote its record has loaded the new shell.
     Process {
         id: loggedInSinceProcess
 
