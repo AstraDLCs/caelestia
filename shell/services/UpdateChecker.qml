@@ -456,12 +456,24 @@ exit 1
             root.lastResultLabel = record === null ? "" : record.label;
             root.lastResultCode = record === null ? "" : record.code;
             root.lastResultLogout = record !== null && record.logout;
+            if (root.lastResultLogout)
+                loggedInSinceProcess.running = true;
         }
         onLoadFailed: {
             root.lastResultStatus = "";
             root.lastResultLabel = "";
             root.lastResultCode = "";
             root.lastResultLogout = false;
+        }
+    }
+
+    Process {
+        id: loggedInSinceProcess
+
+        command: ["sh", Quickshell.shellPath("scripts/logged_in_since.sh"), `${root.stateDir}/last-update`]
+        onExited: code => {
+            if (code === 0)
+                root.lastResultLogout = false;
         }
     }
 
