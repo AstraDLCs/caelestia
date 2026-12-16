@@ -108,7 +108,10 @@ Item {
     property string pendingNewName: ""
 
     property Item renamingDelegate: null
+    property bool noteFocused: false
     readonly property bool renameActive: renamingDelegate !== null
+    readonly property bool hasSelection: Object.keys(selection).length > 0
+    readonly property bool needsKeyboard: hasSelection || openGroupId !== "" || noteFocused
     readonly property var displayPositions: previewPositions ?? DesktopLayout.positions
     readonly property var spans: {
         const out = {};

@@ -56,10 +56,16 @@ DesktopWidget {
                     saveTimer.restart();
             }
             onActiveFocusChanged: {
+                if (root.controller)
+                    root.controller.noteFocused = activeFocus;
                 if (!activeFocus && text !== root.savedText) {
                     saveTimer.stop();
                     root.frame.setConfig({ text });
                 }
+            }
+            Component.onDestruction: {
+                if (root.controller)
+                    root.controller.noteFocused = false;
             }
             Keys.onEscapePressed: root.controller.grabKeyboard()
         }
