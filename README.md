@@ -130,6 +130,8 @@ bash scripts/setup.sh
 - [dharmx](https://github.com/dharmx/walls) for the default wallpapers.
 - [ItsXyzzy](https://github.com/ItsXyzzy) for Desktop Tabs and the battery popout ([mods.craigdowdall.dev](https://mods.craigdowdall.dev/)).
 
+Thank you to all of our [contributors](https://github.com/caelestia-kde/caelestia/graphs/contributors) who have helped us make this project the best it can be!
+
 ## License
 
 Caelestia is released under the GPL-3.0-or-later. See [LICENSE](LICENSE).
