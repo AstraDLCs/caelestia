@@ -1,116 +1,125 @@
 #!/usr/bin/env python3
-"""Validate that a PR description is meaningful - not just placeholder text.
-
-Reads the PR body from the GitHub event payload and checks:
-  1. The description is not completely empty
-  2. The "What does this change?" section has been filled in
-"""
+from __future__ import annotations
 
 import json
 import os
 import re
 import sys
 
-RED = "\033[0;31m"
-GREEN = "\033[0;32m"
-YELLOW = "\033[0;33m"
-BOLD = "\033[1m"
-RESET = "\033[0m"
+TITLE_RE = re.compile(
+    r"^(major|feat|fix|perf|docs|refactor|test|build|ci|chore|style|revert)"
+    r"(\([a-z0-9][a-z0-9-]*\))?: .+$"
+)
+ISSUE_REF_RE = re.compile(
+    r"(?i)\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?)\s+"
+    r"(?:https://github\.com/[^\s]+/issues/\d+|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#\d+|#\d+)\b"
+)
+ISSUE_URL_RE = re.compile(r"https://github\.com/[^\s/]+/[^\s/]+/issues/\d+\b")
+NO_ISSUE_RE = re.compile(r"(?im)^\s*[-*]\s*\[[xX]\]\s*No issue applies\b")
+CHECKED_RE = re.compile(r"(?im)^\s*[-*]\s*\[[xX]\]\s+\S")
 
-EXIT_CODE = 0
-WARNINGS: list[str] = []
-
-
-def error(msg: str) -> None:
-    global EXIT_CODE
-    print(f"{RED}[ERR]{RESET}  {msg}")
-    EXIT_CODE = 1
-
-
-def warn(msg: str) -> None:
-    print(f"{YELLOW}[WARN]{RESET} {msg}")
-    WARNINGS.append(msg)
-
-
-def ok(msg: str) -> None:
-    print(f"{GREEN}[OK]{RESET}   {msg}")
+PLACEHOLDERS = (
+    "a sentence or two about what this pr does",
+    "briefly describe what this pr changes",
+    "describe the change and why it is needed",
+    "describe how you verified the change",
+    "describe how you tested these changes",
+    "add screenshots if they are relevant",
+    "add any other context here",
+)
 
 
-def load_pr_body() -> str | None:
-    """Load PR body from the GitHub event file."""
-    event_path = os.environ.get("GITHUB_EVENT_PATH")
-    if not event_path:
-        print("Warning: GITHUB_EVENT_PATH not set - running locally?")
-        return None
-
-    try:
-        with open(event_path, encoding="utf-8") as f:
-            event = json.load(f)
-    except (json.JSONDecodeError, FileNotFoundError):
-        print("Warning: Could not read GitHub event file")
-        return None
-
-    pull_request = event.get("pull_request", {})
-    return pull_request.get("body", "")
+def section(body: str, header: str) -> str:
+    pattern = r"#{1,3}[ \t]+" + re.escape(header) + r"[ \t]*\n(.*?)(?=\n#{1,3}[ \t]+|\Z)"
+    match = re.search(pattern, body, re.DOTALL | re.IGNORECASE)
+    return match.group(1).strip() if match else ""
 
 
-def check_section_filled(body: str, section_header: str) -> bool:
-    """Verify that a section has real content, not just placeholder text."""
-    header_pattern = re.escape(section_header)
-    section_match = re.search(
-        rf"#{1,3}\s+{header_pattern}.*?\n(.*?)(?=\n#{1,3}\s+|\Z)",  # noqa: E231
-        body,
-        re.DOTALL | re.IGNORECASE,
-    )
-    if not section_match:
-        return True  # Section not present - the new template is lightweight
-
-    section_text = section_match.group(1).strip()
-
-    placeholder_texts = [
-        "A sentence or two about what this PR does",
-        "Briefly describe what this PR changes",
-        "Describe how you tested these changes",
-        "Add screenshots if they are relevant",
-        "Add any other context here",
-    ]
-
-    for placeholder in placeholder_texts:
-        if placeholder.lower() in section_text.lower() and len(section_text) < len(placeholder) + 30:
-            warn(f"'{section_header}' still contains placeholder text - fill it in?")
-            return False
-
-    cleaned = re.sub(r"[#\-\*\s]", "", section_text)
+def is_placeholder(text: str) -> bool:
+    cleaned = re.sub(r"[#\-\*\s]", "", text)
     if len(cleaned) < 10:
-        warn(f"'{section_header}' section is empty - a sentence or two helps reviewers")
-        return False
+        return True
+    lowered = text.lower()
+    for placeholder in PLACEHOLDERS:
+        if placeholder in lowered and len(text.strip()) <= len(placeholder) + 15:
+            return True
+    return False
 
-    return True
+
+def validate_title(title: str) -> list[str]:
+    if not TITLE_RE.match(title):
+        return [
+            "PR title must start with a conventional prefix such as "
+            "`fix: ...`, `feat(scope): ...`, `perf: ...`, or `docs: ...`."
+        ]
+    return []
+
+
+def validate_body(body: str) -> list[str]:
+    errors: list[str] = []
+
+    description = section(body, "What does this change?")
+    if not description or is_placeholder(description):
+        errors.append("The `What does this change?` section is missing or still contains placeholder text.")
+
+    testing = section(body, "How did you test it?")
+    if not testing or is_placeholder(testing):
+        errors.append("The `How did you test it?` section is missing or still contains placeholder text.")
+
+    issue_type = section(body, "Type")
+    if not CHECKED_RE.search(issue_type):
+        errors.append("Select at least one `Type` checkbox.")
+
+    related = section(body, "Related issue")
+    has_reference = bool(ISSUE_REF_RE.search(related) or ISSUE_URL_RE.search(related))
+    if not has_reference:
+        has_reference = bool(NO_ISSUE_RE.search(body))
+    if not has_reference:
+        errors.append(
+            "Link the related issue in `Related issue` (for example `Refs #123`) "
+            "or tick `No issue applies`."
+        )
+
+    return errors
+
+
+def check_pr(title: str, body: str, base_ref: str) -> list[str]:
+    if base_ref == "main":
+        if len(body.strip()) < 20:
+            return ["PR description is empty - please add a sentence about what this changes"]
+        return []
+
+    errors = validate_title(title)
+    errors.extend(validate_body(body))
+    return errors
 
 
 def main() -> int:
-    body = load_pr_body()
-
-    if body is None:
-        print(f"{YELLOW}Skipping PR template validation - not running in CI context.{RESET}")
+    event_path = os.environ.get("GITHUB_EVENT_PATH")
+    if not event_path:
+        print("Skipping PR metadata validation - not running in CI context.")
         return 0
 
-    print(f"{BOLD}=== PR Description Check ==={RESET}")
+    try:
+        with open(event_path, encoding="utf-8") as handle:
+            event = json.load(handle)
+    except (json.JSONDecodeError, FileNotFoundError):
+        print("Could not read GitHub event file")
+        return 1
 
-    check_section_filled(body, "What does this change?")
+    pull_request = event.get("pull_request", {})
+    title = pull_request.get("title", "") or ""
+    body = pull_request.get("body", "") or ""
+    base_ref = (pull_request.get("base") or {}).get("ref", "") or os.environ.get("BASE_REF", "")
 
-    if not body or len(body.strip()) < 20:
-        error("PR description is empty - please add a sentence about what this changes")
+    errors = check_pr(title, body, base_ref)
+    if errors:
+        for error in errors:
+            print(f"::error::{error}")
+        return 1
 
-    print()
-    if EXIT_CODE == 0:
-        print(f"{BOLD}{GREEN}PR description looks good!{RESET}")
-        if WARNINGS:
-            print(f"{YELLOW}({len(WARNINGS)} gentle suggestion(s) above){RESET}")
-    else:
-        print(f"{BOLD}{RED}Please add a description before submitting.{RESET}")
-
-    return EXIT_CODE
+    print("PR description looks good!")
+    return 0
 
 
 if __name__ == "__main__":
