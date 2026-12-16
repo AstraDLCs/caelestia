@@ -2,9 +2,16 @@
 
 set -euo pipefail
 
+if [[ -n "${BUNDLE_DIR:-}" ]]; then
+    source "$BUNDLE_DIR/scripts/lib/privileges.sh"
+else
+    __caelestia_lib_dir="${BASH_SOURCE[0]%/*}"
+    [[ "$__caelestia_lib_dir" != "${BASH_SOURCE[0]}" ]] || __caelestia_lib_dir="."
+    source "$__caelestia_lib_dir/lib/privileges.sh"
+    unset __caelestia_lib_dir
+fi
 source "$(dirname "${BASH_SOURCE[0]}")/lib/install-kind.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/log.sh"
-source "$(dirname "${BASH_SOURCE[0]}")/lib/privileges.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/install-fs.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/virtual-desktops.sh"
 
@@ -102,7 +109,6 @@ fi
 mkdir -p "$HOME/.local/bin"
 cat > "$HOME/.local/bin/ydotoold-wrapper" << 'WRAPPER'
 #!/bin/bash
-# ydotoold-wrapper  starts ydotoold with uinput access (the active session gets it from the udev rule)
 SOCKET="${YDOTOOL_SOCKET:-/run/user/$(id -u)/.ydotool_socket}"
 if [ -S "$SOCKET" ] && pidof ydotoold > /dev/null 2>&1; then
     exit 0

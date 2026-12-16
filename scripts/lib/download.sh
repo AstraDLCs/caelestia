@@ -2,9 +2,6 @@
 if [[ -z "${CAELESTIA_DOWNLOAD_SOURCED:-}" ]]; then
 CAELESTIA_DOWNLOAD_SOURCED=1
 
-# shellcheck source=scripts/lib/tools.sh
-# Not optional: every function below resolves the program it runs through `system_tool`, so
-# a shell that cannot find this file has no way to tell a real digest from a forged one.
 source "${BUNDLE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}/scripts/lib/tools.sh"
 
 file_sha256() {
@@ -35,8 +32,6 @@ verify_download() {
     [[ "$expected" == "$(file_sha256 "$file")" ]]
 }
 
-# 0 when the file matches the digest the release API reported for it, 1 when it does not,
-# 2 when there is no digest to compare against or it names an algorithm this cannot check.
 asset_matches_digest() {
     local file="$1" digest="$2"
 
@@ -47,10 +42,6 @@ asset_matches_digest() {
     [[ "${digest#sha256:}" == "$(file_sha256 "$file")" ]]
 }
 
-# A release asset this project publishes itself. The archive is ours, so the caller can name
-# it in its message; it is not a reason to install anything unverified. The path is anchored
-# to `releases/download` so that a repository or tag page under the same account does not
-# qualify.
 is_own_release() {
     local url="$1"
     case "$url" in
@@ -63,11 +54,6 @@ unverified_download_allowed() {
     [[ "${CAELESTIA_ALLOW_UNVERIFIED_DOWNLOAD:-0}" == "1" ]]
 }
 
-# A tag that is republished - a continuous build, or one this project republishes under the
-# same asset name - cannot have its digest written down here, so the release the asset lives
-# in is asked for the digest of that asset. Prints nothing when the API cannot answer, which
-# leaves the caller on the sidecar-then-refuse path; a release nobody can vouch for is still
-# the user's decision to make.
 release_digest_for_url() {
     local url="$1" owner project tag name rest release_json digest api curl jq attempt
     local -a auth=()
@@ -85,10 +71,6 @@ release_digest_for_url() {
     name="${rest##*/}"
     api="https://api.github.com/repos/${owner}/${project}/releases/tags/${tag}"
 
-    # The unauthenticated API answers 60 requests an hour per address, and a CI runner's
-    # shared address reaches that ceiling often enough that a token in the environment -
-    # GITHUB_TOKEN on a runner - is used whenever there is one. A build that cannot resolve
-    # the digest refuses the install, so the lookup is retried rather than given up on.
     if [[ -n "${GITHUB_TOKEN:-${GH_TOKEN:-}}" ]]; then
         auth=(-H "Authorization: Bearer ${GITHUB_TOKEN:-$GH_TOKEN}")
     fi
@@ -108,17 +90,14 @@ release_digest_for_url() {
     printf '%s\n' "$digest"
 }
 
-# This is the one place that answers "may this be installed". `$3` is the digest the
-# release reported for the asset, when its resolver had one; without it the release the URL
-# names is asked for one, and the `.sha256` sidecar beside the URL is tried when even that
-# answers nothing. `$4` names the action for the messages, because an archive is unpacked
-# and a package is installed.
 fetch_verified_asset() {
-    local url="$1" dest="$2" digest="${3:-}" verb="${4:-install}" status=0
+    local url="$1" dest="$2" digest="${3:-}" verb="${4:-install}" already="${5:-}" status=0
 
-    if ! fetch_asset "$url" "$dest" 2>/dev/null; then
-        err "Failed to download $url."
-        return 1
+    if [[ "$already" != "downloaded" ]]; then
+        if ! fetch_asset "$url" "$dest" 2>/dev/null; then
+            err "Failed to download $url."
+            return 1
+        fi
     fi
 
     [[ -n "$digest" ]] || digest="$(release_digest_for_url "$url")"
@@ -140,9 +119,6 @@ fetch_verified_asset() {
         2) ;;
     esac
 
-    # Nothing published a hash for these bytes. The project's own releases are named as
-    # such because "no published checksum" reads like a third party's omission, and here it
-    # is this project that has not published one.
     if is_own_release "$url"; then
         warn "Our release publishes no checksum for $url (SHA-256 $(file_sha256 "$dest"))."
     else
@@ -155,23 +131,40 @@ fetch_verified_asset() {
     warn "${verb^}ing $url unverified because CAELESTIA_ALLOW_UNVERIFIED_DOWNLOAD=1 is set."
 }
 
-# Refuse an archive that could escape where it is unpacked or leave a setuid binary
-# behind. Extraction runs as root for the SDK, and tar restores the mode and the owner
-# from the archive, so the entries are the thing to check when no hash is published.
 archive_entries_are_safe() {
-    local archive="$1" listing line mode name tar
+    local archive="$1" names listing line type mode name tar normalized
     tar="$(system_tool tar)"
-    listing="$("$tar" -tvzf "$archive" 2>/dev/null)" || return 1
 
+    names="$("$tar" -tf "$archive" 2>/dev/null)" || return 1
+    while IFS= read -r name; do
+        [[ -n "$name" ]] || continue
+        normalized="$name"
+        while [[ "$normalized" == ./* ]]; do
+            normalized="${normalized#./}"
+        done
+        [[ -n "$normalized" ]] || continue
+        case "$normalized" in
+            /*) return 1 ;;
+        esac
+        case "/$normalized/" in
+            */../*|*/./*) return 1 ;;
+        esac
+        case "$normalized" in
+            ..|*/..) return 1 ;;
+        esac
+    done <<< "$names"
+
+    listing="$("$tar" -tvf "$archive" 2>/dev/null)" || return 1
     while IFS= read -r line; do
         [[ -n "$line" ]] || continue
+        type="${line:0:1}"
+        case "$type" in
+            -|d) ;;
+            *) return 1 ;;
+        esac
         mode="${line%% *}"
-        name="${line##* }"
         case "$mode" in
             *s*|*S*) return 1 ;;
-        esac
-        case "$name" in
-            /*|../*|*/../*|*/..) return 1 ;;
         esac
     done <<< "$listing"
     return 0

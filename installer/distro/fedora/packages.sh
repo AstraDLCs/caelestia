@@ -2,35 +2,27 @@
 
 set -uo pipefail
 
-# shellcheck source=scripts/lib/log.sh
+if [[ -n "${BUNDLE_DIR:-}" ]]; then
+    source "$BUNDLE_DIR/scripts/lib/privileges.sh"
+else
+    __caelestia_script_dir="${BASH_SOURCE[0]%/*}"
+    [[ "$__caelestia_script_dir" != "${BASH_SOURCE[0]}" ]] || __caelestia_script_dir="."
+    source "$__caelestia_script_dir/../../../scripts/lib/privileges.sh"
+    unset __caelestia_script_dir
+fi
 source "${BUNDLE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}/scripts/lib/log.sh"
-# shellcheck source=scripts/lib/toolchain.sh
 source "${BUNDLE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}/scripts/lib/toolchain.sh"
-# shellcheck source=scripts/lib/privileges.sh
-source "${BUNDLE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}/scripts/lib/privileges.sh"
-# shellcheck source=scripts/lib/packages.sh
 source "${BUNDLE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}/scripts/lib/packages.sh"
-# shellcheck source=scripts/lib/darkly.sh
 source "${BUNDLE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}/scripts/lib/darkly.sh"
-# shellcheck source=scripts/lib/matugen.sh
 source "${BUNDLE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}/scripts/lib/matugen.sh"
-# shellcheck source=scripts/lib/skwd-wall.sh
 source "${BUNDLE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}/scripts/lib/skwd-wall.sh"
-# shellcheck source=scripts/lib/plasma-audio-visualizer.sh
 source "${BUNDLE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}/scripts/lib/plasma-audio-visualizer.sh"
-# shellcheck source=scripts/lib/fonts.sh
 source "${BUNDLE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}/scripts/lib/fonts.sh"
-# shellcheck source=scripts/lib/install-fs.sh
 source "${BUNDLE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}/scripts/lib/install-fs.sh"
-# shellcheck source=scripts/lib/download.sh
 source "${BUNDLE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}/scripts/lib/download.sh"
 
 DARKLY_VERSION="0.5.43"
 
-# The pinned release, as "<url>\t<digest>" for the asset this Fedora uses. GitHub reports a
-# sha256 for each asset in the same response that names it, so the download can be checked
-# against the release it came from without the project publishing a sidecar beside it.
-# Printed as one line: callers split on the tab.
 darkly_rpm_asset_url() {
     local release_json ver asset curl jq
     curl="$(system_tool curl)"
@@ -55,17 +47,6 @@ darkly_rpm_asset_url() {
     return 1
 }
 
-# gpu-screen-recorder records a monitor without a password prompt by giving its KMS server
-# a capability from a post-install script; that script runs unprivileged now, so the
-# capability is applied here, to the binary root just put in place.
-gsr_set_kms_capability() {
-    local binary="$1"
-    if ! caelestia_sudo setcap cap_sys_admin+ep "$binary" 2>/dev/null; then
-        warn "Could not grant $binary the capability that skips the password prompt."
-    fi
-    return 0
-}
-
 info "Installing Fedora packages..."
 
 INSTALL_FISH="${INSTALL_FISH:-true}"
@@ -74,30 +55,12 @@ INSTALL_DARKLY="${INSTALL_DARKLY:-true}"
 
 PACKAGE_GROUP="${PACKAGE_GROUP:-all}"
 
-# gpu-screen-recorder has no dnf package, so the fallback below builds upstream at a pinned
-# revision. Never point this at master: the value is a release tag, and the build is what
-# the installer runs, so it has to be a tree this project looked at. A tag can be moved, so
-# what the clone is checked against afterwards is the commit it pointed at when this was
-# pinned. To update, list the upstream tags with
-#   git ls-remote --tags https://repo.dec05eba.com/gpu-screen-recorder
-# bump the tag, set the commit from that listing, and test the build before shipping it. The
-# Debian script carries the same pair for the same build.
 GPU_SCREEN_RECORDER_REF="6.1.3"
 GPU_SCREEN_RECORDER_COMMIT="396526a908f8f1b9cb826a9187a2c9150f44d94d"
 
-# The other fallback builds come from clones too, and the installer runs each clone's own
-# build and install as root, so which tree that is has to be this project's decision rather
-# than whatever a branch holds on the day it runs. The value is an upstream tag, which
-# `git clone --depth 1 --branch` accepts; the commit beside it is what the checkout has to
-# be, so a tag that was moved fails closed instead of building something else.
 APP2UNIT_REF="v1.4.4"
 APP2UNIT_COMMIT="47e23ec6ab9e97bbe335c32fb640744a29bf32f7"
 
-# The two Nerd Font archives are version-pinned, so what the login screen ends up with can be
-# tied to the release it came from: the project publishes no checksum beside them, and these
-# are the SHA-256 of the v3.0.2 assets. To bump the version, take the hash of the new archive
-# with
-#   curl -fsSL https://github.com/ryanoasis/nerd-fonts/releases/download/v<version>/<asset>.zip | sha256sum
 NERD_FONTS_VERSION="3.0.2"
 CASCADIA_CODE_SHA256="e68cf12cc3c14a18b9ddce0e77f66a78e3ebec4a5224423674fdd9303c5c9272"
 JETBRAINS_MONO_SHA256="1fa397478bfca4917dba796eeeb5a428c0834e760b1d96caffff633d6238fdce"
@@ -242,8 +205,6 @@ for pkg in "${COPR_PKGS[@]}"; do
         continue
     fi
 
-    # libcava is the one target the package manager cannot report: the prebuilt SDK
-    # provides it without being a package, and asking dnf for it just fails.
     if [[ "$pkg" == "libcava" ]] && cava_sdk_installed; then
         continue
     fi
@@ -324,7 +285,16 @@ for pkg in "${COPR_PKGS[@]}"; do
                 else
                     (
                         cd "$tmpdir" || exit 1
-                        install_staged_tree / make install
+                        install_staged_tree / \
+                            --allow usr/local/bin/app2unit \
+                            --allow usr/local/bin/app2unit-open \
+                            --allow usr/local/bin/app2unit-open-scope \
+                            --allow usr/local/bin/app2unit-open-service \
+                            --allow usr/local/bin/app2unit-term \
+                            --allow usr/local/bin/app2unit-term-scope \
+                            --allow usr/local/bin/app2unit-term-service \
+                            --allow usr/local/share/man/man1/app2unit.1.gz \
+                            -- make install
                     ) || { err "Manual build for $pkg failed."; FAILED_PKGS+=("$pkg"); }
                 fi
             else
@@ -344,9 +314,18 @@ for pkg in "${COPR_PKGS[@]}"; do
                 else
                     (
                         cd "$tmpdir" || exit 1
-                        meson setup build -Dcapabilities=false && ninja -C build &&
-                            install_staged_tree / meson install -C build &&
-                            gsr_set_kms_capability /usr/local/bin/gsr-kms-server
+                        meson setup build -Dcapabilities=false -Dsystemd=false -Dnvidia_suspend_fix=false &&
+                            ninja -C build &&
+                            install_staged_tree / \
+                                --allow usr/local/bin/gsr-kms-server \
+                                --allow usr/local/bin/gsr-cli \
+                                --allow usr/local/bin/gpu-screen-recorder \
+                                --allow usr/local/include/gsr/plugin.h \
+                                --allow usr/local/share/man/man1/gpu-screen-recorder.1 \
+                                --allow usr/local/share/man/man1/gsr-cli.1 \
+                                --allow usr/local/share/man/man1/gsr-kms-server.1 \
+                                --allow usr/local/share/gpu-screen-recorder/ \
+                                -- meson install -C build
                     ) || { err "Manual build for $pkg failed."; FAILED_PKGS+=("$pkg"); }
                 fi
             else
@@ -383,8 +362,6 @@ if [[ "$PACKAGE_GROUP" == "all" || "$PACKAGE_GROUP" == "themes" ]]; then
 info "Downloading and installing required custom fonts (parallel)..."
 font_dir="$(user_font_dir)"
 mkdir -p "$font_dir"
-# Every archive goes into a directory only this user can name: a predictable name in /tmp
-# is a file someone else can leave behind, and the unzip would take whatever is there.
 font_tmp="$(mktemp -d)"
 
 fetch_asset "https://github.com/google/material-design-icons/raw/master/variablefont/MaterialSymbolsRounded%5BFILL%2CGRAD%2Copsz%2Cwght%5D.ttf" "$font_tmp/MaterialSymbolsRounded.ttf" &

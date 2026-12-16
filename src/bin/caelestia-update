@@ -1,12 +1,9 @@
 #!/usr/bin/env bash
-export PATH="$HOME/.local/bin:$PATH"
 
 set -uo pipefail
 
 die()  {
     echo "[FATAL] $*" >&2
-    # A failure is news the page has to be able to report. RECORDING is only set once the
-    # lock is held, so a run that never started leaves the previous outcome alone.
     if [ "${RECORDING:-0}" -eq 1 ]; then
         record last-update failed "${TARGET_LABEL:-}" 1
         log_run failed
@@ -15,14 +12,11 @@ die()  {
     exit 1
 }
 
-# The state files this run writes are the shell's to read, so their shape is owned by one
-# helper. An install without it still updates; it just cannot report back.
 for _state_helper in \
     "${CAELESTIA_LIB_DIR:-}/update-state.sh" \
     "$HOME/.local/lib/caelestia/update-state.sh" \
     "/usr/share/caelestia/scripts/lib/update-state.sh"; do
     if [ -r "$_state_helper" ]; then
-        # shellcheck source=/dev/null
         source "$_state_helper"
         break
     fi
@@ -31,29 +25,58 @@ info() { echo "[INFO]  $*"; }
 ok()   { echo "[OK]    $*"; }
 warn() { echo "[WARN]  $*"; }
 
-# Where the outcome is recorded for the shell to read. The updater runs in a terminal the
-# shell only spawns, so this file is the one account of what happened that outlives the
-# restart an update causes.
+trusted_executable() {
+    local path="$1" owner mode
+    [[ "$path" == /* && -f "$path" && -x "$path" ]] || return 1
+    if [[ -x /usr/bin/stat ]]; then
+        owner="$(/usr/bin/stat -L -c %u -- "$path" 2>/dev/null)" || return 1
+        mode="$(/usr/bin/stat -L -c %a -- "$path" 2>/dev/null)" || return 1
+    elif [[ -x /bin/stat ]]; then
+        owner="$(/bin/stat -L -c %u -- "$path" 2>/dev/null)" || return 1
+        mode="$(/bin/stat -L -c %a -- "$path" 2>/dev/null)" || return 1
+    else
+        return 1
+    fi
+    [[ "$owner" == "0" ]] || return 1
+    (( (8#$mode & 0022) == 0 )) || return 1
+    return 0
+}
+
+find_trusted_askpass() {
+    local helper
+    for helper in /usr/bin/ksshaskpass /usr/lib/ssh/ksshaskpass /usr/libexec/ksshaskpass \
+        /usr/bin/lxqt-openssh-askpass /usr/bin/x11-ssh-askpass /usr/bin/ssh-askpass; do
+        if trusted_executable "$helper"; then
+            printf '%s\n' "$helper"
+            return 0
+        fi
+    done
+    return 1
+}
+
+find_trusted_pkexec() {
+    if trusted_executable /usr/bin/pkexec; then
+        printf '%s\n' /usr/bin/pkexec
+        return 0
+    fi
+    return 1
+}
+
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/caelestia"
-record() { # <file> <status> <label> [code] [logout]
+record() {
     update_state_write_record "$STATE_DIR" "$1" "$2" "$3" "${4:-0}" "${5:-0}" || true
 }
 
-# What this run installs, and what it started from. A channel run moves between commits, so
-# once it lands the two labels name the builds rather than the channel.
-name_builds() { # <previous revision> <new revision>
+name_builds() {
     FROM_LABEL="$(update_state_build_label "${BRANCH:-main}" "${1:-}" "${FROM_LABEL:-unknown}")"
     TARGET_LABEL="$(update_state_build_label "${BRANCH:-main}" "${2:-}" "${TARGET_LABEL:-}")"
 }
 
-log_run() { # <result>
+log_run() {
     update_state_log_run "$STATE_DIR" "$FROM_LABEL" "$TARGET_LABEL" "${BRANCH:-main}" "$1" "$(( $(date +%s) - ${START_EPOCH:-$(date +%s)} ))" || true
 }
 
-# What the run is doing, where the shell can read it. The terminal that starts this may
-# not be watched by anyone, and the shell that started it is restarted by the end, so a
-# file is the only account of progress that both can see.
-stage() { # <index> <total> <text>
+stage() {
     echo "PROGRESS: ${1}/${2}: ${3}"
     update_state_write_progress "$STATE_DIR" "$1" "$2" "$3"
 }
@@ -62,8 +85,6 @@ clear_progress() {
     rm -f "$STATE_DIR/progress" 2>/dev/null || true
 }
 
-# Whether a person is watching: a prompt needs a terminal, and a run started by the shell
-# has none, so what a prompt would ask has to be decided instead of asked.
 INTERACTIVE=0
 if (exec </dev/tty >/dev/tty) 2>/dev/null; then
     INTERACTIVE=1
@@ -126,7 +147,6 @@ if [ "$BRANCH" != "main" ] && [ "$BRANCH" != "dev" ]; then
     BRANCH="main"
 fi
 
-# A query must never sit waiting for credentials nobody can type.
 export GIT_TERMINAL_PROMPT=0
 REPO_URL="https://github.com/caelestia-kde/caelestia.git"
 
@@ -135,10 +155,6 @@ QUICKSHELL_DIR="$HOME/.config/quickshell/caelestia"
 START_EPOCH="$(date +%s)"
 FROM_LABEL="$(sed -nE 's/^VERSION[[:space:]]*=[[:space:]]*//p' "$QUICKSHELL_DIR/.current_version" 2>/dev/null | head -n 1)"
 
-# Prevent concurrent update runs from racing on git/CMake/config writes. This helper is
-# installed on its own and cannot source scripts/lib, so it claims the directory itself
-# the way caelestia_runtime_dir() does: a fixed name under a world-writable /tmp would
-# be followed if someone planted a symlink there first.
 LOCK_DIR="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/caelestia-$UID"
 if [ -L "$LOCK_DIR" ]; then
     die "The update lock path $LOCK_DIR is a symbolic link; refusing to use it."
@@ -152,23 +168,12 @@ if command -v flock >/dev/null 2>&1; then
     fi
     flock -n 9 || { echo "Another Caelestia update is already running."; exit 1; }
 else
-    # Without flock the message below used to look like a concurrent run. Two runs at
-    # once corrupt a checkout, so it is still worth saying out loud.
     echo "Warning: flock is missing (util-linux); two updates started at once cannot be told apart." >&2
 fi
-# From here on this run owns the recorded outcome: a failure below is what the page has
-# to report, so `die` records it. A run that never held the lock leaves the last one alone.
 RECORDING=1
 
-# What this run is for, named the way a reader would: the version when one was asked for,
-# otherwise the channel.
 TARGET_LABEL="${TARGET_REF:-$BRANCH}"
 
-# Going back to the build the last update replaced. The caller is the shell's own start when
-# the crash ladder made the call, so the updater must not also restart the unit underneath
-# it; a person running this in a terminal gets the restart like any other update. What the
-# rollback would do is settled here, before the last outcome is cleared: a rollback with
-# nothing to go back to changes nothing, so it leaves the page's record alone.
 POINT_COMMIT=""
 POINT_VERSION=""
 if [ "$ROLLBACK_REQUEST" -eq 1 ]; then
@@ -191,8 +196,6 @@ if [ "$ROLLBACK_REQUEST" -eq 1 ]; then
     fi
 fi
 
-# A run supersedes the last outcome. Clearing it first means a crash part-way cannot leave
-# an older "updated" on the page once the shell comes back up.
 mkdir -p "$STATE_DIR" 2>/dev/null || true
 rm -f "$STATE_DIR/last-update" 2>/dev/null || true
 if [ "$STAGE_REQUEST" -eq 0 ]; then
@@ -227,9 +230,6 @@ echo "---------------------------------------------"
 
 stage 1 6 "Starting the update"
 
-# git ls-remote exits 2 when no ref matched and something else when the query itself
-# failed. Only the first is an answer: treating an unreachable remote as "this branch is
-# gone" is how a dev install silently moved itself to main.
 BRANCH_STATUS=0
 git ls-remote --exit-code --heads "$REPO_URL" "$BRANCH" >/dev/null 2>&1 || BRANCH_STATUS=$?
 if [ "$BRANCH_STATUS" -eq 2 ]; then
@@ -245,7 +245,6 @@ if [ -n "$TARGET_REF" ]; then
     if [ "$TAG_STATUS" -eq 0 ]; then
         TARGET_KIND="tag"
     elif [ "$BRANCH" = "dev" ] && [[ "$TARGET_REF" =~ ^[0-9a-f]{7,40}$ ]]; then
-        # Dev can also install or revert to a specific commit, not just a tag.
         TARGET_KIND="commit"
     elif [ "$TAG_STATUS" -eq 2 ]; then
         echo "Warning: Version tag '$TARGET_REF' not found on remote. Ignoring target and using branch head."
@@ -255,31 +254,20 @@ if [ -n "$TARGET_REF" ]; then
     fi
 fi
 
-# Named again after the fallbacks, so the record describes what was installed rather than
-# what was asked for.
 TARGET_LABEL="${TARGET_REF:-$BRANCH}"
 
-# Which half owns this install: /usr/bin is a package, anything else a checkout. Nothing
-# is probed on disk, so it stays right whatever the package is called.
 SELF_DIR="$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")" && pwd)"
 PACKAGED=0
 case "$SELF_DIR" in
     /usr/bin) PACKAGED=1 ;;
 esac
 
-# The answers the installer collected decide what the deploy and build steps are allowed
-# to put on the machine - the fish config, the Thunar integration, the lock screen. They
-# were honoured by an install and by update.sh; without this an update re-applied the ones
-# the user had declined. Exported, so the steps and the packaged `caelestia install` see
-# the same answers.
 if [ -f "$HOME/.config/caelestia-kde/install.env" ]; then
     set -a
-    # shellcheck disable=SC1091
     . "$HOME/.config/caelestia-kde/install.env"
     set +a
 fi
 
-# A package install needs none of these; its branch below hands off to the package manager.
 if [ "$PACKAGED" -eq 0 ]; then
     for cmd in git cmake make; do
         if ! command -v "$cmd" &> /dev/null; then
@@ -288,35 +276,49 @@ if [ "$PACKAGED" -eq 0 ]; then
     done
 fi
 
-# sudo wrapper: cached credentials first, interactive prompt only when expired.
 mkdir -p "$UPD_DIR/bin"
 cat << 'EOF' > "$UPD_DIR/bin/sudo"
 #!/usr/bin/env bash
+trusted_executable() {
+    local path="$1" owner mode
+    [[ "$path" == /* && -f "$path" && -x "$path" ]] || return 1
+    if [[ -x /usr/bin/stat ]]; then
+        owner="$(/usr/bin/stat -L -c %u -- "$path" 2>/dev/null)" || return 1
+        mode="$(/usr/bin/stat -L -c %a -- "$path" 2>/dev/null)" || return 1
+    elif [[ -x /bin/stat ]]; then
+        owner="$(/bin/stat -L -c %u -- "$path" 2>/dev/null)" || return 1
+        mode="$(/bin/stat -L -c %a -- "$path" 2>/dev/null)" || return 1
+    else
+        return 1
+    fi
+    [[ "$owner" == "0" ]] || return 1
+    (( (8#$mode & 0022) == 0 )) || return 1
+    return 0
+}
 if [ "$EUID" -eq 0 ]; then
     exec "$@"
 fi
-# -n first: if the parent keepalive kept the timestamp fresh, no prompt at all.
 if /usr/bin/sudo -n true 2>/dev/null; then
     exec /usr/bin/sudo -n "$@"
 fi
-# Expired or never created: whichever interactive helper exists.
 if [ -t 1 ]; then
     exec /usr/bin/sudo "$@"
-elif command -v ksshaskpass &> /dev/null; then
-    exec env SUDO_ASKPASS="$(command -v ksshaskpass)" /usr/bin/sudo -A "$@"
-elif command -v pkexec &> /dev/null; then
-    exec pkexec "$@"
-else
-    echo "Cannot elevate privileges. Please install ksshaskpass, pkexec, or run from a terminal." >&2
-    exit 1
 fi
+for helper in /usr/bin/ksshaskpass /usr/lib/ssh/ksshaskpass /usr/libexec/ksshaskpass \
+    /usr/bin/lxqt-openssh-askpass /usr/bin/x11-ssh-askpass /usr/bin/ssh-askpass; do
+    if trusted_executable "$helper"; then
+        exec env SUDO_ASKPASS="$helper" /usr/bin/sudo -A "$@"
+    fi
+done
+if trusted_executable /usr/bin/pkexec; then
+    exec /usr/bin/pkexec "$@"
+fi
+echo "Cannot elevate privileges. Please install ksshaskpass, pkexec, or run from a terminal." >&2
+exit 1
 EOF
 chmod +x "$UPD_DIR/bin/sudo"
 export PATH="$UPD_DIR/bin:$PATH"
 
-# A staging run downloads what the update needs and changes nothing else, so the slow half
-# can happen while the user keeps working and applying it stays a separate decision. Only a
-# package install can be staged: a checkout's download is its build, which is the install.
 if [ "$STAGE_REQUEST" -eq 1 ]; then
     if [ "$PACKAGED" -ne 1 ]; then
         warn "Staging is for a package install; this checkout builds and installs in one run."
@@ -327,7 +329,6 @@ if [ "$STAGE_REQUEST" -eq 1 ]; then
         record staged-update staged "$TARGET_LABEL"
         ok "Downloaded. Run the update again to install it."
         stage 1 1 "Downloaded"
-        # The run is over, so the record that says what it is doing has to go with it.
         clear_progress
         exit 0
     else
@@ -338,18 +339,12 @@ if [ "$STAGE_REQUEST" -eq 1 ]; then
     fi
 fi
 
-# Package-managed install.
-#
-# A package owns what it installed, so the update is the package manager, not the clone
-# and second build below: two shells with only one known to pacman breaks in ways nobody
-# can explain a year later, and needs a toolchain the package does not.
 if [ "$PACKAGED" -eq 1 ]; then
     echo "---------------------------------------------"
     echo "  Caelestia Update (this install came from a package)"
     echo "---------------------------------------------"
     echo
     stage 1 2 "Updating system packages"
-    # $1 is the branch, $2 the version: only the latter means "a version was asked for".
     if [ -n "${TARGET_REF:-}" ]; then
         echo "  A single version cannot be selected from here; choose it where the"
         echo "  package was installed from."
@@ -371,8 +366,6 @@ if [ "$PACKAGED" -eq 1 ]; then
     echo "    AUR:     rebuild caelestia-kde with the helper it was installed with"
     echo
 
-    # All this can do is the user's half: the package's step scripts are its own copies, and
-    # `caelestia install` deploys from them idempotently (parity-6).
     if [[ -x "$SELF_DIR/caelestia" ]]; then
         info "Re-applying the user's configuration..."
         CAELESTIA_FRESH_INSTALL=0 "$SELF_DIR/caelestia" install || warn "Applying the user's configuration failed; see the output above."
@@ -385,30 +378,28 @@ if [ "$PACKAGED" -eq 1 ]; then
         record last-update failed "$TARGET_LABEL" "$PACKAGE_STATUS"
     fi
     clear_progress
-    # The status is this run's: reporting success for a package update that failed hides
-    # it from every caller that looks at the exit code.
     exit "$PACKAGE_STATUS"
 fi
 
-# Primes escalation once and refreshes it in the background, so the root work below never
-# prompts again, even after a long build.
-if [ "$EUID" -ne 0 ]; then
-    # Determine the best interactive helper for the initial prompt. Privileges that are
-    # already granted - a passwordless rule, or a timestamp another run left behind - need
-    # no prompt at all; asking anyway is how a machine with NOPASSWD still popped a dialog.
+need_initial_prime=1
+if [[ "${CAELESTIA_SKIP_BUILD:-0}" == "1" && "${CAELESTIA_SKIP_DEPLOY:-0}" == "1" ]] &&
+   ! command -v pacman >/dev/null 2>&1 && ! command -v dnf >/dev/null 2>&1 && ! command -v apt-get >/dev/null 2>&1; then
+    need_initial_prime=0
+fi
+if [ "$EUID" -ne 0 ] && [ "$need_initial_prime" -eq 1 ]; then
+    askpass_bin=""
+    pkexec_bin=""
     if /usr/bin/sudo -n true 2>/dev/null; then
         info "Using administrator privileges that are already granted."
-        SUDO_ASK_CMD=()  # Nothing to prime, and nothing for the keepalive to refresh.
+        SUDO_ASK_CMD=()
     elif [ -t 1 ]; then
         SUDO_ASK_CMD=(/usr/bin/sudo -v)
-    elif command -v ksshaskpass &> /dev/null; then
-        SUDO_ASK_CMD=(env SUDO_ASKPASS="$(command -v ksshaskpass)" /usr/bin/sudo -A -v)
-    elif command -v pkexec &> /dev/null; then
-        # pkexec authorizes through PolicyKit, not sudo's timestamp cache, so there is nothing to
-        # prime: each elevation goes through pkexec, which does its own caching.
+    elif askpass_bin="$(find_trusted_askpass)"; then
+        SUDO_ASK_CMD=(env SUDO_ASKPASS="$askpass_bin" /usr/bin/sudo -A -v)
+    elif pkexec_bin="$(find_trusted_pkexec)"; then
         info "Requesting administrator privileges via pkexec (PolicyKit)..."
-        pkexec true || die "Failed to obtain administrator privileges."
-        SUDO_ASK_CMD=()  # Skip the keepalive below: no sudo timestamp exists.
+        "$pkexec_bin" true || die "Failed to obtain administrator privileges."
+        SUDO_ASK_CMD=()
     else
         die "Cannot elevate privileges — no terminal, ksshaskpass, or pkexec available."
     fi
@@ -418,18 +409,17 @@ if [ "$EUID" -ne 0 ]; then
         "${SUDO_ASK_CMD[@]}" || die "Failed to obtain administrator privileges."
     fi
 
-    # So sub-scripts using raw `/usr/bin/sudo -A` do not have to rediscover it.
-    if command -v ksshaskpass &> /dev/null; then
-        export SUDO_ASKPASS="$(command -v ksshaskpass)"
+    if [[ -n "$askpass_bin" ]]; then
+        export SUDO_ASKPASS="$askpass_bin"
+    else
+        unset SUDO_ASKPASS
     fi
 
-    # Keeps the sudo timestamp alive through long builds (-nv extends it, not just checks).
-    # Runs only when a timestamp exists; pkexec does its own caching.
     if [[ ${#SUDO_ASK_CMD[@]} -gt 0 ]]; then
         (
             while kill -0 "$$" 2>/dev/null; do
                 sleep 30
-                sudo -nv 2>/dev/null || true
+                /usr/bin/sudo -nv 2>/dev/null || true
             done
         ) &
         SUDO_KEEPALIVE_PID=$!
@@ -437,7 +427,6 @@ if [ "$EUID" -ne 0 ]; then
     fi
 fi
 
-# 1. Fetch from GitHub
 stage 1 6 "Fetching updates from GitHub"
 info "Checking for local repository cache..."
 
@@ -460,14 +449,10 @@ else
     if git rev-parse HEAD >/dev/null 2>&1; then
         git reset --hard -q HEAD || die "Failed to reset repository state"
     fi
-    # Everything this user could have put in here goes, except the build trees:
-    # prepare_build_dir() starts from scratch when they are missing, so cleaning them
-    # turned every update into a full rebuild of the shell and the KWin effect.
     git clean -fdx -q -e shell/build -e shell/kwin-effects/workspace-tracker/build
     git remote set-url origin "$REPO_URL"
 fi
 
-# Always enforce sparse-checkout rules
 git config core.sparseCheckout true
 echo "shell/" > .git/info/sparse-checkout
 echo "src/" >> .git/info/sparse-checkout
@@ -478,13 +463,7 @@ echo ".github/version.env" >> .git/info/sparse-checkout
 echo ".gitmodules" >> .git/info/sparse-checkout
 echo "assets/" >> .git/info/sparse-checkout
 
-# Safer fetch and reset instead of pull
 if [ -n "$TARGET_REF" ] && [ "${TARGET_KIND:-}" = "commit" ]; then
-    # The clone is normally depth 1, and the target can be a commit behind the tip, so fetch
-    # a window of history rather than unshallowing; the window is also what bounds how far
-    # back a pinned commit stays reachable. The filter keeps the fetch to commits and trees:
-    # nothing here reads those revisions' blobs, and they include revisions that still
-    # carried the shell's font files, which a plain fetch pulls down again - about 300 MiB.
     git fetch -q --depth=50 --filter=blob:none origin "$BRANCH" || die "Failed to fetch repository"
     if git cat-file -e "$TARGET_REF^{commit}" 2>/dev/null; then
         git reset --hard -q "$TARGET_REF" || die "Failed to apply commit $TARGET_REF"
@@ -502,19 +481,14 @@ fi
 
 TARGET_COMMIT="$(git -C "$UPD_DIR/repo" rev-parse HEAD 2>/dev/null || true)"
 
-# Initialize submodules
 if [[ -f "$UPD_DIR/repo/.gitmodules" ]]; then
     info "Initializing all submodule..."
-    # shellcheck source=/dev/null
     if [[ -f "$UPD_DIR/repo/scripts/lib/submodules.sh" ]]; then
         source "$UPD_DIR/repo/scripts/lib/submodules.sh"
     fi
     if declare -f prune_removed_submodules >/dev/null 2>&1; then
         prune_removed_submodules "$UPD_DIR/repo"
     else
-        # The helper ships in the same commit and the sparse checkout always pulls scripts/, so
-        # a missing lib means a damaged checkout - say so rather than keep a second copy of the
-        # prune that can drift from the tested one.
         warn "scripts/lib/submodules.sh is missing; skipping the submodule prune."
     fi
     git -C "$UPD_DIR/repo" submodule sync --recursive >/dev/null 2>&1 || true
@@ -523,15 +497,12 @@ fi
 
 [[ -f "$UPD_DIR/repo/src/dots/starship.toml" ]] || die "Missing src/dots content after update"
 
-# 2. System update via Polkit
 stage 2 6 "Updating system packages"
 echo
 echo "---------------------------------------------"
 echo "  Step 1 - System Updates"
 echo "---------------------------------------------"
 if [[ "${SKIP_SYSTEM_UPDATE:-false}" == "true" ]]; then
-    # The answer the installer collected. The step scripts honour it; this one did not,
-    # so an install that opted out still got a full upgrade on its first update.
     info "Skipping the system update (SKIP_SYSTEM_UPDATE=true)."
 elif command -v pacman >/dev/null; then
     info "Running system update via pacman..."
@@ -544,19 +515,14 @@ elif command -v apt-get >/dev/null; then
     sudo apt-get update && sudo apt-get upgrade -y || warn "System update was canceled or failed. Continuing with non-sudo parts..."
 fi
 
-# 3. 08-build-shell.sh handles GUI privilege escalation itself.
 info "Executing build scripts (GUI prompts will appear if required)..."
 
 export BUNDLE_DIR="$UPD_DIR/repo"
 
-# Helpers come from the revision just checked out. A reverted target predating the helper
-# leaves the call unavailable, which is harmless: the recorded revision stays as it was.
 if [[ -f "$BUNDLE_DIR/scripts/lib/update-state.sh" ]]; then
-    # shellcheck source=/dev/null
     source "$BUNDLE_DIR/scripts/lib/update-state.sh"
 fi
 
-# 4. Deploy Configs
 stage 3 6 "Deploying configuration files"
 echo
 echo "---------------------------------------------"
@@ -569,16 +535,8 @@ else
 fi
 stage 3 6 "Configuration files deployed"
 
-# 5. Build Shell
 stage 4 6 "Building the shell"
 
-# What the shell was built from before this run. It has to be read before the build:
-# 08-build-shell.sh records the revision it installs, so reading afterwards would compare
-# the new revision with itself and always answer "nothing changed".
-#
-# ~/.config, not $XDG_CONFIG_HOME: the install puts the shell's config tree there whatever
-# the variable says (install_shell_config), so a path derived from XDG_CONFIG_HOME would
-# name a directory nothing ever writes and every update would look like a rebuilt shell.
 QUICKSHELL_DIR="$HOME/.config/quickshell/caelestia"
 PREV_REV="$(cat "$QUICKSHELL_DIR/.current_commit" 2>/dev/null || true)"
 echo "---------------------------------------------"
@@ -589,8 +547,6 @@ if [[ "${CAELESTIA_SKIP_BUILD:-0}" == "1" ]]; then
 else
     run_stage 3600 bash "$UPD_DIR/repo/scripts/08-build-shell.sh" || die "Shell build failed or timed out."
 
-    # Fail fast on an incomplete QML install, or the shell dies at startup with 'module
-    # "Caelestia.Config" is not installed'.
     QML_BASE="$HOME/.local/lib/qt6/qml"
     CONFIG_MODULE_DIR="$QML_BASE/Caelestia/Config"
     if [[ ! -f "$CONFIG_MODULE_DIR/qmldir" ]]; then
@@ -605,10 +561,6 @@ else
     fi
 fi
 
-# 6. System tweaks, exactly as update.sh re-applies them. They only fill in what is
-# missing (a color scheme, a shell, an avatar link): the install-time preferences they
-# also set are skipped unless this is a fresh install, so an update cannot undo a choice
-# made after it.
 stage 5 6 "Re-applying system tweaks"
 echo
 echo "---------------------------------------------"
@@ -616,29 +568,15 @@ echo "  Step 4 - System Tweaks"
 echo "---------------------------------------------"
 run_stage 300 bash "$UPD_DIR/repo/scripts/09-system-tweaks.sh" || warn "System tweaks step reported errors (non-fatal)."
 
-# 7. Record which revision is actually installed.
-#
-# record_installed_revision() refuses under CAELESTIA_SKIP_BUILD=1: the checkout moved
-# but the shell was deliberately not rebuilt, so the new revision would describe a state
-# nobody can see (#651). The previous value stays, still naming the running shell.
 if record_installed_revision "$BUNDLE_DIR" "$QUICKSHELL_DIR" "$BRANCH"; then
     info "Saved commit hash: $(cat "$QUICKSHELL_DIR/.current_commit" 2>/dev/null || true)"
 elif [[ "${CAELESTIA_SKIP_BUILD:-0}" == "1" ]]; then
     info "Shell build skipped; the recorded revision still describes the running shell."
 fi
 
-# 8. Offer to apply the update (#1238).
-#
-# Nothing is restarted silently: a shell restart is not always the right answer.
-# When the update touched shell/, the compiled plugin (.so) cannot be swapped under
-# the running process, so the shell would come back mixing the new QML with the old
-# plugin - logging out is the only safe way. When only the rest of the config changed,
-# restarting the shell is enough. The choice is the user's, so we ask, and we also
-# leave a notification: the prompt is easy to miss in a terminal that scrolls.
 ask_yes_no() {
     local prompt="${1:-}" answer=""
     [[ "${CAELESTIA_ASSUME_NO:-0}" == "1" ]] && return 1
-    # Check if a controlling terminal exists and can be opened for bidirectional I/O
     if ! (exec < /dev/tty > /dev/tty) 2>/dev/null; then
         return 1
     fi
@@ -685,19 +623,14 @@ fi
 NEW_REV="$(cat "$QUICKSHELL_DIR/.current_commit" 2>/dev/null || true)"
 SHELL_CHANGED=0
 if [[ -z "$PREV_REV" || -z "$NEW_REV" ]]; then
-    # Cannot compare revisions (missing state files or fresh install): assume the shell moved
-    # to avoid running new QML on an old plugin.
     SHELL_CHANGED=1
 elif [[ "$PREV_REV" != "$NEW_REV" ]]; then
-    # Validate commit hashes to prevent git option injection
     if [[ "$PREV_REV" =~ ^[0-9a-fA-F]{7,40}$ && "$NEW_REV" =~ ^[0-9a-fA-F]{7,40}$ ]] && \
        CHANGED_FILES="$(git -C "$BUNDLE_DIR" diff --name-only "$PREV_REV" "$NEW_REV" 2>/dev/null)"; then
         if grep -q '^shell/' <<< "$CHANGED_FILES"; then
             SHELL_CHANGED=1
         fi
     else
-        # Cannot compare the two revisions (missing objects, shallow checkout, or invalid hash):
-        # assume the shell moved. Offering a logout is noisy, leaving a mixed shell is worse.
         SHELL_CHANGED=1
     fi
 fi
@@ -705,8 +638,6 @@ fi
 if [[ "${CAELESTIA_SKIP_BUILD:-0}" == "1" ]]; then
     info "Build skipped; the running shell is already what is installed."
 elif [[ "$SHELL_CHANGED" -eq 1 ]]; then
-    # A logout closes everything the user has open, so it is never taken on their behalf; it
-    # is reported instead, and the page says so after the restart.
     if ask_yes_no "The shell itself was rebuilt. Restarting it is not enough, so log out to load it. Log out now? [y/N] "; then
         info "Logging out..."
         log_out_now || warn "Could not log out automatically; log out manually to load the new shell."
@@ -715,8 +646,6 @@ elif [[ "$SHELL_CHANGED" -eq 1 ]]; then
         info "Log out when convenient to load the new shell."
     fi
 else
-    # Nothing is lost by restarting the shell, and a run the shell started has nobody to
-    # answer a prompt: it restarts, which is what asking for the update meant.
     if [ "$INTERACTIVE" -eq 0 ] || ask_yes_no "Restart the Caelestia shell to load the update? [y/N] "; then
         info "Restarting the shell..."
         restart_shell_now || warn "Could not restart the shell automatically; restart it manually."

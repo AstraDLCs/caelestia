@@ -10,7 +10,8 @@ source "$LIB_DIR/log.sh"
 source "$LIB_DIR/packages.sh"
 source "$LIB_DIR/panels.sh"
 source "$LIB_DIR/privileges.sh"
-source "$LIB_DIR/kwin-rules.sh"
+source "$LIB_DIR/install-fs.sh"
+source "$BUNDLE_DIR/scripts/lib/kwin-rules.sh"
 source "$LIB_DIR/selection.sh"
 
 section() {
@@ -101,8 +102,6 @@ if [[ -d "$BUNDLE_DIR/backups" ]]; then
         done
         echo "  0) None (Do not restore from backup)"
 
-        # Only an install snapshot predates Caelestia; defaulting to the newest one means
-        # pressing Enter restores the desktop the user had before installing.
         default_sel=1
         for i in "${!backups[@]}"; do
             if [[ -f "${backups[$i]}/install-backup" ]]; then
@@ -121,10 +120,6 @@ if [[ -d "$BUNDLE_DIR/backups" ]]; then
                 SELECTED_BACKUP="${backups[$((_bsel-1))]}"
                 SELECTED_KNSV="$(find "$SELECTED_BACKUP" -maxdepth 1 -type f -name '*.knsv' | head -n 1)"
 
-                # An install snapshot is the desktop from before Caelestia existed, so it
-                # is the only kind that reverts cleanly. An update snapshot is taken after
-                # the install, and a legacy snapshot (no marker) has no pre-install state
-                # to fall back on when it already carries Caelestia configs.
                 _already_themed=0
                 if [[ -f "$SELECTED_BACKUP/update-backup" ]]; then
                     _already_themed=1
@@ -187,10 +182,6 @@ restore_or_remove() {
         backup_path="$backup_dir/$backup_subdir/$name"
     fi
 
-    # A single item the installer owned can be dropped; a whole directory cannot,
-    # because these are shared user configs (fish, kitty, thunar) the user keeps
-    # editing after install - deleting one because no backup exists destroys work
-    # that has nothing to do with Caelestia.
     if [[ -z "$backup_path" && -d "$target" ]]; then
         skip "No backup for $name - left in place (remove $target manually if you want it gone)"
         return 0
@@ -211,12 +202,6 @@ restore_or_remove() {
 
 section "Step 0 - Put the Plasma Desktop Back"
 
-# The shell draws the bar, the panels and the background itself, and this install
-# points plasmashell at Caelestia's own shell package, which has no panel of its
-# own. Stopping the shell while Plasma still has nothing to show is what left the
-# session on a black screen, so the stock shell comes back first and plasmashell is
-# restarted to draw it. It runs underneath the shell for the few seconds left, which
-# is far less alarming than a desktop with nothing on it.
 caelestia_restore_plasma_desktop() {
     local qdbus_bin="$1"
 
@@ -237,9 +222,6 @@ caelestia_restore_plasma_desktop() {
         return 0
     fi
 
-    # The panel layout lives in Plasma's own config, which the install leaves alone,
-    # but a profile restored from a backup can come without one. Wait for plasmashell
-    # to own its bus name before asking it about panels.
     local i
     for i in {1..20}; do
         "$qdbus_bin" org.kde.plasmashell /PlasmaShell evaluateScript "$(stock_panel_script)" 2>/dev/null && {
@@ -641,9 +623,6 @@ kwriteconfig6 --file kwinrc --group "Plugins" --key "krohnkiteEnabled"          
 kwriteconfig6 --file kwinrc --group "Plugins" --key "kwin_workspace_trackerEnabled" "false" 2>/dev/null || true
 ok "Disabled KWin plugins: quickshell-kde-bridge, krohnkite, kwin_workspace_tracker"
 
-# The groups and the keys each one writes come from scripts/lib/kwin-rules.sh, the same
-# list the installer applies them from. Deleting the action key is what removes a rule: a
-# group left with only its match keys is empty as far as KWin is concerned.
 for rule_entry in "${CAELESTIA_RULE_KEYS[@]}"; do
     rule_group="${rule_entry%%|*}"
     for rule_key in ${rule_entry#*|}; do
@@ -653,9 +632,6 @@ done
 
 KEPT_RULE_NAMES=()
 KEPT_RULE_COUNT=0
-# A read that cannot run looks exactly like an empty list, and rewriting the index from an
-# empty read drops every rule the user has. Without kreadconfig6 the list is left alone;
-# the groups above are removed either way.
 RULES_INDEX_READABLE=0
 if command -v kreadconfig6 >/dev/null 2>&1; then
     RULES_INDEX_READABLE=1
@@ -912,9 +888,6 @@ fi
 UINPUT_RULE_LINE='KERNEL=="uinput", MODE="0600", OPTIONS+="static_node=uinput", TAG+="uaccess"'
 for uinput_rule in /etc/udev/rules.d/70-uinput.rules /etc/udev/rules.d/80-uinput.rules; do
     [[ -f "$uinput_rule" ]] || continue
-    # The line the installer writes is what marks the file as ours. A uinput rule written
-    # by hand normally grants the input group or a different mode, and deleting one of
-    # those breaks the setup that needs it.
     if caelestia_sudo grep -qxF "$UINPUT_RULE_LINE" "$uinput_rule" 2>/dev/null; then
         caelestia_sudo rm -f "$uinput_rule"
         caelestia_sudo udevadm control --reload-rules 2>/dev/null || true
@@ -978,9 +951,9 @@ if [[ -f /usr/local/bin/caelestia-greeter-sync ]]; then
 fi
 
 BREEZE_THEME_STATE="${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/breeze-theme.conf.orig"
-if [[ -s "$BREEZE_THEME_STATE" ]]; then
+if regular_file "$BREEZE_THEME_STATE" && [[ -s "$BREEZE_THEME_STATE" ]]; then
     if [[ -f /usr/share/sddm/themes/breeze/theme.conf ]] &&
-       caelestia_sudo cp "$BREEZE_THEME_STATE" /usr/share/sddm/themes/breeze/theme.conf 2>/dev/null; then
+       privileged_copy_file "$BREEZE_THEME_STATE" /usr/share/sddm/themes/breeze/theme.conf 0644 2>/dev/null; then
         rm -f "$BREEZE_THEME_STATE"
         ok "Restored the stock Breeze login screen configuration"
     else

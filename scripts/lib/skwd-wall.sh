@@ -1,24 +1,12 @@
 #!/usr/bin/env bash
-# Helper for ensuring skwd-wall (wallpaper selector + Plasma integration + daemon)
-# is installed across different distributions and its user service is enabled.
 if [[ -z "${CAELESTIA_SKWD_WALL_SOURCED:-}" ]]; then
 CAELESTIA_SKWD_WALL_SOURCED=1
 
-# shellcheck source=scripts/lib/log.sh
 source "${BUNDLE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}/scripts/lib/log.sh" 2>/dev/null || true
-# shellcheck source=scripts/lib/privileges.sh
 source "${BUNDLE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}/scripts/lib/privileges.sh" 2>/dev/null || true
-# shellcheck source=scripts/lib/packages.sh
 source "${BUNDLE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}/scripts/lib/packages.sh" 2>/dev/null || true
-# shellcheck source=scripts/lib/install-fs.sh
 source "${BUNDLE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}/scripts/lib/install-fs.sh" 2>/dev/null || true
 
-# The revision the wallpaper plugin's fallback build comes from, for the same reason as the
-# audio visualizer: the plugin is installed as root, so the tree is pinned. It is an upstream
-# tag, which `git clone --depth 1 --branch` accepts, and a tag can be moved, so the commit
-# beside it is what the checkout has to be. To update, list the tags with
-#   git ls-remote --tags https://github.com/liixini/skwd-paper-plasma
-# bump both values from that listing, and build the new one before shipping the bump.
 SKWD_PAPER_PLASMA_REF="v1.0.0-beta.27"
 SKWD_PAPER_PLASMA_COMMIT="45dc81ed6b690ab9552e46188238ff18cc02945b"
 
@@ -69,7 +57,14 @@ install_skwd_paper_plasma_source() {
         fi
         if cmake -B "$tmp_dir/build-sys" -S "$tmp_dir" -DCMAKE_INSTALL_PREFIX=/usr >/dev/null 2>&1 && \
            cmake --build "$tmp_dir/build-sys" >/dev/null 2>&1 && \
-           install_staged_tree / cmake --install "$tmp_dir/build-sys"; then
+           install_staged_tree / \
+               --allow usr/lib/qt6/qml/org/skwd/wallpaper/ \
+               --allow usr/lib64/qt6/qml/org/skwd/wallpaper/ \
+               --allow usr/lib/x86_64-linux-gnu/qt6/qml/org/skwd/wallpaper/ \
+               --allow usr/lib/aarch64-linux-gnu/qt6/qml/org/skwd/wallpaper/ \
+               --allow usr/share/plasma/wallpapers/org.skwd.wall.plasma/ \
+               --allow usr/share/licenses/skwd-paper-plasma/ \
+               -- cmake --install "$tmp_dir/build-sys"; then
             rm -rf "$tmp_dir"
             return 0
         fi
@@ -86,9 +81,6 @@ install_skwd_wall_source() {
     if [[ -d "$src_dir" ]] && command -v cargo >/dev/null 2>&1; then
         if cargo install --path "$src_dir" --bin skwd-wall 2>/dev/null || \
            cargo build --release --manifest-path "$src_dir/Cargo.toml" 2>/dev/null; then
-            # The build directory sits in a checkout the user can write, and `install`
-            # follows a symlink: only a file cargo really produced is promoted, and it is
-            # read without following a link on the way.
             if regular_file "$src_dir/target/release/skwd-wall"; then
                 privileged_copy_file "$src_dir/target/release/skwd-wall" /usr/local/bin/skwd-wall-v2 0755 2>/dev/null || {
                     mkdir -p "$HOME/.local/bin"
@@ -101,7 +93,6 @@ install_skwd_wall_source() {
         fi
     fi
 
-    # Also build the required KDE Plasma integration plugin if needed
     install_skwd_paper_plasma_source || true
 
     if [[ "$built" == "true" ]] || skwd_wall_binary_present; then
@@ -115,7 +106,6 @@ install_skwd_wall_source() {
 }
 
 install_skwd_wall_arch() {
-    # Priority 1: Prebuilt AUR packages (-bin) as recommended in README to avoid heavy Rust compilation
     info "Installing skwd-wall on Arch (Priority 1: Prebuilt AUR packages)..."
     local aur_helper=""
     if command -v yay >/dev/null 2>&1; then
@@ -135,7 +125,6 @@ install_skwd_wall_arch() {
             fi
         fi
 
-        # Priority 2: Source AUR packages (compile Rust via AUR helper)
         warn "Prebuilt AUR install failed; attempting source AUR packages (Priority 2)..."
         if "$aur_helper" -S --needed --noconfirm skwd-wall-v2 skwd-lens skwd-paper-plasma 2>/dev/null || \
            "$aur_helper" -S --needed --noconfirm skwd-wall-v2 skwd-paper-plasma 2>/dev/null; then
@@ -158,17 +147,14 @@ install_skwd_wall_arch() {
         fi
     fi
 
-    # Priority 3: Local source compilation fallback
     warn "AUR installation failed or helper unavailable; falling back to source build for Arch (Priority 3)..."
     caelestia_sudo pacman -S --needed --noconfirm rust cargo cmake extra-cmake-modules libplasma 2>/dev/null || true
     install_skwd_wall_source
 }
 
 install_skwd_wall_fedora() {
-    # Priority 1: COPR packages (piixini/skwd-wall-v2) as documented in README
     info "Installing skwd-wall on Fedora (Priority 1: COPR piixini/skwd-wall-v2)..."
 
-    # Support immutable / ostree systems (Bazzite, Silverblue) if rpm-ostree is present
     if command -v rpm-ostree >/dev/null 2>&1; then
         if caelestia_sudo dnf5 copr enable -y piixini/skwd-wall-v2 2>/dev/null || \
            caelestia_sudo dnf copr enable -y piixini/skwd-wall-v2 2>/dev/null; then
@@ -194,14 +180,12 @@ install_skwd_wall_fedora() {
         fi
     fi
 
-    # Priority 2: Local source compilation fallback
     warn "COPR installation failed; falling back to source build for Fedora (Priority 2)..."
     caelestia_sudo dnf install -y cargo rust cmake extra-cmake-modules libplasma-devel 2>/dev/null || true
     install_skwd_wall_source
 }
 
 install_skwd_wall_debian() {
-    # Priority 1: Source compilation (Debian packaging is WIP upstream)
     info "Installing skwd-wall on Debian (Priority 1: Source build)..."
     caelestia_sudo apt-get update 2>/dev/null || true
     caelestia_sudo apt-get install -y cargo rustc cmake extra-cmake-modules libplasma-dev build-essential 2>/dev/null || true

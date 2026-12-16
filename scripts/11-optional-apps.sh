@@ -1,12 +1,10 @@
 #!/usr/bin/env bash
-# editor integrations, Spicetify, Discord/Equibop, Todoist and Firefox theming.
 
 set -euo pipefail
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib/log.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/download.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/privileges.sh"
-# shellcheck source=scripts/lib/packages.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib/packages.sh"
 
 BUNDLE_DIR="${BUNDLE_DIR:?BUNDLE_DIR not set}"
@@ -96,21 +94,14 @@ if [[ "${INSTALL_TODOIST:-false}" == "true" ]]; then
         mkdir -p "$HOME/.local/bin"
         echo "  Downloading Todoist AppImage..."
         appimage_url="https://todoist.com/linux_app/appimage"
-        if curl -L --fail -o "$appimage" "$appimage_url" 2>/dev/null; then
-            appimage_status=0
-            verify_download "$appimage_url" "$appimage" || appimage_status=$?
-            if [[ "$appimage_status" -eq 1 ]]; then
-                rm -f "$appimage"
-                warn "Checksum mismatch for the Todoist AppImage - not installing it."
-            else
-                if [[ "$appimage_status" -eq 2 ]]; then
-                    warn "Todoist publishes no checksum; the AppImage's SHA-256 is $(file_sha256 "$appimage")."
-                fi
-                chmod +x "$appimage"
-                ok "Todoist installed to $appimage"
-            fi
+        appimage_tmp="$(mktemp)"
+        if fetch_verified_asset "$appimage_url" "$appimage_tmp" "" install; then
+            chmod +x "$appimage_tmp"
+            mv -f "$appimage_tmp" "$appimage"
+            ok "Todoist installed to $appimage"
         else
-            warn "Todoist download failed (network?). Skipping."
+            rm -f "$appimage_tmp"
+            warn "Todoist download was refused or failed. Skipping."
         fi
     fi
 fi

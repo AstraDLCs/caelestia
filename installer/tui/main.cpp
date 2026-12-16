@@ -65,6 +65,10 @@ void run_external(const std::string& script_path) {
 }
 
 int main(int argc, char** argv) {
+    if (argc >= 3 && string(argv[1]) == "--caelestia-sudo-shim") {
+        return Sudo::shim_main(argv[2], argc - 3, argv + 3);
+    }
+
     char buf[1024];
     ssize_t len = readlink("/proc/self/exe", buf, sizeof(buf)-1);
     if (len != -1) {
@@ -155,8 +159,8 @@ int main(int argc, char** argv) {
     }
     check_signals();
 
-    // parse_menu is the single typed traversal of menu.json: anything else the
-    // file contains is skipped there, so only a real array reaches this point.
+
+
     if (!g_menu.is_null() && g_menu.contains("menu") && g_menu["menu"].is_array()) {
         std::cerr << "[installer] phase 3: configure + review" << std::endl;
         const std::vector<UI::MenuItem> root_menu = UI::parse_menu(g_menu["menu"]);
