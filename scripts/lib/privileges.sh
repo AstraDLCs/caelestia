@@ -52,7 +52,7 @@ caelestia_real_sudo() {
     local sudo_bin
     sudo_bin="$(caelestia_sudo_bin)" || return 1
     if caelestia_sudo_is_mediated; then
-        CAELESTIA_SUDO_TOKEN="${CAELESTIA_SUDO_ENTRY_TOKEN:-}" "$sudo_bin" "$@"
+        "$sudo_bin" "$@" 9< <(printf '%s\n' "${CAELESTIA_SUDO_ENTRY_TOKEN:-}")
     else
         "$sudo_bin" "$@"
     fi
@@ -168,10 +168,13 @@ caelestia_stop_sudo_keepalive() {
 }
 
 caelestia_run_trusted_script() {
-    local script="$1"
+    local script="$1" wrapper=""
     shift
-    if [[ -n "${CAELESTIA_SUDO_ENTRY_TOKEN:-}" ]]; then
-        CAELESTIA_SUDO_TOKEN="$CAELESTIA_SUDO_ENTRY_TOKEN" bash "$script" "$@"
+    if caelestia_sudo_is_mediated; then
+        wrapper="${CAELESTIA_SUDO_SHIM%/*}/step"
+    fi
+    if [[ -n "$wrapper" && -x "$wrapper" && -f "$wrapper" && ! -L "$wrapper" ]]; then
+        "$wrapper" "$script" "$@" 9< <(printf '%s\n' "${CAELESTIA_SUDO_ENTRY_TOKEN:-}")
     else
         bash "$script" "$@"
     fi

@@ -525,6 +525,8 @@ socket="$3"
 dir="$(mktemp -d /tmp/caelestia-trusted.XXXXXX)"
 trap 'rc=$?; if [[ $rc -ne 0 ]]; then rm -rf -- "$dir"; fi' EXIT
 chmod 0755 "$dir"
+install -m 0755 /dev/null "$dir/sudo"
+install -m 0755 /dev/null "$dir/step"
 owner="$(stat -c %u -- "$repo")"
 group="$(stat -c %g -- "$repo")"
 mkdir -p "$dir/installer"
@@ -559,7 +561,7 @@ for entry in "$repo"/* "$repo"/.[!.]* "$repo"/..?*; do
     [[ -e "$entry" || -L "$entry" ]] || continue
     base="${entry##*/}"
     case "$base" in
-        scripts|installer|shell|src|backups) continue ;;
+        scripts|installer|shell|src|backups|sudo|step) continue ;;
     esac
     ln -s -- "$entry" "$dir/$base"
 done
@@ -591,9 +593,11 @@ printf '#!/bin/bash\nexec %s --caelestia-sudo-shim %s "$@"\n' "$(printf '%q' "$e
 chmod 0755 "$dir/sudo"
 cat > "$dir/step" <<'WRAPPER'
 #!/bin/bash
-unset CAELESTIA_SUDO_ENTRY_TOKEN
-CAELESTIA_SUDO_ENTRY_TOKEN="${CAELESTIA_SUDO_TOKEN:-}"
+unset CAELESTIA_SUDO_ENTRY_TOKEN CAELESTIA_SUDO_TOKEN
+IFS= read -r -u 9 CAELESTIA_SUDO_ENTRY_TOKEN || exit 1
+exec 9<&-
 unset CAELESTIA_SUDO_TOKEN
+export -n CAELESTIA_SUDO_ENTRY_TOKEN 2>/dev/null || true
 __caelestia_step_script_7d1f="$1"
 shift
 source "$__caelestia_step_script_7d1f" "$@"
@@ -945,10 +949,32 @@ bool take_idle_inhibitor() {
 }
 
 int Sudo::shim_main(const char* socket_path, int argc, char** argv) {
-    const char* token_env = getenv("CAELESTIA_SUDO_TOKEN");
-    string token = token_env ? token_env : "";
-    if (token_env)
-        unsetenv("CAELESTIA_SUDO_TOKEN");
+    string token;
+    bool token_read_ok = true;
+    for (;;) {
+        char buf[256];
+        ssize_t n = read(9, buf, sizeof(buf));
+        if (n < 0) {
+            if (errno == EINTR)
+                continue;
+            token_read_ok = false;
+            break;
+        }
+        if (n == 0)
+            break;
+        if (token.size() + static_cast<size_t>(n) > 256) {
+            token_read_ok = false;
+            break;
+        }
+        token.append(buf, static_cast<size_t>(n));
+    }
+    close(9);
+    unsetenv("CAELESTIA_SUDO_TOKEN");
+    unsetenv("CAELESTIA_SUDO_ENTRY_TOKEN");
+    if (!token_read_ok)
+        return 1;
+    while (!token.empty() && (token.back() == '\n' || token.back() == '\r'))
+        token.pop_back();
     int sock = socket(AF_UNIX, SOCK_STREAM, 0);
     if (sock < 0)
         return 1;

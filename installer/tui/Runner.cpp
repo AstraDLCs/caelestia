@@ -63,12 +63,34 @@ pid_t spawn_step(const string &script_path, int log_fd) {
       dup2(log_fd, STDERR_FILENO);
     }
     unsetenv("CAELESTIA_SUDO_TOKEN");
+    unsetenv("CAELESTIA_SUDO_ENTRY_TOKEN");
     string trusted = Sudo::trusted_dir();
     string shim_dir = trusted.empty() ? g_sudo_bin_dir : trusted;
     if (!shim_dir.empty()) {
       string token = Sudo::step_token();
-      if (!token.empty())
-        setenv("CAELESTIA_SUDO_TOKEN", token.c_str(), 1);
+      int token_pipe[2] = {-1, -1};
+      if (token.empty() || pipe(token_pipe) != 0)
+        _exit(127);
+      string payload = token + "\n";
+      size_t offset = 0;
+      while (offset < payload.size()) {
+        ssize_t written = write(token_pipe[1], payload.data() + offset,
+                                payload.size() - offset);
+        if (written < 0 && errno == EINTR)
+          continue;
+        if (written <= 0)
+          _exit(127);
+        offset += static_cast<size_t>(written);
+      }
+      close(token_pipe[1]);
+      if (token_pipe[0] != 9) {
+        if (dup2(token_pipe[0], 9) < 0)
+          _exit(127);
+        close(token_pipe[0]);
+      }
+      int flags = fcntl(9, F_GETFD, 0);
+      if (flags < 0 || fcntl(9, F_SETFD, flags & ~FD_CLOEXEC) < 0)
+        _exit(127);
       string wrapper = shim_dir + "/step";
       execl("/usr/bin/stdbuf", "stdbuf", "-oL", "-eL", wrapper.c_str(),
             script_path.c_str(), static_cast<char *>(nullptr));
