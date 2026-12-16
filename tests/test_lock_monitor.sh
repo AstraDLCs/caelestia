@@ -111,10 +111,10 @@ test_only_the_selected_output_shows_the_lock_screen() {
         "the password pill knows whether its output is shown"
     assert_contains "$pill" 'property bool outputVisible: true' \
         "hidden greeter views keep their input alive without changing the visible pill"
-    assert_contains "$pill" 'cursorShape: root.outputVisible ? Qt.IBeamCursor : Qt.ArrowCursor' \
-        "the I-beam pointer only appears on the shown output"
-    assert_contains "$pill" 'cursorDelegate: root.outputVisible ? null : hiddenCursorDelegate' \
-        "and hidden views suppress the native text cursor"
+    assert_contains "$pill" 'cursorShape: root.outputVisible && root.showPassword ? Qt.IBeamCursor : Qt.ArrowCursor' \
+        "the I-beam pointer only appears on the shown output while the password is revealed"
+    assert_contains "$pill" 'cursorDelegate: root.outputVisible && root.showPassword ? null : hiddenCursorDelegate' \
+        "and hidden views and the masked field suppress the native text cursor"
     assert_contains "$pill" 'Item { width: 0; height: 0 }' \
         "with a delegate that takes no space"
 }

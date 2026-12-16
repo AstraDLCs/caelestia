@@ -168,7 +168,7 @@ FocusScope {
         MouseArea {
             anchors.fill: parent
             hoverEnabled: true
-            cursorShape: root.outputVisible ? Qt.IBeamCursor : Qt.ArrowCursor
+            cursorShape: root.outputVisible && root.showPassword ? Qt.IBeamCursor : Qt.ArrowCursor
             onClicked: root.activateInput()
         }
 
@@ -315,7 +315,7 @@ FocusScope {
                 TextInput {
                     id: passwordBox
                     anchors.fill: parent
-                    cursorDelegate: root.outputVisible ? null : hiddenCursorDelegate
+                    cursorDelegate: root.outputVisible && root.showPassword ? null : hiddenCursorDelegate
                     color: root.showPassword ? root.clSurfaceFg : "transparent"
                     selectionColor: Qt.alpha(root.clPrimary, 0.4)
                     selectedTextColor: root.clSurfaceFg
@@ -385,7 +385,6 @@ FocusScope {
                     anchors.fill: parent
                     visible: !root.showPassword
                     hoverEnabled: true
-                    cursorShape: root.outputVisible ? Qt.IBeamCursor : Qt.ArrowCursor
                     onClicked: root.activateInput()
                 }
 
