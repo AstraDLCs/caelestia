@@ -52,6 +52,7 @@ optdepends=(
     'swappy: screenshot editing'
     'gpu-screen-recorder: screen recording'
     'howdy: face unlock'
+    'visage: face unlock'
     'fprintd: fingerprint unlock'
     'asdbctl: Apple Studio Display brightness'
 )
@@ -132,10 +133,14 @@ DROPIN
     install -Dm644 "$srcdir/caelestia-shell-failed.service" \
         "$pkgdir/usr/lib/systemd/user/caelestia-shell-failed.service"
 
+    install -Dm755 "$srcdir/$pkgname-$pkgver/shell/scripts/face_auth_setup.sh" \
+        "$pkgdir/usr/lib/caelestia/scripts/face_auth_setup.sh"
+
     install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 
     local required=(
         etc/sddm.conf.d/zz-caelestia.conf
+        usr/lib/caelestia/scripts/face_auth_setup.sh
         usr/lib/systemd/user/caelestia-shell.service
         usr/lib/systemd/user/caelestia-shell-failed.service
         usr/share/licenses/$pkgname/LICENSE

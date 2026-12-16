@@ -236,6 +236,10 @@ configure_lockscreen_greeter() {
         warn "Failed to apply KDE Lock Screen configuration."
         return 1
     fi
+
+    if command -v howdy >/dev/null 2>&1 || command -v visage >/dev/null 2>&1; then
+        kwriteconfig6 --file kscreenlockerrc --group "Authenticators" --key "Face" "true" 2>/dev/null || true
+    fi
 }
 
 sparsify_checkout_paths() {
@@ -672,7 +676,7 @@ done
 export QML2_IMPORT_PATH="$QML_BASE${QML2_IMPORT_PATH:+:$QML2_IMPORT_PATH}"
 
 info "Installing the privileged helpers..."
-for helper in quickshare_setup.sh ollama_setup.sh; do
+for helper in quickshare_setup.sh ollama_setup.sh face_auth_setup.sh; do
     if installed_helper="$(install_privileged_helper "$BUNDLE_DIR/shell/scripts/$helper")"; then
         ok "Privileged helper installed to $installed_helper"
     else

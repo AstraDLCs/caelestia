@@ -961,6 +961,12 @@ if regular_file "$BREEZE_THEME_STATE" && [[ -s "$BREEZE_THEME_STATE" ]]; then
     fi
 fi
 
+if [[ -f /etc/pam.d/kde-face ]] &&
+    caelestia_sudo grep -Fqx '# Managed by Caelestia face authentication setup.' /etc/pam.d/kde-face 2>/dev/null; then
+    caelestia_sudo rm -f /etc/pam.d/kde-face
+    ok "Removed Caelestia face authentication PAM service"
+fi
+
 if [[ -d /usr/lib/caelestia ]]; then
     caelestia_sudo rm -rf /usr/lib/caelestia
     ok "Removed privileged helper directory: /usr/lib/caelestia"
