@@ -20,7 +20,8 @@ Item {
         if (!root.screen)
             return;
 
-        if (GlobalConfig.background.videoWallpaperPaused) {
+        // A temporary game session must never overwrite the saved pause setting.
+        if (GameMode.enabled || GlobalConfig.background.videoWallpaperPaused) {
             if (mediaPlayer.playing)
                 mediaPlayer.pause();
             return;

@@ -71,6 +71,9 @@ Variants {
 
         screen: modelData
         name: "background"
+        // Keep the desktop model alive while Quickshell releases the covered window.
+        visible: !GameMode.releaseGraphicsOn(modelData.name) || !Kwin.hasFullscreenOn(modelData.name)
+            || isOverviewOpen || ContextMenuStore.editMode || desktopIcons.renameActive
         isDesktopWidget: true
         color: (Config.background.wallpaperEnabled && wallpaperHasBeenUp && !ContextMenuStore.editMode && !Config.background.disableQuickshellDesktop) ? "black" : "transparent"
         surfaceFormat.opaque: false

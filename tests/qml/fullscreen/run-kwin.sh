@@ -148,6 +148,45 @@ qdbus6 org.kde.ActivityManager /ActivityManager/Activities org.kde.ActivityManag
 step other_activity 'game.activities = workspace.activities.filter(id => id !== workspace.currentActivity);' none
 step current_activity 'game.activities = workspace.activities; workspace.activeWindow = game;' Virtual-1
 step drawer_output 'workspace.sendClientToScreen(game, first); workspace.activeWindow = game;' Virtual-0
+mode() { qs ipc --pid "$qs_pid" call gameMode "$@"; }
+
+# The three flags are Game Mode, the native drawer window and the desktop window.
+scenario=game_mode
+marker="$XDG_RUNTIME_DIR/caelestia-game-output"
+expect gameSurfaces false,true,true
+echo Virtual-1 >"$marker"
+expect gameSurfaces true,true,true
+echo Virtual-0 >"$marker"
+expect gameSurfaces true,false,false
+call osd true
+expect gameSurfaces true,true,false
+call osd false
+expect gameSurfaces true,false,false
+call openLauncher
+expect launcherReady true
+call closeLauncher
+expect gameSurfaces true,false,false
+step game_covered 'workspace.sendClientToScreen(app, first); workspace.activeWindow = app;' none
+expect gameSurfaces true,true,true
+step game_resumed 'workspace.activeWindow = game;' Virtual-0
+expect gameSurfaces true,false,false
+mode disable
+expect gameSurfaces false,true,true
+expect helperActive true
+rm "$marker"
+expect helperActive false
+expect gameSurfaces false,true,true
+mode enable
+expect gameSurfaces true,false,false
+echo Virtual-1 >"$marker"
+expect helperActive true
+expect gameSurfaces true,false,false
+rm "$marker"
+expect helperActive false
+expect gameSurfaces true,false,false
+mode disable
+expect gameSurfaces false,true,true
+
 call openLauncher
 expect launcherReady true
 [[ $(call crossDock) == true ]] || { echo "The pinned dock item is missing" >&2; exit 1; }

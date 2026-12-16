@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import qs.components.images
+import qs.modules.background as Background
 import qs.modules.overview as Overview
 import qs.modules.drawers as Drawers
 import Quickshell
@@ -24,6 +25,7 @@ ShellRoot {
     Window { title: "Fullscreen test app"; visible: true; width: 320; height: 240 }
 
     Drawers.ContentWindow { id: drawer; screen: Quickshell.screens[0] }
+    Background.Background { id: backgrounds }
     TestCase { id: input; when: false }
     DrawerVisibilities { id: other }
 
@@ -44,6 +46,18 @@ ShellRoot {
             return Kwin.windowList.filter(w => w.title.startsWith("Fullscreen test ")).length === 2;
         }
         function openLauncher(): void { drawer.visibilities.launcher = true; }
+        function closeLauncher(): void { drawer.visibilities.launcher = false; }
+        function helperActive(): bool { return GameMode._wantAuto; }
+        function gameSurfaces(): string {
+            const desktop = backgrounds.instances.find(win => win.screen === drawer.screen);
+            if (!desktop)
+                return "missing";
+            return [GameMode.enabled, !!drawer.contentItem.Window.window, !!desktop.contentItem.Window.window].join(",");
+        }
+        function osd(open: bool): void {
+            GlobalConfig.osd.showInFullscreen = true;
+            drawer.visibilities.osd = open;
+        }
         function setOverview(open: bool): void { Visibilities.setOverview(open); }
         function hasOverviewPreview(): bool {
             // The workspace strip also uses WindowPreview for its icons.
@@ -69,8 +83,10 @@ ShellRoot {
             return true;
         }
         function audioOpen(): bool {
+            // Wait for both sides of the focus handoff before refocusing the game.
             return !drawer.visibilities.launcher && drawer.bar.popouts.hasCurrent
-                && drawer.bar.popouts.currentName === "audio" && !drawer.hasFullscreen;
+                && drawer.bar.popouts.currentName === "audio" && !drawer.hasFullscreen
+                && drawer.contentItem.Window.active && !Kwin.activeWindow?.fullscreen;
         }
         function dockPreview(): bool {
             return drawer.bar.popouts.hasCurrent && drawer.bar.popouts.currentName === "dockhover";

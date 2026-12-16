@@ -16,8 +16,6 @@ Singleton {
 
     readonly property bool onHyprland: !!Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE")
 
-    property bool restoreVideoWallpaper: false
-
     property alias autoEnabled: props.autoEnabled
 
     readonly property var _windows: Kwin.windowList
@@ -48,9 +46,13 @@ Singleton {
         return false;
     }
 
-    readonly property bool _wantAuto: _windowRuleMatched || cachyGameModeActive
+    readonly property bool _wantAuto: _windowRuleMatched || cachyGameModeActive || gameOutput.active
 
     property alias _autoSuppressed: props.autoSuppressed
+
+    function releaseGraphicsOn(output: string): bool {
+        return enabled && (!autoEnabled || _windowRuleMatched || cachyGameModeActive || gameOutput.output === output);
+    }
 
     function _matchesRule(w): bool {
         const rules = GlobalConfig.utilities.gameMode.autoEnableRegexes || [];
@@ -135,10 +137,6 @@ Singleton {
         }
 
         if (enabled) {
-            root.restoreVideoWallpaper = !GlobalConfig.background.videoWallpaperPaused;
-            if (root.restoreVideoWallpaper)
-                GlobalConfig.background.videoWallpaperPaused = true;
-
             if (root.onHyprland)
                 setDynamicConfs();
             else
@@ -149,11 +147,6 @@ Singleton {
                     root.onHyprland ? qsTr("Disabled Hyprland animations, blur, gaps and shadows")
                                     : qsTr("Paused video wallpaper, disabled blur and animations"), "gamepad");
         } else {
-            if (root.restoreVideoWallpaper) {
-                GlobalConfig.background.videoWallpaperPaused = false;
-                root.restoreVideoWallpaper = false;
-            }
-
             if (root.onHyprland)
                 Kwin.extras.message("reload");
             else
@@ -182,6 +175,23 @@ Singleton {
             if (!wasEnabled && !props.enabled)
                 stateRecovery.path = `${Paths.cache}/gamemode-state`;
         }
+    }
+
+    // A session helper can name the output hosting a game. Removing its file
+    // ends only this trigger, leaving manual mode and other triggers alone.
+    FileView {
+        id: gameOutput
+
+        property string output: ""
+        readonly property bool active: GlobalConfig.utilities.gameMode.autoEnable && output !== ""
+            && Quickshell.screens.some(s => s.name === output)
+
+        path: Quickshell.env("XDG_RUNTIME_DIR") ? Quickshell.env("XDG_RUNTIME_DIR") + "/caelestia-game-output" : ""
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: output = text().trim()
+        onLoadFailed: output = ""
     }
 
     FileView {

@@ -126,6 +126,15 @@ StyledWindow {
         }
     }
 
+    // Attaching the native window updates screen and focus synchronously.
+    // Wait for those bindings to settle before mapping or unmapping it.
+    Binding on visible {
+        delayed: true
+        value: !root.hasFullscreen || root.fsTransitionProg < 1 || !GameMode.releaseGraphicsOn(root.screen?.name ?? "")
+            || Config.general.showOverFullscreen || root.capturesOverlayInput || root.wantsKeyboard || panels.osdActive
+            || panels.notifications.implicitHeight > 0 || panels.toasts.implicitHeight > 0
+    }
+
     Connections {
         function onActiveWindowChanged(): void {
             if (Kwin.activeWindow?.fullscreen && panels.popouts.hasCurrent && !panels.popouts.isDockPopout) {
