@@ -45,11 +45,61 @@ Item {
     property bool blurWallpaper: false
     property bool animateTransitions: true
     property bool configLoaded: false
+    property var wallpaperItem: null
+    property string lockMonitor: "primary"
+    property bool lockMonitorLoaded: false
+    property var screenOutputs: []
+    property bool monitorInfoLoaded: false
 
     property bool fprintEnrolled: false
     readonly property bool fprintSupported: enableFprint && Boolean(authenticator.authenticatorTypes & ScreenLocker.Authenticator.Fingerprint)
     readonly property bool hasFingerprint: fprintSupported && fprintEnrolled && (fprintTries < maxFprintTries)
     readonly property bool fprintDisabledDueToTries: fprintSupported && fprintEnrolled && (fprintTries >= maxFprintTries)
+
+    readonly property var screenWindowGeometry: {
+        const win = lockScreenUi.Window.window;
+        if (!win || win.width <= 0 || win.height <= 0)
+            return null;
+        return { x: win.x, y: win.y, width: win.width, height: win.height };
+    }
+
+    readonly property var windowOutputs: {
+        const geometry = lockScreenUi.screenWindowGeometry;
+        if (!geometry || lockScreenUi.screenOutputs.length === 0)
+            return [];
+        return lockScreenUi.screenOutputs.filter(output =>
+            output && output.enabled && output.pos
+            && Math.abs(output.pos.x - geometry.x) <= 2
+            && Math.abs(output.pos.y - geometry.y) <= 2);
+    }
+
+    readonly property string primaryOutputName: {
+        const enabled = lockScreenUi.screenOutputs.filter(output => output && output.enabled);
+        const primary = enabled.find(output => output.priority === 1);
+        return (primary || enabled[0] || { name: "" }).name || "";
+    }
+
+    readonly property string selectedOutputName: {
+        const wanted = lockScreenUi.lockMonitor || "primary";
+        if (wanted === "primary")
+            return lockScreenUi.primaryOutputName;
+        if (wanted === "all")
+            return "";
+        const chosen = lockScreenUi.screenOutputs.find(output => output && output.enabled && output.name === wanted);
+        return chosen ? chosen.name : lockScreenUi.primaryOutputName;
+    }
+
+    readonly property bool showOnThisOutput: {
+        if (!lockScreenUi.configLoaded || !lockScreenUi.monitorInfoLoaded || !lockScreenUi.lockMonitorLoaded)
+            return false;
+        if (!lockScreenUi.screenWindowGeometry)
+            return false;
+        if (lockScreenUi.selectedOutputName.length === 0)
+            return true;
+        if (lockScreenUi.windowOutputs.length === 0)
+            return true;
+        return lockScreenUi.windowOutputs.some(output => output.name === lockScreenUi.selectedOutputName);
+    }
     readonly property real bgRadius: 42 * (lockHeight / 1080)
     readonly property real bgMargin: 16 * (lockHeight / 1080)
     readonly property real cardRadius: bgRadius - bgMargin
@@ -89,7 +139,7 @@ Item {
     property int renderedFrames: 0
 
     function beginVisibleSession() {
-        if (!ready || !viewVisible || !configLoaded)
+        if (!ready || !viewVisible || !configLoaded || !monitorInfoLoaded || !lockMonitorLoaded)
             return;
         if (!introStarted) {
             introStarted = true;
@@ -113,6 +163,8 @@ Item {
     onReadyChanged: beginVisibleSession()
     onViewVisibleChanged: beginVisibleSession()
     onConfigLoadedChanged: beginVisibleSession()
+    onMonitorInfoLoadedChanged: beginVisibleSession()
+    onLockMonitorLoadedChanged: beginVisibleSession()
 
     readonly property string sysinfoScriptPath: {
         var url = Qt.resolvedUrl("scripts/sysinfo.py").toString();
@@ -303,6 +355,54 @@ Item {
             } catch(e) {}
             Translations.language = language;
             lockScreenUi.configLoaded = true;
+        }
+    }
+
+    Plasma5Support.DataSource {
+        id: lockMonitorLoader
+
+        engine: "executable"
+        connectedSources: ["kreadconfig6 --file kscreenlockerrc --group Greeter --key LockScreenDisplay 2>/dev/null"]
+        onNewData: (source, data) => {
+            var stdout = data["stdout"] || "";
+            disconnectSource(source);
+            var name = stdout.trim();
+            if (name.length > 0)
+                lockScreenUi.lockMonitor = name;
+            lockScreenUi.lockMonitorLoaded = true;
+        }
+    }
+
+    Plasma5Support.DataSource {
+        id: monitorLayoutLoader
+
+        engine: "executable"
+        connectedSources: ["kscreen-doctor -j 2>/dev/null"]
+        onNewData: (source, data) => {
+            var stdout = data["stdout"] || "";
+            disconnectSource(source);
+            try {
+                var parsed = JSON.parse(stdout);
+                lockScreenUi.screenOutputs = Array.isArray(parsed.outputs) ? parsed.outputs : [];
+            } catch (e) {
+                lockScreenUi.screenOutputs = [];
+            }
+            lockScreenUi.monitorInfoLoaded = true;
+        }
+    }
+
+    Timer {
+        id: monitorFallbackTimer
+
+        interval: 1200
+        running: !lockScreenUi.monitorInfoLoaded || !lockScreenUi.lockMonitorLoaded
+        onTriggered: {
+            if (!lockScreenUi.monitorInfoLoaded) {
+                lockScreenUi.screenOutputs = [];
+                lockScreenUi.monitorInfoLoaded = true;
+            }
+            if (!lockScreenUi.lockMonitorLoaded)
+                lockScreenUi.lockMonitorLoaded = true;
         }
     }
 
@@ -515,7 +615,7 @@ Item {
         id: wallpaperBlur
 
         anchors.fill: parent
-        source: wallpaper
+        source: lockScreenUi.wallpaperItem
         radius: 64
         visible: false
     }
@@ -524,8 +624,8 @@ Item {
         id: fullWallpaperBlurOverlay
 
         anchors.fill: parent
-        visible: lockScreenUi.blurWallpaper || opacity > 0
-        opacity: lockScreenUi.blurWallpaper || !lockScreenUi.ready ? 1 : 0
+        visible: !lockScreenUi.showOnThisOutput || lockScreenUi.blurWallpaper || opacity > 0
+        opacity: !lockScreenUi.showOnThisOutput ? 1 : (lockScreenUi.blurWallpaper || !lockScreenUi.ready ? 1 : 0)
         scale: lockScreenUi.ready ? 1 : 1.04
 
         Behavior on opacity {
@@ -544,33 +644,40 @@ Item {
 
         Rectangle {
             anchors.fill: parent
-            visible: !lockScreenUi.blurWallpaper
+            visible: !lockScreenUi.blurWallpaper || !lockScreenUi.showOnThisOutput
             color: lockScreenUi.clSurface
-            opacity: 0.45
+            opacity: lockScreenUi.showOnThisOutput ? 0.45 : 0.50
         }
     }
 
-    Rectangle {
-        id: introTile
-        anchors.centerIn: parent
-        width: 110 * lockScreenUi.centerScale
-        height: width
-        radius: 28 * lockScreenUi.centerScale
-        scale: 0
-        opacity: 1
-        color: lockScreenUi.clCardBg
-        border.width: 1
-        border.color: Qt.rgba(lockScreenUi.clSurfaceVariantFg.r, lockScreenUi.clSurfaceVariantFg.g, lockScreenUi.clSurfaceVariantFg.b, 0.22)
-        visible: lockScreenUi.ready && opacity > 0
+    Item {
+        id: introLayer
+
+        anchors.fill: parent
+        visible: lockScreenUi.showOnThisOutput
         z: 10
 
-        Text {
-            id: introLockIcon
+        Rectangle {
+            id: introTile
             anchors.centerIn: parent
-            text: "\ue897"
-            color: lockScreenUi.clPrimary
-            font.family: LockScreenConfig.fontIcon
-            font.pixelSize: 48 * lockScreenUi.centerScale
+            width: 110 * lockScreenUi.centerScale
+            height: width
+            radius: 28 * lockScreenUi.centerScale
+            scale: 0
+            opacity: 1
+            color: lockScreenUi.clCardBg
+            border.width: 1
+            border.color: Qt.rgba(lockScreenUi.clSurfaceVariantFg.r, lockScreenUi.clSurfaceVariantFg.g, lockScreenUi.clSurfaceVariantFg.b, 0.22)
+            visible: lockScreenUi.ready && opacity > 0
+
+            Text {
+                id: introLockIcon
+                anchors.centerIn: parent
+                text: "\ue897"
+                color: lockScreenUi.clPrimary
+                font.family: LockScreenConfig.fontIcon
+                font.pixelSize: 48 * lockScreenUi.centerScale
+            }
         }
     }
 
@@ -643,7 +750,7 @@ Item {
 
         anchors.fill: parent
         focus: true
-        opacity: lockScreenUi.ready ? lockScreenUi.introContentOpacity : 0.0
+        opacity: lockScreenUi.showOnThisOutput ? (lockScreenUi.ready ? lockScreenUi.introContentOpacity : 0.0) : 0.0
         scale: 0.98 + 0.02 * lockScreenUi.introContentOpacity
 
         Keys.onPressed: event => {

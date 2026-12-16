@@ -141,6 +141,7 @@ Singleton {
                 settings.push(`output.${output.name}.primary`);
             if (root.supportsHdr(output))
                 settings.push(`output.${output.name}.hdr.${output.hdr ? "enable" : "disable"}`, `output.${output.name}.wcg.${output.wcg ? "enable" : "disable"}`);
+            settings.push(`output.${output.name}.mirror.${root.mirrorOf(output)}`);
         }
         return settings;
     }
@@ -155,7 +156,9 @@ Singleton {
         revertTimer.stop();
         root.revertSecondsLeft = 0;
 
-        const previous = root.previousLayout;
+        // A QML list property is aliased by the JS value, so clearing the property empties
+        // this reference too; copy it before clearing or the revert command is always empty.
+        const previous = root.previousLayout.slice();
         root.previousLayout = [];
         if (previous.length === 0)
             return;

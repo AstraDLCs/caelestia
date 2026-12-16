@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
 import Caelestia.Config
 import qs.components
 import qs.components.controls
@@ -118,6 +119,24 @@ PageBase {
 
     property var primaryItems: []
     property var mirrorItemsByOutput: ({})
+    property var lockMonitorItems: []
+    property string lockMonitor: "primary"
+
+    readonly property string lockMonitorLabel: root.lockMonitor === "primary" ? qsTr("Primary display") : root.lockMonitor
+
+    property Process lockMonitorProc: Process {
+        id: lockMonitorProc
+
+        command: ["kreadconfig6", "--file", "kscreenlockerrc", "--group", "Greeter", "--key", "LockScreenDisplay"]
+        running: true
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var name = text.trim();
+                if (name.length > 0)
+                    root.lockMonitor = name;
+            }
+        }
+    }
 
     function projectionItem(): MenuItem {
         const value = Displays.projectionMode();
@@ -174,6 +193,7 @@ PageBase {
     function rebuildLayoutMenuItems(): void {
         const oldPrimary = root.primaryItems;
         const oldMirror = root.mirrorItemsByOutput;
+        const oldLockMonitor = root.lockMonitorItems;
 
         const nextPrimary = [];
         for (const output of Displays.ordered) {
@@ -207,14 +227,33 @@ PageBase {
             nextMirror[output.name] = items;
         }
 
+        const nextLockMonitor = [];
+        const primaryMonitorItem = layoutMenuItem.createObject(root, {
+            text: qsTr("Primary display"),
+            value: "primary"
+        });
+        if (primaryMonitorItem)
+            nextLockMonitor.push(primaryMonitorItem);
+        for (const output of Displays.ordered) {
+            const item = layoutMenuItem.createObject(root, {
+                text: output.name,
+                value: output.name
+            });
+            if (item)
+                nextLockMonitor.push(item);
+        }
+
         root.primaryItems = nextPrimary;
         root.mirrorItemsByOutput = nextMirror;
+        root.lockMonitorItems = nextLockMonitor;
 
         for (const item of oldPrimary)
             item?.destroy();
         for (const items of Object.values(oldMirror))
             for (const item of items)
                 item?.destroy();
+        for (const item of oldLockMonitor)
+            item?.destroy();
     }
 
     function primaryItem(output: var): MenuItem {
@@ -228,6 +267,10 @@ PageBase {
     function mirrorItem(output: var): MenuItem {
         const value = Displays.mirrorOf(output);
         return root.mirrorItemsFor(output).find(item => item?.value === value) ?? null;
+    }
+
+    function lockMonitorItem(): MenuItem {
+        return root.lockMonitorItems.find(item => item?.value === root.lockMonitor) ?? null;
     }
 
     Component.onCompleted: {
@@ -277,6 +320,18 @@ PageBase {
                 active: root.projectionItem()
                 fallbackText: qsTr("Extend")
                 onSelected: item => Displays.setProjection(item.value)
+            }
+
+            SelectRow {
+                label: qsTr("Lock screen display")
+                subtext: qsTr("Show the lock screen on one screen and leave the others frosted")
+                menuItems: root.lockMonitorItems
+                active: root.lockMonitorItem()
+                fallbackText: root.lockMonitorLabel
+                onSelected: item => {
+                    root.lockMonitor = item.value;
+                    Quickshell.execDetached(["kwriteconfig6", "--file", "kscreenlockerrc", "--group", "Greeter", "--key", "LockScreenDisplay", item.value]);
+                }
             }
 
             ToggleRow {

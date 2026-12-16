@@ -111,6 +111,8 @@ test_a_layout_that_cannot_be_read_is_taken_back() {
         "the countdown is the whole of the state a prompt waits on"
     assert_contains "$service" 'root.previousLayout = root.layoutSettings();' \
         "the layout that was there is kept before the new one replaces it"
+    assert_contains "$service" 'const previous = root.previousLayout.slice();' \
+        "the snapshot is copied before the property is cleared, because a QML list property aliases its JS value"
     assert_contains "$service" 'writeProcess.command = ["kscreen-doctor", ...previous];' \
         "and is put back through the same CLI it was read from"
     assert_contains "$revert" 'onConfirmed: Displays.keepLayout()' "Keep ends the countdown"
@@ -297,6 +299,10 @@ test_extra_display_controls_map_onto_kscreen_and_services() {
         "projection sets the whole desktop atomically"
     assert_contains "$service" '`output.${output.name}.mirror.${primaryName}`' \
         "duplicate mirrors every other output to the primary"
+    assert_contains "$service" 'settings.push(`output.${output.name}.mirror.${root.mirrorOf(output)}`);' \
+        "the previous layout records mirroring so reverting a projection switch restores extend or duplicate"
+    assert_contains "$service" 'root.previousLayout = root.layoutSettings();' \
+        "so the revert button can put back a mirrored or extended layout"
     assert_contains "$service" 'function identifyOutput(name: string): void' \
         "identify flashes a single screen"
     assert_contains "$service" 'interval: 2000' \
@@ -351,6 +357,32 @@ test_extra_display_controls_map_onto_kscreen_and_services() {
 
     assert_contains "$page" 'item?.destroy();' \
         "rebuilt menu items must not leak their previous instances"
+}
+
+test_lock_screen_display_is_chosen_in_monitor_settings() {
+    local page
+    page="$(cat "$PAGE")"
+
+    assert_contains "$page" 'label: qsTr("Lock screen display")' \
+        "the display page should choose which screen shows the lock screen"
+    assert_contains "$page" 'subtext: qsTr("Show the lock screen on one screen and leave the others frosted")' \
+        "the setting should explain that the other screens stay frosted"
+    assert_contains "$page" 'command: ["kreadconfig6", "--file", "kscreenlockerrc", "--group", "Greeter", "--key", "LockScreenDisplay"]' \
+        "the current choice is read from the lock screen config"
+    assert_contains "$page" 'property Process lockMonitorProc: Process {' \
+        "the config reader is a property because PageBase's default property only accepts Items"
+    assert_contains "$page" 'Quickshell.execDetached(["kwriteconfig6", "--file", "kscreenlockerrc", "--group", "Greeter", "--key", "LockScreenDisplay", item.value]);' \
+        "choosing a screen writes the lock screen config"
+    assert_contains "$page" 'root.lockMonitor = item.value;' \
+        "and updates the active choice immediately"
+    assert_contains "$page" 'text: qsTr("Primary display")' \
+        "the primary display should be available as the default"
+    assert_contains "$page" 'value: "primary"' \
+        "following the primary display is an explicit choice"
+    assert_contains "$page" 'root.lockMonitorItems = nextLockMonitor;' \
+        "the screen list should be rebuilt when outputs change"
+    assert_contains "$page" 'function lockMonitorItem(): MenuItem' \
+        "the current lock screen display should be resolved from the setting"
 }
 
 run_tests

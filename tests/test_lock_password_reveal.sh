@@ -42,6 +42,9 @@ test_the_revealed_password_supports_selection() {
     qml="$(cat "$PILL")"
 
     assert_contains "$qml" 'selectByMouse: true' "the revealed password should be mouse-selectable"
+    assert_not_contains "$qml" 'cursorShape: Qt.IBeamCursor' "the masked pill keeps the normal pointer so the caret is not doubled by a black I-beam"
+    assert_contains "$qml" 'cursorDelegate: root.showPassword ? null : hiddenCursorDelegate' "the masked field must hide its native cursor behind the shape caret"
+    assert_contains "$qml" 'Item { width: 0; height: 0 }' "the masked cursor delegate must take no space"
     assert_contains "$qml" 'selectionColor: Qt.alpha(root.clPrimary, 0.4)' "the selection should follow the lock palette"
     assert_contains "$qml" 'selectedTextColor: root.clSurfaceFg' "selected text should stay readable"
     assert_contains "$qml" 'cursorVisible: root.showPassword && passwordBox.text.length > 0' "the revealed field should only use its text cursor once there is text"
