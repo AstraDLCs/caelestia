@@ -337,10 +337,10 @@ class AppearanceConfig : public settings::ObjectNode {
     CONFIG_GLOBAL_PROPERTY(bool, blurMask, true)
 
     // The pointer theme the desktop switches to with the shell's light and dark mode.
-    // Both default to the Material Bibata theme the shell installs, falling back to the
-    // system pointer when that theme is not there.
-    CONFIG_GLOBAL_PROPERTY(QString, cursorThemeLight, u"Bibata-Material-Cloud-Light"_s)
-    CONFIG_GLOBAL_PROPERTY(QString, cursorThemeDark, u"Bibata-Material-Cloud"_s)
+    // Both default to KDE's Breeze cursor themes, falling back to the system pointer
+    // when that theme is not there.
+    CONFIG_GLOBAL_PROPERTY(QString, cursorThemeLight, u"Breeze_Light"_s)
+    CONFIG_GLOBAL_PROPERTY(QString, cursorThemeDark, u"breeze_cursors"_s)
     CONFIG_GLOBAL_PROPERTY(int, cursorSize, 24)
 };
 

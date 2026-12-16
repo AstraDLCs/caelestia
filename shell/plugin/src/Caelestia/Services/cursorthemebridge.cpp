@@ -213,6 +213,7 @@ CursorThemeBridge::CursorThemeBridge(QObject* parent, CursorPreviewProvider* pre
     : QObject(parent)
     , m_previewProvider(previewProvider) {
     readCurrent();
+    m_initialTheme = m_currentTheme;
 }
 
 CursorThemeBridge* CursorThemeBridge::create(QQmlEngine* engine, QJSEngine* jsEngine) {

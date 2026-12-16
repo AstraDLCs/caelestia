@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Caelestia.Config
+import Caelestia.Services
 import qs.components
 import qs.components.controls
 import qs.services
@@ -80,11 +81,17 @@ PageBase {
         required property string settingKey
         required property string currentTheme
 
-        reset: ({ node: GlobalConfig.appearance, setting: row.settingKey })
         menuItems: themeVariants.instances
-        active: menuItems.find(item => item.value === row.currentTheme) ?? null
         fallbackText: root.labelFor(row.currentTheme)
         fallbackIcon: "mouse"
+
+        Binding {
+            target: row
+            property: "active"
+            value: row.menuItems.find(item => item.value === row.currentTheme)
+                ?? row.menuItems.find(item => item.value === CursorThemeBridge.initialTheme)
+                ?? null
+        }
 
         Variants {
             id: themeVariants

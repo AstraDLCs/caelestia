@@ -24,6 +24,7 @@ class CursorThemeBridge : public QObject {
     QML_SINGLETON
 
     Q_PROPERTY(QVariantList themes READ themes NOTIFY themesChanged)
+    Q_PROPERTY(QString initialTheme READ initialTheme CONSTANT)
     Q_PROPERTY(QString currentTheme READ currentTheme NOTIFY currentChanged)
     Q_PROPERTY(int currentSize READ currentSize NOTIFY currentChanged)
 
@@ -31,6 +32,8 @@ public:
     static CursorThemeBridge* create(QQmlEngine* engine, QJSEngine* jsEngine);
 
     [[nodiscard]] QVariantList themes() const { return m_themes; }
+
+    [[nodiscard]] QString initialTheme() const { return m_initialTheme; }
 
     [[nodiscard]] QString currentTheme() const { return m_currentTheme; }
 
@@ -53,6 +56,7 @@ private:
     CursorPreviewProvider* m_previewProvider = nullptr;
     QVariantList m_themes;
     QSet<QString> m_themeNames;
+    QString m_initialTheme;
     QString m_currentTheme;
     int m_currentSize = 24;
 };

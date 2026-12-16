@@ -27,8 +27,8 @@ test_the_theme_for_each_mode_is_a_setting() {
     assert_contains "$config" 'CONFIG_GLOBAL_PROPERTY(QString, cursorThemeDark' \
         "and so does dark mode"
     assert_contains "$config" 'CONFIG_GLOBAL_PROPERTY(int, cursorSize' "with a size shared by both"
-    assert_contains "$config" 'Bibata-Material-Cloud-Light' "the installed theme is the default for light mode"
-    assert_contains "$config" 'Bibata-Material-Cloud"' "and its dark variant for dark mode"
+    assert_contains "$config" 'Breeze_Light' "the KDE Breeze Light theme is the default for light mode"
+    assert_contains "$config" 'breeze_cursors' "and Breeze Dark for dark mode"
 }
 
 test_nexus_offers_the_theme_for_both_modes() {
