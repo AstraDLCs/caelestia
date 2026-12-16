@@ -1,31 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "minimizegeometry.hpp"
 
-#include <qpa/qplatformnativeinterface.h>
-
-#include <QGuiApplication>
 #include <QQuickWindow>
-#include <QWindow>
 
 #include "plasmawindows.hpp"
+#include "waylandsurface.hpp"
 
 namespace caelestia::services {
-
-namespace {
-
-wl_surface* surfaceFor(QWindow* window) {
-    if (!window || !window->handle()) {
-        return nullptr;
-    }
-
-    auto* native = QGuiApplication::platformNativeInterface();
-    if (!native) {
-        return nullptr;
-    }
-    return static_cast<wl_surface*>(native->nativeResourceForWindow(QByteArrayLiteral("surface"), window));
-}
-
-} // namespace
 
 MinimizeGeometry::MinimizeGeometry(QObject* parent)
     : QObject(parent) {

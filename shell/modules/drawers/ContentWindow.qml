@@ -10,6 +10,7 @@ import Quickshell.Hyprland
 import Quickshell.Wayland
 import Caelestia.Blobs
 import Caelestia.Config
+import Caelestia.Services
 import qs.components
 import qs.components.containers
 import qs.services
@@ -98,6 +99,11 @@ StyledWindow {
 
     readonly property bool wantsKeyboard: panels.wantsKeyboard || widgetSettings.open
 
+    function commitLauncherFocus(): void {
+        if (actualFullscreen && visible)
+            KWinActiveWindowBridge.commitLayerFocus(contentItem);
+    }
+
     onHasFullscreenChanged: {
         if (!hasFullscreen)
             return;
@@ -160,6 +166,9 @@ StyledWindow {
     }
     Connections {
         function onLauncherChanged(): void {
+            // Let the keyboard and input mask bindings settle on both open and close.
+            if (root.actualFullscreen && root.visible)
+                Qt.callLater(root.commitLauncherFocus);
             if (root.visibilities.launcher)
                 Visibilities.closeTransients("launcher");
         }

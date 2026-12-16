@@ -3,6 +3,8 @@
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QGuiApplication>
+#include <QQuickWindow>
+#include <QRunnable>
 #include <QScreen>
 #include <QTimer>
 #include <QtDBus/QDBusConnection>
@@ -10,6 +12,7 @@
 
 #include "kwinworkspacestate.hpp"
 #include "plasmawindows.hpp"
+#include "waylandsurface.hpp"
 
 namespace caelestia::services {
 
@@ -530,6 +533,27 @@ void KWinActiveWindowBridge::buildWindowList() {
             m_lastActiveWindow.clear();
             emit lastActiveWindowChanged();
         }
+    }
+}
+
+void KWinActiveWindowBridge::commitLayerFocus(QQuickItem* content) {
+    auto* window = content ? content->window() : nullptr;
+    if (!window || !window->isVisible())
+        return;
+
+    // Quickshell sends the layer keyboard request during polish. A covered
+    // window can wait indefinitely for the frame that would commit it.
+    content->ensurePolished();
+    auto* surface = surfaceFor(window);
+    if (!surface)
+        return;
+
+    // Serialize the state-only commit with buffer swaps. Once Qt stops
+    // exposing the window the render loop is idle and drops NoStage jobs.
+    if (window->isExposed()) {
+        window->scheduleRenderJob(QRunnable::create([surface] { wl_surface_commit(surface); }), QQuickWindow::NoStage);
+    } else {
+        wl_surface_commit(surface);
     }
 }
 

@@ -138,6 +138,23 @@ ShellRoot {
             Launcher.Windows.start("windows", 1, "Alt+Tab", false);
         }
         function switcherVisible(): bool { return Launcher.Windows.isSwitching && Visibilities.launcherOpen; }
+        function fullscreenSettled(): bool {
+            return drawer.hasFullscreen && drawer.fsTransitionProg === 1
+                && !!drawer.contentItem.Window.window !== GameMode.enabled;
+        }
+        function openFullscreenGrid(): bool {
+            const window = drawer.contentItem.Window.window;
+            beforePress();
+            const launcher = root.findItem(drawer.contentItem, item => item instanceof LauncherViews.Wrapper);
+            return switcherVisible() && launcher?.opacity === 1
+                && (!window || window === drawer.contentItem.Window.window);
+        }
+        function gridFocused(): bool {
+            const grid = root.findItem(drawer.contentItem, item => item instanceof LauncherViews.WindowSwitcherGrid);
+            return switcherVisible() && drawer.contentItem.Window.active && !!grid?.currentItem?.visible;
+        }
+        function releaseSwitcher(): void { Launcher.Windows.release(); }
+        function appActive(): bool { return Kwin.activeWindow?.title === "Fullscreen test app"; }
         function scaleSwitcher(): void {
             GlobalConfig.appearance.font.followSystemScale = false;
             GlobalConfig.appearance.font.scale = 2;

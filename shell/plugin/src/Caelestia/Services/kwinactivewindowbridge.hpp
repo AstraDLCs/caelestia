@@ -4,6 +4,7 @@
 #include <QObject>
 #include <QPointer>
 #include <QQmlEngine>
+#include <QQuickItem>
 #include <QTimer>
 #include <QVariantList>
 #include <QVariantMap>
@@ -43,6 +44,7 @@ public:
     Q_INVOKABLE QVariantList windowsForWorkspace(const QVariant& workspace, bool includeOnAllWorkspaces = true) const;
 
     Q_INVOKABLE QString cursorOutputName() const;
+    Q_INVOKABLE void commitLayerFocus(QQuickItem* content);
     Q_INVOKABLE void focusWindow(const QString& address);
     Q_INVOKABLE void closeWindow(const QString& address);
     Q_INVOKABLE void minimizeWindow(const QString& address);
