@@ -5,9 +5,18 @@ set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/helpers.sh"
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/scripts/lib/privileges.sh"
 
+eval "$(declare -f caelestia_sudo_bin | sed '1s/caelestia_sudo_bin/caelestia_sudo_bin_original/')"
+caelestia_sudo_bin() {
+    if [[ -n "${CAELESTIA_SUDO_TEST_BIN:-}" ]]; then
+        printf '%s\n' "$CAELESTIA_SUDO_TEST_BIN"
+        return 0
+    fi
+    caelestia_sudo_bin_original
+}
+
 reset_sudo_state() {
     caelestia_stop_sudo_keepalive
-    unset CAELESTIA_SUDO_KEEPALIVE_PID CAELESTIA_SUDO_PRIMED SUDO_ASKPASS CAELESTIA_SUDO_BIN
+    unset CAELESTIA_SUDO_KEEPALIVE_PID CAELESTIA_SUDO_PRIMED SUDO_ASKPASS CAELESTIA_SUDO_BIN CAELESTIA_SUDO_TEST_BIN CAELESTIA_SUDO_MEDIATED CAELESTIA_SUDO_SHIM
 }
 
 require_unprivileged_user() {
@@ -30,8 +39,7 @@ exit 0"
 }
 
 askpass_file() {
-    stub_bin "$1" askpass 'printf "secret\n"'
-    printf '%s\n' "$1/askpass"
+    printf '%s\n' /usr/bin/true
 }
 
 test_a_cached_credential_is_used_without_prompting() {
@@ -41,7 +49,7 @@ test_a_cached_credential_is_used_without_prompting() {
     reset_sudo_state
     tmp="$(new_tmpdir)"
     log="$tmp/calls.log"
-    CAELESTIA_SUDO_BIN="$(sudo_stub "$tmp/bin" present "$log")"
+    CAELESTIA_SUDO_TEST_BIN="$(sudo_stub "$tmp/bin" present "$log")"
 
     method="$(caelestia_sudo_method)"
     assert_eq "cached" "$method" "a working credential should be the method chosen"
@@ -58,7 +66,7 @@ test_the_askpass_helper_is_used_when_nothing_is_cached() {
     reset_sudo_state
     tmp="$(new_tmpdir)"
     log="$tmp/calls.log"
-    CAELESTIA_SUDO_BIN="$(sudo_stub "$tmp/bin" none "$log")"
+    CAELESTIA_SUDO_TEST_BIN="$(sudo_stub "$tmp/bin" none "$log")"
     export SUDO_ASKPASS="$(askpass_file "$tmp/bin")"
 
     method="$(caelestia_sudo_method)"
@@ -77,7 +85,7 @@ test_a_quiet_call_refuses_instead_of_prompting() {
     reset_sudo_state
     tmp="$(new_tmpdir)"
     log="$tmp/calls.log"
-    CAELESTIA_SUDO_BIN="$(sudo_stub "$tmp/bin" none "$log")"
+    CAELESTIA_SUDO_TEST_BIN="$(sudo_stub "$tmp/bin" none "$log")"
 
     caelestia_sudo_quiet marked-command
     status=$?
@@ -93,7 +101,7 @@ test_a_quiet_call_still_uses_the_askpass_helper() {
     reset_sudo_state
     tmp="$(new_tmpdir)"
     log="$tmp/calls.log"
-    CAELESTIA_SUDO_BIN="$(sudo_stub "$tmp/bin" none "$log")"
+    CAELESTIA_SUDO_TEST_BIN="$(sudo_stub "$tmp/bin" none "$log")"
     export SUDO_ASKPASS="$(askpass_file "$tmp/bin")"
 
     caelestia_sudo_quiet marked-command
@@ -111,7 +119,7 @@ test_priming_uses_the_askpass_helper() {
     reset_sudo_state
     tmp="$(new_tmpdir)"
     log="$tmp/calls.log"
-    CAELESTIA_SUDO_BIN="$(sudo_stub "$tmp/bin" none "$log")"
+    CAELESTIA_SUDO_TEST_BIN="$(sudo_stub "$tmp/bin" none "$log")"
     export SUDO_ASKPASS="$(askpass_file "$tmp/bin")"
 
     caelestia_prime_sudo
@@ -133,9 +141,9 @@ test_priming_inside_a_command_substitution_returns() {
     lib="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/scripts/lib/privileges.sh"
 
     output="$(
-        CAELESTIA_SUDO_BIN="$(sudo_stub "$tmp/bin" none "$log")" \
+        CAELESTIA_SUDO_TEST_BIN="$(sudo_stub "$tmp/bin" none "$log")" \
         SUDO_ASKPASS="$(askpass_file "$tmp/bin")" \
-        timeout 10 bash -c 'source "$1"; result="$(caelestia_sudo marked-command; echo ran)"; echo "$result"' _ "$lib"
+        timeout 10 bash -c 'source "$1"; caelestia_sudo_bin() { printf "%s\n" "$CAELESTIA_SUDO_TEST_BIN"; }; result="$(caelestia_sudo marked-command; echo ran)"; echo "$result"' _ "$lib"
     )"
     status=$?
 
@@ -165,13 +173,47 @@ test_a_nopasswd_account_primes_without_a_password() {
     reset_sudo_state
     tmp="$(new_tmpdir)"
     log="$tmp/calls.log"
-    CAELESTIA_SUDO_BIN="$(nopasswd_sudo_stub "$tmp/bin" "$log")"
+    CAELESTIA_SUDO_TEST_BIN="$(nopasswd_sudo_stub "$tmp/bin" "$log")"
 
     caelestia_prime_sudo
     status=$?
 
     assert_status 0 "$status" "a NOPASSWD account needs no prompt, so priming must succeed"
     assert_eq "1" "${CAELESTIA_SUDO_PRIMED:-}" "priming should be remembered"
+    reset_sudo_state
+}
+
+test_a_user_owned_sudo_override_is_ignored() {
+    local tmp resolved
+    reset_sudo_state
+    tmp="$(new_tmpdir)"
+    local stub
+    stub="$(sudo_stub "$tmp/bin" present "$tmp/calls.log")"
+    resolved="$(CAELESTIA_SUDO_BIN="$stub" caelestia_sudo_bin)"
+    assert_ne "$stub" "$resolved" "an unvalidated sudo path must not be used"
+    reset_sudo_state
+}
+
+test_a_user_owned_askpass_helper_is_ignored() {
+    local tmp status
+    reset_sudo_state
+    tmp="$(new_tmpdir)"
+    export SUDO_ASKPASS="$(stub_bin "$tmp/bin" ksshaskpass 'printf secret'; printf '%s\n' "$tmp/bin/ksshaskpass")"
+    caelestia_have_askpass
+    status=$?
+    assert_status 1 "$status" "an askpass helper the user can write must not receive the password"
+    reset_sudo_state
+}
+
+test_askpass_lookup_does_not_use_a_user_writable_path() {
+    local tmp found
+    reset_sudo_state
+    tmp="$(new_tmpdir)"
+    stub_bin "$tmp/bin" ksshaskpass 'exit 0'
+    found="$(PATH="$tmp/bin:/usr/bin:/bin" caelestia_find_askpass || true)"
+    if [[ "$found" == "$tmp/bin/ksshaskpass" ]]; then
+        fail "ksshaskpass must not be resolved through PATH"
+    fi
     reset_sudo_state
 }
 

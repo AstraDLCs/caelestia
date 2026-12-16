@@ -23,8 +23,6 @@ darkly_decoration_installed() {
 patch_breeze_login_wallpaper() {
     local image="$1"
 
-    # The path comes from a file the user can write, so it is escaped for sed rather
-    # than pasted in: a line break would start another sed command.
     local escaped
     if ! escaped="$(sed_replacement "$image")"; then
         warn "Skipping the login wallpaper: the path contains a line break."
@@ -33,12 +31,16 @@ patch_breeze_login_wallpaper() {
 
     if ! install_is_packaged &&
         [[ -f /usr/share/sddm/themes/breeze/theme.conf ]]; then
-        if [[ ! -s "$BREEZE_THEME_STATE" ]]; then
+        if [[ -L "$BREEZE_THEME_STATE" ]] || [[ ! -s "$BREEZE_THEME_STATE" ]]; then
             mkdir -p "$(dirname -- "$BREEZE_THEME_STATE")"
-            if ! caelestia_sudo cat /usr/share/sddm/themes/breeze/theme.conf > "$BREEZE_THEME_STATE" 2>/dev/null ||
-                [[ ! -s "$BREEZE_THEME_STATE" ]]; then
-                rm -f "$BREEZE_THEME_STATE"
+            local tmp_state
+            tmp_state="$(mktemp "${BREEZE_THEME_STATE}.XXXXXX")"
+            if ! caelestia_sudo cat /usr/share/sddm/themes/breeze/theme.conf > "$tmp_state" 2>/dev/null ||
+                [[ ! -s "$tmp_state" ]]; then
+                rm -f "$tmp_state"
                 warn "Could not save the stock Breeze login screen configuration before changing it."
+            else
+                mv -f -- "$tmp_state" "$BREEZE_THEME_STATE"
             fi
         fi
         caelestia_sudo sed -i "s|^background=.*|background=$escaped|" /usr/share/sddm/themes/breeze/theme.conf 2>/dev/null || true
