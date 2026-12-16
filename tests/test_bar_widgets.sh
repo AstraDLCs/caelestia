@@ -35,13 +35,28 @@ registry_entries() {
 
 test_peripheral_battery_joins_the_sidebar_at_its_live_width() {
     local popout
-    popout="$(sed -n '/sourceComponent: PeripheralBattery {/,/^            }/p' "$POPOUTS")"
-    assert_contains "$popout" 'width: _isSidebarOpen' "the horizontal sidebar selects the attached width"
+    popout="$(sed -n '/id: peripheralBatteryPopout/,/^        }/p' "$POPOUTS")"
+    assert_contains "$popout" 'peripheralBatteryPopout.sidebarOpen ?' "the horizontal sidebar selects the attached width"
     assert_contains "$popout" 'sidebarWidthFor(Tokens.sizes.sidebar.width) - root.framePadding' \
         "the battery frame should fit the current sidebar, including its padding"
-    assert_contains "$popout" ': implicitWidth' "the standalone popout should fit its device labels"
+    assert_contains "$popout" ': peripheralBatteryPopout.item.implicitWidth' "the standalone popout should fit its device labels"
     assert_file_contains "$REPO_ROOT/shell/modules/bar/popouts/PeripheralBattery.qml" 'wrapMode: Text.Wrap' \
         "a device name that exceeds the attached width should wrap"
+}
+
+test_every_popout_source_resolves_inside_the_shell() {
+    local dir="$REPO_ROOT/shell/modules/bar/popouts"
+    local sources src resolved
+    sources="$(grep -oE 'popoutSource: "[^"]+"' "$POPOUTS" | sed -E 's/popoutSource: "([^"]+)"/\1/')"
+    assert_matched_something "the popout entries name the files they load" "$sources"
+    while read -r src; do
+        resolved="$(realpath -m "$dir/$src")"
+        assert_file_exists "$resolved" "the popout source $src must exist"
+        case "$resolved" in
+            "$REPO_ROOT/shell/"*) ;;
+            *) fail "the popout source $src resolves outside shell/: $resolved" ;;
+        esac
+    done <<< "$sources"
 }
 
 registry_ids() {

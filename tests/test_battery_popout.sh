@@ -15,7 +15,7 @@ test_the_popout_still_takes_what_the_bar_hands_it() {
     assert_contains "$SRC" 'property real scaleOffset: 1.0' "the wrapper binds the bar's scale"
     assert_contains "$SRC" 'property real fontScale: 1.0' "the wrapper binds the bar's font scale"
     assert_contains "$SRC" 'property bool _isSidebarOpen: false' "the wrapper says when the sidebar is open"
-    assert_contains "$(cat "$POPOUTS")" 'sourceComponent: Battery {' "the battery popout is still the one the bar opens"
+    assert_contains "$(cat "$POPOUTS")" 'popoutSource: "Battery.qml"' "the battery popout is still the one the bar opens"
 }
 
 test_plugged_in_turns_the_tank_green() {

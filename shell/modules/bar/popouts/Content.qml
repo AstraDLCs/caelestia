@@ -8,12 +8,7 @@ import Quickshell.Services.SystemTray
 import Caelestia.Config
 import qs.components
 import qs.services as QsServices
-import qs.modules.clipboard as ClipboardPanel
 
-// Aliased on purpose: qs.services declares singletons named after some of the
-// popouts this file instantiates (Weather, Audio), and an unqualified import
-// would make those names resolve to the services instead of the local
-// components.
 Item {
     id: root
 
@@ -76,49 +71,50 @@ Item {
         Popout {
             name: "greeter"
             previewKey: "greeter"
-            sourceComponent: Greeter {
-                popouts: root.popouts
-            }
+            popoutSource: "Greeter.qml"
+            popoutProps: ({ popouts: root.popouts })
         }
 
         Popout {
             name: "greetercontext"
             isContext: true
             previewKey: "greeter"
-            sourceComponent: BarComponentContext {
-                popouts: root.popouts
-                label: qsTr("Greeter settings")
-                subPage: "barGreeter"
-                secondLabel: qsTr("Elements & Modules")
-                secondSubPage: "taskbarElements"
-            }
+            popoutSource: "BarComponentContext.qml"
+            popoutProps: ({
+                    popouts: root.popouts,
+                    label: qsTr("Greeter settings"),
+                    subPage: "barGreeter",
+                    secondLabel: qsTr("Elements & Modules"),
+                    secondSubPage: "taskbarElements"
+                })
         }
 
         Popout {
             name: "activewindow"
             previewKey: "greeter"
-            sourceComponent: Greeter {
-                popouts: root.popouts
-            }
+            popoutSource: "Greeter.qml"
+            popoutProps: ({ popouts: root.popouts })
         }
 
         Popout {
             id: networkPopout
 
             name: "network"
-            sourceComponent: Network {
-                popouts: root.popouts
-                view: "wireless"
-            }
+            popoutSource: "Network.qml"
+            popoutProps: ({
+                    popouts: root.popouts,
+                    view: "wireless"
+                })
         }
 
         Popout {
             name: "ethernet"
             previewKey: "network"
-            sourceComponent: Network {
-                popouts: root.popouts
-                view: "ethernet"
-            }
+            popoutSource: "Network.qml"
+            popoutProps: ({
+                    popouts: root.popouts,
+                    view: "ethernet"
+                })
         }
 
         Popout {
@@ -126,233 +122,224 @@ Item {
 
             name: "wirelesspassword"
             previewKey: "network"
-            sourceComponent: WirelessPassword {
-                id: passwordComponent
-
-                popouts: root.popouts
-            }
+            popoutSource: "WirelessPassword.qml"
+            popoutProps: ({ popouts: root.popouts })
         }
 
         Popout {
             name: "bluetooth"
-            sourceComponent: Bluetooth {
-                popouts: root.popouts
-            }
+            popoutSource: "Bluetooth.qml"
+            popoutProps: ({ popouts: root.popouts })
         }
 
         Popout {
             name: "clock"
-            sourceComponent: ClockPopout {}
+            popoutSource: "clock/ClockPopout.qml"
         }
 
         Popout {
             name: "clockcontext"
             isContext: true
             previewKey: "clock"
-            sourceComponent: BarComponentContext {
-                popouts: root.popouts
-                label: qsTr("Clock settings")
-                subPage: "barClock"
-                secondLabel: qsTr("Elements & Modules")
-                secondSubPage: "taskbarElements"
-            }
+            popoutSource: "BarComponentContext.qml"
+            popoutProps: ({
+                    popouts: root.popouts,
+                    label: qsTr("Clock settings"),
+                    subPage: "barClock",
+                    secondLabel: qsTr("Elements & Modules"),
+                    secondSubPage: "taskbarElements"
+                })
         }
 
         Popout {
             name: "appmenu"
-            sourceComponent: AppMenu {
-                popouts: root.popouts
-            }
+            popoutSource: "AppMenu.qml"
+            popoutProps: ({ popouts: root.popouts })
         }
 
         Popout {
             name: "appmenucontext"
             isContext: true
-            sourceComponent: BarComponentContext {
-                popouts: root.popouts
-                label: qsTr("App menu settings")
-                subPage: "barAppMenu"
-                secondLabel: qsTr("Elements & Modules")
-                secondSubPage: "taskbarElements"
-            }
+            popoutSource: "BarComponentContext.qml"
+            popoutProps: ({
+                    popouts: root.popouts,
+                    label: qsTr("App menu settings"),
+                    subPage: "barAppMenu",
+                    secondLabel: qsTr("Elements & Modules"),
+                    secondSubPage: "taskbarElements"
+                })
         }
 
         Popout {
             name: "osiconcontext"
             isContext: true
-            sourceComponent: BarComponentContext {
-                popouts: root.popouts
-                label: qsTr("Launcher settings")
-                subPage: "launcher"
-                secondLabel: qsTr("Elements & Modules")
-                secondSubPage: "taskbarElements"
-            }
+            popoutSource: "BarComponentContext.qml"
+            popoutProps: ({
+                    popouts: root.popouts,
+                    label: qsTr("Launcher settings"),
+                    subPage: "launcher",
+                    secondLabel: qsTr("Elements & Modules"),
+                    secondSubPage: "taskbarElements"
+                })
         }
 
         Popout {
             name: "statusiconscontext"
             isContext: true
-            sourceComponent: BarComponentContext {
-                popouts: root.popouts
-                label: qsTr("Status icons settings")
-                subPage: "barStatusIcons"
-                secondLabel: qsTr("Elements & Modules")
-                secondSubPage: "taskbarElements"
-            }
+            popoutSource: "BarComponentContext.qml"
+            popoutProps: ({
+                    popouts: root.popouts,
+                    label: qsTr("Status icons settings"),
+                    subPage: "barStatusIcons",
+                    secondLabel: qsTr("Elements & Modules"),
+                    secondSubPage: "taskbarElements"
+                })
         }
 
         Popout {
             name: "battery"
-            sourceComponent: Battery {
-                popouts: root.popouts
-            }
+            popoutSource: "Battery.qml"
+            popoutProps: ({ popouts: root.popouts })
         }
 
         Popout {
+            id: peripheralBatteryPopout
+
             name: "peripheralBattery"
-            sourceComponent: PeripheralBattery {
-                width: _isSidebarOpen
-                    ? Math.max(0, QsServices.Visibilities.sidebarWidthFor(Tokens.sizes.sidebar.width) - root.framePadding)
-                    : implicitWidth
+            popoutSource: "PeripheralBattery.qml"
+
+            Binding {
+                when: peripheralBatteryPopout.item !== null
+                target: peripheralBatteryPopout.item
+                property: "width"
+                value: peripheralBatteryPopout.sidebarOpen ? Math.max(0, QsServices.Visibilities.sidebarWidthFor(Tokens.sizes.sidebar.width) - root.framePadding) : peripheralBatteryPopout.item.implicitWidth
             }
         }
 
         Popout {
             name: "github"
-            sourceComponent: Github {
-                popouts: root.popouts
-            }
+            popoutSource: "Github.qml"
+            popoutProps: ({ popouts: root.popouts })
         }
 
         Popout {
             name: "media"
-            sourceComponent: Media {
-                popouts: root.popouts
-            }
+            popoutSource: "Media.qml"
+            popoutProps: ({ popouts: root.popouts })
         }
 
         Popout {
             name: "weather"
-            sourceComponent: Weather {
-                popouts: root.popouts
-            }
+            popoutSource: "Weather.qml"
+            popoutProps: ({ popouts: root.popouts })
         }
 
         Popout {
             name: "performance"
-            sourceComponent: Performance {
-                popouts: root.popouts
-            }
+            popoutSource: "Performance.qml"
+            popoutProps: ({ popouts: root.popouts })
         }
 
         Popout {
             name: "shortcuts"
-            sourceComponent: Shortcuts {
-                popouts: root.popouts
-                visibilities: root.visibilities
-            }
+            popoutSource: "Shortcuts.qml"
+            popoutProps: ({
+                    popouts: root.popouts,
+                    visibilities: root.visibilities
+                })
         }
 
         Popout {
             name: "screencapture"
-            sourceComponent: ScreenCapture {
-                popouts: root.popouts
-                visibilities: root.visibilities
-            }
+            popoutSource: "ScreenCapture.qml"
+            popoutProps: ({
+                    popouts: root.popouts,
+                    visibilities: root.visibilities
+                })
         }
 
         Popout {
             name: "keepawake"
-            sourceComponent: KeepAwake {
-                popouts: root.popouts
-            }
+            popoutSource: "KeepAwake.qml"
+            popoutProps: ({ popouts: root.popouts })
         }
 
         Popout {
             name: "updateIndicator"
-            sourceComponent: Updates {
-                popouts: root.popouts
-            }
+            popoutSource: "Updates.qml"
+            popoutProps: ({ popouts: root.popouts })
         }
 
         Popout {
             name: "audio"
             minScale: 0.9
-            sourceComponent: Audio {
-                popouts: root.popouts
-            }
+            popoutSource: "Audio.qml"
+            popoutProps: ({ popouts: root.popouts })
         }
 
         Popout {
             name: "privacy"
-            sourceComponent: Privacy {
-                popouts: root.popouts
-            }
+            popoutSource: "Privacy.qml"
+            popoutProps: ({ popouts: root.popouts })
         }
 
         Popout {
             name: "nightlight"
-            sourceComponent: NightLight {
-                popouts: root.popouts
-            }
+            popoutSource: "NightLight.qml"
+            popoutProps: ({ popouts: root.popouts })
         }
 
         Popout {
             name: "kblayout"
-            sourceComponent: KbLayout {
-                popouts: root.popouts
-            }
+            popoutSource: "kblayout/KbLayout.qml"
+            popoutProps: ({ popouts: root.popouts })
         }
 
         Popout {
             name: "lockstatus"
             previewKey: "lockStatus"
-            sourceComponent: LockStatus {
-                popouts: root.popouts
-            }
+            popoutSource: "LockStatus.qml"
+            popoutProps: ({ popouts: root.popouts })
         }
 
         Popout {
             name: "notifications"
-            sourceComponent: Notifications {
-                popouts: root.popouts
-            }
+            popoutSource: "Notifications.qml"
+            popoutProps: ({ popouts: root.popouts })
         }
 
         Popout {
             name: "clipboard"
-            sourceComponent: ClipboardPanel.Content {
-                popouts: root.popouts
-            }
+            popoutSource: "../../clipboard/Content.qml"
+            popoutProps: ({ popouts: root.popouts })
         }
 
         Popout {
             name: "dockhover"
             previewKey: "dock"
-            sourceComponent: DockHover {
-                popouts: root.popouts
-            }
+            popoutSource: "DockHover.qml"
+            popoutProps: ({ popouts: root.popouts })
         }
 
         Popout {
             name: "dockcontext"
             isContext: true
             previewKey: "dock"
-            sourceComponent: DockContext {
-                popouts: root.popouts
-            }
+            popoutSource: "DockContext.qml"
+            popoutProps: ({ popouts: root.popouts })
         }
 
         Popout {
             name: "workspacescontext"
             isContext: true
-            sourceComponent: BarComponentContext {
-                popouts: root.popouts
-                label: qsTr("Workspaces settings")
-                subPage: "barWorkspaces"
-                secondLabel: qsTr("Elements & Modules")
-                secondSubPage: "taskbarElements"
-            }
+            popoutSource: "BarComponentContext.qml"
+            popoutProps: ({
+                    popouts: root.popouts,
+                    label: qsTr("Workspaces settings"),
+                    subPage: "barWorkspaces",
+                    secondLabel: qsTr("Elements & Modules"),
+                    secondSubPage: "taskbarElements"
+                })
         }
 
         Popout {
@@ -360,126 +347,130 @@ Item {
             previewKey: "tray"
             contentMargin: Tokens.padding.small
             fadeType: Anim.DefaultSpatial
-            sourceComponent: TrayOverflow {
-                popouts: root.popouts
-            }
+            popoutSource: "TrayOverflow.qml"
+            popoutProps: ({ popouts: root.popouts })
         }
 
         Popout {
             name: "trayicons"
             previewKey: "tray"
             isContext: true
-            sourceComponent: TrayIcons {
-                popouts: root.popouts
-            }
+            popoutSource: "TrayIcons.qml"
+            popoutProps: ({ popouts: root.popouts })
         }
 
         Popout {
             name: "githubcontext"
             isContext: true
-            sourceComponent: BarComponentContext {
-                popouts: root.popouts
-                label: qsTr("GitHub settings")
-                subPage: "barGithub"
-                secondLabel: qsTr("Elements & Modules")
-                secondSubPage: "taskbarElements"
-            }
+            popoutSource: "BarComponentContext.qml"
+            popoutProps: ({
+                    popouts: root.popouts,
+                    label: qsTr("GitHub settings"),
+                    subPage: "barGithub",
+                    secondLabel: qsTr("Elements & Modules"),
+                    secondSubPage: "taskbarElements"
+                })
         }
 
         Popout {
             name: "mediacontext"
             isContext: true
-            sourceComponent: BarComponentContext {
-                popouts: root.popouts
-                label: qsTr("Media settings")
-                subPage: "barMedia"
-                secondLabel: qsTr("Elements & Modules")
-                secondSubPage: "taskbarElements"
-            }
+            popoutSource: "BarComponentContext.qml"
+            popoutProps: ({
+                    popouts: root.popouts,
+                    label: qsTr("Media settings"),
+                    subPage: "barMedia",
+                    secondLabel: qsTr("Elements & Modules"),
+                    secondSubPage: "taskbarElements"
+                })
         }
 
         Popout {
             name: "performancecontext"
             isContext: true
-            sourceComponent: BarComponentContext {
-                popouts: root.popouts
-                label: qsTr("Performance settings")
-                subPage: "barPerformance"
-                secondLabel: qsTr("Elements & Modules")
-                secondSubPage: "taskbarElements"
-            }
+            popoutSource: "BarComponentContext.qml"
+            popoutProps: ({
+                    popouts: root.popouts,
+                    label: qsTr("Performance settings"),
+                    subPage: "barPerformance",
+                    secondLabel: qsTr("Elements & Modules"),
+                    secondSubPage: "taskbarElements"
+                })
         }
         Popout {
             name: "weathercontext"
             isContext: true
-            sourceComponent: BarComponentContext {
-                popouts: root.popouts
-                label: qsTr("Weather settings")
-                subPage: "barWeather"
-                secondLabel: qsTr("Elements & Modules")
-                secondSubPage: "taskbarElements"
-            }
+            popoutSource: "BarComponentContext.qml"
+            popoutProps: ({
+                    popouts: root.popouts,
+                    label: qsTr("Weather settings"),
+                    subPage: "barWeather",
+                    secondLabel: qsTr("Elements & Modules"),
+                    secondSubPage: "taskbarElements"
+                })
         }
         Popout {
             name: "screencapturecontext"
             isContext: true
-            sourceComponent: BarComponentContext {
-                popouts: root.popouts
-                label: qsTr("Screen Capture settings")
-                subPage: "barScreenCapture"
-                secondLabel: qsTr("Elements & Modules")
-                secondSubPage: "taskbarElements"
-            }
+            popoutSource: "BarComponentContext.qml"
+            popoutProps: ({
+                    popouts: root.popouts,
+                    label: qsTr("Screen Capture settings"),
+                    subPage: "barScreenCapture",
+                    secondLabel: qsTr("Elements & Modules"),
+                    secondSubPage: "taskbarElements"
+                })
         }
         Popout {
             name: "keepawakemenu"
             isContext: true
             previewKey: "keepawake"
-            sourceComponent: KeepAwakeMenu {
-                popouts: root.popouts
-            }
+            popoutSource: "KeepAwakeMenu.qml"
+            popoutProps: ({ popouts: root.popouts })
         }
         Popout {
             name: "keepawakeexpiry"
             isContext: true
             previewKey: "keepawake"
-            sourceComponent: KeepAwakeExpiry {
-                popouts: root.popouts
-            }
+            popoutSource: "KeepAwakeExpiry.qml"
+            popoutProps: ({ popouts: root.popouts })
         }
         Popout {
             name: "keepawakecontext"
             isContext: true
             previewKey: "keepawake"
-            sourceComponent: BarComponentContext {
-                popouts: root.popouts
-                label: qsTr("Keep Awake settings")
-                subPage: "barKeepAwake"
-                secondLabel: qsTr("Elements & Modules")
-                secondSubPage: "taskbarElements"
-            }
+            popoutSource: "BarComponentContext.qml"
+            popoutProps: ({
+                    popouts: root.popouts,
+                    label: qsTr("Keep Awake settings"),
+                    subPage: "barKeepAwake",
+                    secondLabel: qsTr("Elements & Modules"),
+                    secondSubPage: "taskbarElements"
+                })
         }
 
         Popout {
             name: "dockbgcontext"
             isContext: true
-            sourceComponent: BarComponentContext {
-                popouts: root.popouts
-                label: qsTr("Dock settings")
-                subPage: "dockPanel"
-                secondLabel: qsTr("Elements & Modules")
-                secondSubPage: "taskbarElements"
-            }
+            popoutSource: "BarComponentContext.qml"
+            popoutProps: ({
+                    popouts: root.popouts,
+                    label: qsTr("Dock settings"),
+                    subPage: "dockPanel",
+                    secondLabel: qsTr("Elements & Modules"),
+                    secondSubPage: "taskbarElements"
+                })
         }
 
         Popout {
             name: "elementscontext"
             isContext: true
-            sourceComponent: BarComponentContext {
-                popouts: root.popouts
-                label: qsTr("Elements & Modules")
-                subPage: "taskbarElements"
-            }
+            popoutSource: "BarComponentContext.qml"
+            popoutProps: ({
+                    popouts: root.popouts,
+                    label: qsTr("Elements & Modules"),
+                    subPage: "taskbarElements"
+                })
         }
 
         Repeater {
@@ -513,26 +504,18 @@ Item {
                 // The outgoing menu keeps its Loader alive until the fade ends;
                 // hide it instead so it cannot draw over the incoming one.
                 visible: shouldBeActive
-                sourceComponent: trayMenuComp
+                popoutSource: "TrayMenu.qml"
+                popoutProps: ({ popouts: root.popouts, trayItem: trayMenu.modelData.menu }) // qmllint disable unresolved-type
 
                 Connections {
                     function onHasCurrentChanged(): void {
                         if (root.popouts.hasCurrent && trayMenu.shouldBeActive) {
-                            trayMenu.sourceComponent = null;
-                            trayMenu.sourceComponent = trayMenuComp;
+                            trayMenu.source = "";
+                            trayMenu.setSource(trayMenu.popoutSource, trayMenu.popoutProps);
                         }
                     }
 
                     target: root.popouts
-                }
-
-                Component {
-                    id: trayMenuComp
-
-                    TrayMenu {
-                        popouts: root.popouts
-                        trayItem: trayMenu.modelData.menu // qmllint disable unresolved-type
-                    }
                 }
             }
         }
@@ -561,11 +544,24 @@ Item {
         readonly property real fontScale: Math.max(0.1, scaleOffset + (!isNaN(GlobalConfig.bar.fontScaleOffset) ? GlobalConfig.bar.fontScaleOffset : 0.0) + elementFontOffset)
         readonly property bool sidebarOpen: root.popouts.sidebarOpen && root.popouts.isHorizontal
 
+        property url popoutSource
+        property var popoutProps: ({})
+
         anchors.centerIn: parent
 
         opacity: 0
         active: false
         layer.enabled: popout.opacity > 0 && popout.opacity < 1
+
+        Component.onCompleted: {
+            if (popout.popoutSource.toString() !== "")
+                popout.setSource(popout.popoutSource, popout.popoutProps);
+        }
+
+        onStatusChanged: {
+            if (popout.status === Loader.Error)
+                console.warn(`Bar popout "${popout.name}" failed to load from ${popout.source}`);
+        }
 
         states: State {
             name: "active"

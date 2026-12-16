@@ -174,7 +174,7 @@ test_an_icon_with_a_row_is_drawn_from_it_alone() {
 
 test_every_icon_is_placed_from_one_list() {
     assert_file_contains "$CONTENT" 'name: "trayicons"' "the bar has one panel for choosing what shows"
-    assert_file_contains "$CONTENT" "sourceComponent: TrayIcons {" "drawn by the panel that holds the switch"
+    assert_file_contains "$CONTENT" 'popoutSource: "TrayIcons.qml"' "drawn by the panel that holds the switch"
     assert_file_contains "$TRAY" 'root.popouts.currentName = "trayicons"' \
         "and the tray's own gesture opens it, rather than a page of settings"
     assert_file_contains "$PLACEMENTS" "readonly property var rows: {" \
