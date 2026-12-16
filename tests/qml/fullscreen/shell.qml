@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import qs.services
 import qs.components
+import qs.components.images as Images
 import qs.modules.launcher as LauncherViews
 import qs.modules.launcher.items as LauncherItems
 import qs.modules.launcher.services as Launcher
@@ -115,6 +116,14 @@ ShellRoot {
                 return false;
             const top = actions.mapToItem(card, 0, 0);
             const bottom = label.mapToItem(view, 0, label.height);
+            if (grid) {
+                const preview = root.findItem(card, item => item instanceof Images.WindowPreview);
+                if (!preview || preview.width <= 0 || preview.height <= 0)
+                    return false;
+                const corner = preview.mapToItem(card, preview.width, preview.height);
+                if (corner.y > label.mapToItem(card, 0, 0).y || (corner.x > top.x && preview.y < top.y + actions.height))
+                    return false;
+            }
             return top.x >= 0 && top.x + actions.width <= card.width && bottom.y <= view.height
                 && top.y + actions.height <= label.mapToItem(card, 0, 0).y;
         }
@@ -124,12 +133,14 @@ ShellRoot {
         }
         function clearFilter(): void { Launcher.Windows.setSearch(""); }
         function gridLayout(): void {
+            GlobalConfig.tabSwitch.livePreviews = false;
             GlobalConfig.tabSwitch.layout = TabSwitchLayout.Grid;
         }
         function resetSwitcher(): void {
             GlobalConfig.appearance.font.scale = 1;
             GlobalConfig.appearance.font.followSystemScale = true;
             GlobalConfig.tabSwitch.layout = TabSwitchLayout.Caelestia;
+            GlobalConfig.tabSwitch.livePreviews = true;
             GlobalConfig.tabSwitch.previewScale = 100;
             GlobalConfig.tabSwitch.controlsVisibility = "hover";
         }

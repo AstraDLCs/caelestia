@@ -68,13 +68,20 @@ Item {
         WindowPreview {
             id: preview
 
+            // In a short grid tile the fallback fits alongside the buttons.
+            // Live frames still fill the tile behind both overlays.
+            readonly property bool insetActions: !hasStream && actions.visible
+            readonly property bool besideActions: insetActions && !root.compact
+                && previewBox.height - anchors.bottomMargin - actions.height - actions.y < Tokens.padding.large * 2
+
             anchors.fill: parent
-            anchors.topMargin: root.compact && actions.visible ? actions.height + actions.anchors.margins : 0
-            anchors.rightMargin: countBadge.visible ? countBadge.width + countBadge.anchors.margins : 0
-            anchors.bottomMargin: root.compact && root.showTitle ? caption.height + caption.anchors.margins : 0
+            anchors.topMargin: insetActions && !besideActions ? actions.height + actions.y : 0
+            anchors.rightMargin: besideActions ? actions.width + actions.anchors.margins
+                : countBadge.visible ? countBadge.width + countBadge.anchors.margins : 0
+            anchors.bottomMargin: !hasStream && root.showTitle ? caption.height + caption.anchors.margins : 0
             address: root.modelData?.address ?? ""
             active: root.inView && !root.compact && GlobalConfig.tabSwitch.livePreviews
-            fallbackScale: root.compact ? 0.72 : 0.5
+            fallbackScale: root.compact || besideActions ? 0.72 : 0.5
             fallbackIcon: root.appIconSource
             sourceAspect: root.windowAspect
         }

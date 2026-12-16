@@ -39,6 +39,12 @@ ListView {
     highlightRangeMode: count > itemsOnScreen ? ListView.StrictlyEnforceRange : ListView.NoHighlightRange
     highlightMoveDuration: Tokens.anim.durations.expressiveFastSpatial
 
+    // A drag changes the highlighted card directly, without a shortcut.
+    onCurrentIndexChanged: {
+        if (moving && currentItem?.modelData)
+            Windows.select(currentItem.modelData.key);
+    }
+
     model: ScriptModel {
         objectProp: "key"
         values: Windows.rows
