@@ -1,9 +1,6 @@
 #pragma once
 
-#include <qthread.h>
 #include <qtimer.h>
-
-#include <atomic>
 
 #include "service.hpp"
 
@@ -16,7 +13,6 @@ class TickingService : public Service {
 
 public:
     explicit TickingService(QObject* parent = nullptr);
-    ~TickingService() override;
 
     [[nodiscard]] int updateInterval() const;
 
@@ -31,11 +27,9 @@ protected:
 
 private:
     void applyInterval(int ms);
-    static QThread* sharedWorkerThread();
 
-    QTimer* m_workerTimer = nullptr;
-    std::atomic<int> m_interval = 1000;
-    std::atomic<bool> m_running = false;
+    QTimer m_pollTimer{ this };
+    int m_interval = 1000;
 };
 
 } // namespace caelestia::services
