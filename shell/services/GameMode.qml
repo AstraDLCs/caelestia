@@ -16,8 +16,6 @@ Singleton {
 
     readonly property bool onHyprland: !!Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE")
 
-    property bool restoreVideoWallpaper: false
-
     property alias autoEnabled: props.autoEnabled
 
     readonly property var _windows: Kwin.windowList
@@ -48,9 +46,24 @@ Singleton {
         return false;
     }
 
-    readonly property bool _wantAuto: _windowRuleMatched || cachyGameModeActive
+    // Triggers that enable Game Mode for the whole session, unlike the session
+    // helper, which names a single output.
+    readonly property bool _globalAutoTrigger: _windowRuleMatched || cachyGameModeActive
+    readonly property bool _wantAuto: _globalAutoTrigger || gameOutput.active
 
     property alias _autoSuppressed: props.autoSuppressed
+    property bool _propsLoaded: false
+    readonly property bool _ready: _propsLoaded && (gameOutput.initialized || !Quickshell.env("XDG_RUNTIME_DIR"))
+    readonly property bool applyingEffects: effects.running
+
+    /// Whether a covered surface on `output` may be unmapped to save GPU memory.
+    function releaseGraphicsOn(output: string): bool {
+        if (!enabled)
+            return false;
+        if (!autoEnabled || _globalAutoTrigger)
+            return true;
+        return gameOutput.active && gameOutput.output === output;
+    }
 
     function _matchesRule(w): bool {
         const rules = GlobalConfig.utilities.gameMode.autoEnableRegexes || [];
@@ -85,7 +98,21 @@ Singleton {
         }
     }
 
-    on_WantAutoChanged: _updateAuto()
+    on_WantAutoChanged: {
+        if (_ready)
+            _updateAuto();
+    }
+
+    // A reload restores manual suppression before the asynchronous output read
+    // completes. An unread file must not look like the end of the game.
+    on_ReadyChanged: {
+        if (!_ready)
+            return;
+        const wasEnabled = enabled;
+        _updateAuto();
+        if (!wasEnabled && !enabled)
+            stateRecovery.path = `${Paths.cache}/gamemode-state`;
+    }
 
     function setDynamicConfs(): void {
         Kwin.extras.applyOptions({
@@ -101,28 +128,32 @@ Singleton {
     }
 
     function applyKwin(enable: bool): void {
+        if (effects.running)
+            return;
+        effects.enabling = enable;
         const stateFile = `${Paths.cache}/gamemode-state`;
         if (enable) {
-            Quickshell.execDetached(["sh", "-c",
-                `p="${stateFile}"; ` +
+            effects.command = ["sh", "-c",
+                'p=$1; ' +
                 '[ -e "$p" ] || { ' +
                 'prevBlur="$(kreadconfig6 --file kwinrc --group Plugins --key blurEnabled --default true)"; ' +
                 'prevAnim="$(kreadconfig6 --file kdeglobals --group KDE --key AnimationDurationFactor --default 1)"; ' +
                 'mkdir -p "$(dirname "$p")"; printf "%s\\n%s\\n" "$prevBlur" "$prevAnim" > "$p"; }; ' +
                 'kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled false; ' +
                 'kwriteconfig6 --file kdeglobals --group KDE --key AnimationDurationFactor --notify 0; ' +
-                'qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1']);
+                'qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1', "gamemode", stateFile];
         } else {
-            Quickshell.execDetached(["sh", "-c",
-                `p="${stateFile}"; ` +
+            effects.command = ["sh", "-c",
+                'p=$1; ' +
                 '[ -e "$p" ] || exit 0; ' +
                 'blur="$(sed -n 1p "$p" 2>/dev/null)"; anim="$(sed -n 2p "$p" 2>/dev/null)"; ' +
                 '[ -n "$blur" ] || blur=true; [ -n "$anim" ] || anim=1; ' +
                 'kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled "$blur"; ' +
                 'kwriteconfig6 --file kdeglobals --group KDE --key AnimationDurationFactor --notify "$anim"; ' +
                 'rm -f "$p"; ' +
-                'qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1']);
+                'qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1', "gamemode", stateFile];
         }
+        effects.running = true;
     }
 
     onEnabledChanged: {
@@ -135,10 +166,6 @@ Singleton {
         }
 
         if (enabled) {
-            root.restoreVideoWallpaper = !GlobalConfig.background.videoWallpaperPaused;
-            if (root.restoreVideoWallpaper)
-                GlobalConfig.background.videoWallpaperPaused = true;
-
             if (root.onHyprland)
                 setDynamicConfs();
             else
@@ -149,11 +176,6 @@ Singleton {
                     root.onHyprland ? qsTr("Disabled Hyprland animations, blur, gaps and shadows")
                                     : qsTr("Paused video wallpaper, disabled blur and animations"), "gamepad");
         } else {
-            if (root.restoreVideoWallpaper) {
-                GlobalConfig.background.videoWallpaperPaused = false;
-                root.restoreVideoWallpaper = false;
-            }
-
             if (root.onHyprland)
                 Kwin.extras.message("reload");
             else
@@ -174,13 +196,43 @@ Singleton {
 
         reloadableId: "gameMode"
 
+        onLoaded: root._propsLoaded = true
+    }
+
+    // Snapshot and restore must never race. Coalesce any changes during the
+    // current operation and apply the latest request after it completes.
+    Process {
+        id: effects
+
+        property bool enabling
+
+        onExited: {
+            if (enabling !== root.enabled)
+                root.applyKwin(root.enabled);
+        }
+    }
+
+    // A session helper can name the output hosting a game. Removing its file
+    // ends only this trigger, leaving manual mode and other triggers alone.
+    FileView {
+        id: gameOutput
+
+        property bool initialized: false
+        property string output: ""
+        readonly property bool active: GlobalConfig.utilities.gameMode.autoEnable && output !== ""
+            && Quickshell.screens.some(s => s.name === output)
+
+        path: Quickshell.env("XDG_RUNTIME_DIR") ? Quickshell.env("XDG_RUNTIME_DIR") + "/caelestia-game-output" : ""
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
         onLoaded: {
-            const wasEnabled = props.enabled;
-            root._updateAuto();
-            // Game mode being on, before or after that update, means onEnabledChanged
-            // owns the saved state. Only otherwise is a leftover state file stale.
-            if (!wasEnabled && !props.enabled)
-                stateRecovery.path = `${Paths.cache}/gamemode-state`;
+            output = text().trim();
+            initialized = true;
+        }
+        onLoadFailed: {
+            output = "";
+            initialized = true;
         }
     }
 

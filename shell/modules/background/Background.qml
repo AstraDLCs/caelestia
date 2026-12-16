@@ -20,6 +20,8 @@ Variants {
         required property ShellScreen modelData
         readonly property var drawerVisibilities: Visibilities.screens.get(Kwin.monitorFor(modelData)) ?? Visibilities.screens.get(modelData.name)
         readonly property bool isOverviewOpen: drawerVisibilities ? drawerVisibilities.overview : false
+        // The desktop stays mapped while the shell still draws on it above a fullscreen window.
+        readonly property bool drawsOverFullscreen: isOverviewOpen || ContextMenuStore.editMode || desktopIcons.renameActive
         readonly property bool wallpaperUp: wallpaper.item?.shown ?? false
         property bool wallpaperHasBeenUp: false
         property int widgetUpdateTrigger: 0
@@ -71,6 +73,8 @@ Variants {
 
         screen: modelData
         name: "background"
+        // Keep the desktop model alive while Quickshell releases the covered window.
+        visible: drawsOverFullscreen || !GameMode.releaseGraphicsOn(modelData.name) || !Kwin.hasFullscreenOn(modelData.name)
         isDesktopWidget: true
         color: (Config.background.wallpaperEnabled && wallpaperHasBeenUp && !ContextMenuStore.editMode && !Config.background.disableQuickshellDesktop) ? "black" : "transparent"
         surfaceFormat.opaque: false

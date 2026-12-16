@@ -48,6 +48,16 @@ StyledWindow {
     // A context menu on another screen still needs this layer to take the dismiss
     // click; it must not lift the fullscreen suppression above, which is per screen.
     readonly property bool capturesOverlayInput: hasOpenOverlay || Visibilities.contextPopoutOpen
+    // The shell has to paint above a fullscreen window while any overlay, OSD or
+    // fullscreen notification is showing, or the fullscreen transition is running.
+    readonly property bool drawsOverFullscreen: capturesOverlayInput || panels.osdActive
+        || (actualFullscreen && fsTransitionProg < 1)
+        || (fsTransitionProg > 0 && Config.general.showOverFullscreen)
+        || (panels.notifications.visible && panels.notifications.height > 0 && GlobalConfig.notifs.fullscreen === "on")
+        || (((monitor?.lastIpcObject?.specialWorkspace?.name?.length ?? 0) > 0) && (monitor?.activeWorkspace?.toplevels?.values?.some(t => (t?.lastIpcObject?.fullscreen ?? 0) > 1) ?? false))
+    // Panels fading out still need the surface mapped until their animations finish.
+    readonly property bool visibleOverFullscreen: drawsOverFullscreen || wantsKeyboard
+        || panels.notifications.implicitHeight > 0 || panels.toasts.hasToasts
 
     readonly property bool sidebarPassthrough: visibilities.sidebar && (Visibilities.sidebarPinned || Visibilities.openDialogs > 0)
         && !(transientOverlayOpen || (TrayRegistry.isTrayPopout(panels.popouts.currentName) && (panels.popouts.current as StackView)?.depth > 1))
@@ -110,7 +120,7 @@ StyledWindow {
     anchors.left: true
     anchors.right: true
     WlrLayershell.exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.layer: !wantsKeyboard && (capturesOverlayInput || panels.osdActive || (actualFullscreen && fsTransitionProg < 1) || (fsTransitionProg > 0 && Config.general.showOverFullscreen) || (panels.notifications.visible && panels.notifications.height > 0 && GlobalConfig.notifs.fullscreen === "on") || (((monitor?.lastIpcObject?.specialWorkspace?.name?.length ?? 0) > 0) && (monitor?.activeWorkspace?.toplevels?.values?.some(t => (t?.lastIpcObject?.fullscreen ?? 0) > 1) ?? false))) ? WlrLayer.Overlay : WlrLayer.Top
+    WlrLayershell.layer: !wantsKeyboard && drawsOverFullscreen ? WlrLayer.Overlay : WlrLayer.Top
     WlrLayershell.keyboardFocus: wantsKeyboard ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     onActualFullscreenChanged: {
@@ -124,6 +134,13 @@ StyledWindow {
             if (Visibilities.sidebarPinned)
                 visibilities.sidebar = true;
         }
+    }
+
+    // Attaching the native window updates screen and focus synchronously.
+    // Wait for those bindings to settle before mapping or unmapping it.
+    Binding on visible {
+        delayed: true
+        value: !root.hasFullscreen || root.visibleOverFullscreen || !GameMode.releaseGraphicsOn(root.screen?.name ?? "")
     }
 
     Connections {
