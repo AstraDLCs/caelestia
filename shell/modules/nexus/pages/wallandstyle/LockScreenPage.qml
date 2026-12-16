@@ -59,29 +59,6 @@ PageBase {
         }
     ]
 
-    function syncFaceAuth(enabled: bool): void {
-        const provider = Config.lock.faceAuthProvider === FaceAuthProvider.Visage ? "visage" : "howdy";
-        Quickshell.execDetached([
-            "kwriteconfig6", "--file", "kscreenlockerrc",
-            "--group", "Authenticators", "--key", "Face",
-            enabled ? "true" : "false"
-        ]);
-        if (!enabled)
-            return;
-        FaceAuthSetup.sync(provider);
-    }
-
-    function syncFaceProvider(): void {
-        if (Config.lock.enableFaceAuth)
-            syncFaceAuth(true);
-    }
-
-    Component.onCompleted: {
-        FaceAuthSetup.provider = Config.lock.faceAuthProvider === FaceAuthProvider.Visage ? "visage" : "howdy";
-        if (PrivilegedHelpers.resolved)
-            FaceAuthSetup.check(FaceAuthSetup.provider);
-    }
-
     readonly property list<MenuItem> lockShapeItems: [
         MenuItem {
             property int value: -1
@@ -149,6 +126,29 @@ PageBase {
             text: qsTr("Cookie 12-Sided")
         }
     ]
+
+    function syncFaceAuth(enabled: bool): void {
+        const provider = Config.lock.faceAuthProvider === FaceAuthProvider.Visage ? "visage" : "howdy";
+        Quickshell.execDetached([
+            "kwriteconfig6", "--file", "kscreenlockerrc",
+            "--group", "Authenticators", "--key", "Face",
+            enabled ? "true" : "false"
+        ]);
+        if (!enabled)
+            return;
+        FaceAuthSetup.sync(provider);
+    }
+
+    function syncFaceProvider(): void {
+        if (Config.lock.enableFaceAuth)
+            syncFaceAuth(true);
+    }
+
+    Component.onCompleted: {
+        FaceAuthSetup.provider = Config.lock.faceAuthProvider === FaceAuthProvider.Visage ? "visage" : "howdy";
+        if (PrivilegedHelpers.resolved)
+            FaceAuthSetup.check(FaceAuthSetup.provider);
+    }
 
     isSubPage: true
     title: qsTr("Lock Screen")

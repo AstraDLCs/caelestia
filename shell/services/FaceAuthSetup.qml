@@ -111,12 +111,12 @@ Singleton {
     }
 
     Connections {
-        target: PrivilegedHelpers
-
         function onResolvedChanged() {
             if (PrivilegedHelpers.resolved && !root.busy && root.state === FaceAuthSetup.State.Unknown)
                 root.check(root.provider);
         }
+
+        target: PrivilegedHelpers
     }
 
     Process {
