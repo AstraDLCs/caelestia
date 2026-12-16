@@ -164,11 +164,60 @@ qdbus6 org.kde.ActivityManager /ActivityManager/Activities org.kde.ActivityManag
 step other_activity 'game.activities = workspace.activities.filter(id => id !== workspace.currentActivity);' none
 step current_activity 'game.activities = workspace.activities; workspace.activeWindow = game;' Virtual-1
 step drawer_output 'workspace.sendClientToScreen(game, first); workspace.activeWindow = game;' Virtual-0
+call openLauncher
+expect launcherReady true
+[[ $(call crossDock) == true ]] || { echo "The pinned dock item is missing" >&2; exit 1; }
+expect launcherReady true
+[[ $(call clickAudio) == true ]] || { echo "The audio icon is missing" >&2; exit 1; }
+expect audioOpen true
+step dismiss 'workspace.activeWindow = game;' Virtual-0
+expect suppressed true
+step covered_for_preview 'workspace.sendClientToScreen(app, first); workspace.activeWindow = app;' none
+expect barOpen true
+[[ $(call crossDock) == true ]] || { echo "The pinned dock item is missing" >&2; exit 1; }
+expect dockPreview true
+
+# A reload builds a new bridge over the window handles the plugin already holds,
+# so a window from another client must still be followed afterwards.
+mkdir "$test_dir/outside"
+cat >"$test_dir/outside/shell.qml" <<'QML'
+import QtQuick
+import Quickshell
+ShellRoot { Window { title: "Outside game"; visibility: Window.FullScreen } }
+QML
+qs -p "$test_dir/outside" >"$test_dir/outside.log" 2>&1 &
+outside_pid=$!
+expect outsideOpen true
+step outside 'workspace.sendClientToScreen(outside, second); workspace.activeWindow = outside;' Virtual-1
+
 mode() { qs ipc --pid "$qs_pid" call gameMode "$@"; }
+# The user can turn off Game Mode until the game ends, even across a reload.
+marker="$XDG_RUNTIME_DIR/caelestia-game-output"
+echo Virtual-1 >"$marker"
+expect gameEnabled true
+mode disable
+expect gameEnabled false
+expect effectsIdle true
+loaded=$(call loadedAt)
+# Quickshell reloads in place when shell.qml changes. The reloaded probe has no windows of its own.
+grep -v '^    Window {' "$test_dir/probe/shell.qml" >"$test_dir/reloaded.qml"
+cat "$test_dir/reloaded.qml" >"$test_dir/probe/shell.qml"
+for _ in {1..80}; do
+    [[ $(call loadedAt 2>/dev/null || :) != "$loaded" ]] && break
+    sleep 0.06
+done
+[[ $(call loadedAt) != "$loaded" ]] || { echo "The probe did not reload" >&2; exit 1; }
+expect helperActive true
+expect gameEnabled false
+rm "$marker"
+expect helperActive false
+step outside_minimized 'outside.minimized = true;' none
+step outside_restored 'outside.minimized = false; workspace.activeWindow = outside;' Virtual-1
 
 # The three flags are Game Mode, the native drawer window and the desktop window.
-scenario=game_mode
-marker="$XDG_RUNTIME_DIR/caelestia-game-output"
+step game_output 'workspace.sendClientToScreen(outside, first); workspace.activeWindow = outside;' Virtual-0
+# Load desktop widgets after the reload so this test does not tear down resource polling.
+call loadDesktop
 expect gameSurfaces false,true,true
 touch "$XDG_RUNTIME_DIR/hold-read"
 echo Virtual-0 >"$marker"
@@ -198,9 +247,9 @@ call openLauncher
 expect launcherReady true
 call closeLauncher
 expect gameSurfaces true,false,false
-step game_covered 'workspace.sendClientToScreen(app, first); workspace.activeWindow = app;' none
+step game_minimized 'outside.minimized = true;' none
 expect gameSurfaces true,true,true
-step game_resumed 'workspace.activeWindow = game;' Virtual-0
+step game_resumed 'outside.minimized = false; workspace.activeWindow = outside;' Virtual-0
 expect gameSurfaces true,false,false
 mode disable
 expect gameSurfaces false,true,true
@@ -218,52 +267,6 @@ expect helperActive false
 expect gameSurfaces true,false,false
 mode disable
 expect gameSurfaces false,true,true
-
-call openLauncher
-expect launcherReady true
-[[ $(call crossDock) == true ]] || { echo "The pinned dock item is missing" >&2; exit 1; }
-expect launcherReady true
-[[ $(call clickAudio) == true ]] || { echo "The audio icon is missing" >&2; exit 1; }
-expect audioOpen true
-step dismiss 'workspace.activeWindow = game;' Virtual-0
-expect suppressed true
-step covered_for_preview 'workspace.sendClientToScreen(app, first); workspace.activeWindow = app;' none
-expect barOpen true
-[[ $(call crossDock) == true ]] || { echo "The pinned dock item is missing" >&2; exit 1; }
-expect dockPreview true
-
-# A reload builds a new bridge over the window handles the plugin already holds,
-# so a window from another client must still be followed afterwards.
-mkdir "$test_dir/outside"
-cat >"$test_dir/outside/shell.qml" <<'QML'
-import QtQuick
-import Quickshell
-ShellRoot { Window { title: "Outside game"; visibility: Window.FullScreen } }
-QML
-qs -p "$test_dir/outside" >"$test_dir/outside.log" 2>&1 &
-outside_pid=$!
-expect outsideOpen true
-step outside 'workspace.sendClientToScreen(outside, second); workspace.activeWindow = outside;' Virtual-1
-# The user can turn off Game Mode until the game ends, even across a reload.
-echo Virtual-1 >"$marker"
-expect gameSurfaces true,true,true
-mode disable
-expect gameSurfaces false,true,true
-loaded=$(call loadedAt)
-# Quickshell reloads in place when shell.qml changes. The reloaded probe has no windows of its own.
-grep -v '^    Window {' "$test_dir/probe/shell.qml" >"$test_dir/reloaded.qml"
-cat "$test_dir/reloaded.qml" >"$test_dir/probe/shell.qml"
-for _ in {1..80}; do
-    [[ $(call loadedAt 2>/dev/null || :) != "$loaded" ]] && break
-    sleep 0.06
-done
-[[ $(call loadedAt) != "$loaded" ]] || { echo "The probe did not reload" >&2; exit 1; }
-expect helperActive true
-expect gameSurfaces false,true,true
-rm "$marker"
-expect helperActive false
-step outside_minimized 'outside.minimized = true;' none
-step outside_restored 'outside.minimized = false; workspace.activeWindow = outside;' Virtual-1
 
 # Move a real window to the reloaded drawer and interrupt the first close.
 step preview_output 'outside.fullScreen = false; workspace.sendClientToScreen(outside, first); workspace.activeWindow = outside;' none

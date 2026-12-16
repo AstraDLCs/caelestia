@@ -25,7 +25,7 @@ ShellRoot {
     Window { title: "Fullscreen test app"; visible: true; width: 320; height: 240 }
 
     Drawers.ContentWindow { id: drawer; screen: Quickshell.screens[0] }
-    Background.Background { id: backgrounds }
+    LazyLoader { id: backgrounds; Background.Background {} }
     TestCase { id: input; when: false }
     DrawerVisibilities { id: other }
 
@@ -47,10 +47,12 @@ ShellRoot {
         }
         function openLauncher(): void { drawer.visibilities.launcher = true; }
         function closeLauncher(): void { drawer.visibilities.launcher = false; }
+        function loadDesktop(): void { backgrounds.active = true; }
+        function gameEnabled(): bool { return GameMode.enabled; }
         function helperActive(): bool { return GameMode._wantAuto; }
         function effectsIdle(): bool { return !GameMode.applyingEffects; }
         function gameSurfaces(): string {
-            const desktop = backgrounds.instances.find(win => win.screen === drawer.screen);
+            const desktop = backgrounds.item?.instances.find(win => win.screen === drawer.screen);
             if (!desktop)
                 return "missing";
             return [GameMode.enabled, !!drawer.contentItem.Window.window, !!desktop.contentItem.Window.window].join(",");
