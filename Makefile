@@ -24,8 +24,9 @@ BASH   ?= bash
 
 .PHONY: help install update uninstall build-shell fetch-dependencies installer \
         test test-bash test-fast test-isolated test-artifacts test-repo validate hygiene \
-        check check-shell check-python check-qml search-index search-coverage \
-        sync-fetch sync-report translations clean
+        hygiene-changed check check-ci-python check-shell check-python check-python-compile \
+        check-qml check-qs-tr check-cpp-format check-wayland-static-lifetime \
+        search-index search-coverage sync-fetch sync-report translations clean
 
 help: ## List the available targets
 	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z_-]+:.*?## / {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -80,9 +81,21 @@ validate: ## Validate the installer's menu.json and theme.json
 hygiene: ## Check file sizes, merge markers, trailing whitespace, line endings
 	$(PYTHON) $(CI_DIR)/check_file_hygiene.py --all
 
+hygiene-changed: ## Check file hygiene on changed files only
+	$(PYTHON) $(CI_DIR)/check_file_hygiene.py
+
 # Lint
 
-check: check-python check-shell ## Lint the repo's own Python and shell
+check: check-python-compile check-python check-shell check-qml check-qs-tr check-cpp-format check-wayland-static-lifetime ## Run every lint check CI runs
+
+check-ci-python: check-python-compile check-python test-repo search-coverage validate check-qml check-qs-tr check-cpp-format check-wayland-static-lifetime ## Lint and invariant bundle used by CI
+
+check-python-compile: ## Compile-check every Python file
+	@find . -name '*.py' \
+		-not -path './.git/*' \
+		-not -path '*/build/*' \
+		-not -path '*/__pycache__/*' \
+		-print0 | xargs -0 -n1 $(PYTHON) -m py_compile
 
 check-python: ## flake8 the repo's own Python (as CI does)
 	$(PYTHON) -m flake8 $(CI_DIR)/ $(SHELL_DIR)/scripts/ \
@@ -94,14 +107,24 @@ check-python: ## flake8 the repo's own Python (as CI does)
 check-shell: ## shellcheck and syntax-check every shell script
 	$(BASH) $(CI_DIR)/check_shell_quality.sh
 
-check-qml: ## QML conventions, syntax, imports, embedded bash, config references
+check-qml: ## QML conventions, syntax, imports, template interpolation, embedded bash, config references
 	$(PYTHON) $(CI_DIR)/check_qml_conventions.py
 	$(PYTHON) $(CI_DIR)/check_qml_syntax.py --source-root $(SHELL_DIR)
 	$(PYTHON) $(CI_DIR)/check_qml_imports.py --shell-root $(SHELL_DIR)
+	$(PYTHON) $(CI_DIR)/check_qml_template_interp.py
 	$(PYTHON) $(CI_DIR)/check_embedded_bash.py
 	$(PYTHON) $(CI_DIR)/check_config_references.py
 	$(PYTHON) $(CI_DIR)/check_qml_deployment.py --source-root $(SHELL_DIR)
 	$(PYTHON) $(TOOLS_DIR)/generate_settings_index.py --check
+
+check-qs-tr: ## Check changed qsTr source strings
+	$(PYTHON) $(CI_DIR)/check_qs_tr.py
+
+check-cpp-format: ## Check formatting of changed C++ sources
+	$(PYTHON) $(CI_DIR)/check_cpp_format.py
+
+check-wayland-static-lifetime: ## Check for value-typed Wayland proxy statics
+	$(PYTHON) $(CI_DIR)/check_wayland_static_lifetime.py
 
 search-index: ## Regenerate the search index of the setting rows the pages render
 	$(PYTHON) $(TOOLS_DIR)/generate_settings_index.py

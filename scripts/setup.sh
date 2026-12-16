@@ -277,7 +277,7 @@ cleanup_install_state() {
         local pid
         pid="$(cat "$inhibit_pid")"
         if [[ -r "/proc/$pid/cmdline" ]] &&
-            tr '\0' ' ' <"/proc/$pid/cmdline" | grep -q systemd-inhibit; then
+            tr '\0' ' ' <"/proc/$pid/cmdline" | grep systemd-inhibit >/dev/null; then
             kill -9 "$pid" 2>/dev/null || true
         fi
     fi

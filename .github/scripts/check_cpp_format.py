@@ -10,7 +10,6 @@ Usage:
     python3 .github/scripts/check_cpp_format.py --all      # every C++ source in the tree
 """
 
-import os
 import re
 import shutil
 import subprocess
@@ -40,19 +39,22 @@ def version_of(exe: str) -> tuple[int, int, int] | None:
 def changed_files() -> list[str]:
     """Files this change touches.
 
-    Pull requests diff against the base branch; a push diffs against the previous
-    commit. Both are two-dot diffs, so a shallow checkout is enough.
+    Uses the shared diff-base resolver so pull requests, merge groups and pushes
+    all resolve their base consistently.
     """
-    base_ref = os.environ.get("GITHUB_BASE_REF")
-    if base_ref:
-        target = f"origin/{base_ref}"
-    elif os.environ.get("GITHUB_EVENT_NAME") == "push":
-        target = "HEAD^"
-    else:
+    from ci_diff_base import base_spec
+
+    spec = base_spec()
+    if not spec:
         print("Not a pull request or push - pass files or --all")
         return []
-    result = subprocess.run(["git", "diff", "--name-only", target, "HEAD"],
-                            capture_output=True, text=True, cwd=ROOT)
+    target, separator = spec
+    result = subprocess.run(
+        ["git", "diff", "--name-only", f"{target}{separator}HEAD"],
+        capture_output=True,
+        text=True,
+        cwd=ROOT,
+    )
     if result.returncode != 0:
         print(f"Could not diff against {target}: {result.stderr.strip()}")
         return []

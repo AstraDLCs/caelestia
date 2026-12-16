@@ -49,17 +49,14 @@ def clang_tidy() -> str | None:
 
 
 def diff_args() -> list[str] | None:
-    """How to diff the change under review, or None when there is nothing to diff.
+    """How to diff the change under review, or None when there is nothing to diff."""
+    from ci_diff_base import base_spec
 
-    Three dots for a pull request so the base branch's own progress is not
-    counted as this change's lines.
-    """
-    base_ref = os.environ.get("GITHUB_BASE_REF")
-    if base_ref:
-        return [f"origin/{base_ref}...HEAD"]
-    if os.environ.get("GITHUB_EVENT_NAME") == "push":
-        return ["HEAD^..HEAD"]
-    return None
+    spec = base_spec()
+    if not spec:
+        return None
+    target, separator = spec
+    return [f"{target}{separator}HEAD"]
 
 
 def changed_files() -> list[str]:

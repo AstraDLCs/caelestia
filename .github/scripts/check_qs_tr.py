@@ -18,7 +18,6 @@ Usage:
     python3 .github/scripts/check_qs_tr.py --all      # every QML file in the tree
 """
 
-import os
 import re
 import subprocess
 import sys
@@ -38,16 +37,15 @@ RESET = "\033[0m"
 
 
 def changed_files() -> list[str]:
-    base_ref = os.environ.get("GITHUB_BASE_REF")
-    if base_ref:
-        target = f"origin/{base_ref}"
-    elif os.environ.get("GITHUB_EVENT_NAME") == "push":
-        target = "HEAD^"
-    else:
+    from ci_diff_base import base_spec
+
+    spec = base_spec()
+    if not spec:
         print("Not a pull request or push - pass files or --all")
         return []
+    target, separator = spec
     result = subprocess.run(
-        ["git", "diff", "--name-only", target, "HEAD"],
+        ["git", "diff", "--name-only", f"{target}{separator}HEAD"],
         capture_output=True,
         text=True,
         cwd=ROOT,

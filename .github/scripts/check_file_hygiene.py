@@ -11,7 +11,6 @@ Checks:
   7. Scripts the repository runs by path carry the executable bit
 """
 
-import os
 import re
 import subprocess
 import sys
@@ -73,23 +72,26 @@ def should_skip(rel_path: str, patterns: list[str] | None = None) -> bool:
 
 def get_changed_files() -> list[str]:
     """Get list of files changed in this PR/push, or empty list if no diff available."""
-    base_ref = os.environ.get("GITHUB_BASE_REF")
-    if not base_ref:
+    from ci_diff_base import base_spec
+
+    spec = base_spec()
+    if not spec:
         result = subprocess.run(
             ["git", "rev-parse", "--verify", "origin/main"],
             capture_output=True, text=True, cwd=ROOT,
         )
         if result.returncode == 0:
-            base_ref = "main"
+            spec = ("origin/main", "...")
 
-    if base_ref:
+    if spec:
+        target, separator = spec
         result = subprocess.run(
-            ["git", "diff", "--name-only", f"origin/{base_ref}...HEAD"],
+            ["git", "diff", "--name-only", f"{target}{separator}HEAD"],
             capture_output=True, text=True, cwd=ROOT,
         )
-        if result.returncode == 0 and result.stdout.strip():
+        if result.returncode == 0:
             files = [f.strip() for f in result.stdout.splitlines() if f.strip()]
-            print(f"Checking {len(files)} changed file(s) against {base_ref}")
+            print(f"Checking {len(files)} changed file(s) against {target}")
             return files
 
     print("No diff context available - skipping file hygiene check")

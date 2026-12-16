@@ -1,0 +1,4 @@
+# Keep CI, release, packaging and installer wiring under maintainer review.
+/.github/ @ladybug-me
+/scripts/ @ladybug-me
+/packaging/ @ladybug-me
