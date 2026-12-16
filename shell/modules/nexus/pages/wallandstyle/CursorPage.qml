@@ -41,53 +41,19 @@ PageBase {
         SettingsSection {
             title: qsTr("Cursor theme")
 
-            Variants {
-                id: lightVariants
-
-                model: root.themes
-
-                MenuItem {
-                    required property var modelData
-
-                    text: modelData.label
-                    value: modelData.value
-                    icon: "mouse"
-                    preview: modelData.preview ?? ""
-                }
-            }
-
-            SelectRow {
+            CursorThemeRow {
                 label: qsTr("Light mode")
                 subtext: qsTr("Used while the shell is in light mode")
-                menuItems: lightVariants.instances
-                active: menuItems.find(item => item.value === GlobalConfig.appearance.cursorThemeLight) ?? null
-                fallbackText: root.labelFor(GlobalConfig.appearance.cursorThemeLight)
-                fallbackIcon: "mouse"
+                settingKey: "cursorThemeLight"
+                currentTheme: GlobalConfig.appearance.cursorThemeLight
                 onSelected: item => GlobalConfig.appearance.cursorThemeLight = item.value
             }
 
-            Variants {
-                id: darkVariants
-
-                model: root.themes
-
-                MenuItem {
-                    required property var modelData
-
-                    text: modelData.label
-                    value: modelData.value
-                    icon: "mouse"
-                    preview: modelData.preview ?? ""
-                }
-            }
-
-            SelectRow {
+            CursorThemeRow {
                 label: qsTr("Dark mode")
                 subtext: qsTr("Used while the shell is in dark mode")
-                menuItems: darkVariants.instances
-                active: menuItems.find(item => item.value === GlobalConfig.appearance.cursorThemeDark) ?? null
-                fallbackText: root.labelFor(GlobalConfig.appearance.cursorThemeDark)
-                fallbackIcon: "mouse"
+                settingKey: "cursorThemeDark"
+                currentTheme: GlobalConfig.appearance.cursorThemeDark
                 onSelected: item => GlobalConfig.appearance.cursorThemeDark = item.value
             }
         }
@@ -104,6 +70,34 @@ PageBase {
                 to: 128
                 stepSize: 4
                 onMoved: v => GlobalConfig.appearance.cursorSize = v
+            }
+        }
+    }
+
+    component CursorThemeRow: SelectRow {
+        id: row
+
+        required property string settingKey
+        required property string currentTheme
+
+        reset: ({ node: GlobalConfig.appearance, setting: row.settingKey })
+        menuItems: themeVariants.instances
+        active: menuItems.find(item => item.value === row.currentTheme) ?? null
+        fallbackText: root.labelFor(row.currentTheme)
+        fallbackIcon: "mouse"
+
+        Variants {
+            id: themeVariants
+
+            model: root.themes
+
+            MenuItem {
+                required property var modelData
+
+                text: modelData.label
+                value: modelData.value
+                icon: "mouse"
+                preview: modelData.preview ?? ""
             }
         }
     }

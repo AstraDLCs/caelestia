@@ -34,7 +34,7 @@ Row {
     property alias recommended: menu.recommended
     property alias expanded: menu.expanded
     readonly property alias menu: menu
-    readonly property alias iconLabel: iconLabel
+    readonly property alias iconLabel: leadingIcon.iconLabel
     readonly property alias label: label
     readonly property alias stateLayer: stateLayer
     readonly property alias textRow: textRow
@@ -71,24 +71,13 @@ Row {
             anchors.horizontalCenterOffset: Math.floor(root.verticalPadding / 4)
             spacing: Tokens.spacing.small
 
-            Image {
-                Layout.alignment: Qt.AlignVCenter
-                Layout.preferredWidth: 20
-                Layout.preferredHeight: 20
-                visible: root.preview.length > 0
-                source: root.preview
-                fillMode: Image.PreserveAspectFit
-                smooth: true
-                mipmap: true
-            }
+            MenuLeadingIcon {
+                id: leadingIcon
 
-            MaterialIcon {
-                id: iconLabel
-
-                Layout.alignment: Qt.AlignVCenter
-                visible: root.preview.length === 0
+                preview: root.preview
+                previewSize: leadingIcon.iconLabel.implicitHeight
                 animate: true
-                text: root.active?.activeIcon ?? root.fallbackIcon
+                icon: root.active?.activeIcon ?? root.fallbackIcon
                 color: root.disabled ? Colours.disabledContent : root.textColour
                 fill: 1
             }

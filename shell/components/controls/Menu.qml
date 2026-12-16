@@ -573,22 +573,9 @@ MouseArea {
                 anchors.margins: Tokens.padding.medium
                 spacing: Tokens.spacing.small
 
-                Image {
-                    Layout.alignment: Qt.AlignVCenter
-                    Layout.preferredWidth: 20
-                    Layout.preferredHeight: 20
-                    visible: (item.modelData?.preview ?? "").length > 0
-                    source: item.modelData?.preview ?? ""
-                    fillMode: Image.PreserveAspectFit
-                    smooth: true
-                    mipmap: true
-                }
-
-                MaterialIcon {
-                    Layout.alignment: Qt.AlignVCenter
-                    Layout.preferredWidth: implicitWidth
-                    visible: (item.modelData?.preview ?? "").length === 0
-                    text: item.modelData?.icon ?? ""
+                MenuLeadingIcon {
+                    preview: item.modelData?.preview ?? ""
+                    icon: item.modelData?.icon ?? ""
                     color: Colours.palette.m3onSurfaceVariant
                 }
 

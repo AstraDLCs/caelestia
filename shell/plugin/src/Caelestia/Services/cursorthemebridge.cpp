@@ -1,15 +1,19 @@
 #include "cursorthemebridge.hpp"
 
-#include <qbuffer.h>
 #include <qdbusconnection.h>
 #include <qdbusmessage.h>
 #include <qdir.h>
 #include <qfileinfo.h>
+#include <qhash.h>
 #include <qimage.h>
+#include <qmutex.h>
 #include <qprocess.h>
+#include <qqmlengine.h>
+#include <qquickimageprovider.h>
 #include <qrect.h>
 #include <qstandardpaths.h>
 #include <qstringlist.h>
+#include <qurl.h>
 #include <qvariantmap.h>
 
 #include <KConfig>
@@ -26,7 +30,13 @@ namespace caelestia::services {
 
 namespace {
 
-// The same directories KDE scans for cursor themes, plus whatever XCURSOR_PATH adds.
+constexpr int kPreviewSize = 64;
+
+struct ThemeMetadata {
+    bool hidden = false;
+    QString name;
+};
+
 QStringList searchPaths() {
     QStringList paths;
     const QString env = qEnvironmentVariable("XCURSOR_PATH");
@@ -45,20 +55,18 @@ QStringList searchPaths() {
     return paths;
 }
 
-QString themeName(const QString& path) {
+ThemeMetadata readThemeMetadata(const QString& path) {
     const QString indexPath = path + QStringLiteral("/index.theme");
     if (!QFileInfo::exists(indexPath))
         return {};
 
     KConfig config(indexPath, KConfig::SimpleConfig);
     const KConfigGroup group(&config, QStringLiteral("Icon Theme"));
-    if (group.readEntry("Hidden", false))
-        return {};
-
-    return group.readEntry("Name", QString()).trimmed();
+    return {
+        .hidden = group.readEntry("Hidden", false),
+        .name = group.readEntry("Name", QString()).trimmed(),
+    };
 }
-
-constexpr int kPreviewSize = 64;
 
 QStringList previewCursorNames() {
     return { QStringLiteral("left_ptr"), QStringLiteral("default"), QStringLiteral("arrow") };
@@ -156,37 +164,71 @@ QImage xcursorPreview(const QString& themePath) {
     return {};
 }
 
-QString previewDataUrl(const QString& themePath) {
+QImage renderThemePreview(const QString& themePath, const QSize& requestedSize) {
     QImage image = trimPreview(scalablePreview(themePath));
     if (image.isNull())
         image = trimPreview(xcursorPreview(themePath));
     if (image.isNull())
         return {};
 
-    QByteArray bytes;
-    QBuffer buffer(&bytes);
-    buffer.open(QIODevice::WriteOnly);
-    if (!image.save(&buffer, "PNG"))
-        return {};
-
-    return QStringLiteral("data:image/png;base64,") + QString::fromLatin1(bytes.toBase64());
+    if (requestedSize.isValid() && !requestedSize.isEmpty())
+        image = image.scaled(requestedSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    return image;
 }
 
 } // namespace
 
-CursorThemeBridge::CursorThemeBridge(QObject* parent)
-    : QObject(parent) {
-    refresh();
+class CursorPreviewProvider : public QQuickImageProvider {
+public:
+    CursorPreviewProvider()
+        : QQuickImageProvider(QQuickImageProvider::Image, QQmlImageProviderBase::ForceAsynchronousImageLoading) {}
+
+    void setThemePaths(QHash<QString, QString> paths) {
+        const QMutexLocker lock(&m_mutex);
+        m_themePaths = std::move(paths);
+    }
+
+    QImage requestImage(const QString& id, QSize* size, const QSize& requestedSize) override {
+        const QString themeName = QUrl::fromPercentEncoding(id.toUtf8());
+        QString themePath;
+        {
+            const QMutexLocker lock(&m_mutex);
+            themePath = m_themePaths.value(themeName);
+        }
+        if (themePath.isEmpty())
+            return {};
+
+        QImage image = renderThemePreview(themePath, requestedSize);
+        if (size)
+            *size = image.size();
+        return image;
+    }
+
+private:
+    QMutex m_mutex;
+    QHash<QString, QString> m_themePaths;
+};
+
+CursorThemeBridge::CursorThemeBridge(QObject* parent, CursorPreviewProvider* previewProvider)
+    : QObject(parent)
+    , m_previewProvider(previewProvider) {
     readCurrent();
+}
+
+CursorThemeBridge* CursorThemeBridge::create(QQmlEngine* engine, QJSEngine* jsEngine) {
+    Q_UNUSED(jsEngine)
+    auto* provider = new CursorPreviewProvider();
+    engine->addImageProvider(QStringLiteral("cursor-preview"), provider);
+    return new CursorThemeBridge(engine, provider);
 }
 
 void CursorThemeBridge::refresh() {
     QSet<QString> names;
+    QHash<QString, QString> themePaths;
 
     struct ThemeEntry {
         QString label;
         QString name;
-        QString preview;
     };
 
     QList<ThemeEntry> found;
@@ -206,20 +248,16 @@ void CursorThemeBridge::refresh() {
             if (!themeDir.exists(QStringLiteral("cursors")) && !themeDir.exists(QStringLiteral("cursors_scalable")))
                 continue;
 
-            names.insert(name);
-
             const QString themePath = entry.absoluteFilePath();
-            QString label = themeName(themePath);
-            if (label.isEmpty())
-                label = name;
+            const ThemeMetadata meta = readThemeMetadata(themePath);
+            if (meta.hidden)
+                continue;
 
-            QString preview = m_previews.value(name);
-            if (!m_previews.contains(name)) {
-                preview = previewDataUrl(themePath);
-                m_previews.insert(name, preview);
-            }
+            names.insert(name);
+            themePaths.insert(name, themePath);
 
-            found.append({ .label = label, .name = name, .preview = preview });
+            const QString label = meta.name.isEmpty() ? name : meta.name;
+            found.append({ .label = label, .name = name });
         }
     }
 
@@ -228,13 +266,17 @@ void CursorThemeBridge::refresh() {
         return cmp != 0 ? cmp < 0 : a.name < b.name;
     });
 
+    if (m_previewProvider)
+        m_previewProvider->setThemePaths(std::move(themePaths));
+
     QVariantList themes;
     themes.reserve(found.size());
     for (const ThemeEntry& theme : found) {
         themes.append(QVariantMap{
             { QStringLiteral("label"), theme.label },
             { QStringLiteral("value"), theme.name },
-            { QStringLiteral("preview"), theme.preview },
+            { QStringLiteral("preview"),
+                QStringLiteral("image://cursor-preview/") + QString::fromLatin1(QUrl::toPercentEncoding(theme.name)) },
         });
     }
 
@@ -244,6 +286,31 @@ void CursorThemeBridge::refresh() {
 
     m_themes = themes;
     emit themesChanged();
+}
+
+bool CursorThemeBridge::hasTheme(const QString& name) {
+    if (m_themeNames.contains(name))
+        return true;
+
+    for (const QString& path : searchPaths()) {
+        const QDir dir(path);
+        const QString themePath = dir.filePath(name);
+        const QFileInfo info(themePath);
+        if (!info.isDir())
+            continue;
+
+        const QDir themeDir(themePath);
+        if (!themeDir.exists(QStringLiteral("cursors")) && !themeDir.exists(QStringLiteral("cursors_scalable")))
+            continue;
+
+        if (readThemeMetadata(themePath).hidden)
+            return false;
+
+        m_themeNames.insert(name);
+        return true;
+    }
+
+    return false;
 }
 
 void CursorThemeBridge::readCurrent() {
@@ -264,14 +331,8 @@ void CursorThemeBridge::readCurrent() {
 
 bool CursorThemeBridge::apply(const QString& theme, int size) {
     const QString name = theme.trimmed();
-    if (name.isEmpty())
+    if (name.isEmpty() || !hasTheme(name))
         return false;
-
-    if (!m_themeNames.contains(name)) {
-        refresh();
-        if (!m_themeNames.contains(name))
-            return false;
-    }
 
     const int clamped = qBound(16, size, 128);
     auto config = KSharedConfig::openConfig(QStringLiteral("kcminputrc"), KConfig::NoGlobals);
@@ -286,30 +347,32 @@ bool CursorThemeBridge::apply(const QString& theme, int size) {
         mouse.writeEntry(QStringLiteral("cursorSize"), clamped);
         changed = true;
     }
+
     if (changed) {
 #if KCONFIG_VERSION_MAJOR > 6 || (KCONFIG_VERSION_MAJOR == 6 && KCONFIG_VERSION_MINOR >= 33)
         config->syncNow();
 #else
         config->sync();
 #endif
+
+        // This is what plasma-apply-cursortheme announces after saving the same keys. KWin
+        // reloads its cursors on it, and running instances pick it up without a relogin.
+        QDBusMessage message = QDBusMessage::createSignal(QStringLiteral("/KGlobalSettings"),
+            QStringLiteral("org.kde.KGlobalSettings"), QStringLiteral("notifyChange"));
+        message.setArguments({ 5, 0 }); // GlobalChangeType::CursorChanged
+        QDBusConnection::sessionBus().send(message);
+
+        // GTK applications read their cursor from GSettings rather than from kcminputrc.
+        QProcess::startDetached(
+            QStringLiteral("gsettings"), { QStringLiteral("set"), QStringLiteral("org.gnome.desktop.interface"),
+                                             QStringLiteral("cursor-theme"), name });
+        QProcess::startDetached(QStringLiteral("gsettings"), {
+                                                                 QStringLiteral("set"),
+                                                                 QStringLiteral("org.gnome.desktop.interface"),
+                                                                 QStringLiteral("cursor-size"),
+                                                                 QString::number(clamped),
+                                                             });
     }
-
-    // This is what plasma-apply-cursortheme announces after saving the same keys. KWin
-    // reloads its cursors on it, and running instances pick it up without a relogin.
-    QDBusMessage message = QDBusMessage::createSignal(
-        QStringLiteral("/KGlobalSettings"), QStringLiteral("org.kde.KGlobalSettings"), QStringLiteral("notifyChange"));
-    message.setArguments({ 5, 0 }); // GlobalChangeType::CursorChanged
-    QDBusConnection::sessionBus().send(message);
-
-    // GTK applications read their cursor from GSettings rather than from kcminputrc.
-    QProcess::startDetached(QStringLiteral("gsettings"),
-        { QStringLiteral("set"), QStringLiteral("org.gnome.desktop.interface"), QStringLiteral("cursor-theme"), name });
-    QProcess::startDetached(QStringLiteral("gsettings"), {
-                                                             QStringLiteral("set"),
-                                                             QStringLiteral("org.gnome.desktop.interface"),
-                                                             QStringLiteral("cursor-size"),
-                                                             QString::number(clamped),
-                                                         });
 
     if (name != m_currentTheme || clamped != m_currentSize) {
         m_currentTheme = name;

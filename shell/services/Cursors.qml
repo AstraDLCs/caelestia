@@ -34,16 +34,21 @@ Singleton {
             return;
         if (!force && theme === root.appliedTheme && root.size === root.appliedSize)
             return;
-        if (!CursorThemeBridge.apply(theme, root.size))
-            return;
 
-        root.appliedTheme = theme;
+        let applied = theme;
+        if (!CursorThemeBridge.apply(applied, root.size)) {
+            const fallback = CursorThemeBridge.currentTheme;
+            if (!fallback || !CursorThemeBridge.apply(fallback, root.size))
+                return;
+            applied = fallback;
+        }
+
+        root.appliedTheme = applied;
         root.appliedSize = root.size;
     }
 
     function refresh(): void {
         CursorThemeBridge.refresh();
-        root.apply(true);
     }
 
     onThemeChanged: root.apply(false)

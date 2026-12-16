@@ -41,9 +41,9 @@ test_nexus_offers_the_theme_for_both_modes() {
     assert_contains "$page" 'title: qsTr("Cursor")' "the page has a title the registry can show"
     assert_contains "$page" 'label: qsTr("Light mode")' "one picker for light mode"
     assert_contains "$page" 'label: qsTr("Dark mode")' "one picker for dark mode"
-    assert_contains "$page" 'GlobalConfig.appearance.cursorThemeLight = item.value' \
+    assert_contains "$page" 'settingKey: "cursorThemeLight"' \
         "a pick is saved to the light theme setting"
-    assert_contains "$page" 'GlobalConfig.appearance.cursorThemeDark = item.value' \
+    assert_contains "$page" 'settingKey: "cursorThemeDark"' \
         "and a pick is saved to the dark theme setting"
     assert_contains "$page" 'preview: modelData.preview ?? ""' \
         "each entry carries the cursor preview into the selector"
@@ -52,16 +52,19 @@ test_nexus_offers_the_theme_for_both_modes() {
 }
 
 test_menu_entries_show_the_cursor_preview() {
-    local item menu button
+    local item menu button leading
 
     item="$(cat "$MENU_ITEM")"
     menu="$(cat "$MENU")"
     button="$(cat "$SPLIT_BUTTON")"
+    leading="$(cat "$REPO_ROOT/shell/components/controls/MenuLeadingIcon.qml")"
 
     assert_contains "$item" 'property string preview' "a menu entry can carry a preview image"
-    assert_contains "$menu" 'source: item.modelData?.preview ?? ""' \
-        "the dropdown row draws it instead of the generic icon"
-    assert_contains "$menu" 'visible: (item.modelData?.preview ?? "").length === 0' \
+    assert_contains "$menu" 'MenuLeadingIcon' \
+        "the dropdown row uses the shared leading icon component"
+    assert_contains "$leading" 'active: root.visible && root.preview.length > 0' \
+        "and only loads the preview image when visible and provided"
+    assert_contains "$leading" 'visible: root.preview.length === 0' \
         "and the icon only shows when there is no preview"
     assert_contains "$button" 'readonly property string preview: root.active?.preview ?? ""' \
         "the selected value shows the preview too"
@@ -73,10 +76,10 @@ test_the_bridge_builds_previews() {
     bridge="$(cat "$BRIDGE")"
     cmake="$(cat "$SERVICES_CMAKE")"
 
-    assert_contains "$bridge" 'previewDataUrl' "the bridge turns a cursor into a preview image"
+    assert_contains "$bridge" 'CursorPreviewProvider' "the bridge serves cursor previews lazily via an image provider"
     assert_contains "$bridge" 'cursors_scalable' "preferring the scalable cursor asset"
     assert_contains "$bridge" 'XcursorFilenameLoadImage' "and falling back to the Xcursor bitmap"
-    assert_contains "$bridge" 'data:image/png;base64,' "which the selector can load directly"
+    assert_contains "$bridge" 'image://cursor-preview/' "which the selector can load asynchronously"
     assert_contains "$cmake" 'X11::Xcursor' "the Xcursor library is linked for the bitmap previews"
 }
 
@@ -88,7 +91,7 @@ test_the_service_follows_the_mode_in_effect() {
 
     assert_contains "$service" 'Colours.currentLight ? root.lightTheme : root.darkTheme' \
         "the theme picked is the one for the mode that is in effect"
-    assert_contains "$service" 'CursorThemeBridge.apply(theme, root.size)' \
+    assert_contains "$service" 'CursorThemeBridge.apply(applied, root.size)' \
         "the bridge is handed the theme and the shared size"
     assert_contains "$service" 'Colours.schemeLoaded' \
         "the first apply waits for the scheme so light mode is not guessed as dark"

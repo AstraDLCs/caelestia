@@ -2,13 +2,18 @@
 
 #include <qqmlintegration.h>
 
-#include <QHash>
 #include <QObject>
 #include <QSet>
 #include <QString>
 #include <QVariantList>
 
+class QJSEngine;
+class QQmlEngine;
+
 namespace caelestia::services {
+
+class CursorPreviewProvider;
+class CursorThemeTest;
 
 /// Lists the cursor themes installed on the system and applies the one the shell
 /// wants. The shell's appearance page picks a theme per light and dark mode; this
@@ -23,7 +28,7 @@ class CursorThemeBridge : public QObject {
     Q_PROPERTY(int currentSize READ currentSize NOTIFY currentChanged)
 
 public:
-    explicit CursorThemeBridge(QObject* parent = nullptr);
+    static CursorThemeBridge* create(QQmlEngine* engine, QJSEngine* jsEngine);
 
     [[nodiscard]] QVariantList themes() const { return m_themes; }
 
@@ -39,11 +44,15 @@ signals:
     void currentChanged();
 
 private:
-    void readCurrent();
+    friend class CursorThemeTest;
 
+    explicit CursorThemeBridge(QObject* parent = nullptr, CursorPreviewProvider* previewProvider = nullptr);
+    void readCurrent();
+    [[nodiscard]] bool hasTheme(const QString& name);
+
+    CursorPreviewProvider* m_previewProvider = nullptr;
     QVariantList m_themes;
     QSet<QString> m_themeNames;
-    QHash<QString, QString> m_previews;
     QString m_currentTheme;
     int m_currentSize = 24;
 };
