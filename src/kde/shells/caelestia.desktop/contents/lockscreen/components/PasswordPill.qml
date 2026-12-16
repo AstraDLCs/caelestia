@@ -317,15 +317,9 @@ FocusScope {
                     Item { width: 0; height: 0 }
                 }
 
-                TextInput {
-                    id: passwordBox
-                    anchors.fill: parent
-                    cursorDelegate: root.outputVisible && root.showPassword ? null : hiddenCursorDelegate
-                    color: root.showPassword ? root.clSurfaceFg : "transparent"
-                    selectionColor: Qt.alpha(root.clPrimary, 0.4)
-                    selectedTextColor: root.clSurfaceFg
-                    cursorVisible: root.showPassword && passwordBox.text.length > 0
-                    cursorDelegate: Item {
+                Component {
+                    id: revealedCursorDelegate
+                    Item {
                         width: Math.max(1.5, Math.round(2 * root.centerScale))
 
                         Rectangle {
@@ -336,6 +330,16 @@ FocusScope {
                             opacity: blinkTimer.blinkOn ? 1 : 0
                         }
                     }
+                }
+
+                TextInput {
+                    id: passwordBox
+                    anchors.fill: parent
+                    cursorDelegate: root.outputVisible && root.showPassword ? revealedCursorDelegate : hiddenCursorDelegate
+                    color: root.showPassword ? root.clSurfaceFg : "transparent"
+                    selectionColor: Qt.alpha(root.clPrimary, 0.4)
+                    selectedTextColor: root.clSurfaceFg
+                    cursorVisible: root.showPassword && passwordBox.text.length > 0
                     echoMode: root.showPassword ? TextInput.Normal : TextInput.NoEcho
                     selectByMouse: true
                     horizontalAlignment: TextInput.AlignHCenter

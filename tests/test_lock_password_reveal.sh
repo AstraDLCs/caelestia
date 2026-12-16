@@ -46,6 +46,7 @@ test_the_revealed_password_supports_selection() {
     assert_contains "$qml" 'selectedTextColor: root.clSurfaceFg' "selected text should stay readable"
     assert_contains "$qml" 'cursorVisible: root.showPassword && passwordBox.text.length > 0' "the revealed field should only use its text cursor once there is text"
     assert_not_contains "$qml" 'cursorDelegate: Item {}' "the hidden empty cursor delegate must not hide the revealed cursor"
+    assert_eq "1" "$(printf '%s\n' "$qml" | grep -c '^[[:space:]]*cursorDelegate:')" "the input must set cursorDelegate exactly once"
 }
 
 test_clicking_the_pill_focuses_and_appends() {
