@@ -79,6 +79,8 @@ class MockAuthenticator(QObject):
         self._last_failed_ms = None
         self._face_in_authenticate = False
         self._face_generation = 0
+        self._emitting_face_failure = False
+        self.authenticator_changed_during_face_failure = False
 
         self.events = []
         self._t0 = QDateTime.currentMSecsSinceEpoch()
@@ -120,6 +122,8 @@ class MockAuthenticator(QObject):
     def _set_authenticator(self, value):
         if self._authenticator == value:
             return
+        if self._emitting_face_failure:
+            self.authenticator_changed_during_face_failure = True
         self._authenticator = value
         self._face_generation += 1
         self._face_in_authenticate = False
@@ -308,4 +312,8 @@ class MockAuthenticator(QObject):
         else:
             self._event("face verify -> failure")
             self._record_failure()
-            self.failed.emit(0, self)
+            self._emitting_face_failure = True
+            try:
+                self.failed.emit(0, self)
+            finally:
+                self._emitting_face_failure = False

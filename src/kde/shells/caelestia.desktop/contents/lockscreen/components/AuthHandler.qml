@@ -214,6 +214,11 @@ Item {
         root.startFaceAuth();
     }
 
+    function returnToRegularAfterFace() {
+        if (root.authenticationSucceeded || root.unlocked || !root.faceActive) return;
+        root.switchAuthenticator(root.regularAuthenticator);
+    }
+
     function handleFaceFailure() {
         faceAttemptTimer.stop();
         root.faceTries++;
@@ -225,7 +230,7 @@ Item {
             root.handleMessage(qsTr("Face not recognised (%1/%2). Please try again or use password.")
                 .arg(root.faceTries).arg(root.maxFaceAuthTries));
         }
-        root.switchAuthenticator(root.regularAuthenticator);
+        Qt.callLater(root.returnToRegularAfterFace);
     }
 
     function handleFaceTimeout() {

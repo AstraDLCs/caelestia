@@ -421,6 +421,7 @@ def face_failure_then_password(build_qml):
         verdict(mock, driver)
         and tries == 1
         and not active
+        and not mock.authenticator_changed_during_face_failure
         and "Face not recognised (1/3)" in message
         and driver.message == ""
     )
@@ -447,6 +448,7 @@ def face_max_tries(build_qml):
         and tries == 3
         and disabled
         and not available
+        and not mock.authenticator_changed_during_face_failure
         and "Maximum face attempts reached" in message
     )
 
