@@ -116,6 +116,17 @@ TestCase {
             ["window:excluded", "window:full", "window:visible"]);
     }
 
+    function test_previousWindowSurvivesIntermediateFocus() {
+        const windows = [window("3", "Terminal", "A", 3), window("1", "Editor", "C", 1), window("2", "Browser", "B", 2)];
+        const ordered = Switcher.recentFirst(windows, "2", "1");
+        compare(ordered.map(w => w.address), ["2", "1", "3"]);
+        compare(windows.map(w => w.address), ["3", "1", "2"]);
+        compare(Switcher.recentFirst(ordered, "3", "").map(w => w.address), ["3", "2", "1"]);
+        compare(Switcher.recentFirst(windows, "2", "closed").map(w => w.address), ["2", "3", "1"]);
+        const byTitle = Switcher.project(ordered, options({ order: "title" }), { scope: "windows" }, "", null);
+        compare(keys(byTitle), ["window:3", "window:2", "window:1"]);
+    }
+
     function test_frozenOrderAndSelectionAfterRemoval() {
         const windows = [window("first", "Editor", "Z", 1), window("second", "Editor", "A", 2)];
         const config = options({ order: "title" });

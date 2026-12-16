@@ -108,6 +108,18 @@ function project(catalogue, options, context, query, workspaceAddresses) {
     return entries;
 }
 
+function recentFirst(windows, active, previous) {
+    const ordered = windows.slice();
+    for (const address of [previous, active]) {
+        if (!address)
+            continue;
+        const index = ordered.findIndex(window => window.address === address);
+        if (index > 0)
+            ordered.unshift(ordered.splice(index, 1)[0]);
+    }
+    return ordered;
+}
+
 function indexAfter(entries, current, delta) {
     const count = entries.length;
     return count ? ((current + delta) % count + count) % count : -1;
