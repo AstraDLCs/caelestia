@@ -45,11 +45,16 @@ Item {
     property bool blurWallpaper: false
     property bool animateTransitions: true
     property bool configLoaded: false
+    property var wallpaperItem: null
+    property bool showOnThisOutput: true
+    readonly property bool monitorResolved: LockScreenMonitors.resolved
+    readonly property bool frosted: !lockScreenUi.showOnThisOutput
 
     property bool fprintEnrolled: false
     readonly property bool fprintSupported: enableFprint && Boolean(authenticator.authenticatorTypes & ScreenLocker.Authenticator.Fingerprint)
     readonly property bool hasFingerprint: fprintSupported && fprintEnrolled && (fprintTries < maxFprintTries)
     readonly property bool fprintDisabledDueToTries: fprintSupported && fprintEnrolled && (fprintTries >= maxFprintTries)
+
     readonly property real bgRadius: 42 * (lockHeight / 1080)
     readonly property real bgMargin: 16 * (lockHeight / 1080)
     readonly property real cardRadius: bgRadius - bgMargin
@@ -89,8 +94,12 @@ Item {
     property int renderedFrames: 0
 
     function beginVisibleSession() {
-        if (!ready || !viewVisible || !configLoaded)
+        if (!ready || !viewVisible || !configLoaded || !monitorResolved)
             return;
+        if (!lockScreenUi.showOnThisOutput) {
+            authHandler.ensureAuthenticating();
+            return;
+        }
         if (!introStarted) {
             introStarted = true;
             if (animateTransitions) {
@@ -113,6 +122,8 @@ Item {
     onReadyChanged: beginVisibleSession()
     onViewVisibleChanged: beginVisibleSession()
     onConfigLoadedChanged: beginVisibleSession()
+    onMonitorResolvedChanged: beginVisibleSession()
+    onShowOnThisOutputChanged: beginVisibleSession()
 
     readonly property string sysinfoScriptPath: {
         var url = Qt.resolvedUrl("scripts/sysinfo.py").toString();
@@ -515,7 +526,7 @@ Item {
         id: wallpaperBlur
 
         anchors.fill: parent
-        source: wallpaper
+        source: lockScreenUi.wallpaperItem
         radius: 64
         visible: false
     }
@@ -524,8 +535,8 @@ Item {
         id: fullWallpaperBlurOverlay
 
         anchors.fill: parent
-        visible: lockScreenUi.blurWallpaper || opacity > 0
-        opacity: lockScreenUi.blurWallpaper || !lockScreenUi.ready ? 1 : 0
+        visible: lockScreenUi.frosted || lockScreenUi.blurWallpaper || opacity > 0
+        opacity: lockScreenUi.frosted || lockScreenUi.blurWallpaper || !lockScreenUi.ready ? 1 : 0
         scale: lockScreenUi.ready ? 1 : 1.04
 
         Behavior on opacity {
@@ -544,14 +555,15 @@ Item {
 
         Rectangle {
             anchors.fill: parent
-            visible: !lockScreenUi.blurWallpaper
+            visible: lockScreenUi.frosted || !lockScreenUi.blurWallpaper
             color: lockScreenUi.clSurface
-            opacity: 0.45
+            opacity: lockScreenUi.frosted ? 0.50 : 0.45
         }
     }
 
     Rectangle {
         id: introTile
+        z: 10
         anchors.centerIn: parent
         width: 110 * lockScreenUi.centerScale
         height: width
@@ -561,8 +573,7 @@ Item {
         color: lockScreenUi.clCardBg
         border.width: 1
         border.color: Qt.rgba(lockScreenUi.clSurfaceVariantFg.r, lockScreenUi.clSurfaceVariantFg.g, lockScreenUi.clSurfaceVariantFg.b, 0.22)
-        visible: lockScreenUi.ready && opacity > 0
-        z: 10
+        visible: lockScreenUi.showOnThisOutput && lockScreenUi.ready && opacity > 0
 
         Text {
             id: introLockIcon
@@ -643,7 +654,7 @@ Item {
 
         anchors.fill: parent
         focus: true
-        opacity: lockScreenUi.ready ? lockScreenUi.introContentOpacity : 0.0
+        opacity: lockScreenUi.showOnThisOutput && lockScreenUi.ready ? lockScreenUi.introContentOpacity : 0.0
         scale: 0.98 + 0.02 * lockScreenUi.introContentOpacity
 
         Keys.onPressed: event => {
@@ -894,6 +905,7 @@ Item {
                             centerWidth: lockScreenUi.centerWidth
                             pillWidth: lockScreenUi.passwordPillWidth
                             focus: !lockScreenUi.isPortrait
+                            outputVisible: lockScreenUi.showOnThisOutput
                             isAuthenticating: lockScreenUi.isAuthenticating
                             graceLocked: authHandler.graceLocked
                             lockoutActive: authHandler.lockoutActive
@@ -1158,6 +1170,7 @@ Item {
                     centerWidth: lockScreenUi.centerWidth
                     pillWidth: lockScreenUi.passwordPillWidth
                     focus: lockScreenUi.isPortrait
+                    outputVisible: lockScreenUi.showOnThisOutput
                     isAuthenticating: lockScreenUi.isAuthenticating
                     graceLocked: authHandler.graceLocked
                     lockoutActive: authHandler.lockoutActive

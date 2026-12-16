@@ -3,3 +3,4 @@
 
 singleton PasswordSync 1.0 PasswordSync.qml
 singleton LockScreenConfig 1.0 LockScreenConfig.qml
+singleton LockScreenMonitors 1.0 LockScreenMonitors.qml

@@ -1366,6 +1366,13 @@ QtObject {
             subPage: "displays"
         },
         {
+            label: qsTr("Lock screen display"),
+            description: qsTr("Show the lock screen on one screen and leave the others frosted"),
+            section: qsTr("Displays"),
+            pageIdx: 3,
+            subPage: "displays"
+        },
+        {
             label: qsTr("Remember window locations"),
             description: qsTr("Put windows back where they were when the same screens reconnect"),
             section: qsTr("Displays"),
