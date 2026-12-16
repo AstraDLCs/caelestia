@@ -9,7 +9,6 @@ import qs.utils
 Singleton {
     id: root
 
-
     readonly property var retiredStatusKeys: [
         { id: "lockStatus", key: "showLockStatus" },
         { id: "microphone", key: "showMicrophone" },
@@ -147,7 +146,6 @@ Singleton {
         }
     }
 
-    // anything it cannot map is left alone, and nothing is written unless a key moves.
     function migrateTrayIcons(aliases: var): void {
         const tray = GlobalConfig.bar.tray;
 
@@ -174,6 +172,23 @@ Singleton {
             return;
 
         apps.browser = ["xdg-open"];
+    }
+
+    function migrateLockFaceAuth(): void {
+        const lock = GlobalConfig.lock;
+
+        if (lock.isOverride("enableHowdy")) {
+            lock.enableFaceAuth = lock.enableHowdy;
+            lock.resetOption("enableHowdy");
+        }
+        if (lock.isOverride("maxHowdyTries")) {
+            lock.maxFaceAuthTries = lock.maxHowdyTries;
+            lock.resetOption("maxHowdyTries");
+        }
+        if (lock.isOverride("triggerHowdyOnWake")) {
+            lock.triggerFaceAuthOnWake = lock.triggerHowdyOnWake;
+            lock.resetOption("triggerHowdyOnWake");
+        }
     }
 
     function migrateBarEntries(): void {
@@ -215,6 +230,7 @@ Singleton {
         root.migratePerMonitor();
         root.migrateDockPinned();
         root.migrateBrowserDefault();
+        root.migrateLockFaceAuth();
         root.migrateBarEntries();
         orderReader.running = true;
     }
@@ -222,7 +238,6 @@ Singleton {
     Process {
         id: orderReader
 
-        // `cat` rather than a declarative read so that the answer arrives either way:
         command: ["cat", root.orderFilePath]
 
         stdout: StdioCollector {
