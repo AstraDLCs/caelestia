@@ -34,7 +34,6 @@ run_step7() {
         warn() { printf '[WARN] %s\n' "$*" >> "$log"; }
 
         eval "$(extract_function "$UPDATE_BIN" "ask_yes_no")"
-        eval "$(extract_function "$UPDATE_BIN" "notify_update")"
         eval "$(extract_function "$UPDATE_BIN" "log_out_now")"
         eval "$(extract_function "$UPDATE_BIN" "restart_shell_now")"
 
@@ -60,7 +59,6 @@ run_step7() {
         if [[ "${CAELESTIA_SKIP_BUILD:-0}" == "1" ]]; then
             info "Build skipped; the running shell is already what is installed."
         elif [[ "$SHELL_CHANGED" -eq 1 ]]; then
-            notify_update "Log out to load the new shell: it was rebuilt and a restart alone leaves it on the old plugin."
             if ask_yes_no "The shell itself was rebuilt. Restarting it is not enough, so log out to load it. Log out now? [y/N] "; then
                 info "Logging out..."
                 log_out_now || warn "Could not log out automatically; log out manually to load the new shell."
@@ -68,7 +66,6 @@ run_step7() {
                 info "Log out when convenient to load the new shell."
             fi
         else
-            notify_update "Restart the shell to load it."
             if ask_yes_no "Restart the Caelestia shell to load the update? [y/N] "; then
                 info "Restarting the shell..."
                 restart_shell_now || warn "Could not restart the shell automatically; restart it manually."
@@ -248,7 +245,6 @@ test_shell_changed_detected_when_shell_directory_modified() {
     git -C "$bundle" commit -qm "c2"
     rev2="$(git -C "$bundle" rev-parse HEAD)"
 
-    recording_stub "$bin" "notify-send" "$tmp/notify.log" 0
 
     stub_bin "$bin" "qdbus6" 'echo "fake echo logging out" >> "$CAELESTIA_LOG_FILE"; exit 0'
 
@@ -256,7 +252,6 @@ test_shell_changed_detected_when_shell_directory_modified() {
 
     assert_file_contains "$log" "SHELL_CHANGED=1" "should detect changes under shell/"
     assert_file_contains "$log" "Log out when convenient" "should inform user to log out"
-    assert_file_contains "$tmp/notify.log" "Log out to load the new shell" "notification should recommend logout"
 }
 
 test_shell_not_changed_when_only_config_modified() {
@@ -283,14 +278,12 @@ test_shell_not_changed_when_only_config_modified() {
     git -C "$bundle" commit -qm "c2"
     rev2="$(git -C "$bundle" rev-parse HEAD)"
 
-    recording_stub "$bin" "notify-send" "$tmp/notify.log" 0
     recording_stub "$bin" "systemctl" "$tmp/systemctl.log" 0
 
     run_step7 "$bundle" "$tmp/config" "$bin" "$log" "$rev1" "$rev2" 1 0
 
     assert_file_contains "$log" "SHELL_CHANGED=0" "should not flag shell changed when only config changed"
     assert_file_contains "$log" "The update will apply the next time the shell starts" "should inform user of shell restart"
-    assert_file_contains "$tmp/notify.log" "Restart the shell to load it" "notification should recommend restart"
 }
 
 test_fake_logout_called_when_confirmed() {
@@ -333,12 +326,10 @@ test_fallback_to_logout_when_git_diff_cannot_compare() {
 
     rev1="1111111111111111111111111111111111111111"
 
-    recording_stub "$bin" "notify-send" "$tmp/notify.log" 0
 
     run_step7 "$bundle" "$tmp/config" "$bin" "$log" "$rev1" "$rev2" 1 0
 
     assert_file_contains "$log" "SHELL_CHANGED=1" "unreachable revision must fall back to SHELL_CHANGED=1"
-    assert_file_contains "$tmp/notify.log" "Log out to load the new shell" "notification should advise logout on missing diff"
 }
 
 test_fallback_to_logout_when_prev_rev_empty() {
@@ -350,12 +341,10 @@ test_fallback_to_logout_when_prev_rev_empty() {
     mkdir -p "$bin"
     rev2="2222222222222222222222222222222222222222"
 
-    recording_stub "$bin" "notify-send" "$tmp/notify.log" 0
 
     run_step7 "$bundle" "$tmp/config" "$bin" "$log" "" "$rev2" 1 0
 
     assert_file_contains "$log" "SHELL_CHANGED=1" "empty PREV_REV must fall back to SHELL_CHANGED=1"
-    assert_file_contains "$tmp/notify.log" "Log out to load the new shell" "should advise logout when previous commit unknown"
 }
 
 test_argument_injection_safety_in_commit_hash() {
@@ -378,7 +367,6 @@ test_argument_injection_safety_in_commit_hash() {
     local evil_rev="--output=$tmp/injected_file"
     local valid_rev="$(git -C "$bundle" rev-parse HEAD)"
 
-    recording_stub "$bin" "notify-send" "$tmp/notify.log" 0
 
     run_step7 "$bundle" "$tmp/config" "$bin" "$log" "$evil_rev" "$valid_rev" 1 0
 
@@ -386,20 +374,18 @@ test_argument_injection_safety_in_commit_hash() {
     assert_file_contains "$log" "SHELL_CHANGED=1" "invalid revision format must safely fall back to SHELL_CHANGED=1"
 }
 
-test_build_skipped_bypasses_prompts_and_notifications() {
+test_build_skipped_bypasses_prompts() {
     local tmp bundle bin log
     tmp="$(new_tmpdir)"
     bin="$tmp/bin"
     log="$tmp/test.log"
     mkdir -p "$bin"
 
-    recording_stub "$bin" "notify-send" "$tmp/notify.log" 0
     recording_stub "$bin" "systemctl" "$tmp/systemctl.log" 0
 
     run_step7 "$tmp/repo" "$tmp/config" "$bin" "$log" "rev1" "rev2" 1 1
 
     assert_file_contains "$log" "Build skipped" "should report build skipped"
-    assert_file_missing "$tmp/notify.log" "notify-send must not be called when build is skipped"
     assert_file_missing "$tmp/systemctl.log" "systemctl must not be called when build is skipped"
 }
 
@@ -473,13 +459,11 @@ test_rollback_to_older_commit_detects_shell_change_and_offers_logout() {
     git -C "$bundle" commit -qm "v2"
     rev2="$(git -C "$bundle" rev-parse HEAD)"
 
-    recording_stub "$bin" "notify-send" "$tmp/notify.log" 0
 
     # User rolls back: PREV_REV is rev2 (current), NEW_REV is rev1 (older)
     run_step7 "$bundle" "$tmp/config" "$bin" "$log" "$rev2" "$rev1" 1 0
 
     assert_file_contains "$log" "SHELL_CHANGED=1" "rollback must detect shell differences and set SHELL_CHANGED=1"
-    assert_file_contains "$tmp/notify.log" "Log out to load the new shell" "rollback must recommend logout so older plugin is reloaded"
 }
 
 test_reinstall_same_version_offers_restart() {
@@ -501,14 +485,12 @@ test_reinstall_same_version_offers_restart() {
     git -C "$bundle" commit -qm "c1"
     rev1="$(git -C "$bundle" rev-parse HEAD)"
 
-    recording_stub "$bin" "notify-send" "$tmp/notify.log" 0
     recording_stub "$bin" "systemctl" "$tmp/systemctl.log" 0
 
     # Reinstall same version: PREV_REV == NEW_REV
     run_step7 "$bundle" "$tmp/config" "$bin" "$log" "$rev1" "$rev1" 1 0
 
     assert_file_contains "$log" "SHELL_CHANGED=0" "reinstalling same version has identical tree; SHELL_CHANGED=0"
-    assert_file_contains "$tmp/notify.log" "Restart the shell to load it" "reinstalling same version must offer shell restart"
 }
 
 test_unknown_version_new_rev_empty_falls_back_to_logout() {
@@ -520,12 +502,10 @@ test_unknown_version_new_rev_empty_falls_back_to_logout() {
     mkdir -p "$bin"
     rev1="1111111111111111111111111111111111111111"
 
-    recording_stub "$bin" "notify-send" "$tmp/notify.log" 0
 
     run_step7 "$bundle" "$tmp/config" "$bin" "$log" "$rev1" "" 1 0
 
     assert_file_contains "$log" "SHELL_CHANGED=1" "missing/unknown NEW_REV must safely fall back to SHELL_CHANGED=1"
-    assert_file_contains "$tmp/notify.log" "Log out to load the new shell" "unknown revision state must recommend logout"
 }
 
 test_restart_shell_now_executes_quickshell_dir_script() {
