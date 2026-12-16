@@ -156,20 +156,16 @@ for enabled in false true; do
     expect effectsIdle true
     expect fullscreenSettled true
     for attempt in 1 2; do
-        [[ $(call openFullscreenGrid) == true ]] || { echo "Opening the grid faded in or replaced the drawer" >&2; exit 1; }
+        [[ $(call openFullscreenGrid) == true ]] || { echo "The grid did not open at full opacity" >&2; exit 1; }
         expect gridFocused true
         if [[ $attempt == 1 ]]; then
             call cancelSwitcher
             expect switcherClosed true
-            step reopen 'workspace.activeWindow = game;' Virtual-0
+            expect gameActive true
         fi
     done
-    if [[ $enabled == true ]]; then
-        call cancelSwitcher
-    else
-        call releaseSwitcher
-        expect appActive true
-    fi
+    call releaseSwitcher
+    expect appActive true
     expect switcherClosed true
     step refocus 'workspace.activeWindow = game;' Virtual-0
     expect fullscreenSettled true
