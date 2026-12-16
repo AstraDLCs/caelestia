@@ -31,7 +31,7 @@ Lead Developers:
 - A launcher with app search and a `>` command mode.
 - A notification center, OSD and clipboard history.
 - An overview with a workspace switcher and live window thumbnails, plus timers and desktop widgets you can edit in place.
-- A lock screen built as a Plasma 6 shell, with fingerprint unlock.
+- A lock screen built as a Plasma 6 shell, with fingerprint and face unlock.
 - Nexus, a settings app for appearance, panels, displays, network, updates and plugins.
 - KWin integration: blur behind panels, global shortcuts, window rules and special workspaces.
 
