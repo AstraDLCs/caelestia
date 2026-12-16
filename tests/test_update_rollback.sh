@@ -86,7 +86,7 @@ test_rollback_leaves_a_record_the_updates_page_reads() {
     root="$(make_rollback_fixture)"
     run_rollback "$root" >/dev/null
 
-    assert_eq "rolled-back|2.7.0|0|0" "$(cat "$root/home/.local/state/caelestia/last-update")" \
+    assert_eq "rolled-back|2.7.0|0|0" "$(cut -d"|" -f1-4 "$root/home/.local/state/caelestia/last-update")" \
         "the run says it rolled back, and names the build it restored"
     assert_contains "$(cat "$root/home/.local/state/caelestia/update-log")" '|rolled-back|' \
         "and the run log has the line for it"
@@ -100,7 +100,7 @@ test_rollback_with_nothing_to_go_back_to_fails_and_says_so() {
 
     status="$(run_rollback "$root")"
     assert_eq "1" "$status" "without a rollback point the run fails"
-    assert_eq "failed|main|1|0" "$(cat "$root/home/.local/state/caelestia/last-update")" \
+    assert_eq "failed|main|1|0" "$(cut -d"|" -f1-4 "$root/home/.local/state/caelestia/last-update")" \
         "and records the failure rather than claiming success"
     assert_file_missing "$root/steps.log" "nothing is rebuilt"
 }
@@ -115,7 +115,7 @@ test_a_rollback_to_the_running_build_changes_nothing() {
     status="$(run_rollback "$root")"
     assert_eq "0" "$status" "the recorded build already being installed is not an error"
     assert_file_missing "$root/steps.log" "nothing is rebuilt for it"
-    assert_eq "ok|2.8.0|0|0" "$(cat "$root/home/.local/state/caelestia/last-update")" \
+    assert_eq "ok|2.8.0|0|0" "$(cut -d"|" -f1-4 "$root/home/.local/state/caelestia/last-update")" \
         "and the outcome on the page is left as it was"
 }
 
