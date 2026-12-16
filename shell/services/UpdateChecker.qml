@@ -59,13 +59,10 @@ Singleton {
     property string lastResultLabel: ""
     property string lastResultCode: ""
     property bool lastResultLogout: false
-    /// When the updater wrote that result, in epoch milliseconds. Only a fresh one is
-    /// announced: the record outlives the restart, so the card in the bar is what a later
-    /// login should see rather than the same popup again.
+    /// The record outlives the restart, so only a fresh one is announced.
     property double lastResultAtMs: 0
     property string stagedLabel: ""
-    /// The notification the timer's last report raised, kept so the next report replaces
-    /// it instead of stacking beside it.
+    /// Kept so the next report replaces it instead of stacking.
     property var noticeNotification: null
 
     property int progressIndex: 0
@@ -75,12 +72,10 @@ Singleton {
 
     readonly property real progressFraction: root.progressTotal > 0 ? Math.min(1, root.progressIndex / root.progressTotal) : 0
 
-    /// How long after it was written a result is still worth a popup. The update restarts
-    /// the shell, so this window has to cover a start that arrives just after the record.
+    /// The update restarts the shell, so the window covers a start just after the record.
     readonly property int resultAnnounceWindowMs: 180000
 
-    /// How old a notice may be and still be worth a popup: the timer writes one and the
-    /// shell may be starting behind it.
+    /// The shell may still be starting when the timer writes a notice.
     readonly property int noticeWindowMs: 600000
 
     readonly property string stateDir: `${Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state"}/caelestia`
@@ -193,9 +188,7 @@ Singleton {
         Quickshell.execDetached(["rm", "-f", `${root.stateDir}/last-update`]);
     }
 
-    /// A record is `status|label|code|logout|time`, written by caelestia-update when it
-    /// finished. The time is the fifth field so a record written before it existed still
-    /// parses; those results are simply never announced.
+    /// `status|label|code|logout|time`; a record from before the time field is never announced.
     function parseRecord(line): var {
         const parts = line.trim().split("|");
         if (parts.length < 2 || parts[0] === "")
@@ -209,10 +202,7 @@ Singleton {
         };
     }
 
-    /// The updater used to raise this notification itself, in English, through
-    /// notify-send - which only ever reaches the user while this shell is running to
-    /// display it, and whose text therefore could not be translated. The shell already
-    /// describes the outcome for the bar, so it announces the same words here.
+    /// Worded here rather than in the updater so it can be translated.
     function announceResult(): void {
         if (root.lastResultStatus === "" || root.lastResultAtMs <= 0)
             return;
@@ -228,10 +218,7 @@ Singleton {
         });
     }
 
-    /// A notice is `commits|packages|branch|time|version|newest`, written by
-    /// caelestia-check-updates when it finds more than it found last time. The version is
-    /// the newest release on main, the last field the newest commit's title on any channel;
-    /// it is free text, so it is whatever follows the fifth separator.
+    /// `commits|packages|branch|time|version|newest`; the newest commit's title is free text, so it is last.
     function parseNotice(line): var {
         const parts = line.trim().split("|");
         if (parts.length < 4)
@@ -246,17 +233,12 @@ Singleton {
         };
     }
 
-    /// Says what the timer found. The timer only counts; the shell is the notification
-    /// daemon and the only party that can word the result in the user's language, so it
-    /// does, through the same catalogue as the rest of the UI.
     function announcePending(notice): void {
         if (notice === null || (notice.commits === 0 && notice.packages === 0))
             return;
         if (Date.now() - notice.atMs > root.noticeWindowMs)
             return;
 
-        // Each count is its own numerus string so a language can inflect it: "1 commit"
-        // and "2 commits" come from the same source.
         const release = notice.branch === "main" && notice.version !== "";
         const commits = qsTr("%n commit(s) on %1", "", notice.commits).arg(notice.branch);
         const packages = qsTr("%n package(s)", "", notice.packages);
@@ -671,8 +653,7 @@ exit 1
         onLoadFailed: root.logLines = []
     }
 
-    // The timer's one shot. It says what it found and the shell says it out loud, then
-    // removes the file: a notice is news once, not an item to repeat at every login.
+    // Removed once announced, so a later login does not replay it.
     FileView {
         id: noticeFile
 

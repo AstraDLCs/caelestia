@@ -550,8 +550,6 @@ test_the_outcome_of_a_run_comes_back() {
     assert_file_contains "$CHECKER" 'parseRecord' "from the record caelestia-update writes"
     assert_file_contains "$REPO_ROOT/src/bin/caelestia-update" 'record last-update' \
         "which the updater writes when it finishes"
-    # The shell is the notifier: it is the only party that can word the outcome in the
-    # user's language, and the only party that a notify-send from the updater would reach.
     assert_file_contains "$CHECKER" 'announceResult' "and the shell announces it, translated"
     assert_file_not_contains "$REPO_ROOT/src/bin/caelestia-update" 'notify-send' \
         "instead of the updater sending an English notification of its own"
@@ -858,8 +856,6 @@ test_the_state_fixture_writes_what_the_page_reads() {
     assert_file_missing "$dir/caelestia/last-update" "clearing takes the whole fixture back"
 }
 
-# The timer only counts. A notify-send from it was the one string no catalogue could
-# reach, and the daemon that would display it is this shell: so the shell says it.
 test_the_timer_leaves_the_wording_to_the_shell() {
     local timer="$REPO_ROOT/src/bin/caelestia-check-updates"
 

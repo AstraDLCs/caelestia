@@ -76,8 +76,7 @@ run_update() {
     printf '%s\n' "$?"
 }
 
-# The outcome without its trailing time, which is what the assertions below pin; the
-# stamp itself is checked once, where the shell's announcement depends on it.
+# Drops the trailing time, which is checked once on its own.
 record_of() {
     cut -d'|' -f1-4 "$1/.local/state/caelestia/last-update" 2>/dev/null
 }
@@ -118,8 +117,6 @@ test_a_finished_update_is_recorded_where_the_shell_reads_it() {
     assert_eq "ok|main|0|0" "$record" \
         "a run that restarted the shell should leave the record caelestia-update writes"
 
-    # The shell announces an outcome only while it is news, so the time has to be there
-    # and has to be the time of the run.
     stamp="$(record_time_of "$home")"
     now="$(date +%s)"
     if ! [[ "$stamp" =~ ^[0-9]+$ ]] || ((stamp < now - 60 || stamp > now + 60)); then

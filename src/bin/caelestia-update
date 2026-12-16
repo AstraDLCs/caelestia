@@ -705,10 +705,6 @@ fi
 if [[ "${CAELESTIA_SKIP_BUILD:-0}" == "1" ]]; then
     info "Build skipped; the running shell is already what is installed."
 elif [[ "$SHELL_CHANGED" -eq 1 ]]; then
-    # No notification here: the shell announces the outcome itself, in the user's language,
-    # from the record this run writes. A popup raised from here would be the one string the
-    # shell cannot translate, and the restart would take it down with the old instance.
-    #
     # A logout closes everything the user has open, so it is never taken on their behalf; it
     # is reported instead, and the page says so after the restart.
     if ask_yes_no "The shell itself was rebuilt. Restarting it is not enough, so log out to load it. Log out now? [y/N] "; then

@@ -205,9 +205,7 @@ fi
 
 # Notify only when a count went up, so a standing backlog does not re-nag.
 CACHE_FILE="$HOME/.cache/caelestia-kde/last_update_counts"
-# Where the counts go for the shell to announce. The shell words this notification: it is
-# the notification daemon any toast from here would reach anyway, and the only party
-# that can say it in the user's language.
+# The shell words the notification, so it can be translated.
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/caelestia"
 NOTICE_FILE="$STATE_DIR/update-notice"
 OLD_C=0
@@ -232,9 +230,7 @@ fi
 
 if [ "$CAELESTIA_PENDING" -gt "${OLD_C:-0}" ] || [ "$SYSTEM_PENDING" -gt "${OLD_S:-0}" ]; then
     if [ "$CAELESTIA_PENDING" -gt 0 ] || [ "$SYSTEM_PENDING" -gt 0 ]; then
-        # A one-shot for the shell: it reads this once, words it in the user's language,
-        # announces it, and removes it. The newest commit's title goes last because it is
-        # free text.
+        # The newest commit's title goes last because it is free text.
         NOTICE_VERSION=""
         [ "$BRANCH" = "main" ] && NOTICE_VERSION="${CAELESTIA_NEWEST#v}"
         mkdir -p "$STATE_DIR" 2>/dev/null || true
