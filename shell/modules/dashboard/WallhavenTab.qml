@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Widgets
 import Caelestia.Config
 import qs.components
 import qs.components.containers
@@ -59,7 +58,7 @@ Item {
         }
     }
 
-    ClippingRectangle {
+    ClipRect {
         id: mainClippingRect
 
         anchors.fill: parent
