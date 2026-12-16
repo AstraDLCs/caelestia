@@ -73,7 +73,11 @@ Item {
     }
 
     Behavior on offsetScale {
-        enabled: !visibilities.skipLauncherAnim
+        id: slide
+
+        // On Alt release the shared content immediately returns to the apps
+        // list. Hide the drawer before that list can paint during dismissal.
+        enabled: !visibilities.skipLauncherAnim && (slide.targetValue !== 1 || !Windows.showing)
 
         Anim {}
     }

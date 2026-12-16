@@ -111,6 +111,26 @@ JS
 }
 
 expect ready true
+call() { qs ipc --pid "$qs_pid" call test "$@"; }
+[[ $(call switchScreens) == true ]] || { echo "Launcher lost its mode on the second screen" >&2; exit 1; }
+for delay in 100 0; do
+    [[ $(call quickTap "$delay") == true ]] || { echo "Quick tap did not start a hidden session" >&2; exit 1; }
+    expect switcherClosed true
+done
+# Without a release event, missing modifier state can mean the press is still in flight.
+call scaleSwitcher
+call beforePress
+expect switcherVisible true
+expect switcherFits true
+call filterSwitcher
+expect switcherFits true
+call clearFilter
+expect switcherFits true
+call gridLayout
+expect switcherFits true
+call cancelSwitcher
+expect switcherClosed true
+call resetSwitcher
 step foreground 'workspace.sendClientToScreen(game, first); workspace.sendClientToScreen(app, first); workspace.activeWindow = game;' Virtual-0
 step covered 'workspace.activeWindow = app;' none
 step lowered 'app.keepBelow = true;' Virtual-0
@@ -128,7 +148,6 @@ qdbus6 org.kde.ActivityManager /ActivityManager/Activities org.kde.ActivityManag
 step other_activity 'game.activities = workspace.activities.filter(id => id !== workspace.currentActivity);' none
 step current_activity 'game.activities = workspace.activities; workspace.activeWindow = game;' Virtual-1
 step drawer_output 'workspace.sendClientToScreen(game, first); workspace.activeWindow = game;' Virtual-0
-call() { qs ipc --pid "$qs_pid" call test "$@"; }
 call openLauncher
 expect launcherReady true
 [[ $(call crossDock) == true ]] || { echo "The pinned dock item is missing" >&2; exit 1; }
