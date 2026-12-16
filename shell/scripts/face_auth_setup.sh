@@ -1,9 +1,14 @@
 #!/bin/bash
 set -euo pipefail
 
-PAM_FILE="${CAELESTIA_FACE_PAM_FILE:-/etc/pam.d/kde-face}"
-VENDOR_FILES="${CAELESTIA_FACE_PAM_VENDOR_FILES:-/usr/lib/pam.d/kde-face /usr/lib64/pam.d/kde-face}"
-SECURITY_DIRS="${CAELESTIA_FACE_PAM_SECURITY_DIRS:-/usr/lib/security /lib/security /usr/lib64/security /usr/lib/x86_64-linux-gnu/security /usr/lib/aarch64-linux-gnu/security}"
+PAM_FILE="/etc/pam.d/kde-face"
+VENDOR_FILES="/usr/lib/pam.d/kde-face /usr/lib64/pam.d/kde-face"
+SECURITY_DIRS="/usr/lib/security /lib/security /usr/lib64/security /usr/lib/x86_64-linux-gnu/security /usr/lib/aarch64-linux-gnu/security"
+if [[ "$EUID" -ne 0 ]]; then
+    PAM_FILE="${CAELESTIA_FACE_PAM_FILE:-$PAM_FILE}"
+    VENDOR_FILES="${CAELESTIA_FACE_PAM_VENDOR_FILES:-$VENDOR_FILES}"
+    SECURITY_DIRS="${CAELESTIA_FACE_PAM_SECURITY_DIRS:-$SECURITY_DIRS}"
+fi
 MARKER="# Managed by Caelestia face authentication setup."
 
 usage() {
@@ -21,7 +26,7 @@ provider_module() {
 
 provider_line() {
     case "$1" in
-        howdy) printf '%s\n' 'auth    required    pam_howdy.so    max-tries=1' ;;
+        howdy) printf '%s\n' 'auth    required    pam_howdy.so' ;;
         visage) printf '%s\n' 'auth    required    pam_visage.so' ;;
         *) return 1 ;;
     esac
@@ -77,8 +82,29 @@ pam_managed() {
     grep -Fqx "$MARKER" "$file" 2>/dev/null
 }
 
+face_enabled_in_kscreenlocker() {
+    local config="${XDG_CONFIG_HOME:-$HOME/.config}/kscreenlockerrc" value
+    [[ -f "$config" ]] || return 1
+    value="$(awk '
+        /^[[:space:]]*\[/ {
+            section = $0
+            gsub(/^[[:space:]]*\[|\][[:space:]]*$/, "", section)
+            next
+        }
+        section == "Authenticators" && tolower($0) ~ /^[[:space:]]*face[[:space:]]*=/ {
+            sub(/^[^=]*=[[:space:]]*/, "")
+            gsub(/[[:space:]]*$/, "")
+            print tolower($0)
+            exit
+        }' "$config" 2>/dev/null)"
+    case "$value" in
+        true|1) return 0 ;;
+    esac
+    return 1
+}
+
 report_status() {
-    local howdy_state=missing visage_state=missing pam_file="" pam_state=missing managed=no
+    local howdy_state=missing visage_state=missing pam_file="" pam_state=missing managed=no face_state=no
 
     if provider_installed howdy; then
         howdy_state=installed
@@ -92,11 +118,15 @@ report_status() {
             managed=yes
         fi
     fi
+    if face_enabled_in_kscreenlocker; then
+        face_state=yes
+    fi
 
     printf 'HOWDY=%s\n' "$howdy_state"
     printf 'VISAGE=%s\n' "$visage_state"
     printf 'PAM=%s\n' "$pam_state"
     printf 'PAM_MANAGED=%s\n' "$managed"
+    printf 'FACE=%s\n' "$face_state"
 }
 
 setup_provider() {

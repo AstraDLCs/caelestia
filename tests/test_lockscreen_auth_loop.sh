@@ -126,4 +126,19 @@ test_remembered_face_authenticator_is_normalized() {
     expect_harness "a remembered Face authenticator must be reset when unusable" U
 }
 
+test_face_failure_keeps_submitted_password() {
+    have_harness_runtime || return 0
+    expect_harness "a password submitted during a face scan must survive a failed scan" V
+}
+
+test_face_timeout_keeps_submitted_password() {
+    have_harness_runtime || return 0
+    expect_harness "a password submitted during a face scan must survive the watchdog fallback" X
+}
+
+test_recreated_face_scan_arms_watchdog() {
+    have_harness_runtime || return 0
+    expect_harness "a recreated lock view must arm the watchdog for an adopted face scan" W
+}
+
 run_tests

@@ -128,15 +128,14 @@ PageBase {
     ]
 
     function syncFaceAuth(enabled: bool): void {
-        const provider = Config.lock.faceAuthProvider === FaceAuthProvider.Visage ? "visage" : "howdy";
-        Quickshell.execDetached([
-            "kwriteconfig6", "--file", "kscreenlockerrc",
-            "--group", "Authenticators", "--key", "Face",
-            enabled ? "true" : "false"
-        ]);
-        if (!enabled)
+        if (!enabled) {
+            Quickshell.execDetached([
+                "kwriteconfig6", "--file", "kscreenlockerrc",
+                "--group", "Authenticators", "--key", "Face", "false"
+            ]);
             return;
-        FaceAuthSetup.sync(provider);
+        }
+        FaceAuthSetup.sync(Config.lock.faceAuthProvider === FaceAuthProvider.Visage ? "visage" : "howdy");
     }
 
     function syncFaceProvider(): void {

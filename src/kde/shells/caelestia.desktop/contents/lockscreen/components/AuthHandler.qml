@@ -183,9 +183,18 @@ Item {
 
         if (root.faceActive && (!root.faceAuthEnabled || !root.facePamReady || root.faceUnavailable))
             root.switchAuthenticator(root.regularAuthenticator);
+        else if (root.faceActive && root.faceAvailable && !root.authenticationSucceeded && !root.unlocked && root.viewVisible && !root.pamTimeout && !faceAttemptTimer.running)
+            faceAttemptTimer.restart();
     }
 
     function startFaceAuth() {
+        if (root.faceActive) {
+            if (!root.faceAvailable || root.authenticationSucceeded || root.unlocked || !root.viewVisible || root.pamTimeout)
+                return false;
+            if (!faceAttemptTimer.running)
+                faceAttemptTimer.restart();
+            return true;
+        }
         if (!root.canStartFace) return false;
         root.clearAuthMessage();
         root.pendingPassword = "";
@@ -222,7 +231,6 @@ Item {
     function handleFaceFailure() {
         faceAttemptTimer.stop();
         root.faceTries++;
-        root.pendingPassword = "";
         root.promptPending = false;
         if (root.faceTries >= root.maxFaceAuthTries) {
             root.handleMessage(qsTr("Maximum face attempts reached. Please use password."));
@@ -236,7 +244,6 @@ Item {
     function handleFaceTimeout() {
         if (!root.faceActive || root.authenticationSucceeded || root.unlocked) return;
         root.faceUnavailable = true;
-        root.pendingPassword = "";
         root.promptPending = false;
         root.handleMessage(qsTr("Face authentication is unavailable. Please use your password."));
         root.switchAuthenticator(root.regularAuthenticator);

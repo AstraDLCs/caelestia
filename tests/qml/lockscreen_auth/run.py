@@ -523,6 +523,78 @@ def remembered_face_normalized(build_qml):
     return verdict(mock, driver) and normalized
 
 
+def face_failure_keeps_submitted_password(build_qml):
+    """A password submitted during a face scan is delivered when the scan fails."""
+    mock = MockAuthenticator(face_outcomes=["fail"], face_delay_ms=200)
+    driver = load(build_qml, mock)
+    QTest.qWait(100)
+    driver.set_face_pam_ready()
+    driver.start_face()
+    QTest.qWait(50)
+    was_active = driver.face_active
+    driver.attempt("correct")
+    QTest.qWait(1200)
+    report("password submitted during a failing face scan", mock, driver)
+    return (
+        verdict(mock, driver)
+        and was_active
+        and not mock.authenticator_changed_during_face_failure
+        and driver.message == ""
+    )
+
+
+def face_timeout_keeps_submitted_password(build_qml):
+    """A queued password is delivered when a silent face scan hits the watchdog."""
+    mock = MockAuthenticator(face_outcomes=["timeout"], face_delay_ms=100)
+    driver = load(build_qml, mock)
+    QTest.qWait(100)
+    driver.set_face_pam_ready()
+    driver.set_face_timeout(300)
+    driver.start_face()
+    QTest.qWait(40)
+    driver.attempt("correct")
+    QTest.qWait(800)
+    report("password submitted during a silent face scan", mock, driver)
+    return (
+        verdict(mock, driver)
+        and mock.face_conversations == 1
+        and mock.real_conversations == 1
+        and driver.message == ""
+    )
+
+
+def recreated_face_scan_arms_watchdog(build_qml):
+    """A recreated view adopts an in-flight face scan and arms its watchdog."""
+    mock = MockAuthenticator(face_outcomes=["timeout"] * 5, face_delay_ms=100)
+    driver1 = load(build_qml, mock)
+    QTest.qWait(100)
+    driver1.set_face_pam_ready()
+    driver1.start_face()
+    QTest.qWait(50)
+    started = mock.face_conversations == 1
+    driver1.destroy()
+
+    driver2 = load(build_qml, mock)
+    driver2.set_face_pam_ready()
+    driver2.set_face_timeout(150)
+    driver2.prepare_session()
+    driver2.start_face()
+    QTest.qWait(600)
+    message = driver2.message
+    unavailable = not driver2.face_available and not driver2.face_active
+    attempts = mock.face_conversations
+    driver2.attempt("correct")
+    QTest.qWait(600)
+    report("recreated view while a face scan is in flight", mock, driver2)
+    return (
+        verdict(mock, driver2)
+        and started
+        and unavailable
+        and attempts == 1
+        and "Face authentication is unavailable" in message
+    )
+
+
 SCENARIOS = {
     "A": idle,
     "B": first_attempt,
@@ -544,6 +616,9 @@ SCENARIOS = {
     "S": face_unavailable_watchdog,
     "T": face_wake_trigger,
     "U": remembered_face_normalized,
+    "V": face_failure_keeps_submitted_password,
+    "W": recreated_face_scan_arms_watchdog,
+    "X": face_timeout_keeps_submitted_password,
 }
 
 

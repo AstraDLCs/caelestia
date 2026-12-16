@@ -7,6 +7,12 @@ source "$(dirname "${BASH_SOURCE[0]}")/helpers.sh"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SETUP_SCRIPT="$REPO_ROOT/shell/scripts/face_auth_setup.sh"
 STATUS_SCRIPT="$REPO_ROOT/src/kde/shells/caelestia.desktop/contents/lockscreen/scripts/face-auth-status.sh"
+FACE_SETUP_SERVICE="$REPO_ROOT/shell/services/FaceAuthSetup.qml"
+
+if [[ "${EUID:-$(id -u)}" -eq 0 ]]; then
+    skip_test "face auth setup tests must run as a non-root user; root ignores the path overrides"
+    exit 0
+fi
 
 make_env() {
     local tmp
@@ -43,6 +49,7 @@ test_status_reports_missing_providers_and_pam() {
     assert_contains "$out" "VISAGE=missing" "and likewise visage"
     assert_contains "$out" "PAM=missing" "and no face PAM service yet"
     assert_contains "$out" "PAM_MANAGED=no" "and nothing is managed"
+    assert_contains "$out" "FACE=no" "and kscreenlocker face auth is off"
 }
 
 test_status_reports_matching_provider_and_managed_file() {
@@ -53,13 +60,31 @@ test_status_reports_matching_provider_and_managed_file() {
     cat > "$tmp/pam.d/kde-face" <<'EOF'
 #%PAM-1.0
 # Managed by Caelestia face authentication setup.
-auth    required    pam_howdy.so    max-tries=1
+auth    required    pam_howdy.so
+EOF
+    cat > "$tmp/config/kscreenlockerrc" <<'EOF'
+[Authenticators]
+Face=true
 EOF
 
     out="$(run_setup "$tmp" --status)"
     assert_contains "$out" "HOWDY=installed" "the provider binary is detected"
     assert_contains "$out" "PAM=howdy" "and the PAM service names its module"
     assert_contains "$out" "PAM_MANAGED=yes" "with the Caelestia marker"
+    assert_contains "$out" "FACE=yes" "and the kscreenlocker face setting"
+}
+
+test_status_reports_kscreenlocker_face_flag() {
+    local tmp out
+    tmp="$(make_env)"
+
+    printf '[Authenticators]\nFace=false\n' > "$tmp/config/kscreenlockerrc"
+    out="$(run_setup "$tmp" --status)"
+    assert_contains "$out" "FACE=no" "Face=false reports face auth off"
+
+    printf '[Authenticators]\nFace=true\n' > "$tmp/config/kscreenlockerrc"
+    out="$(run_setup "$tmp" --status)"
+    assert_contains "$out" "FACE=yes" "Face=true reports face auth on"
 }
 
 test_setup_writes_managed_howdy_pam_config() {
@@ -76,7 +101,8 @@ test_setup_writes_managed_howdy_pam_config() {
     assert_file_contains "$tmp/pam.d/kde-face" '# Managed by Caelestia face authentication setup.' \
         "the file should be marked as Caelestia-managed"
     assert_file_contains "$tmp/pam.d/kde-face" 'pam_howdy.so' "and should use howdy's module"
-    assert_file_contains "$tmp/pam.d/kde-face" 'max-tries=1' "with the upstream attempt limit"
+    assert_file_not_contains "$tmp/pam.d/kde-face" 'max-tries' \
+        "without passing an argument howdy's PAM module ignores"
     assert_eq "howdy" "$(run_setup "$tmp" --status | awk -F= '$1=="PAM"{print $2}')" \
         "a subsequent status should see howdy"
 }
@@ -156,7 +182,7 @@ test_lock_status_script_checks_provider_pam_and_kscreenlockerrc() {
     local tmp out
     tmp="$(make_env)"
     stub_bin "$tmp/bin" howdy 'exit 0'
-    printf 'auth required pam_howdy.so max-tries=1\n' > "$tmp/pam.d/kde-face"
+    printf 'auth required pam_howdy.so\n' > "$tmp/pam.d/kde-face"
     mkdir -p "$tmp/config"
     cat > "$tmp/config/kscreenlockerrc" <<'EOF'
 [Authenticators]
@@ -171,6 +197,18 @@ EOF
     out="$(run_lock_status "$tmp" visage)"
     assert_contains "$out" "PROVIDER=0" "a different provider is not installed"
     assert_contains "$out" "PAM=0" "and its PAM module is not configured"
+}
+
+test_face_setup_service_checks_and_enables_kscreenlocker() {
+    local qml
+    qml="$(cat "$FACE_SETUP_SERVICE")"
+
+    assert_contains "$qml" 'else if (key === "FACE")' \
+        "FaceAuthSetup should read the kscreenlocker face setting"
+    assert_contains "$qml" 'else if (matches && root.kscreenlockerEnabled)' \
+        "face auth should only report ready when kscreenlocker has Face enabled"
+    assert_contains "$qml" 'command: ["kwriteconfig6", "--file", "kscreenlockerrc", "--group", "Authenticators", "--key", "Face", "true"]' \
+        "face auth setup should enable kscreenlocker's Face authenticator"
 }
 
 run_tests

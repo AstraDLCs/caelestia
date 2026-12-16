@@ -25,6 +25,7 @@ Singleton {
     property string message: ""
     property string pamProvider: ""
     property bool pamManaged: false
+    property bool kscreenlockerEnabled: false
     property bool howdyInstalled: false
     property bool visageInstalled: false
     property bool autoRun: false
@@ -60,6 +61,7 @@ Singleton {
         root.visageInstalled = false;
         root.pamProvider = "";
         root.pamManaged = false;
+        root.kscreenlockerEnabled = false;
     }
 
     function check(provider: string): void {
@@ -87,7 +89,15 @@ Singleton {
         root.provider = root.normalizeProvider(provider);
         root.message = "";
         root.autoRun = true;
-        root.check(root.provider);
+        root.enableKscreenlocker();
+    }
+
+    function enableKscreenlocker(): void {
+        if (root.busy)
+            return;
+        root.busy = true;
+        root.message = "";
+        faceConfigWriter.running = true;
     }
 
     function run(): void {
@@ -139,6 +149,8 @@ Singleton {
                     root.pamProvider = value;
                 else if (key === "PAM_MANAGED")
                     root.pamManaged = value === "yes";
+                else if (key === "FACE")
+                    root.kscreenlockerEnabled = value === "yes";
             }
         }
         onExited: code => {
@@ -156,7 +168,7 @@ Singleton {
                 const otherConflict = root.pamProvider === "other" && !root.pamManaged;
                 if (!root.providerAvailable)
                     root.state = FaceAuthSetup.State.Unavailable;
-                else if (matches)
+                else if (matches && root.kscreenlockerEnabled)
                     root.state = FaceAuthSetup.State.Ready;
                 else if (unmanagedConflict || otherConflict)
                     root.state = FaceAuthSetup.State.Blocked;
@@ -190,7 +202,6 @@ Singleton {
             }
         }
         onExited: code => {
-            root.busy = false;
             root.lastRunSucceeded = code === 0;
 
             if (code === 126 || code === 127)
@@ -201,6 +212,24 @@ Singleton {
                 root.message = "";
 
             root.autoRun = false;
+            if (code === 0 && !root.kscreenlockerEnabled) {
+                root.busy = true;
+                faceConfigWriter.running = true;
+                return;
+            }
+            root.busy = false;
+            root.check();
+        }
+    }
+
+    Process {
+        id: faceConfigWriter
+
+        command: ["kwriteconfig6", "--file", "kscreenlockerrc", "--group", "Authenticators", "--key", "Face", "true"]
+        onExited: code => {
+            root.busy = false;
+            if (code !== 0 && root.message === "")
+                root.message = qsTr("Could not enable face authentication for the lock screen (%1)").arg(code);
             root.check();
         }
     }

@@ -856,7 +856,7 @@ ls -la ~/.local/share/plasma/shells/caelestia.desktop/contents/lockscreen/LockSc
 | Lock screen fails or crashes | Greeter files missing or corrupted in `~/.local/share/plasma/shells/`. | Re-deploy via `BUNDLE_DIR=. ./scripts/08-build-shell.sh` or `cp -r src/kde/shells/caelestia.desktop ~/.local/share/plasma/shells/`. |
 | Lock screen shows wallpaper error | Legacy `PlasmaApplicationWallpaper` left in `kscreenlockerrc`. | Reset WallpaperPlugin: `kwriteconfig6 --file kscreenlockerrc --group Greeter --key WallpaperPlugin "org.kde.image"`. |
 | Profile picture missing | `~/.face` does not exist and no system user avatar set. | Place your avatar image at `~/.face` or configure an avatar in KDE System Settings → Users. |
-| Face unlock missing or not starting | Plasma is older than 6.8, the selected provider is not installed, `/etc/pam.d/kde-face` is missing or does not match, or `[Authenticators] Face=true` is not set. | Install `howdy` or `visage`, open Nexus → Wall & Style → Lock Screen and run *Face authentication setup*. Verify with `bash /usr/lib/caelestia/scripts/face_auth_setup.sh --status` and `kreadconfig6 --file kscreenlockerrc --group Authenticators --key Face`. |
+| Face unlock missing or not starting | Plasma is older than 6.8, the selected provider is not installed, `/etc/pam.d/kde-face` is missing or does not match, or `[Authenticators] Face=true` is not set. | Install `howdy` or `visage`, open Nexus → Appearance → Lock Screen and run *Face authentication setup*. Verify with `bash /usr/lib/caelestia/scripts/face_auth_setup.sh --status` and `kreadconfig6 --file kscreenlockerrc --group Authenticators --key Face`. |
 
 ## 5. Configuration Issues
 
