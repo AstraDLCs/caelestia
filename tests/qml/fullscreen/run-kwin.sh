@@ -239,6 +239,11 @@ echo Virtual-1 >"$marker"
 expect gameSurfaces true,true,true
 echo Virtual-0 >"$marker"
 expect gameSurfaces true,false,false
+call showToast
+expect gameSurfaces true,true,false
+call closeToast
+expect gameSurfaces true,false,false
+expect cutOffToast false
 call osd true
 expect gameSurfaces true,true,false
 call osd false

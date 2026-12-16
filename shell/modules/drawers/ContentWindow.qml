@@ -132,7 +132,7 @@ StyledWindow {
         delayed: true
         value: !root.hasFullscreen || root.fsTransitionProg < 1 || !GameMode.releaseGraphicsOn(root.screen?.name ?? "")
             || Config.general.showOverFullscreen || root.capturesOverlayInput || root.wantsKeyboard || panels.osdActive
-            || panels.notifications.implicitHeight > 0 || panels.toasts.implicitHeight > 0
+            || panels.notifications.implicitHeight > 0 || panels.toasts.hasToasts
     }
 
     Connections {

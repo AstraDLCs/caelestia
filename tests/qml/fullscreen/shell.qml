@@ -12,6 +12,7 @@ import qs.components.images as Images
 import qs.modules.launcher as LauncherViews
 import qs.modules.launcher.items as LauncherItems
 import qs.modules.launcher.services as Launcher
+import Caelestia
 import Caelestia.Config
 
 ShellRoot {
@@ -24,7 +25,15 @@ ShellRoot {
     Window { title: "Fullscreen test game"; visibility: Window.FullScreen }
     Window { title: "Fullscreen test app"; visible: true; width: 320; height: 240 }
 
-    Drawers.ContentWindow { id: drawer; screen: Quickshell.screens[0] }
+    Drawers.ContentWindow {
+        id: drawer
+        screen: Quickshell.screens[0]
+        property bool cutOffToast: false
+        onVisibleChanged: {
+            if (!visible && Toaster.toasts.some(t => t.title === "Fullscreen toast" && t.closed))
+                cutOffToast = true;
+        }
+    }
     LazyLoader { id: backgrounds; Background.Background {} }
     TestCase { id: input; when: false }
     DrawerVisibilities { id: other }
@@ -57,6 +66,12 @@ ShellRoot {
                 return "missing";
             return [GameMode.enabled, !!drawer.contentItem.Window.window, !!desktop.contentItem.Window.window].join(",");
         }
+        function showToast(): void {
+            GlobalConfig.utilities.toasts.fullscreen = "important";
+            Toaster.toast("Fullscreen toast", "", "", Toast.Warning);
+        }
+        function closeToast(): void { Toaster.toasts.find(t => t.title === "Fullscreen toast").close(); }
+        function cutOffToast(): bool { return drawer.cutOffToast; }
         function osd(open: bool): void {
             GlobalConfig.osd.showInFullscreen = true;
             drawer.visibilities.osd = open;

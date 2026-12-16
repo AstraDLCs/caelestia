@@ -11,6 +11,8 @@ Item {
     id: root
 
     readonly property int spacing: Tokens.spacing.small
+    // Closed toasts leave the layout immediately but keep their delegate until the exit animation ends.
+    readonly property bool hasToasts: repeater.count > 0
     property bool flag
     required property DrawerVisibilities visibilities
 
