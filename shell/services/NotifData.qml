@@ -8,6 +8,7 @@ import Caelestia
 import Caelestia.Config
 import qs.services
 import qs.utils
+import "notifapp.js" as NotifApp
 import "notifquery.js" as NotifQuery
 
 QtObject {
@@ -250,109 +251,35 @@ QtObject {
 
     /// Returns false if there was nothing to do.
     function activate(): bool {
-        const action = actions.find(a => a.identifier === "default")
-            ?? actions.find(a => a.identifier === "open")
-            ?? actions.find(a => a.identifier === "run")
-            ?? (actions.length === 1 ? actions[0] : null);
-        if (action)
-            action.invoke();
-
-        // Some senders (Telegram Desktop among them) answer the default action but
-        // never raise their window, and a tray-only instance has no window to ask.
-        // Closing the loop here is what makes the click actually show the app.
-        const appActivated = notif.activateApp();
-        return !!action || appActivated;
-    }
-
-    function appCandidates(): var {
-        const names = [];
-        const push = value => {
-            const text = String(value ?? "").trim();
-            if (text.length < 2 || text.includes("/") || text.startsWith("file:"))
-                return;
-
-            for (const variant of [text, text.replace(/\s+/g, "-"), text.replace(/\s+/g, "."), text.replace(/\s+/g, "")]) {
-                const lowered = variant.toLowerCase();
-                if (lowered.length >= 2 && !names.includes(lowered))
-                    names.push(lowered);
-            }
-        };
-
-        push(notif.desktopEntry);
-        push(notif.hints?.["desktop-entry"]);
-        push(notif.appIcon);
-        push(notif.appName);
-        return names;
-    }
-
-    function appEntry(): var {
-        const names = notif.appCandidates();
-        for (let i = 0; i < names.length; i++) {
-            const entry = DesktopEntries.heuristicLookup(names[i]);
-            if (entry)
-                return entry;
+        const action = NotifApp.primaryAction(actions);
+        if (action) {
+            notif.invokeAction(action);
+            return true;
         }
-
-        // A notification names the app ("Telegram Desktop") while the window class
-        // is the desktop id ("org.telegram.desktop"). Compare both spellings, the
-        // same way the dock and the tray decide what belongs to one another.
-        const apps = DesktopEntries.applications?.values ?? [];
-        for (let i = 0; i < apps.length; i++) {
-            const entry = apps[i];
-            if (!entry)
-                continue;
-            if ([entry.id, entry.startupClass ?? ""].some(id => names.some(name => Kwin.classNamesApp(id, [name]))))
-                return entry;
-        }
-        return null;
-    }
-
-    function appWindows(entry: var): var {
-        const wins = Kwin.windowList || [];
-        if (wins.length === 0)
-            return [];
-
-        const names = notif.appCandidates();
-        if (entry) {
-            names.push(entry.id, entry.startupClass ?? "", entry.name ?? "");
-        }
-        if (names.length === 0)
-            return [];
-
-        return wins.filter(w => w && Kwin.classNamesApp(w.class ?? "", names));
+        return notif.activateApp();
     }
 
     function activateApp(): bool {
         if (shellRaised)
             return false;
 
-        const lowerApp = (appName ?? "").toLowerCase();
-        if (lowerApp === "notify-send"
-                || lowerApp.startsWith("caelestia")
-                || lowerApp === "screenshot"
-                || lowerApp === "color picker")
-            return false;
-
         const desktopHint = desktopEntry || hints?.["desktop-entry"];
-        if (desktopHint && desktopHint.toLowerCase().startsWith("caelestia"))
+        if (NotifApp.isBlockedSender(appName, desktopHint))
             return false;
 
-        const entry = notif.appEntry();
-        if (!entry || entry.id.includes("caelestia-shell"))
+        const classNamesApp = (cls, ids) => Kwin.classNamesApp(cls, ids);
+        const names = NotifApp.candidates(desktopEntry, hints?.["desktop-entry"], appIcon, appName);
+        const entry = NotifApp.findEntry(names, name => DesktopEntries.heuristicLookup(name), DesktopEntries.applications.values, classNamesApp);
+        if (NotifApp.isBlockedEntry(entry))
             return false;
 
-        const wins = notif.appWindows(entry);
-        if (wins.length > 0) {
-            const activeAddr = Kwin.activeWindow && Kwin.activeWindow.address ? String(Kwin.activeWindow.address) : "";
-            const target = wins.find(w => !w.minimized && (w.focused || String(w.address) === activeAddr))
-                ?? wins.find(w => !w.minimized)
-                ?? wins[0];
-            const address = target?.address ? String(target.address) : "";
-            if (address.length > 0) {
-                Kwin.raiseWindow(address);
-                Kwin.focusWindow(address);
-                return true;
-            }
+        const wins = NotifApp.matchingWindows(Kwin.windowList || [], names, entry, classNamesApp);
+        const activeAddr = Kwin.activeWindow && Kwin.activeWindow.address ? String(Kwin.activeWindow.address) : "";
+        const target = NotifApp.chooseWindow(wins, activeAddr);
+        const address = target?.address ? String(target.address) : "";
+        if (address.length > 0) {
+            Kwin.focusWindow(address);
+            return true;
         }
 
         Launch.launchEntry(entry);
@@ -366,7 +293,7 @@ QtObject {
         action.invoke();
         // The primary action means "open this", so the same window handling as a
         // card click applies. Other actions (mark as read, reply, ...) only act.
-        if (action.identifier === "default" || action.identifier === "open" || action.identifier === "run")
+        if (NotifApp.opensApp(action))
             notif.activateApp();
     }
 
