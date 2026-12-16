@@ -118,6 +118,23 @@ test_fingerprint_hint_and_unenrolled_icon_are_gated() {
     assert_not_contains "$ui" 'id: fpHint' "the landscape fingerprint hint should be removed"
     assert_not_contains "$ui" 'id: portraitFpHint' "the portrait fingerprint hint should be removed"
     assert_contains "$qml" '(root.hasFingerprint ? "fingerprint" : "lock")' "the pill should fall back to the lock icon without an enrolled fingerprint"
+    assert_contains "$qml" 'root.hasFace ? "face"' "the face icon should take priority when a face provider is ready"
+}
+
+test_face_status_replaces_the_icon_and_placeholder() {
+    local qml ui
+
+    qml="$(cat "$PILL")"
+    ui="$(cat "$LOCKSCREEN_UI")"
+
+    assert_contains "$qml" 'property bool hasFace: false' "the pill should track face availability"
+    assert_contains "$qml" 'property bool faceActive: false' "and whether face auth is running"
+    assert_contains "$qml" 'property bool faceDisabledDueToTries: false' "and whether it ran out of attempts"
+    assert_contains "$qml" 'qsTr("Scanning face...")' "the placeholder should mention face scanning"
+    assert_contains "$qml" 'visible: root.isAuthenticating || root.faceActive' "the spinner should run during face scans"
+    assert_contains "$qml" 'signal passwordEdited()' "typing should notify the auth handler"
+    assert_contains "$ui" 'authHandler.startFaceAuth()' "an empty submit should start face auth"
+    assert_contains "$ui" 'authHandler.triggerFaceOnWake()' "resuming from suspend should trigger face auth when configured"
 }
 
 test_hiding_the_lockscreen_clears_the_password() {

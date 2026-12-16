@@ -1,4 +1,3 @@
-
 import QtQuick
 import QtQuick.Layouts
 import Qt5Compat.GraphicalEffects
@@ -33,6 +32,19 @@ Item {
     property bool enableFprint: true
     property int maxFprintTries: 3
     readonly property alias fprintTries: authHandler.fprintTries
+    property bool enableFaceAuth: true
+    property string faceAuthProvider: "howdy"
+    property int maxFaceAuthTries: 3
+    property bool triggerFaceAuthOnWake: true
+    property bool faceBinaryAvailable: false
+    property bool facePamConfigured: false
+    property bool faceKscreenlockerEnabled: false
+    property bool faceStatusLoaded: false
+    property bool faceSessionPrepared: false
+    property bool faceAutoStartRequested: false
+    readonly property alias faceTries: authHandler.faceTries
+    readonly property bool faceConfiguredReady: lockScreenUi.faceBinaryAvailable
+        && lockScreenUi.facePamConfigured && lockScreenUi.faceKscreenlockerEnabled
     property int profilePicShape: 13
     property bool rotateProfilePic: false
     property var sessionIcons: ({})
@@ -54,6 +66,9 @@ Item {
     readonly property bool fprintSupported: enableFprint && Boolean(authenticator.authenticatorTypes & ScreenLocker.Authenticator.Fingerprint)
     readonly property bool hasFingerprint: fprintSupported && fprintEnrolled && (fprintTries < maxFprintTries)
     readonly property bool fprintDisabledDueToTries: fprintSupported && fprintEnrolled && (fprintTries >= maxFprintTries)
+    readonly property bool hasFace: authHandler.faceAvailable
+    readonly property bool faceActive: authHandler.faceActive
+    readonly property bool faceDisabledDueToTries: authHandler.faceDisabledDueToTries
 
     readonly property real bgRadius: 42 * (lockHeight / 1080)
     readonly property real bgMargin: 16 * (lockHeight / 1080)
@@ -93,6 +108,45 @@ Item {
     property bool introStarted: false
     property int renderedFrames: 0
 
+    function maybeAutoStartFace() {
+        if (!ready || !viewVisible || !configLoaded || !monitorResolved || !faceStatusLoaded)
+            return;
+        if (!lockScreenUi.showOnThisOutput)
+            return;
+        if (!lockScreenUi.faceSessionPrepared) {
+            lockScreenUi.faceSessionPrepared = true;
+            authHandler.prepareFaceSession();
+        }
+        if (lockScreenUi.faceAutoStartRequested)
+            return;
+        if (lockScreenUi.activePasswordPill && lockScreenUi.activePasswordPill.text.length > 0)
+            return;
+        lockScreenUi.faceAutoStartRequested = true;
+        if (authHandler.faceAvailable)
+            authHandler.startFaceAuth();
+    }
+
+    function refreshFaceStatus() {
+        if (!lockScreenUi.configLoaded)
+            return;
+        lockScreenUi.faceStatusLoaded = false;
+        if (!lockScreenUi.enableFaceAuth) {
+            lockScreenUi.faceBinaryAvailable = false;
+            lockScreenUi.facePamConfigured = false;
+            lockScreenUi.faceKscreenlockerEnabled = false;
+            lockScreenUi.faceStatusLoaded = true;
+            lockScreenUi.maybeAutoStartFace();
+            return;
+        }
+        var provider = lockScreenUi.faceAuthProvider === "visage" ? "visage" : "howdy";
+        faceStatusLoader.connectSource("/bin/sh \"" + lockScreenUi.faceStatusScriptPath + "\" " + provider);
+    }
+
+    function handlePasswordEdited() {
+        lockScreenUi.faceAutoStartRequested = true;
+        authHandler.passwordEdited();
+    }
+
     function beginVisibleSession() {
         if (!ready || !viewVisible || !configLoaded || !monitorResolved)
             return;
@@ -116,6 +170,7 @@ Item {
                 transitionSideOffset = 0.0;
             }
         }
+        lockScreenUi.maybeAutoStartFace();
         authHandler.ensureAuthenticating();
     }
 
@@ -124,9 +179,15 @@ Item {
     onConfigLoadedChanged: beginVisibleSession()
     onMonitorResolvedChanged: beginVisibleSession()
     onShowOnThisOutputChanged: beginVisibleSession()
+    onFaceStatusLoadedChanged: lockScreenUi.maybeAutoStartFace()
 
     readonly property string sysinfoScriptPath: {
         var url = Qt.resolvedUrl("scripts/sysinfo.py").toString();
+        return url.startsWith("file://") ? url.slice(7) : url;
+    }
+
+    readonly property string faceStatusScriptPath: {
+        var url = Qt.resolvedUrl("scripts/face-auth-status.sh").toString();
         return url.startsWith("file://") ? url.slice(7) : url;
     }
 
@@ -173,6 +234,8 @@ Item {
         errorText.opacity = 0;
         portraitErrorText.opacity = 0;
         lockScreenUi.authMessage = "";
+        if ((!pass || pass.length === 0) && authHandler.startFaceAuth())
+            return;
         authHandler.startLogin(pass);
     }
 
@@ -196,7 +259,19 @@ Item {
     Timer {
         interval: 1500
         running: !lockScreenUi.configLoaded
-        onTriggered: lockScreenUi.configLoaded = true
+        onTriggered: {
+            lockScreenUi.configLoaded = true;
+            lockScreenUi.refreshFaceStatus();
+        }
+    }
+
+    Timer {
+        interval: 1500
+        running: !lockScreenUi.faceStatusLoaded
+        onTriggered: {
+            if (!lockScreenUi.faceStatusLoaded)
+                lockScreenUi.faceStatusLoaded = true;
+        }
     }
 
     Connections {
@@ -257,12 +332,12 @@ Item {
         onNewData: (source, data) => {
             var stdout = data["stdout"] || "";
             disconnectSource(source);
-            // The greeter runs in its own process, where nothing else creates
-            // the translator: set the language here, as the shell does.
+
             var language = "system";
             if (!stdout) {
                 Translations.language = language;
                 lockScreenUi.configLoaded = true;
+                lockScreenUi.refreshFaceStatus();
                 return;
             }
             try {
@@ -289,6 +364,14 @@ Item {
                     lockScreenUi.enableFprint = lk.enableFprint;
                 if (typeof lk.maxFprintTries === "number")
                     lockScreenUi.maxFprintTries = lk.maxFprintTries;
+                if (typeof lk.enableFaceAuth === "boolean")
+                    lockScreenUi.enableFaceAuth = lk.enableFaceAuth;
+                if (typeof lk.faceAuthProvider === "string")
+                    lockScreenUi.faceAuthProvider = lk.faceAuthProvider.toLowerCase() === "visage" ? "visage" : "howdy";
+                if (typeof lk.maxFaceAuthTries === "number")
+                    lockScreenUi.maxFaceAuthTries = lk.maxFaceAuthTries;
+                if (typeof lk.triggerFaceAuthOnWake === "boolean")
+                    lockScreenUi.triggerFaceAuthOnWake = lk.triggerFaceAuthOnWake;
                 if (typeof lk.profilePicShape === "number")
                     lockScreenUi.profilePicShape = lk.profilePicShape;
                 if (typeof lk.rotateProfilePic === "boolean")
@@ -314,6 +397,34 @@ Item {
             } catch(e) {}
             Translations.language = language;
             lockScreenUi.configLoaded = true;
+            lockScreenUi.refreshFaceStatus();
+        }
+    }
+
+    Plasma5Support.DataSource {
+        id: faceStatusLoader
+
+        engine: "executable"
+        connectedSources: []
+        onNewData: (source, data) => {
+            var stdout = data["stdout"] || "";
+            disconnectSource(source);
+            var providerAvailable = false;
+            var pamAvailable = false;
+            var faceEnabled = false;
+            var lines = stdout.split("\n");
+            for (var i = 0; i < lines.length; i++) {
+                if (lines[i] === "PROVIDER=1")
+                    providerAvailable = true;
+                else if (lines[i] === "PAM=1")
+                    pamAvailable = true;
+                else if (lines[i] === "FACE=1")
+                    faceEnabled = true;
+            }
+            lockScreenUi.faceBinaryAvailable = providerAvailable;
+            lockScreenUi.facePamConfigured = pamAvailable;
+            lockScreenUi.faceKscreenlockerEnabled = faceEnabled;
+            lockScreenUi.faceStatusLoaded = true;
         }
     }
 
@@ -400,6 +511,10 @@ Item {
         authenticatorTarget: (typeof authenticator !== "undefined") ? authenticator : null
         viewVisible: lockScreenUi.viewVisible && lockScreenUi.ready
         maxFprintTries: lockScreenUi.maxFprintTries
+        faceAuthEnabled: lockScreenUi.enableFaceAuth
+        facePamReady: lockScreenUi.faceConfiguredReady
+        maxFaceAuthTries: lockScreenUi.maxFaceAuthTries
+        triggerFaceAuthOnWake: lockScreenUi.triggerFaceAuthOnWake
         onShakeRequested: if (activePasswordPill) activePasswordPill.shake()
         onFocusSecretRequested: {
             if (activePasswordPill) {
@@ -453,7 +568,8 @@ Item {
     }
 
     Connections {
-        function onAboutToSuspend() { root.clearPassword(); }
+        function onAboutToSuspend() { root.clearPassword(); authHandler.abortFaceAuth(); }
+        function onResumingFromSuspend() { authHandler.triggerFaceOnWake(); }
 
         target: sessionManagement
     }
@@ -912,6 +1028,9 @@ Item {
                             lockoutText: authHandler.lockoutText
                             hasFingerprint: lockScreenUi.hasFingerprint
                             fprintDisabledDueToTries: lockScreenUi.fprintDisabledDueToTries
+                            hasFace: lockScreenUi.hasFace
+                            faceActive: lockScreenUi.faceActive
+                            faceDisabledDueToTries: lockScreenUi.faceDisabledDueToTries
                             clError: lockScreenUi.clError
                             clSurfaceContainer: lockScreenUi.clCardBg
                             clSurfaceContainerHigh: lockScreenUi.clCardBgHigh
@@ -920,6 +1039,7 @@ Item {
                             clPrimary: lockScreenUi.clPrimary
                             clPrimaryFg: lockScreenUi.clPrimaryFg
                             onLoginRequested: pass => lockScreenUi.startLogin(pass)
+                            onPasswordEdited: lockScreenUi.handlePasswordEdited()
                         }
 
                         Session {
@@ -1059,7 +1179,6 @@ Item {
             }
         }
 
-        // TODO: re-instantiates ClockWidget, ProfileAvatar, GreetingPill and PasswordPill
         Item {
             id: portraitContent
 
@@ -1177,6 +1296,9 @@ Item {
                     lockoutText: authHandler.lockoutText
                     hasFingerprint: lockScreenUi.hasFingerprint
                     fprintDisabledDueToTries: lockScreenUi.fprintDisabledDueToTries
+                    hasFace: lockScreenUi.hasFace
+                    faceActive: lockScreenUi.faceActive
+                    faceDisabledDueToTries: lockScreenUi.faceDisabledDueToTries
                     clError: lockScreenUi.clError
                     clSurfaceContainer: lockScreenUi.clCardBg
                     clSurfaceContainerHigh: lockScreenUi.clCardBgHigh
@@ -1185,6 +1307,7 @@ Item {
                     clPrimary: lockScreenUi.clPrimary
                     clPrimaryFg: lockScreenUi.clPrimaryFg
                     onLoginRequested: pass => lockScreenUi.startLogin(pass)
+                    onPasswordEdited: lockScreenUi.handlePasswordEdited()
                 }
 
                 Session {
