@@ -4,27 +4,32 @@ on:
   issues:
     types: [opened]
 
-permissions:
-  issues: write
+permissions: {}
+
+concurrency:
+  group: auto-close-issue-${{ github.event.issue.number }}
+  cancel-in-progress: true
 
 jobs:
   close-empty:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
     steps:
       - name: Close completely empty issues
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          OWNER: ${{ github.repository_owner }}
-          REPO: ${{ github.event.repository.name }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
-          ISSUE_BODY: ${{ toJson(github.event.issue.body) }}
+          EVENT_PATH: ${{ github.event_path }}
         run: |
           set -euo pipefail
 
-          BODY=$(printf '%s' "$ISSUE_BODY" | sed -E 's/^"(.*)"$/\1/' | sed 's/\\"/"/g' | sed 's/\\n/\n/g')
+          body="$(jq -r '.issue.body // ""' "$EVENT_PATH")"
+          cleaned="$(printf '%s' "$body" | python3 -c 'import re, sys; print(re.sub(r"<!--.*?-->", "", sys.stdin.read(), flags=re.S))')"
 
-          CLEANED=$(printf '%s' "$BODY" | sed 's/[[:space:]]//g' | sed 's/<!--.*-->//g')
-          if [[ -n "${CLEANED:-}" ]]; then
+          if [[ -n "$(printf '%s' "$cleaned" | tr -d '[:space:]')" ]]; then
             echo "Issue has content - not closing."
             exit 0
           fi
@@ -32,5 +37,6 @@ jobs:
           echo "Issue body is empty - closing with a friendly message."
 
           gh issue close "$ISSUE_NUMBER" \
+            --repo "$REPO" \
             --reason "not planned" \
             --comment "Hi! It looks like this issue was submitted without any description. If you meant to report something, please open a new issue with details about what happened - we'd love to help!"

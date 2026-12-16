@@ -44,7 +44,9 @@ runs:
     # fetch-dependencies.sh reuses a checkout whose HEAD already matches the
     # pinned revision, so restoring the directory skips the clone entirely.
     - name: Cache pinned build dependency
-      uses: actions/cache@v4
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: ${{ github.workspace }}/.ci-deps
-        key: caelestia-deps-${{ hashFiles('scripts/m3shapes-revision') }}
+        key: caelestia-deps-${{ runner.os }}-${{ hashFiles('scripts/m3shapes-revision') }}
+        restore-keys: |
+          caelestia-deps-${{ runner.os }}-

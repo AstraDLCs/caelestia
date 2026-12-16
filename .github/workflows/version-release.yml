@@ -6,40 +6,47 @@ on:
       - main
   workflow_dispatch:
 
+permissions: {}
+
 concurrency:
   group: version-release
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
-  version-release:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-
+  guard:
+    name: Require main of the canonical repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
     steps:
-      - name: Create GitHub App Token
-        id: app-token
-        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3
-        with:
-          client-id: ${{ vars.APP_CLIENT_ID }}
-          private-key: ${{ secrets.APP_PRIVATE_KEY }}
-          permission-contents: write
-          permission-pull-requests: write
+      - name: Check release ref
+        env:
+          REPOSITORY: ${{ github.repository }}
+          REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          if [[ "$REPOSITORY" != "caelestia-kde/caelestia" || "$REF" != "refs/heads/main" ]]; then
+            echo "::error::Version Release must run on refs/heads/main of caelestia-kde/caelestia (got ${REPOSITORY}@${REF})"
+            exit 1
+          fi
 
+  prepare:
+    name: Validate release version
+    needs: guard
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
       - name: Checkout Repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          token: ${{ steps.app-token.outputs.token }}
-          persist-credentials: true
-          fetch-depth: 0
-          fetch-tags: true
-
-      - name: Fetch main Branch
-        run: |
-          set -euo pipefail
-          git fetch origin main:refs/remotes/origin/main --force
+          persist-credentials: false
 
       - name: Load Version from Config
+        id: version
         run: |
           set -euo pipefail
           source .github/version.env
@@ -54,12 +61,14 @@ jobs:
             exit 1
           fi
 
-          echo "VERSION=$VERSION" >> $GITHUB_ENV
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Validate Version Sync (Release-Only)
         run: |
           set -euo pipefail
 
+          # shellcheck disable=SC2016 # the QML binding is literal text
           ABOUT_BINDING=$(grep -F 'text: CUtils.version ? `v${CUtils.version}` : "…"' shell/modules/nexus/pages/AboutPage.qml | head -n 1 || true)
 
           echo "Config VERSION: $VERSION"
@@ -70,105 +79,130 @@ jobs:
             exit 1
           fi
 
-      - name: Create or Update Version Tag
+  build:
+    name: Build release artifacts
+    needs: prepare
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/release-build.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+
+  publish:
+    name: Publish immutable release
+    needs: [prepare, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    # Configure this environment in repository settings with required reviewers
+    # and a deployment branch policy limited to main.
+    environment: release
+    steps:
+      - name: Create GitHub App Token
+        id: app-token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3
+        with:
+          client-id: ${{ vars.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Checkout Repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          persist-credentials: false
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Download release artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+
+      - name: Verify release artifacts
         run: |
           set -euo pipefail
+          shopt -s nullglob
+          checksums=(dist/*.sha256)
+          if [[ "${#checksums[@]}" -eq 0 ]]; then
+            echo "::error::no checksummed release artifacts were downloaded"
+            exit 1
+          fi
+          (cd dist && sha256sum -c ./*.sha256)
 
-          LAST_TAG=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
+      - name: Load Version from Config
+        env:
+          PREPARED_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          source .github/version.env
+          if [[ "$VERSION" != "$PREPARED_VERSION" ]]; then
+            echo "::error::prepared version $PREPARED_VERSION does not match .github/version.env ($VERSION)"
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
-          echo "LAST_TAG=$LAST_TAG" >> $GITHUB_ENV
+      - name: Resolve release tag and previous tag
+        id: release_state
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          LAST_TAG="$(git describe --tags --abbrev=0 --match 'v*' --exclude "$VERSION" 2>/dev/null || true)"
+          echo "LAST_TAG=$LAST_TAG" >> "$GITHUB_ENV"
 
-          git tag -f "$VERSION" "$GITHUB_SHA"
-          git push origin "refs/tags/$VERSION" --force
+          existing_tag_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$VERSION" --jq '.object.sha' 2>/dev/null || true)"
+          if [[ -n "$existing_tag_sha" ]]; then
+            if [[ "$existing_tag_sha" != "$GITHUB_SHA" ]]; then
+              echo "::error::tag $VERSION already points to $existing_tag_sha, not $GITHUB_SHA; refusing to move it"
+              exit 1
+            fi
+            echo "Tag $VERSION already exists at $GITHUB_SHA."
+          else
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" \
+              -f ref="refs/tags/$VERSION" -f sha="$GITHUB_SHA" >/dev/null
+            echo "Created tag $VERSION at $GITHUB_SHA."
+          fi
 
-      - name: Create or Update Release
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "Release $VERSION already exists; refusing to modify it."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Generate release notes
+        if: steps.release_state.outputs.exists != 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: bash .github/scripts/generate_release_notes.sh release_notes.md
+
+      - name: Create Release
+        if: steps.release_state.outputs.exists != 'true'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           set -euo pipefail
 
-          NEW_CONTRIBUTORS=""
-
-          if [ -n "$LAST_TAG" ] && [ "$LAST_TAG" != "$VERSION" ]; then
-            git fetch origin dev:refs/remotes/origin/dev --force || true
-
-            SYNC_COMMIT=$(git rev-list "$LAST_TAG..origin/dev" --ancestry-path --merges | tail -n 1 || true)
-
-            if [ -n "$SYNC_COMMIT" ]; then
-              git log "$SYNC_COMMIT..origin/dev" --no-merges --invert-grep --grep='\[skip ci\]' --pretty='- %s (%h)' > commit_notes.txt
-            else
-              git log "$LAST_TAG..$GITHUB_SHA" --no-merges --invert-grep --grep='\[skip ci\]' --pretty='- %s (%h)' > commit_notes.txt
-            fi
-
-            NEW_CONTRIBUTORS=$(
-              gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
-                -f tag_name="$VERSION" \
-                -f previous_tag_name="$LAST_TAG" \
-                --jq '.body' 2>/dev/null \
-              | awk '
-                  { gsub(/\r/, "") }
-                  /^## New Contributors$/ { in_section=1; next }
-                  in_section && (/^## / || /^\*\*Full Changelog\*\*:/) { exit }
-                  in_section && (/^- / || /^\* /) { sub(/^\* /, "- "); print }
-                ' || true
-            )
-          else
-            git log origin/main -n 15 --no-merges --invert-grep --grep='\[skip ci\]' --pretty='- %s (%h)' > commit_notes.txt
+          shopt -s nullglob
+          assets=(dist/*.tar.gz dist/*.tar.gz.sha256 dist/caelestia-install-*)
+          if [[ "${#assets[@]}" -eq 0 ]]; then
+            echo "::error::no release assets were downloaded"
+            exit 1
           fi
 
-          {
-            echo "### What's New in $VERSION"
-            echo
-
-            if [ -s commit_notes.txt ]; then
-              if grep -qiE '^- (major)(\([^)]*\))?:' commit_notes.txt; then
-                echo "#### Major Changes"
-                grep -iE '^- (major)(\([^)]*\))?:' commit_notes.txt | sed -E 's/^- (major)\(([^)]*)\): /- \2: /i; s/^- (major): /- /i'
-                echo
-              fi
-
-              if grep -qiE '^- (feat|feature)(\([^)]*\))?:' commit_notes.txt; then
-                echo "#### Features"
-                grep -iE '^- (feat|feature)(\([^)]*\))?:' commit_notes.txt | sed -E 's/^- (feat|feature)\(([^)]*)\): /- \2: /i; s/^- (feat|feature): /- /i'
-                echo
-              fi
-
-              if grep -qiE '^- (perf|performance)(\([^)]*\))?:' commit_notes.txt; then
-                echo "#### Performance"
-                grep -iE '^- (perf|performance)(\([^)]*\))?:' commit_notes.txt | sed -E 's/^- (perf|performance)\(([^)]*)\): /- \2: /i; s/^- (perf|performance): /- /i'
-                echo
-              fi
-
-              if grep -qiE '^- (fix|bug)(\([^)]*\))?:' commit_notes.txt; then
-                echo "#### Bug Fixes"
-                grep -iE '^- (fix|bug)(\([^)]*\))?:' commit_notes.txt | sed -E 's/^- (fix|bug)\(([^)]*)\): /- \2: /i; s/^- (fix|bug): /- /i'
-                echo
-              fi
-            else
-              echo "- Maintenance release for $VERSION."
-              echo
-            fi
-
-            if [ -n "$NEW_CONTRIBUTORS" ]; then
-              echo "#### New Contributors"
-              printf '%s\n' "$NEW_CONTRIBUTORS"
-              echo
-            fi
-          } > release_notes.md
-
-          if gh release view "$VERSION" >/dev/null 2>&1; then
-            gh release edit "$VERSION" \
-              --title "Caelestia $VERSION" \
-              --notes-file release_notes.md \
-              --prerelease=false \
-              --latest
-          else
-            gh release create "$VERSION" \
-              --title "Caelestia $VERSION" \
-              --notes-file release_notes.md \
-              --prerelease=false \
-              --latest
-          fi
+          gh release create "$VERSION" "${assets[@]}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Caelestia $VERSION" \
+            --notes-file release_notes.md \
+            --prerelease=false \
+            --latest
 
       - name: Open Sync PR to dev
         env:
@@ -176,250 +210,15 @@ jobs:
         run: |
           set -euo pipefail
 
-          echo "Attempting to open a PR to sync main into dev..."
+          existing="$(gh pr list --repo "$GITHUB_REPOSITORY" --base dev --head main --state open --json number --jq 'length')"
+          if [[ "$existing" -gt 0 ]]; then
+            echo "A main-to-dev sync PR is already open."
+            exit 0
+          fi
 
           gh pr create \
+            --repo "$GITHUB_REPOSITORY" \
             --base dev \
             --head main \
             --title "chore: sync main back to dev after $VERSION" \
-            --body "This is an automated PR to sync the new release tags from \`main\` back into \`dev\`." || true
-
-  build-shell:
-    name: Precompile shell artifacts (x86_64)
-    needs: version-release
-    runs-on: ubuntu-latest
-    container: archlinux:base-devel
-    permissions:
-      contents: write
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Install Shell Build Dependencies
-        run: |
-          set -euo pipefail
-          pacman -Syu --noconfirm --needed git github-cli cmake ninja meson autoconf-archive jq \
-            qt6-base qt6-declarative qt6-shadertools qt6-wayland qt6-tools \
-            kwindowsystem kguiaddons kglobalaccel kconfig networkmanager-qt pulseaudio-qt \
-            libqalculate pipewire libpipewire aubio lm_sensors extra-cmake-modules \
-            fftw ncurses alsa-lib iniparser libglvnd sdl2 portaudio sndio libpulse \
-            protobuf openssl avahi
-
-      - name: Install Prebuilt CAVA SDK (Arch)
-        env:
-          # The release lookup that verifies the SDK is rate limited per address without a
-          # token, and a runner's address is shared.
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          source scripts/lib/toolchain.sh
-          install_cava_sdk arch
-
-      - name: Prepare Pinned Build Dependencies
-        run: |
-          set -euo pipefail
-          rm -rf shell/build
-          rm -rf "${XDG_CACHE_HOME:-$HOME/.cache}/caelestia-kde"
-          bash scripts/fetch-dependencies.sh
-
-      - name: Load Release Tag
-        run: |
-          set -euo pipefail
-          source .github/version.env
-          echo "TAG=$VERSION" >> "$GITHUB_ENV"
-
-      - name: Configure Shell
-        env:
-          http_proxy: http://127.0.0.1:9
-          https_proxy: http://127.0.0.1:9
-          all_proxy: http://127.0.0.1:9
-        run: |
-          set -euo pipefail
-          cmake -G Ninja -B shell/build -S shell -DCMAKE_BUILD_TYPE=Release \
-            -DCAELESTIA_CACHE_DEPS=ON \
-            -DCAELESTIA_OFFLINE=ON \
-            -DCMAKE_INSTALL_PREFIX=/ \
-            -DINSTALL_BINDIR=usr/bin \
-            -DINSTALL_DATADIR=usr/lib/caelestia \
-            -DINSTALL_QSCONFDIR=etc/xdg/quickshell/caelestia \
-            -DINSTALL_LIBDIR=usr/lib/caelestia \
-            -DINSTALL_QMLDIR=usr/lib/qt6/qml
-
-      - name: Build Shell
-        env:
-          http_proxy: http://127.0.0.1:9
-          https_proxy: http://127.0.0.1:9
-          all_proxy: http://127.0.0.1:9
-        run: |
-          set -euo pipefail
-          cmake --build shell/build -j"$(nproc)"
-
-      - name: Stage Compiled Artifacts
-        env:
-          http_proxy: http://127.0.0.1:9
-          https_proxy: http://127.0.0.1:9
-          all_proxy: http://127.0.0.1:9
-        run: |
-          set -euo pipefail
-          QT_ABI="$(pkg-config --modversion Qt6Core | grep -oE '^[0-9]+\.[0-9]+')"
-          DESTDIR="$PWD/stage" cmake --install shell/build
-          mkdir -p dist/root/bin dist/root/lib/qt6/qml dist/root/lib/caelestia dist/root/quickshell
-          cp -a stage/usr/bin/. dist/root/bin/
-          cp -a stage/usr/lib/qt6/qml/Caelestia stage/usr/lib/qt6/qml/M3Shapes dist/root/lib/qt6/qml/
-          cp -a stage/usr/lib/caelestia/. dist/root/lib/caelestia/
-          cp -a stage/etc/xdg/quickshell/caelestia dist/root/quickshell/
-          ARTIFACT="dist/caelestia-kde-x86_64-qt${QT_ABI}.tar.gz"
-          tar -C dist/root -czf "$ARTIFACT" bin lib quickshell
-          python3 .github/scripts/check_release_archive.py "$ARTIFACT" dist/root
-          echo "ARTIFACT=$ARTIFACT" >> "$GITHUB_ENV"
-          CHECKSUM="${ARTIFACT}.sha256"
-          sha256sum "$ARTIFACT" | sed "s|$(dirname "$ARTIFACT")/||" > "$CHECKSUM"
-          echo "CHECKSUM=$CHECKSUM" >> "$GITHUB_ENV"
-
-      - name: Attach Shell Artifacts to Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          # --repo: inside a container gh's git-based repo detection fails ("not a git
-          gh release upload "$TAG" "$ARTIFACT" "$CHECKSUM" --repo "$GITHUB_REPOSITORY" --clobber
-
-  build-source:
-    name: Build AUR source tarball
-    needs: version-release
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Materialize the Submodules the Tarball Inlines
-        run: |
-          set -euo pipefail
-          if [ ! -f .gitmodules ]; then
-            echo "::error::no .gitmodules; the submodules the tarball inlines cannot be resolved"
-            exit 1
-          fi
-
-          mapfile -t submodules < <(
-            git config -f .gitmodules --get-regexp '^submodule\..*\.path$' | cut -d' ' -f2-
-          )
-          if [ "${#submodules[@]}" -eq 0 ]; then
-            echo "::error::.gitmodules declares no submodules; the tarball would carry none"
-            exit 1
-          fi
-
-          for path in "${submodules[@]}"; do
-            echo "::group::submodule $path"
-            # A .gitmodules entry with no gitlink in this tree has nothing to inline:
-            # the path is either a real directory the tarball already carries or it is
-            # absent, which the PKGBUILD's prepare() reports by name.
-            if ! git ls-files --stage -- "$path" | grep -q '^160000'; then
-              echo "::warning::$path is declared in .gitmodules but is not a submodule in this tree"
-              echo "::endgroup::"
-              continue
-            fi
-            # scripts/lib/submodules.sh is not reused here on purpose: the installer
-            # helper it exposes ends in a plain clone of the submodule's default
-            # branch, and a release tarball has to carry the commits the tag pins.
-            if ! git submodule update --init --recursive --depth 1 --force "$path"; then
-              # A stale gitlink inside a submodule is not this repository's to fix, and
-              # the tarball only needs the submodule's own contents at its pinned commit.
-              echo "::warning::$path does not check out recursively, retrying without it"
-              git submodule update --init --depth 1 --force "$path"
-            fi
-            if [ -z "$(ls -A "$path")" ]; then
-              echo "::error::submodule $path is empty; the PKGBUILD refuses a tarball without it"
-              exit 1
-            fi
-            echo "::endgroup::"
-          done
-
-      - name: Load Release Tag
-        run: |
-          set -euo pipefail
-          source .github/version.env
-          echo "TAG=$VERSION" >> "$GITHUB_ENV"
-          echo "PKGVER=${VERSION#v}" >> "$GITHUB_ENV"
-
-      - name: Stage the Tree
-        run: |
-          set -euo pipefail
-          ROOT="caelestia-kde-$PKGVER"
-          mkdir -p "dist/$ROOT"
-          # /dist is anchored: the staging directory lives inside the tree being
-          # staged, and without this rsync copies it into itself.
-          rsync -a --exclude '/dist' --exclude '.git' --exclude '.gitmodules' ./ "dist/$ROOT/"
-          git rev-parse HEAD > "dist/$ROOT/REVISION"
-
-      - name: Build the Tarball
-        run: |
-          set -euo pipefail
-          ARTIFACT="caelestia-kde-v$PKGVER.tar.gz"
-          tar -C dist -czf "$ARTIFACT" "caelestia-kde-$PKGVER"
-          sha256sum "$ARTIFACT" | tee "$ARTIFACT.sha256"
-          du -h "$ARTIFACT"
-          {
-            echo "### $ARTIFACT"
-            echo "```"
-            cat "$ARTIFACT.sha256"
-            echo "```"
-            echo "First entry of the PKGBUILD's \`sha256sums\` array."
-          } >> "$GITHUB_STEP_SUMMARY"
-          echo "ARTIFACT=$ARTIFACT" >> "$GITHUB_ENV"
-
-      - name: Attach to Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          gh release upload "$TAG" "$ARTIFACT" "$ARTIFACT.sha256" \
-            --repo "$GITHUB_REPOSITORY" --clobber
-
-  build-installer:
-    name: Build installer TUI (${{ matrix.arch }})
-    needs: version-release
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: ubuntu-22.04
-            arch: x86_64
-          - runner: ubuntu-24.04-arm
-            arch: aarch64
-    runs-on: ${{ matrix.runner }}
-    permissions:
-      contents: write
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Install Build Dependencies
-        run: |
-          set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq cmake g++ make
-
-      - name: Load Release Tag
-        run: |
-          set -euo pipefail
-          source .github/version.env
-          echo "TAG=$VERSION" >> "$GITHUB_ENV"
-
-      - name: Build Installer TUI
-        run: |
-          set -euo pipefail
-          cmake -B installer/build -DCMAKE_BUILD_TYPE=Release installer/tui
-          cmake --build installer/build -- -j"$(nproc)"
-
-      - name: Attach Prebuilt Installer to Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          TUI_VERSION="$(tr -d '[:space:]' < installer/data/tui.version)"
-          BINARY="caelestia-install-${{ matrix.arch }}-v${TUI_VERSION}"
-          cp installer/build/caelestia-install "$BINARY"
-          sha256sum "$BINARY" > "$BINARY.sha256"
-          gh release upload "$TAG" "$BINARY" "$BINARY.sha256" --repo "$GITHUB_REPOSITORY" --clobber
+            --body "This is an automated PR to sync the new release tags from \`main\` back into \`dev\`."

@@ -143,6 +143,42 @@ the language in Nexus -> Language & region.
 
 Head to [plugins](https://github.com/caelestia-kde/plugins) for the plugin templates and guidelines.
 
+## CI checks
+
+Pull requests to `dev` must pass the required `pr-gate` check (PR metadata and
+target-branch policy). The `validate-gate` check aggregates the Validate
+workflow: always-on Python/QML/shell lint, Bash tests, and change-filtered
+heavy builds (Arch shell builds, clang-tidy, sanitizers, runtime smoke and
+installer builds). Changes under `.github/`, the `Makefile` or `.gitmodules`
+run the full set.
+
+Run the same checks locally with:
+
+```bash
+make test-repo       # Python integrity and workflow policy tests
+make check-python    # flake8
+make check-shell     # bash -n + shellcheck
+make check-qml       # QML convention, syntax and import checks
+make test-bash       # Bash test suite
+```
+
+The full suite also runs on pushes to `main`/`dev`, on the merge queue
+(`merge_group`), and weekly on a schedule. Heavy jobs are skipped for unrelated
+changes so docs-only pull requests stay fast.
+
+Releases are built from `main` only. The `publish` job runs in the protected
+`release` environment, refuses to move an existing tag or modify an existing
+release, and attaches SLSA build provenance to the release artifacts. Verify a
+downloaded artifact with `gh attestation verify <file> --repo caelestia-kde/caelestia`.
+
+Actions are pinned to commit SHAs and Python CI tools to hashed versions in
+`requirements-ci.txt`; Dependabot updates both. Container image digests live in
+the workflow `container:` lines and are refreshed deliberately with the image
+tag kept in the trailing comment.
+
+Please report suspected vulnerabilities privately as described in
+[SECURITY.md](SECURITY.md), not in a public issue.
+
 ## Code style (the short version)
 
 **QML:**

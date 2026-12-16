@@ -113,7 +113,7 @@ test_shared_runtime_files_have_one_cmake_owner() {
     cmake="$(cat "$REPO_ROOT/shell/CMakeLists.txt")"
     pkgbuild="$(cat "$REPO_ROOT/packaging/aur/caelestia-kde/PKGBUILD")"
     build_script="$(cat "$REPO_ROOT/scripts/08-build-shell.sh")"
-    workflow="$(cat "$REPO_ROOT/.github/workflows/version-release.yml")"
+    workflow="$(cat "$REPO_ROOT/.github/workflows/version-release.yml" "$REPO_ROOT/.github/workflows/release-build.yml")"
 
     assert_contains "$cmake" 'set(INSTALL_BINDIR "usr/bin"' \
         "CMake should define the executable install root"
@@ -267,7 +267,7 @@ test_the_package_sources_and_their_hashes_stay_in_step() {
 }
 test_the_release_tarball_is_the_thing_the_package_sources() {
     local workflow pkgbuild
-    workflow="$(cat "$REPO_ROOT/.github/workflows/version-release.yml")"
+    workflow="$(cat "$REPO_ROOT/.github/workflows/version-release.yml" "$REPO_ROOT/.github/workflows/release-build.yml")"
     pkgbuild="$(cat "$REPO_ROOT/packaging/aur/caelestia-kde/PKGBUILD")"
 
     assert_contains "$workflow" 'ARTIFACT="caelestia-kde-v$PKGVER.tar.gz"' "the release job should build the versioned tarball"
