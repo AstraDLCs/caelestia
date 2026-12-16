@@ -143,14 +143,31 @@ the language in Nexus -> Language & region.
 
 Head to [plugins](https://github.com/caelestia-kde/plugins) for the plugin templates and guidelines.
 
+## Review policy
+
+Pull requests to `dev` need one approving review from a maintainer. Maintainers
+may merge their own pull requests.
+
+Changes to `.github/`, `scripts/`, `packaging/`, `installer/`, `src/bin/`,
+`shell/scripts/`, `update.sh`, `uninstall.sh`, `Makefile`, `requirements-ci.txt`,
+`crowdin.yml`, or the shell build files need approval from a member of the
+`@caelestia-kde/maintainers` team. Approvals are dismissed when new commits are
+pushed, and review threads must be resolved before merging.
+
+Releases are promoted from a `Release/*` branch created from `dev` into `main`.
+Release pull requests need both maintainers to approve. Because GitHub does not
+allow an author to approve their own pull request, the maintainer who opened the
+release merges it after the other maintainer approves, using the maintainer
+bypass when necessary.
+
 ## CI checks
 
-Pull requests to `dev` must pass the required `pr-gate` check (PR metadata and
-target-branch policy). The `validate-gate` check aggregates the Validate
-workflow: always-on Python/QML/shell lint, Bash tests, and change-filtered
-heavy builds (Arch shell builds, clang-tidy, sanitizers, runtime smoke and
-installer builds). Changes under `.github/`, the `Makefile` or `.gitmodules`
-run the full set.
+Pull requests to `dev` and `main` must pass the required `blocked-label`,
+`pr-gate`, and `validate-gate` checks. `pr-gate` covers PR metadata and the
+target-branch policy. The `validate-gate` check aggregates the Validate workflow:
+always-on Python/QML/shell lint, Bash tests, and change-filtered heavy builds
+(Arch shell builds, clang-tidy, sanitizers, runtime smoke and installer builds).
+Changes under `.github/`, the `Makefile` or `.gitmodules` run the full set.
 
 Run the same checks locally with:
 
