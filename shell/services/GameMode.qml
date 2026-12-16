@@ -46,15 +46,23 @@ Singleton {
         return false;
     }
 
-    readonly property bool _wantAuto: _windowRuleMatched || cachyGameModeActive || gameOutput.active
+    // Triggers that enable Game Mode for the whole session, unlike the session
+    // helper, which names a single output.
+    readonly property bool _globalAutoTrigger: _windowRuleMatched || cachyGameModeActive
+    readonly property bool _wantAuto: _globalAutoTrigger || gameOutput.active
 
     property alias _autoSuppressed: props.autoSuppressed
     property bool _propsLoaded: false
     readonly property bool _ready: _propsLoaded && (gameOutput.initialized || !Quickshell.env("XDG_RUNTIME_DIR"))
     readonly property bool applyingEffects: effects.running
 
+    /// Whether a covered surface on `output` may be unmapped to save GPU memory.
     function releaseGraphicsOn(output: string): bool {
-        return enabled && (!autoEnabled || _windowRuleMatched || cachyGameModeActive || gameOutput.output === output);
+        if (!enabled)
+            return false;
+        if (!autoEnabled || _globalAutoTrigger)
+            return true;
+        return gameOutput.active && gameOutput.output === output;
     }
 
     function _matchesRule(w): bool {
