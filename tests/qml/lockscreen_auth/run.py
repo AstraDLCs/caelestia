@@ -296,6 +296,22 @@ def state_idle_clears_prompt(build_qml):
     return verdict(mock, driver) and mock.prompt_count == 2
 
 
+def localized_pam_message(build_qml):
+    """Localized PAM messages are shown verbatim, while localized prompt text is not
+    turned into a message."""
+    mock = MockAuthenticator(prompt_kind="echo", prompt_text="Passwort: ")
+    driver = load(build_qml, mock)
+    QTest.qWait(300)
+    message = "Das Konto ist gesperrt. Bitte warten."
+    mock.set_info_message(message)
+    QTest.qWait(100)
+    shown = driver.message
+    driver.attempt("correct")
+    QTest.qWait(1000)
+    report("localized PAM message and prompt", mock, driver)
+    return verdict(mock, driver) and message in shown and "Passwort:" not in shown
+
+
 def after_idle(build_qml):
     """Sitting on the lock screen must not stop the next attempt from unlocking."""
     mock = MockAuthenticator()
@@ -325,6 +341,7 @@ SCENARIOS = {
     "L": state_idle_clears_prompt,
     "M": failure_after_success,
     "D": after_idle,
+    "N": localized_pam_message,
 }
 
 
@@ -341,6 +358,7 @@ def main(argv):
         "K",
         "L",
         "M",
+        "N",
     ]
     unknown = [name for name in selected if name not in SCENARIOS]
     if unknown:

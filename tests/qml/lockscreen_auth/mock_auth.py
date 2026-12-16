@@ -43,6 +43,7 @@ class MockAuthenticator(QObject):
         prompt_delay_ms=10,
         verify_delay_ms=10,
         prompt_kind="secret",
+        prompt_text="Password: ",
         parent=None,
     ):
         super().__init__(parent)
@@ -53,6 +54,7 @@ class MockAuthenticator(QObject):
         # "secret" is PAM_PROMPT_ECHO_OFF (the password), "echo" is PAM_PROMPT_ECHO_ON,
         # which reaches the greeter through `prompt` instead of `promptForSecret`.
         self.prompt_kind = prompt_kind
+        self.prompt_text = prompt_text
 
         self._busy = False
         self._prompt = ""
@@ -154,6 +156,10 @@ class MockAuthenticator(QObject):
         self._event("failed(Fingerprint): password prompt stays open")
         self.failed.emit(1, self)
 
+    def set_info_message(self, message):
+        self._info_message = message
+        self.infoMessageChanged.emit()
+
     def reset_prompt(self):
         """What PamAuthenticators::onAuthenticatorChanged() does before it starts
         authenticating: the prompt members are empty and the change signals fire with
@@ -210,12 +216,12 @@ class MockAuthenticator(QObject):
         self.prompt_count += 1
         self._had_prompt = True
         if self.prompt_kind == "echo":
-            self._prompt = "Password: "
-            self._event("prompt('Password: '): echo-on")
+            self._prompt = self.prompt_text
+            self._event(f"prompt('{self.prompt_text}'): echo-on")
             self.promptChanged.emit()
         else:
-            self._prompt_for_secret = "Password: "
-            self._event("promptForSecret('Password: ')")
+            self._prompt_for_secret = self.prompt_text
+            self._event(f"promptForSecret('{self.prompt_text}')")
             self.promptForSecretChanged.emit()
         # Real PamAuthenticator::promptInternal() stores m_pendingPrompt = message()
         # only after Q_EMIT promptForSecret/prompt returns; responding synchronously

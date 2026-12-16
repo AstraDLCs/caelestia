@@ -16,7 +16,6 @@ Item {
     property string authMessage: ""
     property string pendingPassword: ""
     property bool viewVisible: true
-    property bool showPrompt: false
     property bool expectingPrompt: false
     // kscreenlocker keeps a prompt open until it is answered and leaves prompt/promptForSecret
     // set after the conversation ends, so track whether a live prompt is waiting.
@@ -71,67 +70,24 @@ Item {
         root.focusSecretRequested();
     }
 
-    function extractTimeInSeconds(text) {
-        if (!text || typeof text !== "string") return -1;
-        var hrMatch = text.match(/\b(\d+)\s*(?:hours?|hrs?|hr)\b/i);
-        var minMatch = text.match(/\b(\d+)\s*(?:minutes?|mins?|min)\b/i);
-        var secMatch = text.match(/\b(\d+)\s*(?:seconds?|secs?|sec)\b/i);
-
-        var totalSec = 0;
-        var found = false;
-
-        if (hrMatch) { totalSec += parseInt(hrMatch[1], 10) * 3600; found = true; }
-        if (minMatch) { totalSec += parseInt(minMatch[1], 10) * 60; found = true; }
-        if (secMatch) { totalSec += parseInt(secMatch[1], 10); found = true; }
-
-        return found ? totalSec : -1;
-    }
-
-    function stripTimeLines(text) {
-        if (!text || typeof text !== "string") return "";
-        var lines = text.split("\n");
-        var kept = [];
-        for (var i = 0; i < lines.length; i++) {
-            var line = lines[i].trim();
-            if (!line) continue;
-            if (extractTimeInSeconds(line) > 0) {
-                continue;
-            }
-            kept.push(line);
-        }
-        return kept.join("\n");
-    }
-
     function handleMessage(msg) {
         if (root.authenticationSucceeded) return;
         if (!msg || (typeof msg === "string" && msg.trim().length === 0)) return;
 
-        var extractedSec = extractTimeInSeconds(msg);
-        if (extractedSec > 0) {
-            root.lockoutSecondsRemaining = extractedSec;
-            lockoutCountdownTimer.restart();
-        }
-
-        var filteredMsg = stripTimeLines(msg);
-        if (!filteredMsg || filteredMsg.trim().length === 0) return;
-
-        var lower = (typeof filteredMsg === "string") ? filteredMsg.trim().toLowerCase() : "";
-        if (lower === "password:" || lower === "password" || lower === "passwd:" || lower === "passwd") return;
-
         if (typeof parent !== "undefined" && typeof parent.notification !== "undefined") {
             if (!parent.notification) {
-                parent.notification += filteredMsg;
-            } else if (parent.notification.includes(filteredMsg)) {
+                parent.notification += msg;
+            } else if (parent.notification.includes(msg)) {
                 root.notificationRepeated();
             } else {
-                parent.notification += "\n" + filteredMsg;
+                parent.notification += "\n" + msg;
             }
             root.authMessage = parent.notification;
         } else {
             if (!root.authMessage) {
-                root.authMessage = filteredMsg;
-            } else if (!root.authMessage.includes(filteredMsg)) {
-                root.authMessage += "\n" + filteredMsg;
+                root.authMessage = msg;
+            } else if (!root.authMessage.includes(msg)) {
+                root.authMessage += "\n" + msg;
             } else {
                 root.notificationRepeated();
             }
@@ -309,6 +265,13 @@ Item {
             root.flushPendingPassword();
         }
 
+        function onLoginFailedDelayStarted(delay) {
+            if (delay > 0) {
+                root.lockoutSecondsRemaining = Math.ceil(delay / 1000000);
+                lockoutCountdownTimer.restart();
+            }
+        }
+
         function onInfoMessageChanged() {
             if (activeAuthenticator && activeAuthenticator.infoMessage) {
                 root.handleMessage(activeAuthenticator.infoMessage);
@@ -323,9 +286,6 @@ Item {
 
         function onPromptChanged() {
             root.promptPending = Boolean(activeAuthenticator && activeAuthenticator.prompt) && root.isAuthenticatingState(activeAuthenticator);
-            if (activeAuthenticator && activeAuthenticator.prompt) {
-                root.handleMessage(activeAuthenticator.prompt);
-            }
             if (root.promptPending && root.pendingPassword.length > 0) {
                 // Defer past PamAuthenticator::promptInternal(), which records m_pendingPrompt after emitting this signal.
                 Qt.callLater(root.flushPendingPassword);
@@ -335,10 +295,6 @@ Item {
         function onPromptForSecretChanged() {
             root.promptPending = Boolean(activeAuthenticator && activeAuthenticator.promptForSecret) && root.isAuthenticatingState(activeAuthenticator);
             root.focusSecretRequested();
-            var show = root.showPrompt || Boolean(activeAuthenticator && activeAuthenticator.showPrompt);
-            if (show && activeAuthenticator && activeAuthenticator.promptForSecret) {
-                root.handleMessage(activeAuthenticator.promptForSecret);
-            }
             if (root.promptPending && root.pendingPassword.length > 0) {
                 // Defer past PamAuthenticator::promptInternal(), which records m_pendingPrompt after emitting this signal.
                 Qt.callLater(root.flushPendingPassword);
