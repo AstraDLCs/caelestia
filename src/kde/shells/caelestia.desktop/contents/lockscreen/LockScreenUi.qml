@@ -46,8 +46,10 @@ Item {
     property bool animateTransitions: true
     property bool configLoaded: false
 
-    readonly property bool hasFingerprint: enableFprint && (fprintTries < maxFprintTries) && Boolean(authenticator.authenticatorTypes & ScreenLocker.Authenticator.Fingerprint)
-    readonly property bool fprintDisabledDueToTries: enableFprint && (fprintTries >= maxFprintTries) && Boolean(authenticator.authenticatorTypes & ScreenLocker.Authenticator.Fingerprint)
+    property bool fprintEnrolled: false
+    readonly property bool fprintSupported: enableFprint && Boolean(authenticator.authenticatorTypes & ScreenLocker.Authenticator.Fingerprint)
+    readonly property bool hasFingerprint: fprintSupported && fprintEnrolled && (fprintTries < maxFprintTries)
+    readonly property bool fprintDisabledDueToTries: fprintSupported && fprintEnrolled && (fprintTries >= maxFprintTries)
     readonly property real bgRadius: 42 * (lockHeight / 1080)
     readonly property real bgMargin: 16 * (lockHeight / 1080)
     readonly property real cardRadius: bgRadius - bgMargin
@@ -301,6 +303,18 @@ Item {
             } catch(e) {}
             Translations.language = language;
             lockScreenUi.configLoaded = true;
+        }
+    }
+
+    Plasma5Support.DataSource {
+        id: fprintEnrollmentLoader
+
+        engine: "executable"
+        connectedSources: ['fprintd-list "$(id -un)" 2>/dev/null']
+        onNewData: (source, data) => {
+            var stdout = data["stdout"] || "";
+            disconnectSource(source);
+            lockScreenUi.fprintEnrolled = stdout.indexOf("Fingerprints for user") !== -1 || /^ - #/m.test(stdout);
         }
     }
 
@@ -656,7 +670,10 @@ Item {
             cursorShape: Qt.ArrowCursor
             onPressed: mouse => {
                 authHandler.ensureAuthenticating();
-                if (activePasswordPill) activePasswordPill.forceActiveFocus();
+                if (activePasswordPill) {
+                    activePasswordPill.forceActiveFocus();
+                    activePasswordPill.collapseInput();
+                }
                 mouse.accepted = false;
             }
         }
@@ -914,7 +931,7 @@ Item {
                     Item {
                         id: landscapeStatusContainer
 
-                        readonly property bool hasStatus: (capsLockState.locked && !lockScreenUi.authMessage) || Boolean(lockScreenUi.authMessage) || lockScreenUi.hasFingerprint
+                        readonly property bool hasStatus: (capsLockState.locked && !lockScreenUi.authMessage) || Boolean(lockScreenUi.authMessage)
 
                         anchors.top: centerMainColumn.bottom
                         anchors.topMargin: landscapeContent.innerHeight >= 680 ? 6 : 2
@@ -962,17 +979,6 @@ Item {
                                 opacity: 0
                             }
 
-                            Text {
-                                id: fpHint
-
-                                width: parent.width
-                                horizontalAlignment: Text.AlignHCenter
-                                visible: lockScreenUi.hasFingerprint
-                                text: i18ndc("plasma_shell_org.kde.plasma.desktop", "@info:usagetip", "(or scan your fingerprint on the reader)")
-                                font { pixelSize: LockScreenConfig.sizeVerySmall; family: LockScreenConfig.fontBody }
-                                color: lockScreenUi.clSurfaceVariantFg
-                                wrapMode: Text.WordWrap
-                            }
                         }
                     }
                 }
@@ -1233,17 +1239,6 @@ Item {
                             opacity: 0
                         }
 
-                        Text {
-                            id: portraitFpHint
-
-                            width: parent.width
-                            horizontalAlignment: Text.AlignHCenter
-                            visible: lockScreenUi.hasFingerprint
-                            text: i18ndc("plasma_shell_org.kde.plasma.desktop", "@info:usagetip", "(or scan your fingerprint on the reader)")
-                            font { pixelSize: LockScreenConfig.sizeVerySmall; family: LockScreenConfig.fontBody }
-                            color: lockScreenUi.clSurfaceVariantFg
-                            wrapMode: Text.WordWrap
-                        }
                     }
                 }
             }
