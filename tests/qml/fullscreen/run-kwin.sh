@@ -82,7 +82,23 @@ if [[ "$compositing" != true ]]; then
     cat "$test_dir/kwin.log" >&2
     exit 1
 fi
-qs -p "$test_dir/probe" >"$test_dir/qs.log" 2>&1 &
+# Hold the first settings read until the game has already ended.
+mkdir "$test_dir/bin"
+cat >"$test_dir/bin/kreadconfig6" <<'STUB'
+#!/bin/bash
+if [[ $* == *"blurEnabled --default true"* && -f $XDG_RUNTIME_DIR/hold-read ]]; then
+    touch "$XDG_RUNTIME_DIR/reading"
+    for _ in {1..200}; do
+        [[ -f $XDG_RUNTIME_DIR/hold-read ]] || break
+        sleep .05
+    done
+fi
+exec "$REAL_READ" "$@"
+STUB
+chmod +x "$test_dir/bin/kreadconfig6"
+kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled true
+kwriteconfig6 --file kdeglobals --group KDE --key AnimationDurationFactor 0.25
+REAL_READ=$(command -v kreadconfig6) PATH="$test_dir/bin:$PATH" qs -p "$test_dir/probe" >"$test_dir/qs.log" 2>&1 &
 qs_pid=$!
 expect() {
     local action=$1 expected=$2 actual=
@@ -154,6 +170,22 @@ mode() { qs ipc --pid "$qs_pid" call gameMode "$@"; }
 scenario=game_mode
 marker="$XDG_RUNTIME_DIR/caelestia-game-output"
 expect gameSurfaces false,true,true
+touch "$XDG_RUNTIME_DIR/hold-read"
+echo Virtual-0 >"$marker"
+expect gameSurfaces true,false,false
+for _ in {1..80}; do
+    [[ -e "$XDG_RUNTIME_DIR/reading" ]] && break
+    sleep .05
+done
+[[ -e "$XDG_RUNTIME_DIR/reading" ]]
+rm "$marker"
+expect gameSurfaces false,true,true
+expect effectsIdle false
+rm "$XDG_RUNTIME_DIR/hold-read"
+expect effectsIdle true
+[[ ! -e "$XDG_CACHE_HOME/caelestia/gamemode-state" ]]
+[[ $(kreadconfig6 --file kwinrc --group Plugins --key blurEnabled) == true ]]
+[[ $(kreadconfig6 --file kdeglobals --group KDE --key AnimationDurationFactor) == 0.25 ]]
 echo Virtual-1 >"$marker"
 expect gameSurfaces true,true,true
 echo Virtual-0 >"$marker"
@@ -212,6 +244,11 @@ qs -p "$test_dir/outside" >"$test_dir/outside.log" 2>&1 &
 outside_pid=$!
 expect outsideOpen true
 step outside 'workspace.sendClientToScreen(outside, second); workspace.activeWindow = outside;' Virtual-1
+# The user can turn off Game Mode until the game ends, even across a reload.
+echo Virtual-1 >"$marker"
+expect gameSurfaces true,true,true
+mode disable
+expect gameSurfaces false,true,true
 loaded=$(call loadedAt)
 # Quickshell reloads in place when shell.qml changes. The reloaded probe has no windows of its own.
 grep -v '^    Window {' "$test_dir/probe/shell.qml" >"$test_dir/reloaded.qml"
@@ -221,6 +258,10 @@ for _ in {1..80}; do
     sleep 0.06
 done
 [[ $(call loadedAt) != "$loaded" ]] || { echo "The probe did not reload" >&2; exit 1; }
+expect helperActive true
+expect gameSurfaces false,true,true
+rm "$marker"
+expect helperActive false
 step outside_minimized 'outside.minimized = true;' none
 step outside_restored 'outside.minimized = false; workspace.activeWindow = outside;' Virtual-1
 

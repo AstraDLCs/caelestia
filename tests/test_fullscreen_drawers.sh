@@ -8,7 +8,7 @@ source "$tests_dir/helpers.sh"
 
 test_fullscreen_stacking_and_drawers() {
     local cmd
-    for cmd in qs kwin_wayland qdbus6 dbus-run-session; do
+    for cmd in qs kwin_wayland qdbus6 dbus-run-session kreadconfig6 kwriteconfig6; do
         if ! command -v "$cmd" >/dev/null; then
             skip_test "fullscreen drawer tests require $cmd"
             return 0

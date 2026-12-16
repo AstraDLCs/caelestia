@@ -48,6 +48,7 @@ ShellRoot {
         function openLauncher(): void { drawer.visibilities.launcher = true; }
         function closeLauncher(): void { drawer.visibilities.launcher = false; }
         function helperActive(): bool { return GameMode._wantAuto; }
+        function effectsIdle(): bool { return !GameMode.applyingEffects; }
         function gameSurfaces(): string {
             const desktop = backgrounds.instances.find(win => win.screen === drawer.screen);
             if (!desktop)
