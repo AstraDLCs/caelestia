@@ -24,6 +24,7 @@ Singleton {
     readonly property string rowPrefix: "tray:"
 
     property var procNames: ({})
+    property var procComms: []
     property bool procRefreshPending: false
 
     readonly property var entries: {
@@ -102,8 +103,19 @@ Singleton {
                 }));
     }
 
+    function commOfItem(item: var): string {
+        if (!item)
+            return "";
+        if (TrayIcons.isGenericId(item.id)) {
+            const label = TrayIcons.readableTitle(item.title) || TrayIcons.readableTitle(item.tooltipTitle) || item.title || item.tooltipTitle;
+            return TrayIcons.commOfLabel(label, root.procComms);
+        }
+        return "";
+    }
+
     function keyOfItem(item: var): string {
-        return TrayIcons.keyOf(item.id, item.icon, root.procNames[TrayIcons.pidOf(item.id)] ?? "");
+        const comm = root.procNames[TrayIcons.pidOf(item.id)] ?? root.commOfItem(item);
+        return TrayIcons.keyOf(item.id, item.icon, comm);
     }
 
     function keysOf(item: var): var {
@@ -112,9 +124,12 @@ Singleton {
             if (key && !keys.includes(key))
                 keys.push(key);
         };
-        push(root.keyOfItem(item));
-        push(TrayIcons.keyOf(item.id, item.icon, ""));
-        push(item.id);
+        const resolved = root.keyOfItem(item);
+        push(resolved);
+        if (!TrayIcons.isGenericId(item.id) || resolved === item.id) {
+            push(TrayIcons.keyOf(item.id, item.icon, ""));
+            push(item.id);
+        }
         return keys;
     }
 
@@ -240,15 +255,18 @@ Singleton {
         return name.startsWith(root.popoutPrefix);
     }
 
-    function refreshProcNames(): void {
+    function refreshProcs(): void {
         if (proc.running) {
             root.procRefreshPending = true;
             return;
         }
-        const pids = [...new Set([...SystemTray.items.values].map(item => TrayIcons.pidOf(item.id)).filter(pid => pid))];
-        if (pids.length === 0)
+        const items = SystemTray.items.values;
+        const hasPids = items.some(item => TrayIcons.pidOf(item.id));
+        const hasGeneric = items.some(item => TrayIcons.isGenericId(item.id));
+        if (!hasPids && !hasGeneric)
             return;
-        proc.command = ["ps", "-o", "pid=,comm=", "-p", pids.join(",")];
+    
+        proc.command = hasGeneric ? ["ps", "-o", "pid=,comm="] : ["ps", "-o", "pid=,comm=", "-p", [...new Set(items.map(item => TrayIcons.pidOf(item.id)).filter(pid => pid))].join(",")];
         proc.running = true;
     }
 
@@ -256,6 +274,8 @@ Singleton {
         const aliases = {};
         let found = false;
         for (const item of SystemTray.items.values) {
+            if (TrayIcons.isGenericId(item.id))
+                continue;
             const key = root.keyOfItem(item);
             if (key === item.id)
                 continue;
@@ -267,7 +287,7 @@ Singleton {
     }
 
     Component.onCompleted: {
-        root.refreshProcNames();
+        root.refreshProcs();
         root.migrateLegacyKeys();
     }
 
@@ -275,7 +295,7 @@ Singleton {
 
     Connections {
         function onValuesChanged(): void {
-            root.refreshProcNames();
+            root.refreshProcs();
             root.migrateLegacyKeys();
         }
 
@@ -293,21 +313,28 @@ Singleton {
 
         onExited: {
             const next = Object.assign({}, root.procNames);
+            const comms = [];
             let changed = false;
             for (const line of procOut.text.trim().split("\n")) {
                 const fields = line.trim().split(/\s+/);
                 const pid = fields.shift() ?? "";
                 const comm = fields.join(" ");
-                if (!pid || !comm || next[pid] === comm)
+                if (!pid || !comm)
+                    continue;
+                if (!comms.includes(comm))
+                    comms.push(comm);
+                if (next[pid] === comm)
                     continue;
                 next[pid] = comm;
                 changed = true;
             }
             if (changed)
                 root.procNames = next;
+            if (!TrayIcons.sameList(comms, root.procComms))
+                root.procComms = comms;
             if (root.procRefreshPending) {
                 root.procRefreshPending = false;
-                root.refreshProcNames();
+                root.refreshProcs();
             }
         }
     }
