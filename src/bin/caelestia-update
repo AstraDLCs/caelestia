@@ -29,11 +29,11 @@ trusted_executable() {
     local path="$1" owner mode
     [[ "$path" == /* && -f "$path" && -x "$path" ]] || return 1
     if [[ -x /usr/bin/stat ]]; then
-        owner="$(/usr/bin/stat -c %u -- "$path" 2>/dev/null)" || return 1
-        mode="$(/usr/bin/stat -c %a -- "$path" 2>/dev/null)" || return 1
+        owner="$(/usr/bin/stat -L -c %u -- "$path" 2>/dev/null)" || return 1
+        mode="$(/usr/bin/stat -L -c %a -- "$path" 2>/dev/null)" || return 1
     elif [[ -x /bin/stat ]]; then
-        owner="$(/bin/stat -c %u -- "$path" 2>/dev/null)" || return 1
-        mode="$(/bin/stat -c %a -- "$path" 2>/dev/null)" || return 1
+        owner="$(/bin/stat -L -c %u -- "$path" 2>/dev/null)" || return 1
+        mode="$(/bin/stat -L -c %a -- "$path" 2>/dev/null)" || return 1
     else
         return 1
     fi
@@ -283,11 +283,11 @@ trusted_executable() {
     local path="$1" owner mode
     [[ "$path" == /* && -f "$path" && -x "$path" ]] || return 1
     if [[ -x /usr/bin/stat ]]; then
-        owner="$(/usr/bin/stat -c %u -- "$path" 2>/dev/null)" || return 1
-        mode="$(/usr/bin/stat -c %a -- "$path" 2>/dev/null)" || return 1
+        owner="$(/usr/bin/stat -L -c %u -- "$path" 2>/dev/null)" || return 1
+        mode="$(/usr/bin/stat -L -c %a -- "$path" 2>/dev/null)" || return 1
     elif [[ -x /bin/stat ]]; then
-        owner="$(/bin/stat -c %u -- "$path" 2>/dev/null)" || return 1
-        mode="$(/bin/stat -c %a -- "$path" 2>/dev/null)" || return 1
+        owner="$(/bin/stat -L -c %u -- "$path" 2>/dev/null)" || return 1
+        mode="$(/bin/stat -L -c %a -- "$path" 2>/dev/null)" || return 1
     else
         return 1
     fi

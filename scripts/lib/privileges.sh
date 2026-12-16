@@ -21,8 +21,8 @@ caelestia_trusted_executable() {
     local path="$1" owner mode
 
     [[ "$path" == /* && -f "$path" && -x "$path" ]] || return 1
-    owner="$(caelestia_system_stat -c %u -- "$path" 2>/dev/null)" || return 1
-    mode="$(caelestia_system_stat -c %a -- "$path" 2>/dev/null)" || return 1
+    owner="$(caelestia_system_stat -L -c %u -- "$path" 2>/dev/null)" || return 1
+    mode="$(caelestia_system_stat -L -c %a -- "$path" 2>/dev/null)" || return 1
     [[ "$owner" == "0" ]] || return 1
     (( (8#$mode & 0022) == 0 )) || return 1
     return 0

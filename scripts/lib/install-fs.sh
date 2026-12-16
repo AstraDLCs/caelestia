@@ -31,8 +31,8 @@ staged_path_is_sensitive() {
     esac
     case "/$normalized/" in
         */systemd/*|*/udev/*|*/polkit-1/*|*/autostart/*|*/security/*) return 0 ;;
-        */pam.d/*|*/sudoers/*|*/sudoers|*/tmpfiles.d/*|*/sysctl.d/*|*/binfmt.d/*|*/modprobe.d/*) return 0 ;;
-        */modules-load.d/*|*/ld.so.conf.d/*|*/profile.d/*|*/ld.so.preload|*/init.d/*|*/cron*/) return 0 ;;
+        */pam.d/*|*/sudoers/*|*/sudoers.d/*|*/tmpfiles.d/*|*/sysctl.d/*|*/binfmt.d/*|*/modprobe.d/*) return 0 ;;
+        */modules-load.d/*|*/ld.so.conf.d/*|*/profile.d/*|*/init.d/*|*/cron*/) return 0 ;;
         */dbus-1/system.d/*|*/dbus-1/system-services/*) return 0 ;;
     esac
     case "$normalized" in
@@ -165,8 +165,8 @@ root_path_sensitive() {
     esac
     case "/$normalized/" in
         */systemd/*|*/udev/*|*/polkit-1/*|*/autostart/*|*/security/*) return 0 ;;
-        */pam.d/*|*/sudoers/*|*/sudoers|*/tmpfiles.d/*|*/sysctl.d/*|*/binfmt.d/*|*/modprobe.d/*) return 0 ;;
-        */modules-load.d/*|*/ld.so.conf.d/*|*/profile.d/*|*/ld.so.preload|*/init.d/*|*/cron*/) return 0 ;;
+        */pam.d/*|*/sudoers/*|*/sudoers.d/*|*/tmpfiles.d/*|*/sysctl.d/*|*/binfmt.d/*|*/modprobe.d/*) return 0 ;;
+        */modules-load.d/*|*/ld.so.conf.d/*|*/profile.d/*|*/init.d/*|*/cron*/) return 0 ;;
         */dbus-1/system.d/*|*/dbus-1/system-services/*) return 0 ;;
     esac
     case "$normalized" in
