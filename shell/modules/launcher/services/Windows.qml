@@ -34,16 +34,25 @@ Singleton {
     // release. Only an observed, unconsumed release identifies a quick tap.
     readonly property var recentReleases: new Map()
 
-    function currentContext(scope: string): var {
-        const active = Kwin.activeWindow?.address ? Kwin.activeWindow : Kwin.lastActiveWindow;
-        const output = Kwin.activeOutputName || Kwin.cursorOutputName();
+    // KWin acknowledges focus asynchronously. Keep the two ends of the
+    // switch together until the requested window becomes active.
+    property var pendingSwitch: null
+
+    function contextFor(scope: string, pending: var): var {
+        const active = pending?.active ?? (Kwin.activeWindow?.address ? Kwin.activeWindow : Kwin.lastActiveWindow);
+        const output = pending?.active?.output || Kwin.activeOutputName || Kwin.cursorOutputName();
         return {
             scope,
+            anchor: pending ? { active: pending.active.address, previous: pending.previous } : null,
             address: active?.address ?? "",
             appKey: SwitcherModel.appKey(active?.class),
             output,
             workspace: Kwin.activeWorkspaceUuidFor(output) || Kwin.activeWsId
         };
+    }
+
+    function currentContext(scope: string): var {
+        return root.contextFor(scope, null);
     }
 
     function project(context: var, queryText: string): var {
@@ -54,7 +63,7 @@ Singleton {
             const _ = Kwin.windowList;
             addresses = new Set(Kwin.windowsForWorkspace(context.workspace, true).map(w => w.address));
         }
-        return SwitcherModel.project(root.catalogue, config, context, queryText, addresses);
+        return SwitcherModel.project(SwitcherModel.anchored(root.catalogue, context.anchor), config, context, queryText, addresses);
     }
 
     function desktopName(client: var): string {
@@ -99,13 +108,15 @@ Singleton {
                 recent.push(address);
         }
 
-        const active = Kwin.activeWindow?.address;
-        const index = recent.indexOf(active);
-        if (index > 0) {
-            recent.splice(index, 1);
-            recent.unshift(active);
-        }
-        root.catalogue = recent.map(address => current.get(address));
+        const active = Kwin.activeWindow?.address ?? "";
+        const previousAddress = SwitcherModel.settledPrevious(root.pendingSwitch, active);
+        root.catalogue = SwitcherModel.recentFirst(recent.map(address => current.get(address)), active, previousAddress);
+        root.reconcilePendingSwitch();
+    }
+
+    function reconcilePendingSwitch(): void {
+        root.pendingSwitch = SwitcherModel.pendingAfterActiveChange(
+            root.pendingSwitch, Kwin.activeWindow?.address ?? "", Kwin.pendingFocusAddress, Kwin.windowList);
     }
 
     function reload(): void {
@@ -166,7 +177,28 @@ Singleton {
         }
     }
 
+    function deferRelease(context: var): void {
+        context.releasedBeforeStart = true;
+        Qt.callLater(() => {
+            if (root.session !== context)
+                return;
+            context.releasedBeforeStart = false;
+            root.release();
+            if (root.session === context)
+                root.reveal();
+        });
+    }
+
+    function finishDeferredTap(): void {
+        if (root.session?.releasedBeforeStart)
+            root.accept(root.selectedKey);
+    }
+
     function modifierChanged(modifier: string, pressed: bool): void {
+        // This press belongs to the next chord. Finish the observed release
+        // before the deferred callback can mistake it for a continuing hold.
+        if (pressed && root.session?.hold.includes(modifier))
+            root.finishDeferredTap();
         if (pressed || root.session?.hold.includes(modifier))
             root.recentReleases.delete(modifier);
         else
@@ -177,12 +209,18 @@ Singleton {
         if (!GlobalConfig.launcher.enabled)
             return;
         const resolvedScope = scope === "default" ? (GlobalConfig.tabSwitch.groupByApp ? "applications" : "windows") : scope;
+        // A late shortcut can still be waiting for its deferred release when
+        // the next chord arrives. Finish the tap before starting a new session.
+        if (!fromLauncher)
+            root.finishDeferredTap();
         if (root.session && root.session.scope === resolvedScope && !fromLauncher) {
             root.cycle(direction);
             return;
         }
         root.updateItems();
-        const context = root.currentContext(resolvedScope);
+        const pending = !fromLauncher
+            ? SwitcherModel.resolvePendingSwitch(root.pendingSwitch, Kwin.pendingFocusAddress, Kwin.windowList) : null;
+        const context = pending ? root.contextFor(resolvedScope, pending) : root.currentContext(resolvedScope);
         const initial = root.project(context, "");
         if (!initial.length && !fromLauncher)
             return;
@@ -201,18 +239,11 @@ Singleton {
         if (initial.length)
             root.select(initial[index].key);
 
-        const now = Date.now();
-        const tapped = context.hold.some(modifier => now - root.recentReleases.get(modifier) < 250);
+        const tapped = SwitcherModel.isQuickTap(root.recentReleases, context.hold, Date.now());
         for (const modifier of context.hold)
             root.recentReleases.delete(modifier);
         if (tapped && !context.hold.some(modifier => root.modifierPressed(modifier))) {
-            Qt.callLater(() => {
-                if (root.session !== context)
-                    return;
-                root.release();
-                if (root.session === context)
-                    root.reveal();
-            });
+            root.deferRelease(context);
             return;
         }
 
@@ -261,8 +292,10 @@ Singleton {
         const entry = key ? rows.find(row => row.key === key) : root.selected;
         if (!entry || !root.catalogue.some(window => window.address === entry.address))
             return;
+        const from = root.session?.address;
         root.cancel(true);
         Kwin.focusWindow(entry.address);
+        root.pendingSwitch = SwitcherModel.pendingSwitchFor(from, entry.address, Kwin.pendingFocusAddress, Kwin.windowList);
     }
 
     function release(): void {
@@ -357,6 +390,7 @@ Singleton {
     Connections {
         function onWindowListChanged(): void { root.updateItems(); }
         function onActiveWindowChanged(): void { root.updateItems(); }
+        function onPendingFocusAddressChanged(): void { root.reconcilePendingSwitch(); }
         function onWorkspacesChanged(): void { root.updateItems(); }
 
         target: Kwin

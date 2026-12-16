@@ -144,6 +144,56 @@ TestCase {
             ["window:excluded", "window:full", "window:visible"]);
     }
 
+    function test_previousWindowSurvivesIntermediateFocus() {
+        const windows = [window("3", "Terminal", "A", 3), window("1", "Editor", "C", 1), window("2", "Browser", "B", 2)];
+        const ordered = Switcher.recentFirst(windows, "2", "1");
+        compare(ordered.map(w => w.address), ["2", "1", "3"]);
+        compare(windows.map(w => w.address), ["3", "1", "2"]);
+        compare(Switcher.recentFirst(ordered, "3", "").map(w => w.address), ["3", "2", "1"]);
+        compare(Switcher.recentFirst(windows, "2", "closed").map(w => w.address), ["2", "3", "1"]);
+        const byTitle = Switcher.project(ordered, options({ order: "title" }), { scope: "windows" }, "", null);
+        compare(keys(byTitle), ["window:3", "window:2", "window:1"]);
+    }
+
+    function test_quickTapWindow() {
+        const now = 1000;
+        verify(Switcher.isQuickTap(new Map([["alt", 900]]), ["alt"], now));
+        verify(!Switcher.isQuickTap(new Map([["alt", 750]]), ["alt"], now));
+        verify(!Switcher.isQuickTap(new Map(), ["alt"], now));
+        verify(Switcher.isQuickTap(new Map([["ctrl", 900], ["alt", 0]]), ["ctrl", "alt"], now));
+    }
+
+    function test_pendingSwitchLifecycle() {
+        const windows = [window("a", "A", "One", 1), window("b", "B", "Two", 2), window("c", "C", "Three", 3)];
+        const pending = Switcher.pendingSwitchFor("a", "b", "b", windows);
+        compare(pending.from, "a");
+        compare(pending.to, "b");
+        compare(Switcher.pendingSwitchFor("a", "a", "b", windows), null);
+        compare(Switcher.pendingSwitchFor("a", "b", "", windows), null);
+        compare(Switcher.pendingSwitchFor("a", "b", "b", [windows[0]]), null);
+
+        const resolved = Switcher.resolvePendingSwitch(pending, "b", windows);
+        compare(resolved.active.address, "b");
+        compare(resolved.previous, "a");
+        compare(Switcher.resolvePendingSwitch(pending, "", windows), null);
+        compare(Switcher.resolvePendingSwitch(pending, "b", [windows[0]]), null);
+
+        compare(Switcher.settledPrevious(pending, "b"), "a");
+        compare(Switcher.settledPrevious(pending, "c"), "");
+        compare(Switcher.pendingAfterActiveChange(pending, "a", "b", windows), pending);
+        compare(Switcher.pendingAfterActiveChange(pending, "c", "b", windows), pending);
+        compare(Switcher.pendingAfterActiveChange(pending, "b", "b", windows), null);
+        compare(Switcher.pendingAfterActiveChange(pending, "a", "", windows), null);
+        compare(Switcher.pendingAfterActiveChange(pending, "a", "b", [windows[0]]), null);
+    }
+
+    function test_pendingAnchorOrdersCatalogue() {
+        const windows = [window("c", "C", "Three", 3), window("a", "A", "One", 1), window("b", "B", "Two", 2)];
+        const anchor = { active: "b", previous: "a" };
+        compare(Switcher.anchored(windows, anchor).map(w => w.address), ["b", "a", "c"]);
+        compare(Switcher.anchored(windows, null).map(w => w.address), ["c", "a", "b"]);
+    }
+
     function test_frozenOrderAndSelectionAfterRemoval() {
         const windows = [window("first", "Editor", "Z", 1), window("second", "Editor", "A", 2)];
         const config = options({ order: "title" });
