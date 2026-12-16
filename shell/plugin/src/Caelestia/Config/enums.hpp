@@ -37,4 +37,4 @@ ENUM(FaceAuthProvider, Howdy, Visage)
 
 #undef ENUM
 
-}
+} // namespace caelestia::config
