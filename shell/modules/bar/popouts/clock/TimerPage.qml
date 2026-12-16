@@ -257,7 +257,7 @@ ColumnLayout {
                     if (Chrono.pomoActive) {
                         const phase = Chrono.pomoLabel(Chrono.pomoPhase);
                         if (Chrono.timerRunning)
-                            return qsTr("%1 · %2").arg(phase).arg(Qt.formatDateTime(new Date(Chrono.timerEnd), Units.twelveHourClock ? "h:mm A" : "HH:mm"));
+                            return qsTr("%1 · %2").arg(phase).arg(Time.clockTime(new Date(Chrono.timerEnd)));
                         return Chrono.timerPaused ? qsTr("%1 · paused").arg(phase) : qsTr("Up next: %1").arg(phase);
                     }
                     if (root.focusMode)
@@ -265,7 +265,7 @@ ColumnLayout {
                     if (Chrono.timerPaused)
                         return qsTr("Paused");
                     if (Chrono.timerRunning)
-                        return qsTr("Ends at %1").arg(Qt.formatDateTime(new Date(Chrono.timerEnd), Units.twelveHourClock ? "h:mm A" : "HH:mm"));
+                        return qsTr("Ends at %1").arg(Time.clockTime(new Date(Chrono.timerEnd)));
                     return Chrono.scrollHintSeen ? qsTr("Ready") : qsTr("Scroll minutes or seconds");
                 }
                 color: Chrono.timerFinished ? Colours.palette.m3onErrorContainer : Chrono.timerRunning ? root.textOnAccent : Colours.palette.m3onSurfaceVariant

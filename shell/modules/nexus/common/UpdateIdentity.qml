@@ -56,7 +56,7 @@ Item {
             if (root.behind > 0)
                 parts.push(root.behind === 1 ? qsTr("1 release behind") : qsTr("%1 releases behind").arg(root.behind));
             if (root.heldUntilMs > 0)
-                parts.push(qsTr("Offered on %1").arg(Qt.formatDateTime(new Date(root.heldUntilMs), "ddd d MMM")));
+                parts.push(qsTr("Offered on %1").arg(Time.locale.toString(new Date(root.heldUntilMs), "ddd d MMM")));
             return parts.join(" · ");
         }
         if (root.identity !== null && root.identity !== undefined && root.committedMs > 0)

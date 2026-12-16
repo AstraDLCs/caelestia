@@ -50,7 +50,7 @@ PageBase {
         if (seconds <= 0)
             return qsTr("never");
         const ago = qsTr("%1 ago").arg(UpdateStatus.formatDuration(UpdateStatus.now - seconds * 1000));
-        return `${Qt.formatDateTime(new Date(seconds * 1000), "d MMM yyyy, HH:mm")} · ${ago}`;
+        return `${Time.locale.toString(new Date(seconds * 1000), "d MMM yyyy, HH:mm")} · ${ago}`;
     }
 
     title: qsTr("Shell health")

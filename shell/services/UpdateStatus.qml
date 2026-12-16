@@ -205,7 +205,7 @@ Singleton {
     }
 
     function dayText(ms): string {
-        return ms > 0 ? Qt.formatDateTime(new Date(ms), "ddd d MMM") : "";
+        return ms > 0 ? Time.locale.toString(new Date(ms), "ddd d MMM") : "";
     }
 
     function installedLabel(): string {

@@ -372,6 +372,13 @@ FocusScope {
                     }
 
                     onAccepted: if (!root.pamTimeout) root.loginRequested(passwordBox.text)
+
+                    Keys.onPressed: event => {
+                        if ((event.key === Qt.Key_U || event.key === Qt.Key_Backspace) && (event.modifiers & Qt.ControlModifier)) {
+                            passwordBox.text = "";
+                            event.accepted = true;
+                        }
+                    }
                 }
 
                 Rectangle {
