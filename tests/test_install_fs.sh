@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# suite: isolated
 
 set -uo pipefail
 
@@ -411,9 +410,9 @@ caelestia_sudo() { "$@"; }
 
 make_stage_fixture() {
     local tmp="$1"
-    mkdir -p "$tmp/stage/usr/bin" "$tmp/stage/usr/share/app" "$tmp/dest"
-    printf '#!/bin/sh\n' > "$tmp/stage/usr/bin/app"
-    chmod 0755 "$tmp/stage/usr/bin/app"
+    mkdir -p "$tmp/stage/usr/share/app" "$tmp/dest"
+    printf '#!/bin/sh\n' > "$tmp/stage/usr/share/app/run"
+    chmod 0755 "$tmp/stage/usr/share/app/run"
     printf 'data\n' > "$tmp/stage/usr/share/app/data.txt"
 }
 
@@ -456,7 +455,7 @@ test_privileged_copy_tree_keeps_the_layout_and_the_modes() {
 
     assert_status 0 "$status" "a tree of plain files should be promoted"
     assert_file_exists "$tmp/dest/usr/share/app/data.txt"
-    assert_eq "$(stat -c %a "$tmp/stage/usr/bin/app")" "$(stat -c %a "$tmp/dest/usr/bin/app")" \
+    assert_eq "$(stat -c %a "$tmp/stage/usr/share/app/run")" "$(stat -c %a "$tmp/dest/usr/share/app/run")" \
         "the executable should keep its mode"
     assert_eq "$(stat -c %a "$tmp/stage/usr/share/app/data.txt")" "$(stat -c %a "$tmp/dest/usr/share/app/data.txt")" \
         "and a data file should keep its own"
@@ -472,27 +471,40 @@ test_privileged_copy_tree_refuses_a_link_out_of_the_tree() {
     status=$?
 
     assert_status 1 "$status" "a link that leaves the tree must be refused"
-    assert_file_missing "$tmp/dest/usr/bin/app" "and nothing at all may be copied across"
+    assert_file_missing "$tmp/dest/usr/share/app/run" "and nothing at all may be copied across"
 }
 
 test_privileged_copy_tree_recreates_a_link_inside_its_own_directory() {
     local tmp status
     tmp="$(new_tmpdir)"
     make_stage_fixture "$tmp"
-    ln -s app "$tmp/stage/usr/bin/app-alias"
+    ln -s run "$tmp/stage/usr/share/app/run-alias"
 
     privileged_copy_tree "$tmp/stage" "$tmp/dest"
     status=$?
 
     assert_status 0 "$status" "a command alias is part of what the build installed"
-    [[ -L "$tmp/dest/usr/bin/app-alias" ]] || fail "the alias should be promoted as a link"
-    assert_eq "app" "$(readlink "$tmp/dest/usr/bin/app-alias")" "pointing at the file beside it"
+    [[ -L "$tmp/dest/usr/share/app/run-alias" ]] || fail "the alias should be promoted as a link"
+    assert_eq "run" "$(readlink "$tmp/dest/usr/share/app/run-alias")" "pointing at the file beside it"
+}
+
+test_privileged_copy_tree_refuses_a_link_to_a_system_binary() {
+    local tmp status
+    tmp="$(new_tmpdir)"
+    mkdir -p "$tmp/stage/usr/bin" "$tmp/dest"
+    ln -s bash "$tmp/stage/usr/bin/gsr-kms-server"
+
+    privileged_copy_tree "$tmp/stage" "$tmp/dest" prefix usr/bin/gsr-kms-server 2>/dev/null
+    status=$?
+
+    assert_status 1 "$status" "a link whose target is not part of the staged tree must be refused"
+    assert_file_missing "$tmp/dest/usr/bin/gsr-kms-server"
 }
 
 test_privileged_copy_tree_refuses_a_stage_that_holds_nothing() {
     local tmp status
     tmp="$(new_tmpdir)"
-    mkdir -p "$tmp/stage/usr/bin" "$tmp/dest"
+    mkdir -p "$tmp/stage/usr/share" "$tmp/dest"
 
     privileged_copy_tree "$tmp/stage" "$tmp/dest"
     status=$?
@@ -504,13 +516,58 @@ test_privileged_copy_tree_refuses_a_setuid_file() {
     local tmp status
     tmp="$(new_tmpdir)"
     make_stage_fixture "$tmp"
-    chmod 4755 "$tmp/stage/usr/bin/app"
+    chmod 4755 "$tmp/stage/usr/share/app/run"
 
     privileged_copy_tree "$tmp/stage" "$tmp/dest" 2>/dev/null
     status=$?
 
     assert_status 1 "$status" "a setuid file a user built must not arrive as root's"
-    assert_file_missing "$tmp/dest/usr/bin/app"
+    assert_file_missing "$tmp/dest/usr/share/app/run"
+}
+
+test_privileged_copy_tree_refuses_group_or_other_writable_files_and_directories() {
+    local tmp status
+    tmp="$(new_tmpdir)"
+    make_stage_fixture "$tmp"
+    chmod 0666 "$tmp/stage/usr/share/app/data.txt"
+
+    privileged_copy_tree "$tmp/stage" "$tmp/dest" 2>/dev/null
+    status=$?
+    assert_status 1 "$status" "a world-writable file must not be installed as root"
+
+    tmp="$(new_tmpdir)"
+    make_stage_fixture "$tmp"
+    chmod 0777 "$tmp/stage/usr/share/app"
+
+    privileged_copy_tree "$tmp/stage" "$tmp/dest" 2>/dev/null
+    status=$?
+    assert_status 1 "$status" "a world-writable directory must not be installed as root"
+}
+
+test_privileged_copy_tree_requires_an_exact_binary_path_in_the_allowlist() {
+    local tmp status
+    tmp="$(new_tmpdir)"
+    mkdir -p "$tmp/stage/usr/bin" "$tmp/dest"
+    printf '#!/bin/sh\n' > "$tmp/stage/usr/bin/tool"
+    chmod 0755 "$tmp/stage/usr/bin/tool"
+
+    privileged_copy_tree "$tmp/stage" "$tmp/dest" 2>/dev/null
+    status=$?
+    assert_status 1 "$status" "the default allowlist must not accept binaries"
+
+    privileged_copy_tree "$tmp/stage" "$tmp/dest" prefix usr/bin/tool
+    status=$?
+    assert_status 0 "$status" "an explicit exact path should be accepted"
+
+    tmp="$(new_tmpdir)"
+    mkdir -p "$tmp/stage/usr/bin" "$tmp/dest"
+    printf '#!/bin/sh\n' > "$tmp/stage/usr/bin/sudo"
+    chmod 0755 "$tmp/stage/usr/bin/sudo"
+
+    privileged_copy_tree "$tmp/stage" "$tmp/dest" prefix usr/bin/sudo 2>/dev/null
+    status=$?
+    assert_status 1 "$status" "critical system binaries must remain refused even when named"
+    assert_file_missing "$tmp/dest/usr/bin/sudo"
 }
 
 test_privileged_copy_tree_refuses_a_stage_that_reaches_outside_the_install_prefixes() {
@@ -526,8 +583,6 @@ test_privileged_copy_tree_refuses_a_stage_that_reaches_outside_the_install_prefi
     assert_file_missing "$tmp/dest/etc/sudoers.d/evil"
 }
 
-# A login theme is copied into a directory the installer picked, so its files sit at the top
-# of the tree - Main.qml, components/... - and have none of the prefixes a build stages.
 test_privileged_copy_tree_accepts_a_contained_layout_when_asked() {
     local tmp status
     tmp="$(new_tmpdir)"
@@ -545,8 +600,6 @@ test_privileged_copy_tree_accepts_a_contained_layout_when_asked() {
     assert_file_exists "$tmp/dest/components/Card.qml"
 }
 
-# The same tree without asking for that layout is what the installer used to do, and it is
-# what broke: every file is refused before the copy, leaving an empty theme directory.
 test_privileged_copy_tree_refuses_a_contained_layout_by_default() {
     local tmp status
     tmp="$(new_tmpdir)"
@@ -562,7 +615,7 @@ test_privileged_copy_tree_refuses_a_contained_layout_by_default() {
 
 test_staged_path_is_installable_accepts_what_a_build_prefix_is_allowed_to_hold() {
     local path status
-    for path in usr/bin/app usr/local/bin/app usr/lib/libapp.so usr/lib64/libapp.so \
+    for path in usr/lib/libapp.so usr/lib64/libapp.so \
         usr/share/applications/app.desktop usr/share/icons/hicolor/index.theme \
         etc/xdg/app.conf etc/fonts/conf.d/50-app.conf share/plasma/shells/x; do
         staged_path_is_installable "$path"
@@ -577,6 +630,11 @@ test_staged_path_is_installable_refuses_what_root_would_run() {
         usr/lib64/systemd/system/evil.service usr/share/dbus-1/system.d/evil.conf \
         usr/share/dbus-1/system-services/evil.service usr/lib/tmpfiles.d/evil.conf \
         usr/lib64/tmpfiles.d/evil.conf usr/lib/sysctl.d/evil.conf usr/bin/../../etc/passwd \
+        usr/bin/app usr/bin/sudo usr/local/bin/app bin/app sbin/app \
+        lib/systemd/system/evil.service lib64/systemd/system/evil.service \
+        usr/local/lib/systemd/system/evil.service usr/lib/udev/rules.d/evil.rules \
+        usr/share/polkit-1/rules.d/evil.rules usr/lib/security/evil.so \
+        etc/xdg/autostart/evil.desktop \
         /etc/sudoers.d/evil etc/xdg/../../etc/passwd; do
         staged_path_is_installable "$path"
         status=$?
@@ -590,11 +648,11 @@ test_install_staged_tree_installs_what_the_build_wrote_under_destdir() {
     mkdir -p "$tmp/dest" "$tmp/src"
     printf 'built\n' > "$tmp/src/payload"
 
-    install_staged_tree "$tmp/dest" sh -c 'mkdir -p "$DESTDIR/usr/bin" && cp "$1" "$DESTDIR/usr/bin/payload"' _ "$tmp/src/payload"
+    install_staged_tree "$tmp/dest" sh -c 'mkdir -p "$DESTDIR/usr/share/app" && cp "$1" "$DESTDIR/usr/share/app/payload"' _ "$tmp/src/payload"
     status=$?
 
     assert_status 0 "$status" "the staged install should succeed"
-    assert_file_exists "$tmp/dest/usr/bin/payload" "and put the build's file under the destination"
+    assert_file_exists "$tmp/dest/usr/share/app/payload" "and put the build's file under the destination"
 }
 
 test_install_staged_tree_reports_a_failed_install() {

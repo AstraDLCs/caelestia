@@ -62,6 +62,17 @@ pid_t spawn_step(const string &script_path, int log_fd) {
       dup2(log_fd, STDOUT_FILENO);
       dup2(log_fd, STDERR_FILENO);
     }
+    unsetenv("CAELESTIA_SUDO_TOKEN");
+    if (!g_sudo_bin_dir.empty()) {
+      string token = Sudo::step_token();
+      if (!token.empty())
+        setenv("CAELESTIA_SUDO_TOKEN", token.c_str(), 1);
+      string wrapper = g_sudo_bin_dir + "/step";
+      execl("/usr/bin/stdbuf", "stdbuf", "-oL", "-eL", wrapper.c_str(),
+            script_path.c_str(), static_cast<char *>(nullptr));
+      execl(wrapper.c_str(), wrapper.c_str(), script_path.c_str(),
+            static_cast<char *>(nullptr));
+    }
     execlp("stdbuf", "stdbuf", "-oL", "-eL", "bash", script_path.c_str(),
            static_cast<char *>(nullptr));
     execlp("bash", "bash", script_path.c_str(), static_cast<char *>(nullptr));
@@ -106,7 +117,7 @@ string spin_glyph() {
   static const char *frames[] = {"[/]", "[-]", "[\\]", "[|]"};
   return frames[g_spin_frame % 4];
 }
-} // namespace
+}
 
 namespace Runner {
 const vector<Phase> phases = {
@@ -387,10 +398,10 @@ void execute() {
     exit(1);
   }
 
-  // The install log and the makepkg trees live in here, so the directory stays
-  // private and has to be ours. lstat rather than stat: a /tmp/caelestia-kde
-  // left behind by another user would otherwise be followed, and the log below
-  // is opened in a mode that truncates whatever the path points at.
+
+
+
+
   struct stat cache_st{};
   if (lstat(cache_dir.c_str(), &cache_st) != 0 || !S_ISDIR(cache_st.st_mode) ||
       cache_st.st_uid != getuid()) {
@@ -424,7 +435,7 @@ void execute() {
   setenv("BASE_DISTRO", g_base_distro.c_str(), 1);
   setenv("BUNDLE_DIR", g_bundle_dir.c_str(), 1);
 
-  // Inject our sudo wrapper into the PATH so step scripts never prompt.
+
   string current_path = getenv("PATH") ? getenv("PATH") : "/usr/bin";
   if (!g_sudo_bin_dir.empty()) {
     setenv("PATH", (g_sudo_bin_dir + ":" + current_path).c_str(), 1);
@@ -433,9 +444,9 @@ void execute() {
   setenv("CONFIRM_ARG", "--noconfirm", 1);
   setenv("CAELESTIA_FRESH_INSTALL", "1", 1);
 
-  // One shared install log: every step appends, and the live view tails it. It
-  // carries every step's output, so it stays 0600 and never opens through a
-  // symlink.
+
+
+
   string log_path = cache_dir + "/install.log";
   int log_fd = open(
       log_path.c_str(),
@@ -519,8 +530,8 @@ void execute() {
         exit(130);
       }
 
-      // Polls faster with the live log open so its tail stays smooth; in
-      // progress mode the longer timeout paces the spinner.
+
+
       string key = Input::wait_key(log_open ? 100 : 200);
 
       bool closed_log = false;
@@ -548,8 +559,8 @@ void execute() {
     int exit_code = WIFEXITED(child_status) ? WEXITSTATUS(child_status) : 1;
 
     if (exit_code == 0) {
-      // A step can succeed while reporting non-fatal problems; scan its output
-      // for [WARN].
+
+
       string delta;
       bool warned = log_fd >= 0 &&
                     log_tail_since(log_path, start_offset, delta) &&
@@ -582,7 +593,7 @@ void execute() {
     }
   }
 
-  // The file is cleared at the start of this run, so a stale failure cannot leak in.
+
   {
     ofstream failed_steps(cache_dir + "/failed_steps.txt", ios::app);
     if (failed_steps) {
@@ -603,4 +614,4 @@ void execute() {
     this_thread::sleep_for(chrono::seconds(2));
   }
 }
-} // namespace Runner
+}

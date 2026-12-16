@@ -22,8 +22,6 @@ write_shell_environment() {
     info "Writing the shell environment to $env_d/caelestia.conf"
     mkdir -p "$env_d"
     cat > "$env_d/caelestia.conf" << EOF
-# Written by Caelestia. Read by systemd for every session process and by the
-# user manager the shell's unit runs under.
 QML2_IMPORT_PATH=$(install_qml_import_path)
 CAELESTIA_LIB_DIR=$(install_lib_dir)
 CAELESTIA_BIN_DIR=$(install_bin_dir)
@@ -35,13 +33,6 @@ EOF
     mkdir -p "$plasma_env_d"
     cat > "$plasma_env_d/caelestia.sh" << EOF
 #!/bin/sh
-# Written by Caelestia. Sourced by KDE Plasma during session startup for KWin,
-# kscreenlocker_greet, and graphical session processes.
-#
-# The command directory goes on PATH because a checkout's command lives in
-# ~/.local/bin, which a session does not carry on every distribution: without
-# this, a terminal here cannot run caelestia update by name. A package's
-# /usr/bin is already on PATH, so this only matters for a checkout.
 export PATH="$(install_bin_dir)\${PATH:+:\$PATH}"
 export QML2_IMPORT_PATH="$(install_qml_import_path)\${QML2_IMPORT_PATH:+:\$QML2_IMPORT_PATH}"
 export CAELESTIA_LIB_DIR="$(install_lib_dir)"
@@ -272,9 +263,6 @@ export CCACHE_DIR
 mkdir -p "$CCACHE_DIR"
 if command -v ccache >/dev/null 2>&1; then
     ccache --max-size 8G >/dev/null 2>&1 || true
-    # PCH compilations only enter the cache when ccache is told that the defines
-    # the compiler injects for a precompiled header are not poison, and the
-    # compiler is told to record the pragma that lets direct mode replay it.
     export CCACHE_SLOPPINESS="${CCACHE_SLOPPINESS:-pch_defines,time_macros}"
     export CCACHE_COMPILERCHECK="${CCACHE_COMPILERCHECK:-content}"
     export CCACHE_BASEDIR="${CCACHE_BASEDIR:-$BUNDLE_DIR}"
@@ -292,7 +280,7 @@ if [[ "${CAELESTIA_SETUP_RUNNING:-0}" == "0" ]]; then
 
     if [[ -f "$BUNDLE_DIR/scripts/02-all-packages.sh" && -d "$BUNDLE_DIR/installer" ]]; then
         info "Checking core, shell, theme, and utility dependencies..."
-        bash "$BUNDLE_DIR/scripts/02-all-packages.sh" || warn "02-all-packages.sh reported warnings"
+        caelestia_run_trusted_script "$BUNDLE_DIR/scripts/02-all-packages.sh" || warn "02-all-packages.sh reported warnings"
     else
         warn "Skipping the dependency check: scripts/02-all-packages.sh or installer/ is missing."
     fi
@@ -312,7 +300,7 @@ if [[ "${CAELESTIA_SETUP_RUNNING:-0}" == "0" ]]; then
 
     info "Installing Caelestia Services..."
     if [[ -f "$BUNDLE_DIR/scripts/06-services.sh" ]]; then
-        bash "$BUNDLE_DIR/scripts/06-services.sh" || warn "06-services.sh failed"
+        caelestia_run_trusted_script "$BUNDLE_DIR/scripts/06-services.sh" || warn "06-services.sh failed"
     fi
 
     info "Updating autostart environment variables"
@@ -345,13 +333,6 @@ shell_release_tag() {
     sed -nE 's/^[[:space:]]*VERSION=//p' "$BUNDLE_DIR/.github/version.env" 2>/dev/null | tr -d '[:space:]'
 }
 
-# The prebuilt archive holds one released revision, so it may only stand in for a
-# tree that is that revision: the released tag itself (an update pinned to a
-# version) or main sitting on its remote tip. A branch, a stale main, or a
-# checkout carrying commits of its own builds locally instead of letting the
-# archive replace them. Main that has moved on since its last release cannot be
-# told apart from that release here - version.env still names it - so such a tree
-# is replaced by the release the archive was built from.
 checkout_may_use_prebuilt() {
     local head revision
     revision="$(shell_release_tag)"
@@ -368,12 +349,6 @@ checkout_may_use_prebuilt() {
     [[ "$head" == "$(git -C "$BUNDLE_DIR" rev-parse --verify --quiet refs/remotes/origin/main 2>/dev/null || true)" ]]
 }
 
-# A prebuilt archive carries plugins compiled against one distribution's shared
-# libraries. Qt's feature version names the archive, but the plugins also link
-# protobuf and OpenSSL directly, and libcava drags in sndio, whose sonames move
-# on schedules of their own. Resolve them against this system before the archive
-# replaces an install: filling ~/.local with a plugin that cannot load turns a
-# stale shell into one that does not start at all.
 prebuilt_modules_resolve() {
     local root="$1" module unresolved result missing=0
     command -v ldd >/dev/null 2>&1 || return 0
@@ -388,7 +363,7 @@ prebuilt_modules_resolve() {
 }
 
 try_download_prebuilt_shell() {
-    local arch qt_abi tag tmp_archive url checksum_status asset candidate listing staging
+    local arch qt_abi tag tmp_archive url asset candidate listing staging
     arch="$(uname -m)"
     [[ "$arch" == "x86_64" ]] || return 1
     [[ -f /etc/arch-release ]] || return 1
@@ -412,21 +387,13 @@ try_download_prebuilt_shell() {
         return 1
     fi
 
-    checksum_status=0
-    verify_download "$url" "$tmp_archive" || checksum_status=$?
-    if [[ "$checksum_status" -eq 1 ]]; then
-        warn "Checksum mismatch for $url - falling back to a local build."
+    if ! fetch_verified_asset "$url" "$tmp_archive" "" install downloaded; then
+        warn "Refusing to use prebuilt shell artifacts for $url - falling back to a local build."
         rm -f "$tmp_archive"
         return 1
-    elif [[ "$checksum_status" -eq 2 ]]; then
-        warn "No published checksum for $url - extracting without verification (SHA-256 $(file_sha256 "$tmp_archive"))."
-    else
-        ok "Prebuilt shell artifacts match the published checksum."
     fi
+    ok "Prebuilt shell artifacts match the published checksum."
 
-    # Nothing above compared the archive against a published hash for the first two
-    # cases, and this extraction writes into $HOME/.config and $HOME/.local, so refuse an
-    # archive carrying setuid or escaping entries even when there is no hash to check.
     if ! archive_entries_are_safe "$tmp_archive"; then
         warn "Refusing to extract $url: the archive has setuid, setgid or escaping entries."
         rm -f "$tmp_archive"
@@ -447,10 +414,6 @@ try_download_prebuilt_shell() {
         return 1
     fi
 
-    # The archive's Qt feature version says nothing about the libraries its plugins
-    # link beyond Qt. Unpack the tree on its own first, so a plugin that asks for a
-    # soname this system no longer has is found here instead of after it has
-    # replaced the working install.
     staging="$(mktemp -d)" || {
         rm -f "$listing" "$tmp_archive"
         return 1
@@ -617,10 +580,6 @@ ws_record_install() {
     ws_signature "$built" "$installed" > "$WS_STAMP"
 }
 
-# A run that could not put the plugin in place must not leave KWin loading an effect
-# that is not on disk: KWin reports nothing, and the shell's guard turns it into a
-# warning toast on every login. Switch the effect off and drop the stamp, so the next
-# run rebuilds instead of trusting a file that is missing.
 ws_leave_effect_off() {
     ws_installed_path kwin_workspace_tracker.so >/dev/null 2>&1 && return 0
 
@@ -653,7 +612,10 @@ if cmake -G "$CMAKE_GENERATOR" -B kwin-effects/workspace-tracker/build -S kwin-e
         info "Workspace tracker already up to date; skipping system install."
         WS_INSTALLED=1
         WS_RECONFIGURE=0
-    elif ! install_staged_tree / cmake --install "$PWD/kwin-effects/workspace-tracker/build"; then
+    elif ! install_staged_tree / \
+        --allow usr/lib/qt6/plugins/kwin/effects/plugins/kwin_workspace_tracker.so \
+        --allow usr/lib64/qt6/plugins/kwin/effects/plugins/kwin_workspace_tracker.so \
+        -- cmake --install "$PWD/kwin-effects/workspace-tracker/build"; then
         warn "Workspace tracker system installation failed."
     else
         WS_INSTALLED=1
@@ -709,10 +671,6 @@ done
 
 export QML2_IMPORT_PATH="$QML_BASE${QML2_IMPORT_PATH:+:$QML2_IMPORT_PATH}"
 
-# The two helpers the shell elevates through polkit. They are installed here as root
-# rather than read from next to the shell, because a source install keeps the shell in
-# the user's home: pkexec handed a path from there would run this user's code as root
-# behind a prompt for a feature they did ask for.
 info "Installing the privileged helpers..."
 for helper in quickshare_setup.sh ollama_setup.sh; do
     if installed_helper="$(install_privileged_helper "$BUNDLE_DIR/shell/scripts/$helper")"; then
@@ -758,8 +716,6 @@ fi
 
 record_installed_revision "$BUNDLE_DIR" "$HOME/.config/quickshell/caelestia" || true
 
-# Outside the deploy guard on purpose: CAELESTIA_SKIP_DEPLOY is about the config files this
-# step deploys, and this is the assets an older install left behind.
 cleanup_legacy_fonts
 
 if [[ "${CAELESTIA_SKIP_DEPLOY:-0}" == "0" && "${APPLY_LOCKSCREEN:-true}" != "false" ]]; then
