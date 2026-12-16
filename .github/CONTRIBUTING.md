@@ -170,7 +170,7 @@ Head to [plugins](https://github.com/caelestia-kde/plugins) for the plugin templ
 Pull requests to `dev` need one approving review from a maintainer. Maintainers
 may merge their own pull requests.
 
-Changes to `.github/`, `scripts/`, `packaging/`, `installer/`, `src/bin/`,
+Changes to `.github/`, `scripts/`, `installer/`, `src/bin/`,
 `shell/scripts/`, `update.sh`, `uninstall.sh`, `Makefile`, `requirements-ci.txt`,
 `crowdin.yml`, or the shell build files need approval from a member of the
 `@caelestia-kde/maintainers` team. Approvals are dismissed when new commits are
