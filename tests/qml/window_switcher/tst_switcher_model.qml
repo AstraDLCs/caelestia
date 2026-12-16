@@ -73,6 +73,34 @@ TestCase {
         verify(icons.width <= 1200 && icons.height <= 700);
     }
 
+    function test_recentGridOrder() {
+        for (const count of [2, 3, 4, 6, 12, 24]) {
+            const windows = Array.from({ length: count }, (_, i) =>
+                window(String(i), "App" + i, "Same title", count - i, { fullscreen: i === 0 }));
+            const config = options({ order: "recent" });
+            const context = { scope: "windows", address: "0" };
+            const rows = Switcher.project(windows, config, context, "", null);
+            compare(rows.map(row => row.address), windows.map(w => w.address), "window count " + count);
+            const next = rows[Switcher.indexAfter(rows, rows.findIndex(row => row.active), 1)];
+            compare(next.address, "1");
+            const switched = [windows[1], windows[0], ...windows.slice(2)];
+            const back = Switcher.project(switched, config, { scope: "windows", address: next.address }, "", null);
+            compare(back[1].address, "0");
+            context.order = new Map(rows.map((row, i) => [row.key, i]));
+            compare(keys(Switcher.project(switched, config, context, "", null)), keys(rows));
+        }
+    }
+
+    function test_recentOrderWithinTies() {
+        const windows = Array.from({ length: 10 }, (_, i) =>
+            window(String(i), "Editor", "Document", 10 - i, { minimized: i % 2 === 1 }));
+        const context = { scope: "windows" };
+        for (const order of ["recent", "title", "app"]) {
+            const rows = Switcher.project(windows, options({ order, minimizedLast: true }), context, "", null);
+            compare(rows.map(row => row.address), ["0", "2", "4", "6", "8", "1", "3", "5", "7", "9"]);
+        }
+    }
+
     function test_searchChoosesMatchingGroupMember() {
         const windows = [
             window("recent", "org.example.Editor.desktop", "Notes", 2),
