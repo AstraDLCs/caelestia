@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Caelestia.Config
 import qs.components
+import qs.services
 import qs.modules.launcher.services
 
 Item {
@@ -75,9 +76,10 @@ Item {
     Behavior on offsetScale {
         id: slide
 
-        // On Alt release the shared content immediately returns to the apps
-        // list. Hide the drawer before that list can paint during dismissal.
-        enabled: !visibilities.skipLauncherAnim && (slide.targetValue !== 1 || !Windows.showing)
+        // Show the first frame over fullscreen at full opacity. Always hide
+        // before the shared content switches back to the apps list on release.
+        enabled: !visibilities.skipLauncherAnim
+            && (!Windows.showing || (slide.targetValue !== 1 && !Kwin.hasFullscreenOn(root.screen.name)))
 
         Anim {}
     }

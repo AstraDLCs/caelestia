@@ -21,6 +21,9 @@ ShellRoot {
     readonly property string fullscreenOutputs: Quickshell.screens
         .filter(screen => Kwin.hasFullscreenOn(screen.name)).map(screen => screen.name).sort().join(",") || "none"
     readonly property double loadedAt: Date.now()
+    // Remember whether a window existed even if Qt deletes it and clears the reference.
+    property bool hadDrawerWindow: false
+    property QtObject previousDrawerWindow
 
     Window { title: "Fullscreen test game"; visibility: Window.FullScreen }
     Window { title: "Fullscreen test app"; visible: true; width: 320; height: 240 }
@@ -138,6 +141,27 @@ ShellRoot {
             Launcher.Windows.start("windows", 1, "Alt+Tab", false);
         }
         function switcherVisible(): bool { return Launcher.Windows.isSwitching && Visibilities.launcherOpen; }
+        function fullscreenSettled(): bool {
+            return drawer.hasFullscreen && drawer.fsTransitionProg === 1
+                && !!drawer.contentItem.Window.window !== GameMode.enabled;
+        }
+        function openFullscreenGrid(): bool {
+            root.previousDrawerWindow = drawer.contentItem.Window.window;
+            root.hadDrawerWindow = !!root.previousDrawerWindow;
+            beforePress();
+            const launcher = root.findItem(drawer.contentItem, item => item instanceof LauncherViews.Wrapper);
+            return switcherVisible() && launcher?.opacity === 1;
+        }
+        function gridFocused(): bool {
+            const grid = root.findItem(drawer.contentItem, item => item instanceof LauncherViews.WindowSwitcherGrid);
+            return switcherVisible() && drawer.contentItem.Window.active && !!grid?.currentItem?.visible
+                && (!root.hadDrawerWindow || root.previousDrawerWindow === drawer.contentItem.Window.window);
+        }
+        function releaseSwitcher(): void { Launcher.Windows.release(); }
+        function gameActive(): bool {
+            return !drawer.contentItem.Window.active && Kwin.activeWindow?.title === "Fullscreen test game";
+        }
+        function appActive(): bool { return Kwin.activeWindow?.title === "Fullscreen test app"; }
         function scaleSwitcher(): void {
             GlobalConfig.appearance.font.followSystemScale = false;
             GlobalConfig.appearance.font.scale = 2;

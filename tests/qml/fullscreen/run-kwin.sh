@@ -148,6 +148,31 @@ call cancelSwitcher
 expect switcherClosed true
 call resetSwitcher
 step foreground 'workspace.sendClientToScreen(game, first); workspace.sendClientToScreen(app, first); workspace.activeWindow = game;' Virtual-0
+# Exercise both an existing drawer behind the game and a freshly mapped one.
+call gridLayout
+for enabled in false true; do
+    if [[ $enabled == true ]]; then qs ipc --pid "$qs_pid" call gameMode enable; fi
+    expect gameEnabled "$enabled"
+    expect effectsIdle true
+    expect fullscreenSettled true
+    for attempt in 1 2; do
+        [[ $(call openFullscreenGrid) == true ]] || { echo "The grid did not open at full opacity" >&2; exit 1; }
+        expect gridFocused true
+        if [[ $attempt == 1 ]]; then
+            call cancelSwitcher
+            expect switcherClosed true
+            expect gameActive true
+        fi
+    done
+    call releaseSwitcher
+    expect appActive true
+    expect switcherClosed true
+    step refocus 'workspace.activeWindow = game;' Virtual-0
+    expect fullscreenSettled true
+done
+qs ipc --pid "$qs_pid" call gameMode disable
+expect effectsIdle true
+call resetSwitcher
 step covered 'workspace.activeWindow = app;' none
 step lowered 'app.keepBelow = true;' Virtual-0
 step raised 'app.keepBelow = false; workspace.raiseWindow(app);' none

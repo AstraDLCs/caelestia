@@ -178,6 +178,13 @@ def main() -> int:
         print("No C++ sources to lint")
         return 0
 
+    # Qt generates the Services Wayland headers at build time. Configuring
+    # the compilation database alone leaves clang-tidy unable to parse them.
+    if any(name.startswith("shell/plugin/src/Caelestia/Services/") for name in files):
+        result = subprocess.run(["cmake", "--build", str(build_dir), "--target", "caelestia-services_autogen"])
+        if result.returncode:
+            return result.returncode
+
     print(f"Linting {len(files)} file(s) with {exe}")
     failed: list[str] = []
     checked = 0
