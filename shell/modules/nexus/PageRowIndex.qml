@@ -2210,6 +2210,34 @@ QtObject {
             subPage: "lockScreen"
         },
         {
+            label: qsTr("Face unlock"),
+            description: qsTr("Allow face authentication on the lock screen"),
+            section: qsTr("Lock Screen"),
+            pageIdx: 0,
+            subPage: "lockScreen"
+        },
+        {
+            label: qsTr("Face authentication provider"),
+            description: qsTr("Which face recognition tool to use"),
+            section: qsTr("Lock Screen"),
+            pageIdx: 0,
+            subPage: "lockScreen"
+        },
+        {
+            label: qsTr("Face authentication attempts"),
+            description: qsTr("Tries before falling back to password"),
+            section: qsTr("Lock Screen"),
+            pageIdx: 0,
+            subPage: "lockScreen"
+        },
+        {
+            label: qsTr("Face unlock on wake"),
+            description: qsTr("Start face authentication after resuming from sleep"),
+            section: qsTr("Lock Screen"),
+            pageIdx: 0,
+            subPage: "lockScreen"
+        },
+        {
             label: qsTr("Lock screen transitions"),
             description: qsTr("Animate when locking and unlocking"),
             section: qsTr("Lock Screen"),

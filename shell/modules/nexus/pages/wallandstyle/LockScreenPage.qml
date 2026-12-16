@@ -46,6 +46,19 @@ PageBase {
         }
     ]
 
+    readonly property list<MenuItem> faceProviderItems: [
+        MenuItem {
+            property int value: FaceAuthProvider.Howdy
+
+            text: "Howdy"
+        },
+        MenuItem {
+            property int value: FaceAuthProvider.Visage
+
+            text: "Visage"
+        }
+    ]
+
     readonly property list<MenuItem> lockShapeItems: [
         MenuItem {
             property int value: -1
@@ -113,6 +126,29 @@ PageBase {
             text: qsTr("Cookie 12-Sided")
         }
     ]
+
+    function syncFaceAuth(enabled: bool): void {
+        const provider = Config.lock.faceAuthProvider === FaceAuthProvider.Visage ? "visage" : "howdy";
+        Quickshell.execDetached([
+            "kwriteconfig6", "--file", "kscreenlockerrc",
+            "--group", "Authenticators", "--key", "Face",
+            enabled ? "true" : "false"
+        ]);
+        if (!enabled)
+            return;
+        FaceAuthSetup.sync(provider);
+    }
+
+    function syncFaceProvider(): void {
+        if (Config.lock.enableFaceAuth)
+            syncFaceAuth(true);
+    }
+
+    Component.onCompleted: {
+        FaceAuthSetup.provider = Config.lock.faceAuthProvider === FaceAuthProvider.Visage ? "visage" : "howdy";
+        if (PrivilegedHelpers.resolved)
+            FaceAuthSetup.check(FaceAuthSetup.provider);
+    }
 
     isSubPage: true
     title: qsTr("Lock Screen")
@@ -222,6 +258,81 @@ PageBase {
                     GlobalConfig.lock.maxFprintTries = item.value;
                     GlobalConfig.save();
                 }
+            }
+
+            ToggleRow {
+                Layout.fillWidth: true
+                text: qsTr("Face unlock")
+                subtext: qsTr("Allow face authentication on the lock screen")
+                reset: ({ node: GlobalConfig.lock, setting: "enableFaceAuth" })
+                checked: Config.lock.enableFaceAuth
+                onToggled: {
+                    GlobalConfig.lock.enableFaceAuth = checked;
+                    GlobalConfig.save();
+                    root.syncFaceAuth(checked);
+                }
+            }
+
+            SelectRow {
+                visible: Config.lock.enableFaceAuth
+                Layout.fillWidth: true
+                label: qsTr("Face authentication provider")
+                subtext: qsTr("Which face recognition tool to use")
+                active: {
+                    for (let i = 0; i < faceProviderItems.length; i++) {
+                        if (faceProviderItems[i].value === Config.lock.faceAuthProvider)
+                            return faceProviderItems[i];
+                    }
+                    return faceProviderItems[0];
+                }
+                menuItems: faceProviderItems
+                onSelected: item => {
+                    GlobalConfig.lock.faceAuthProvider = item.value;
+                    GlobalConfig.save();
+                    root.syncFaceProvider();
+                }
+            }
+
+            SelectRow {
+                visible: Config.lock.enableFaceAuth
+                Layout.fillWidth: true
+                label: qsTr("Face authentication attempts")
+                subtext: qsTr("Tries before falling back to password")
+                active: {
+                    for (let i = 0; i < fprintTriesItems.length; i++) {
+                        if (fprintTriesItems[i].value === Config.lock.maxFaceAuthTries)
+                            return fprintTriesItems[i];
+                    }
+                    return fprintTriesItems[2];
+                }
+                menuItems: fprintTriesItems
+                onSelected: item => {
+                    GlobalConfig.lock.maxFaceAuthTries = item.value;
+                    GlobalConfig.save();
+                }
+            }
+
+            ToggleRow {
+                visible: Config.lock.enableFaceAuth
+                Layout.fillWidth: true
+                text: qsTr("Face unlock on wake")
+                subtext: qsTr("Start face authentication after resuming from sleep")
+                reset: ({ node: GlobalConfig.lock, setting: "triggerFaceAuthOnWake" })
+                checked: Config.lock.triggerFaceAuthOnWake
+                onToggled: {
+                    GlobalConfig.lock.triggerFaceAuthOnWake = checked;
+                    GlobalConfig.save();
+                }
+            }
+
+            RowButton {
+                visible: Config.lock.enableFaceAuth
+                icon: "face"
+                text: qsTr("Face authentication setup")
+                subtext: FaceAuthSetup.status
+                trailingIcon: "chevron_right"
+                enabled: !FaceAuthSetup.busy
+                onClicked: FaceAuthSetup.run()
             }
         }
 
@@ -386,4 +497,3 @@ PageBase {
         }
     }
 }
-

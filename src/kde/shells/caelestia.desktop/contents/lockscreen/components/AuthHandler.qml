@@ -17,11 +17,10 @@ Item {
     property string pendingPassword: ""
     property bool viewVisible: true
     property bool expectingPrompt: false
-    // kscreenlocker keeps a prompt open until it is answered and leaves prompt/promptForSecret
-    // set after the conversation ends, so track whether a live prompt is waiting.
+
     property bool promptPending: false
     property bool authenticationSucceeded: false
-    // Plasma <= 6.6 does not register PamAuthenticators as a QML type, so avoid its QML enum namespace.
+
     readonly property int idleState: 0
     readonly property int authenticatingState: 1
 
@@ -38,7 +37,26 @@ Item {
 
     property int fprintTries: 0
     property int maxFprintTries: 3
+    property bool faceAuthEnabled: true
+    property bool facePamReady: false
+    property int maxFaceAuthTries: 3
+    property bool triggerFaceAuthOnWake: true
+    property int faceAttemptTimeout: 15000
+    property int faceTries: 0
+    property bool faceUnavailable: false
+    property bool faceSessionPrepared: false
     property int notificationDismissInterval: 3000
+
+    readonly property int regularAuthenticator: 0
+    readonly property int faceAuthenticator: 3
+    readonly property bool supportsFaceAuthenticator: Boolean(activeAuthenticator && typeof activeAuthenticator.authenticator !== "undefined")
+    readonly property bool faceActive: Boolean(root.supportsFaceAuthenticator && activeAuthenticator && activeAuthenticator.authenticator === root.faceAuthenticator)
+    readonly property bool faceAvailable: root.supportsFaceAuthenticator && root.faceAuthEnabled && root.facePamReady
+        && !root.faceUnavailable && root.faceTries < root.maxFaceAuthTries
+    readonly property bool faceDisabledDueToTries: root.supportsFaceAuthenticator && root.faceAuthEnabled && root.facePamReady
+        && !root.faceUnavailable && root.faceTries >= root.maxFaceAuthTries
+    readonly property bool canStartFace: root.faceAvailable && !root.faceActive && !root.authenticationSucceeded && !root.unlocked
+        && !root.busy && !root.pamTimeout && root.viewVisible
 
     signal messageChanged(string message)
     signal shakeRequested()
@@ -49,6 +67,8 @@ Item {
 
     onActiveAuthenticatorChanged: root.promptPending = root.hasOpenPrompt(activeAuthenticator)
     Component.onCompleted: root.promptPending = root.hasOpenPrompt(activeAuthenticator)
+    onFaceAuthEnabledChanged: if (!root.faceAuthEnabled && root.faceActive) root.abortFaceAuth()
+    onFacePamReadyChanged: if (!root.facePamReady && root.faceActive) root.abortFaceAuth()
 
     function isAuthenticatingState(auth) {
         return Boolean(auth) && (typeof auth.state === "undefined" || auth.state === root.authenticatingState);
@@ -145,6 +165,83 @@ Item {
         root.respond(pass);
     }
 
+    function switchAuthenticator(value) {
+        if (!root.supportsFaceAuthenticator) return;
+        try {
+            if (activeAuthenticator.authenticator !== value) {
+                activeAuthenticator.authenticator = value;
+            } else if (typeof activeAuthenticator.startAuthenticating === "function") {
+                activeAuthenticator.startAuthenticating();
+            }
+        } catch (e) {}
+    }
+
+    function prepareFaceSession() {
+        if (root.faceSessionPrepared) return;
+        root.faceSessionPrepared = true;
+        if (!root.supportsFaceAuthenticator) return;
+
+        if (root.faceActive && (!root.faceAuthEnabled || !root.facePamReady || root.faceUnavailable))
+            root.switchAuthenticator(root.regularAuthenticator);
+    }
+
+    function startFaceAuth() {
+        if (!root.canStartFace) return false;
+        root.clearAuthMessage();
+        root.pendingPassword = "";
+        root.promptPending = false;
+        root.switchAuthenticator(root.faceAuthenticator);
+        faceAttemptTimer.restart();
+        return true;
+    }
+
+    function abortFaceAuth() {
+        faceAttemptTimer.stop();
+        if (!root.faceActive) return;
+        root.pendingPassword = "";
+        root.promptPending = false;
+        root.switchAuthenticator(root.regularAuthenticator);
+    }
+
+    function passwordEdited() {
+        if (root.faceActive)
+            root.abortFaceAuth();
+    }
+
+    function triggerFaceOnWake() {
+        if (!root.triggerFaceAuthOnWake || !root.viewVisible || root.authenticationSucceeded || root.unlocked)
+            return;
+        root.startFaceAuth();
+    }
+
+    function returnToRegularAfterFace() {
+        if (root.authenticationSucceeded || root.unlocked || !root.faceActive) return;
+        root.switchAuthenticator(root.regularAuthenticator);
+    }
+
+    function handleFaceFailure() {
+        faceAttemptTimer.stop();
+        root.faceTries++;
+        root.pendingPassword = "";
+        root.promptPending = false;
+        if (root.faceTries >= root.maxFaceAuthTries) {
+            root.handleMessage(qsTr("Maximum face attempts reached. Please use password."));
+        } else {
+            root.handleMessage(qsTr("Face not recognized (%1/%2). Please try again or use password.")
+                .arg(root.faceTries).arg(root.maxFaceAuthTries));
+        }
+        Qt.callLater(root.returnToRegularAfterFace);
+    }
+
+    function handleFaceTimeout() {
+        if (!root.faceActive || root.authenticationSucceeded || root.unlocked) return;
+        root.faceUnavailable = true;
+        root.pendingPassword = "";
+        root.promptPending = false;
+        root.handleMessage(qsTr("Face authentication is unavailable. Please use your password."));
+        root.switchAuthenticator(root.regularAuthenticator);
+    }
+
     Timer {
         id: successfulUnlockFailsafe
         interval: 1500
@@ -165,6 +262,13 @@ Item {
                 activeAuthenticator.startAuthenticating();
             }
         }
+    }
+
+    Timer {
+        id: faceAttemptTimer
+        interval: root.faceAttemptTimeout
+        repeat: false
+        onTriggered: root.handleFaceTimeout()
     }
 
     Timer {
@@ -193,6 +297,10 @@ Item {
 
         function onFailed(kind, auth) {
             if (root.authenticationSucceeded || root.unlocked) return;
+            if (root.faceActive) {
+                root.handleFaceFailure();
+                return;
+            }
             if (kind !== 0) {
                 if (kind & ScreenLocker.Authenticator.Fingerprint) {
                     root.fprintTries++;
@@ -238,11 +346,14 @@ Item {
             root.authenticationSucceeded = true;
             root.clearAuthMessage();
             backendHeartbeatTimer.stop();
+            faceAttemptTimer.stop();
             lockoutCountdownTimer.stop();
             root.pendingPassword = "";
             root.promptPending = false;
             root.lockoutSecondsRemaining = 0;
             root.fprintTries = 0;
+            root.faceTries = 0;
+            root.faceUnavailable = false;
 
             if (activeAuthenticator && typeof activeAuthenticator.stopAuthenticating === "function") {
                 activeAuthenticator.stopAuthenticating();
@@ -287,7 +398,7 @@ Item {
         function onPromptChanged() {
             root.promptPending = Boolean(activeAuthenticator && activeAuthenticator.prompt) && root.isAuthenticatingState(activeAuthenticator);
             if (root.promptPending && root.pendingPassword.length > 0) {
-                // Defer past PamAuthenticator::promptInternal(), which records m_pendingPrompt after emitting this signal.
+
                 Qt.callLater(root.flushPendingPassword);
             }
         }
@@ -296,7 +407,7 @@ Item {
             root.promptPending = Boolean(activeAuthenticator && activeAuthenticator.promptForSecret) && root.isAuthenticatingState(activeAuthenticator);
             root.focusSecretRequested();
             if (root.promptPending && root.pendingPassword.length > 0) {
-                // Defer past PamAuthenticator::promptInternal(), which records m_pendingPrompt after emitting this signal.
+
                 Qt.callLater(root.flushPendingPassword);
             }
         }

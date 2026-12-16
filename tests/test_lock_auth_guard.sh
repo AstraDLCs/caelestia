@@ -9,7 +9,6 @@ AUTH_HANDLER="$REPO_ROOT/src/kde/shells/caelestia.desktop/contents/lockscreen/co
 PASSWORD_PILL="$REPO_ROOT/src/kde/shells/caelestia.desktop/contents/lockscreen/components/PasswordPill.qml"
 LOCKSCREEN_UI="$REPO_ROOT/src/kde/shells/caelestia.desktop/contents/lockscreen/LockScreenUi.qml"
 
-# Prints one QML function's body.
 qml_function() {
     awk -v name="$2" '
         $0 ~ "^    function " name "\\(" { capture = 1 }
@@ -102,12 +101,12 @@ test_no_artificial_blocking_booleans() {
         "AuthHandler must not set artificial localGraceLocked locks"
 }
 
-test_about_to_suspend_only_clears_password() {
+test_about_to_suspend_clears_password_and_aborts_face() {
     local qml
     qml="$(cat "$LOCKSCREEN_UI")"
 
-    assert_contains "$qml" 'function onAboutToSuspend() { root.clearPassword(); }' \
-        "onAboutToSuspend should only clear password matching upstream"
+    assert_contains "$qml" 'function onAboutToSuspend() { root.clearPassword(); authHandler.abortFaceAuth(); }' \
+        "onAboutToSuspend should clear the password and stop an active face scan"
 }
 
 test_pam_messages_are_not_english_matched() {

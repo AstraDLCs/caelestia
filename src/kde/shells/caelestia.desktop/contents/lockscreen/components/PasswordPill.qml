@@ -1,4 +1,3 @@
-
 import QtQuick
 import ".."
 import QtQuick.Layouts
@@ -17,6 +16,9 @@ FocusScope {
     property bool graceLocked: pamTimeout
     property bool hasFingerprint: false
     property bool fprintDisabledDueToTries: false
+    property bool hasFace: false
+    property bool faceActive: false
+    property bool faceDisabledDueToTries: false
     property bool lockoutActive: false
     property string lockoutText: ""
 
@@ -32,17 +34,14 @@ FocusScope {
     property alias text: passwordBox.text
     property real shakeX: 0
 
-    // Shows the typed password as text instead of the shape-per-character drawing the
-    // pill normally shows. Cleared whenever the field empties, so an attempt never
-    // starts with the previous attempt's password on screen.
     property bool showPassword: false
     property bool editing: false
-    // False on the frosted greeter views, where the input stays alive to keep focus but
-    // must not leak a pointer or text cursor through the hidden UI.
+
     property bool outputVisible: true
     readonly property bool canReveal: !root.pamTimeout
 
     signal loginRequested(string password)
+    signal passwordEdited()
 
     function focusInput() {
         if (passwordBox.enabled) {
@@ -122,7 +121,7 @@ FocusScope {
 
     TextMetrics {
         id: placeholderMetrics
-        text: root.pamTimeout ? qsTr("Please wait...") : (root.lockoutActive && root.lockoutText.length > 0 ? root.lockoutText : qsTr("Enter your password"))
+        text: root.pamTimeout ? qsTr("Please wait...") : (root.faceActive ? qsTr("Scanning face...") : (root.lockoutActive && root.lockoutText.length > 0 ? root.lockoutText : qsTr("Enter your password")))
         font { pixelSize: Math.max(11, Math.round(13 * root.centerScale)); family: LockScreenConfig.fontHeading; weight: Font.Normal }
     }
 
@@ -186,11 +185,17 @@ FocusScope {
 
                 Text {
                     anchors.centerIn: parent
-                    text: root.showPassword ? "visibility" : (root.fprintDisabledDueToTries ? "fingerprint_off" : (root.hasFingerprint ? "fingerprint" : "lock"))
+                    text: root.showPassword ? "visibility"
+                        : (root.faceActive ? "face"
+                        : (root.fprintDisabledDueToTries ? (root.hasFace ? "face" : "fingerprint_off")
+                        : (root.hasFace ? "face"
+                        : (root.hasFingerprint ? "fingerprint" : "lock"))))
                     font.family: LockScreenConfig.fontIcon
                     font.pixelSize: Math.max(12, Math.round(16 * root.centerScale))
-                    color: (root.graceLocked || root.lockoutActive || root.isError || rejectAnim.running) ? root.clError : (root.fprintDisabledDueToTries ? root.clError : root.clSurfaceVariantFg)
-                    visible: !root.isAuthenticating
+                    color: (root.graceLocked || root.lockoutActive || root.isError || rejectAnim.running) ? root.clError
+                        : (((root.fprintDisabledDueToTries && !root.hasFace) || (root.faceDisabledDueToTries && !root.hasFingerprint))
+                            ? root.clError : root.clSurfaceVariantFg)
+                    visible: !(root.isAuthenticating || root.faceActive)
                     Behavior on color { ColorAnimation { duration: 250 } }
                 }
 
@@ -210,7 +215,7 @@ FocusScope {
                     id: spinner
                     anchors.centerIn: parent
                     width: 18 * root.centerScale; height: width
-                    visible: root.isAuthenticating
+                    visible: root.isAuthenticating || root.faceActive
                     Rectangle {
                         width: parent.width * 0.3; height: width; radius: width / 2
                         color: root.clPrimary
@@ -312,15 +317,9 @@ FocusScope {
                     Item { width: 0; height: 0 }
                 }
 
-                TextInput {
-                    id: passwordBox
-                    anchors.fill: parent
-                    cursorDelegate: root.outputVisible && root.showPassword ? null : hiddenCursorDelegate
-                    color: root.showPassword ? root.clSurfaceFg : "transparent"
-                    selectionColor: Qt.alpha(root.clPrimary, 0.4)
-                    selectedTextColor: root.clSurfaceFg
-                    cursorVisible: root.showPassword && passwordBox.text.length > 0
-                    cursorDelegate: Item {
+                Component {
+                    id: revealedCursorDelegate
+                    Item {
                         width: Math.max(1.5, Math.round(2 * root.centerScale))
 
                         Rectangle {
@@ -331,6 +330,16 @@ FocusScope {
                             opacity: blinkTimer.blinkOn ? 1 : 0
                         }
                     }
+                }
+
+                TextInput {
+                    id: passwordBox
+                    anchors.fill: parent
+                    cursorDelegate: root.outputVisible && root.showPassword ? revealedCursorDelegate : hiddenCursorDelegate
+                    color: root.showPassword ? root.clSurfaceFg : "transparent"
+                    selectionColor: Qt.alpha(root.clPrimary, 0.4)
+                    selectedTextColor: root.clSurfaceFg
+                    cursorVisible: root.showPassword && passwordBox.text.length > 0
                     echoMode: root.showPassword ? TextInput.Normal : TextInput.NoEcho
                     selectByMouse: true
                     horizontalAlignment: TextInput.AlignHCenter
@@ -359,6 +368,7 @@ FocusScope {
                             root.isError = false;
                             errorResetTimer.stop();
                         }
+                        root.passwordEdited();
                     }
 
                     onAccepted: if (!root.pamTimeout) root.loginRequested(passwordBox.text)

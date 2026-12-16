@@ -142,8 +142,8 @@ QtObject {
                 label: qsTr("Lock Screen")
                 icon: "lock"
                 status: qsTr("Wallpaper sync and lock screen settings")
-                description: qsTr("Lock screen wallpaper sync and fingerprint unlock")
-                keywords: ["lock", "wallpaper sync", "screen lock", "fingerprint", "biometric"]
+                description: qsTr("Lock screen wallpaper sync, fingerprint and face unlock")
+                keywords: ["lock", "wallpaper sync", "screen lock", "fingerprint", "face", "howdy", "visage", "biometric"]
                 component: Component { LockScreenPage {} }
             }
         },
