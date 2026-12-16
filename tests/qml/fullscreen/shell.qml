@@ -5,6 +5,8 @@ import Quickshell
 import Quickshell.Io
 import qs.services
 import qs.components
+import qs.modules.launcher as LauncherViews
+import qs.modules.launcher.items as LauncherItems
 import qs.modules.launcher.services as Launcher
 import Caelestia.Config
 
@@ -93,6 +95,44 @@ ShellRoot {
             Launcher.Windows.start("windows", 1, "Alt+Tab", false);
         }
         function switcherVisible(): bool { return Launcher.Windows.isSwitching && Visibilities.launcherOpen; }
+        function scaleSwitcher(): void {
+            GlobalConfig.appearance.font.followSystemScale = false;
+            GlobalConfig.appearance.font.scale = 2;
+            GlobalConfig.tabSwitch.previewScale = 50;
+            GlobalConfig.tabSwitch.controlsVisibility = "selected";
+        }
+        function switcherFits(): bool {
+            const grid = GlobalConfig.tabSwitch.layout === TabSwitchLayout.Grid;
+            const view = root.findItem(drawer.contentItem, item => grid
+                ? item instanceof LauncherViews.WindowSwitcherGrid : item instanceof LauncherViews.WindowSwitcherList);
+            const card = view?.currentItem;
+            if (!card || card.scale !== 1 || view.moving || view.currentIndex !== Launcher.Windows.selectedIndex
+                    || view.count !== Launcher.Windows.rows.length || card.modelData.key !== Launcher.Windows.selectedKey)
+                return false;
+            const label = root.findItem(card, item => item.text?.startsWith?.("Fullscreen test "));
+            const actions = root.findItem(card, item => item instanceof LauncherItems.WindowSwitcherActions);
+            if (!label?.visible || !actions?.visible)
+                return false;
+            const top = actions.mapToItem(card, 0, 0);
+            const bottom = label.mapToItem(view, 0, label.height);
+            return top.x >= 0 && top.x + actions.width <= card.width && bottom.y <= view.height
+                && top.y + actions.height <= label.mapToItem(card, 0, 0).y;
+        }
+        function filterSwitcher(): void {
+            Launcher.Windows.select(Launcher.Windows.rows[1].key);
+            Launcher.Windows.setSearch("Fullscreen test game");
+        }
+        function clearFilter(): void { Launcher.Windows.setSearch(""); }
+        function gridLayout(): void {
+            GlobalConfig.tabSwitch.layout = TabSwitchLayout.Grid;
+        }
+        function resetSwitcher(): void {
+            GlobalConfig.appearance.font.scale = 1;
+            GlobalConfig.appearance.font.followSystemScale = true;
+            GlobalConfig.tabSwitch.layout = TabSwitchLayout.Caelestia;
+            GlobalConfig.tabSwitch.previewScale = 100;
+            GlobalConfig.tabSwitch.controlsVisibility = "hover";
+        }
         function cancelSwitcher(): void { Launcher.Windows.cancel(true); }
         function switcherClosed(): bool { return !Launcher.Windows.isSwitching && !Visibilities.launcherOpen; }
     }

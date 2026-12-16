@@ -29,6 +29,8 @@ Item {
     readonly property bool showWindowSwitcher: Windows.showing && Visibilities.launcherScreen === root.visibilities
     readonly property bool windowSwitcherGridLayout: Config.tabSwitch.layout !== TabSwitchLayout.Caelestia
     readonly property bool windowSwitcherCompact: Config.tabSwitch.layout === TabSwitchLayout.Icons
+    readonly property var switcherView: windowSwitcherGrid.item ?? windowSwitcherList.item
+    readonly property int switcherIndex: Windows.selectedIndex
     readonly property real switcherAvailableWidth: Math.min(root.maxWidth, Tokens.sizes.launcher.browseWidth * 1.35)
     readonly property var windowSwitcherLayout: root.switcherLayout(Math.max(1, Windows.rows.length))
 
@@ -47,6 +49,13 @@ Item {
         return res;
     }
 
+    // Both Qt views adjust their index as ScriptModel inserts and removes search
+    // results. Reapply the session's selection after those changes settle.
+    function syncSwitcherIndex(): void {
+        if (switcherView && switcherView.currentIndex !== switcherIndex)
+            switcherView.currentIndex = switcherIndex;
+    }
+
     function switcherLayout(count: int): var {
         const inset = Tokens.padding.large;
         // The launcher budgets for search and its own padding. Also reserve the
@@ -55,10 +64,22 @@ Item {
         const height = Math.max(1, root.maxHeight - root.panels.topMargin - root.panels.bottomMargin - inset * 4);
         const scale = Math.max(50, Math.min(150, Config.tabSwitch.previewScale)) / 100;
         const preferred = (root.windowSwitcherCompact ? Tokens.sizes.launcher.browseTileWidth : Tokens.sizes.launcher.windowSwitcherWidth) * scale;
-        // Reserve three 24px targets even before hover reveals the controls.
-        const margin = root.windowSwitcherCompact ? Tokens.padding.extraSmall : Tokens.padding.small;
-        const actionsWidth = GlobalConfig.tabSwitch.controlsVisibility === "never" ? 0 : 3 * 24 + 2 * (Tokens.spacing.extraSmall + margin);
-        const grid = SwitcherModel.gridLayout(count, width, height, Tokens.spacing.medium, preferred, root.windowSwitcherCompact, Config.tabSwitch.gridColumns, actionsWidth);
+        // Reserve the controls before hover, so revealing them never reflows the grid.
+        const compact = root.windowSwitcherCompact;
+        const margin = compact ? Tokens.padding.extraSmall : Tokens.padding.small;
+        const controls = GlobalConfig.tabSwitch.controlsVisibility !== "never";
+        const actionsWidth = controls ? 3 * 24 + 2 * (Tokens.spacing.extraSmall + margin) : 0;
+        const textHeight = GlobalConfig.tabSwitch.titleVisibility === "never" ? 0 : Math.ceil(gridTitleMetrics.height);
+        const caption = compact ? (textHeight ? textHeight + margin * 2 : 0)
+            : Math.max(textHeight, Tokens.padding.medium * 2) + margin * 3;
+        const iconSpace = Tokens.padding.large * 2;
+        const largestGroup = compact && Windows.session?.scope === "applications"
+            ? Windows.rows.reduce((max, row) => Math.max(max, row.windowCount), 1) : 1;
+        const badgeWidth = largestGroup > 1 ? Math.ceil(badgeMetrics.advanceWidth(String(largestGroup))) + Tokens.padding.small * 2 + margin : 0;
+        const badgeHeight = largestGroup > 1 ? Math.ceil(badgeMetrics.height) + margin * 2 : 0;
+        const minimumWidth = Math.max(actionsWidth, compact ? badgeWidth + iconSpace : 0);
+        const minimumHeight = caption + Math.max(badgeHeight, (controls ? 24 + margin : 0) + (compact ? iconSpace : Tokens.spacing.extraSmall));
+        const grid = SwitcherModel.gridLayout(count, width, height, Tokens.spacing.medium, preferred, compact, Config.tabSwitch.gridColumns, minimumWidth, minimumHeight);
         // Keep the search field usable even when only a single compact icon remains.
         const searchWidth = Windows.searching || !Windows.rows.length ? Math.min(width, Tokens.sizes.launcher.windowSwitcherWidth) : 0;
         grid.panelWidth = Math.max(grid.width, searchWidth) + inset * 2;
@@ -127,6 +148,9 @@ Item {
         Wallpapers.currentMediaFilter = wallpaperSettings.mediaFilter;
     }
 
+    onSwitcherViewChanged: Qt.callLater(root.syncSwitcherIndex)
+    onSwitcherIndexChanged: Qt.callLater(root.syncSwitcherIndex)
+
     onActiveFocusChanged: {
         wallpaperSettings.mediaFilter = Wallpapers.currentMediaFilter;
     }
@@ -163,6 +187,25 @@ Item {
                 type: Anim.DefaultEffects
             }
         }
+    }
+
+    FontMetrics {
+        id: gridTitleMetrics
+
+        font: root.Tokens.font.body.small
+    }
+
+    FontMetrics {
+        id: badgeMetrics
+
+        font: root.Tokens.font.label.small
+    }
+
+    Connections {
+        function onCurrentIndexChanged(): void { Qt.callLater(root.syncSwitcherIndex); }
+        function onCountChanged(): void { Qt.callLater(root.syncSwitcherIndex); }
+
+        target: root.switcherView
     }
 
     Settings {
@@ -415,6 +458,7 @@ Item {
 
         sourceComponent: WindowSwitcherList {
             availableWidth: root.switcherAvailableWidth
+            availableHeight: root.maxHeight
         }
     }
 

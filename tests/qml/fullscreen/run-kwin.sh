@@ -118,10 +118,19 @@ for delay in 100 0; do
     expect switcherClosed true
 done
 # Without a release event, missing modifier state can mean the press is still in flight.
+call scaleSwitcher
 call beforePress
 expect switcherVisible true
+expect switcherFits true
+call filterSwitcher
+expect switcherFits true
+call clearFilter
+expect switcherFits true
+call gridLayout
+expect switcherFits true
 call cancelSwitcher
 expect switcherClosed true
+call resetSwitcher
 step foreground 'workspace.sendClientToScreen(game, first); workspace.sendClientToScreen(app, first); workspace.activeWindow = game;' Virtual-0
 step covered 'workspace.activeWindow = app;' none
 step lowered 'app.keepBelow = true;' Virtual-0

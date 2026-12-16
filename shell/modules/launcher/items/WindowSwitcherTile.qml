@@ -70,6 +70,7 @@ Item {
 
             anchors.fill: parent
             anchors.topMargin: root.compact && actions.visible ? actions.height + actions.anchors.margins : 0
+            anchors.rightMargin: countBadge.visible ? countBadge.width + countBadge.anchors.margins : 0
             anchors.bottomMargin: root.compact && root.showTitle ? caption.height + caption.anchors.margins : 0
             address: root.modelData?.address ?? ""
             active: root.inView && !root.compact && GlobalConfig.tabSwitch.livePreviews
@@ -137,6 +138,8 @@ Item {
     }
 
     Badge {
+        id: countBadge
+
         anchors.top: previewBox.top
         anchors.right: previewBox.right
         anchors.margins: Tokens.padding.extraSmall
@@ -151,6 +154,8 @@ Item {
         anchors.right: previewBox.right
         anchors.margins: root.compact ? Tokens.padding.extraSmall : Tokens.padding.small
         availableWidth: previewBox.width - anchors.margins * 2
+        availableHeight: (root.showTitle || root.showAppIcon ? caption.y : previewBox.height)
+            - anchors.margins - (root.compact ? Tokens.padding.large * 2 : Tokens.spacing.extraSmall)
         entry: root.modelData
         hovered: tileHover.hovered
         selected: root.selected

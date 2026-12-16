@@ -25,7 +25,6 @@ GridView {
     clip: true
     boundsBehavior: Flickable.StopAtBounds
     keyNavigationEnabled: false
-    currentIndex: Windows.selectedIndex
 
     onCurrentIndexChanged: Qt.callLater(root.revealSelection)
     onColumnsChanged: Qt.callLater(root.revealSelection)

@@ -32,7 +32,7 @@ Item {
 
     width: list.itemWidth
     implicitWidth: previewBox.maxW + Tokens.padding.largeIncreased * 2
-    implicitHeight: previewBox.maxH + label.height + Tokens.spacing.small / 2 + Tokens.padding.large + Tokens.padding.medium
+    implicitHeight: list.implicitHeight
     scale: selected ? 1 : 0.8
     opacity: 1
     z: selected ? 1 : 0
@@ -82,10 +82,10 @@ Item {
             return 16.0 / 9.0;
         }
         readonly property real maxW: root.list.previewWidth
-        readonly property real maxH: maxW / 16 * 9
+        readonly property real maxH: root.list.previewHeight
 
         anchors.horizontalCenter: parent.horizontalCenter
-        y: Tokens.padding.large
+        y: Tokens.padding.large + (maxH - height) / 2
         implicitWidth: {
             const h = maxW / windowAspect;
             if (h > maxH) return maxH * windowAspect;
@@ -107,22 +107,24 @@ Item {
             fallbackIcon: root.modelData ? WinIcons.sourceForClient(root.modelData) : ""
             sourceAspect: previewBox.windowAspect
         }
+    }
 
-        WindowSwitcherActions {
-            anchors.top: parent.top
-            anchors.right: parent.right
-            anchors.margins: Tokens.padding.small
-            entry: root.modelData
-            hovered: tileHover.hovered
-            selected: root.selected
-        }
+    // Portrait previews can be narrower than the three controls. Let the
+    // controls use the full card without clipping them to the live image.
+    WindowSwitcherActions {
+        x: Math.max((root.width - width) / 2, previewBox.x + previewBox.width - width - Tokens.padding.small)
+        y: Tokens.padding.large + Tokens.padding.small
+        availableWidth: root.list.previewWidth - Tokens.padding.small * 2
+        availableHeight: root.list.previewHeight - Tokens.padding.small * 2
+        entry: root.modelData
+        hovered: tileHover.hovered
+        selected: root.selected
     }
 
     StyledText {
         id: label
 
-        anchors.top: previewBox.bottom
-        anchors.topMargin: Tokens.spacing.small / 2
+        y: Tokens.padding.large + root.list.previewHeight + Tokens.spacing.small / 2
         anchors.horizontalCenter: parent.horizontalCenter
         width: previewBox.maxW - Tokens.padding.medium * 2
         horizontalAlignment: Text.AlignHCenter

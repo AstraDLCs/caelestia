@@ -1,9 +1,9 @@
 .pragma library
 
-function gridLayout(count, width, height, gap, preferred, compact, requestedColumns, actionsWidth) {
+function gridLayout(count, width, height, gap, preferred, compact, requestedColumns, minimumWidth, minimumHeight = 0) {
     const aspect = compact ? 1 : 16 / 9;
     // Keep room for the title and window actions even when the list must scroll.
-    const minimum = Math.max(actionsWidth, Math.min(preferred, compact ? 70 : 176));
+    const minimum = Math.max(minimumWidth, Math.ceil(minimumHeight * aspect), Math.min(preferred, compact ? 70 : 176));
     const capacity = Math.max(1, Math.floor(width / (minimum + gap)));
     const limit = Math.min(count, capacity, requestedColumns > 0 ? requestedColumns : count);
     let columns = limit;
@@ -14,7 +14,7 @@ function gridLayout(count, width, height, gap, preferred, compact, requestedColu
     const target = Math.max(3, Math.ceil(Math.sqrt(count * width / height / aspect)));
     for (let n = requestedColumns > 0 ? limit : 1; n <= limit; ++n) {
         const rows = Math.ceil(count / n);
-        const size = Math.min(preferred, width / n - gap, (height / rows - gap) * aspect);
+        const size = Math.min(Math.max(preferred, minimum), width / n - gap, (height / rows - gap) * aspect);
         if (size > tileWidth || (size === tileWidth && Math.abs(n - target) < Math.abs(columns - target))) {
             columns = n;
             tileWidth = size;

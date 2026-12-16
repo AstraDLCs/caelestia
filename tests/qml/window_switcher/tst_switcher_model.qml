@@ -64,6 +64,15 @@ TestCase {
         compare(hidden.cellWidth - 12, 48);
     }
 
+    function test_scaledTitlesAndControlsFitAtMinimumPreviewScale() {
+        const grid = Switcher.gridLayout(7, 1200, 700, 12, 150, false, 0, 96, 104);
+        verify(grid.cellHeight - 12 >= 104);
+        verify(grid.width <= 1200 && grid.height <= 700);
+        const icons = Switcher.gridLayout(7, 1200, 700, 12, 48, true, 0, 88, 112);
+        compare(icons.cellHeight - 12, 112);
+        verify(icons.width <= 1200 && icons.height <= 700);
+    }
+
     function test_searchChoosesMatchingGroupMember() {
         const windows = [
             window("recent", "org.example.Editor.desktop", "Notes", 2),
