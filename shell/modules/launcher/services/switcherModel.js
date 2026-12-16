@@ -85,6 +85,11 @@ function project(catalogue, options, context, query, workspaceAddresses) {
         }
     }
 
+    // The catalogue is already most-recent-first. Qt's JS sort can reorder
+    // equal entries, so preserve that order explicitly when other keys tie.
+    if (!context.order && !options.minimizedLast && options.order === "recent")
+        return entries;
+    const recent = new Map(entries.map((entry, index) => [entry.key, index]));
     entries.sort((a, b) => {
         if (context.order) {
             const left = context.order.get(a.key) ?? Number.MAX_SAFE_INTEGER;
@@ -94,15 +99,16 @@ function project(catalogue, options, context, query, workspaceAddresses) {
         }
         if (options.minimizedLast && a.minimized !== b.minimized)
             return a.minimized ? 1 : -1;
+        const byRecency = recent.get(a.key) - recent.get(b.key);
         switch (options.order) {
         case "title":
-            return (a.title || a.appName).localeCompare(b.title || b.appName);
+            return (a.title || a.appName).localeCompare(b.title || b.appName) || byRecency;
         case "app":
-            return a.appName.localeCompare(b.appName) || a.title.localeCompare(b.title);
+            return a.appName.localeCompare(b.appName) || a.title.localeCompare(b.title) || byRecency;
         case "oldest":
-            return a.firstSeen - b.firstSeen;
+            return a.firstSeen - b.firstSeen || byRecency;
         default:
-            return 0;
+            return byRecency;
         }
     });
     return entries;
