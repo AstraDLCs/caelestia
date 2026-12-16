@@ -41,7 +41,7 @@ ufw_in_charge() {
     command -v ufw >/dev/null 2>&1 || return 1
 
     if [[ "$EUID" -eq 0 ]]; then
-        ufw status 2>/dev/null | grep -qi '^Status: active'
+        ufw status 2>/dev/null | grep -i '^Status: active' >/dev/null
         return
     fi
 

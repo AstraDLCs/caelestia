@@ -10,7 +10,6 @@ Usage:
     python3 .github/scripts/check_cpp_format.py --all      # every C++ source in the tree
 """
 
-import os
 import re
 import shutil
 import subprocess

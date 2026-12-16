@@ -18,7 +18,6 @@ Usage:
     python3 .github/scripts/check_qs_tr.py --all      # every QML file in the tree
 """
 
-import os
 import re
 import subprocess
 import sys

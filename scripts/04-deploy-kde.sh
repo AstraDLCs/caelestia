@@ -150,7 +150,7 @@ fi
 if [[ "${APPLY_FONTS:-true}" == "true" ]]; then
     if command -v lookandfeeltool >/dev/null 2>&1; then
         if [[ "${APPLY_DARKLY:-true}" == "true" ]]; then
-            if lookandfeeltool --list 2>/dev/null | grep -qi "^darkly$"; then
+            if lookandfeeltool --list 2>/dev/null | grep -i "^darkly$" >/dev/null; then
                 info "Applying custom fonts and LNF via lookandfeeltool..."
                 lookandfeeltool --apply "Darkly" 2>/dev/null || true
             fi

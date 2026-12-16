@@ -11,7 +11,6 @@ Checks:
   7. Scripts the repository runs by path carry the executable bit
 """
 
-import os
 import re
 import subprocess
 import sys
