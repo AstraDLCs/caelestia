@@ -142,12 +142,13 @@ Singleton {
         const space = rest.indexOf(" ");
         return space < 0 ? "" : rest.slice(0, space);
     }
-    function openLauncher(mode: string): void {
+    function openLauncher(mode: string, outputName: string): void {
         // A disabled launcher has nothing to show: opening it anyway would leave
         // the drawers window grabbing input for a panel that is not there.
         if (!GlobalConfig.launcher.enabled)
             return;
-        const v = launcherScreen ?? getForActive();
+        const output = outputName ? Kwin.monitors.find(monitor => monitor.name === outputName) : null;
+        const v = (output ? screens.get(output) : launcherScreen) ?? getForActive();
         if (!v)
             return;
         launcherMode = mode;
@@ -227,11 +228,13 @@ Singleton {
             clearLauncherOwner();
             return;
         }
+        // Closing the old drawer synchronously reports its launcher change.
+        // Transfer ownership first so that callback cannot clear the new mode.
+        launcherScreen = visibilities;
         for (const other of screens.values()) {
             if (other !== visibilities)
                 other.launcher = false;
         }
-        launcherScreen = visibilities;
     }
     function clearLauncherOwner(): void {
         launcherMode = "";

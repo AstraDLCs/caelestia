@@ -3,113 +3,72 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Caelestia.Config
-import qs.components.controls
-import qs.services
-import qs.utils
 import "items"
 import "services"
 
 ListView {
     id: root
 
-    required property StyledTextField search
-    required property var visibilities
-    required property var panels
-    required property var content
+    required property real availableWidth
+    required property real availableHeight
 
-    readonly property int itemWidth: Tokens.sizes.launcher.windowSwitcherWidth * 0.8 + Tokens.padding.largeIncreased * 2
+    readonly property int columns: 1
+    readonly property real captionHeight: GlobalConfig.tabSwitch.titleVisibility === "never" ? 0
+        : Math.ceil(titleMetrics.height) + Tokens.spacing.small / 2
+    readonly property real verticalInset: Tokens.padding.large + Tokens.padding.medium
+    readonly property real previewWidth: Math.max(1, Math.min(availableWidth - Tokens.padding.largeIncreased * 2,
+        (availableHeight - verticalInset - captionHeight) * 16 / 9,
+        Tokens.sizes.launcher.windowSwitcherWidth * Math.max(50, Math.min(150, GlobalConfig.tabSwitch.previewScale)) / 100))
+    readonly property real previewHeight: previewWidth * 9 / 16
+    readonly property int itemWidth: Math.min(availableWidth, previewWidth + Tokens.padding.largeIncreased * 2)
+    readonly property int itemsOnScreen: Math.max(1, Math.floor(availableWidth / Math.max(1, itemWidth)))
 
-    readonly property int numItems: {
-        const screen = (QsWindow.window as QsWindow)?.screen;
-        if (!screen)
-            return 0;
+    function incrementCurrentIndex(): void { Windows.cycle(1); }
+    function decrementCurrentIndex(): void { Windows.cycle(-1); }
 
-        const isBarHorizontal = Config.bar.position === "top" || Config.bar.position === "bottom";
-        const barThickness = isBarHorizontal ? panels.bar.implicitHeight : panels.bar.implicitWidth;
-        const barMargins = Math.max(Config.border.thickness, barThickness);
-        let outerMargins = 0;
-        if (panels.popouts.hasCurrent && panels.popouts.currentCenter + panels.popouts.nonAnimHeight / 2 > screen.height - content.implicitHeight - Config.border.thickness * 2)
-            outerMargins = panels.popouts.nonAnimWidth;
-        if ((visibilities.utilities || visibilities.sidebar) && panels.utilities.implicitWidth > outerMargins)
-            outerMargins = panels.utilities.implicitWidth;
-        const maxWidth = screen.width - Surface.panelRounding * 4 - (barMargins + outerMargins) * 2;
+    implicitWidth: Math.min(itemsOnScreen, count) * itemWidth
+    implicitHeight: Math.ceil(previewHeight + verticalInset + captionHeight)
 
-        if (maxWidth <= 0)
-            return 0;
-
-        const maxItemsOnScreen = Math.floor(maxWidth / itemWidth);
-        const visible = Math.min(maxItemsOnScreen, 10, scriptModel.values.length);
-
-        if (visible === 2)
-            return 1;
-        if (visible > 1 && visible % 2 === 0)
-            return visible - 1;
-        return visible;
-    }
-
-    function incrementCurrentIndex(): void {
-        if (scriptModel.search.trim() !== "") {
-            if (root.count > 0)
-                root.currentIndex = (root.currentIndex + 1) % root.count;
-        } else {
-            Windows.triggerCycleNext();
-        }
-    }
-
-    function decrementCurrentIndex(): void {
-        if (scriptModel.search.trim() !== "") {
-            if (root.count > 0)
-                root.currentIndex = (root.currentIndex - 1 + root.count) % root.count;
-        } else {
-            Windows.triggerCyclePrev();
-        }
-    }
-
-    implicitWidth: Math.min(numItems, count) * itemWidth
-
+    clip: true
     orientation: ListView.Horizontal
     snapMode: ListView.SnapToItem
-    preferredHighlightBegin: root.width / 2 - itemWidth / 2
-    preferredHighlightEnd: root.width / 2 + itemWidth / 2
-    highlightRangeMode: ListView.StrictlyEnforceRange
+    boundsBehavior: Flickable.StopAtBounds
+    keyNavigationEnabled: false
+    preferredHighlightBegin: Math.max(0, (width - itemWidth) / 2)
+    preferredHighlightEnd: Math.max(0, (width + itemWidth) / 2)
+    highlightRangeMode: count > itemsOnScreen ? ListView.StrictlyEnforceRange : ListView.NoHighlightRange
     highlightMoveDuration: Tokens.anim.durations.expressiveFastSpatial
 
-    Component.onCompleted: {
-        root.currentIndex = Qt.binding(() => Windows.selectedIndex);
+    // A drag changes the highlighted card directly, without a shortcut.
+    onCurrentIndexChanged: {
+        if (moving && currentItem?.modelData)
+            Windows.select(currentItem.modelData.key);
     }
 
     model: ScriptModel {
-        id: scriptModel
-
-        readonly property string search: root.search.text.split(" ").slice(1).join(" ")
-
-        values: {
-            const _ = Windows.items;
-            return Windows.query(search);
-        }
-        onValuesChanged: {
-            if (scriptModel.search.trim() !== "") {
-                root.currentIndex = 0;
-            } else {
-                root.currentIndex = Qt.binding(() => Windows.selectedIndex);
-            }
-        }
+        objectProp: "key"
+        values: Windows.rows
     }
 
     delegate: WindowSwitcherItem {
         list: root
     }
 
+    FontMetrics {
+        id: titleMetrics
+
+        font: root.Tokens.font.body.medium
+    }
+
     MouseArea {
         anchors.fill: parent
-        propagateComposedEvents: true
+        acceptedButtons: Qt.NoButton
         onWheel: wheel => {
-            if (wheel.angleDelta.y > 0)
-                root.decrementCurrentIndex();
-            else
-                root.incrementCurrentIndex();
-            wheel.accepted = true;
+            const delta = wheel.angleDelta.x || wheel.angleDelta.y || wheel.pixelDelta.x || wheel.pixelDelta.y;
+            if (delta !== 0) {
+                Windows.cycle(delta < 0 ? 1 : -1);
+                wheel.accepted = true;
+            }
         }
     }
 }
-

@@ -6,6 +6,12 @@ import qs.modules.drawers as Drawers
 import Quickshell
 import Quickshell.Io
 import qs.services
+import qs.components
+import qs.components.images as Images
+import qs.modules.launcher as LauncherViews
+import qs.modules.launcher.items as LauncherItems
+import qs.modules.launcher.services as Launcher
+import Caelestia.Config
 
 ShellRoot {
     id: root
@@ -19,6 +25,7 @@ ShellRoot {
 
     Drawers.ContentWindow { id: drawer; screen: Quickshell.screens[0] }
     TestCase { id: input; when: false }
+    DrawerVisibilities { id: other }
 
     function findItem(item: Item, matches: var): var {
         if (matches(item))
@@ -75,5 +82,77 @@ ShellRoot {
         function outputs(): string { return root.fullscreenOutputs; }
         function loadedAt(): string { return String(root.loadedAt); }
         function outsideOpen(): bool { return Kwin.windowList.some(w => w.title === "Outside game"); }
+        function switchScreens(): bool {
+            const second = Quickshell.screens[1];
+            Visibilities.load(second, other);
+            Visibilities.openLauncher("", drawer.screen.name);
+            const openedHere = drawer.visibilities.launcher;
+            Visibilities.openLauncher("windows", second.name);
+            const moved = other.launcher && !drawer.visibilities.launcher && Visibilities.launcherMode === "windows";
+            Visibilities.closeLauncher();
+            Visibilities.unload(other);
+            return openedHere && moved;
+        }
+        function quickTap(delay: int): bool {
+            GlobalConfig.tabSwitch.revealDelay = delay;
+            Launcher.Windows.modifierChanged("alt", false);
+            Launcher.Windows.start("windows", 1, "Alt+Tab", false);
+            return Launcher.Windows.isSwitching && !Visibilities.launcherOpen;
+        }
+        function beforePress(): void {
+            GlobalConfig.tabSwitch.revealDelay = 0;
+            Launcher.Windows.start("windows", 1, "Alt+Tab", false);
+        }
+        function switcherVisible(): bool { return Launcher.Windows.isSwitching && Visibilities.launcherOpen; }
+        function scaleSwitcher(): void {
+            GlobalConfig.appearance.font.followSystemScale = false;
+            GlobalConfig.appearance.font.scale = 2;
+            GlobalConfig.tabSwitch.previewScale = 50;
+            GlobalConfig.tabSwitch.controlsVisibility = "selected";
+        }
+        function switcherFits(): bool {
+            const grid = GlobalConfig.tabSwitch.layout === TabSwitchLayout.Grid;
+            const view = root.findItem(drawer.contentItem, item => grid
+                ? item instanceof LauncherViews.WindowSwitcherGrid : item instanceof LauncherViews.WindowSwitcherList);
+            const card = view?.currentItem;
+            if (!card || card.scale !== 1 || view.moving || view.currentIndex !== Launcher.Windows.selectedIndex
+                    || view.count !== Launcher.Windows.rows.length || card.modelData.key !== Launcher.Windows.selectedKey)
+                return false;
+            const label = root.findItem(card, item => item.text?.startsWith?.("Fullscreen test "));
+            const actions = root.findItem(card, item => item instanceof LauncherItems.WindowSwitcherActions);
+            if (!label?.visible || !actions?.visible)
+                return false;
+            const top = actions.mapToItem(card, 0, 0);
+            const bottom = label.mapToItem(view, 0, label.height);
+            if (grid) {
+                const preview = root.findItem(card, item => item instanceof Images.WindowPreview);
+                if (!preview || preview.width <= 0 || preview.height <= 0)
+                    return false;
+                const corner = preview.mapToItem(card, preview.width, preview.height);
+                if (corner.y > label.mapToItem(card, 0, 0).y || (corner.x > top.x && preview.y < top.y + actions.height))
+                    return false;
+            }
+            return top.x >= 0 && top.x + actions.width <= card.width && bottom.y <= view.height
+                && top.y + actions.height <= label.mapToItem(card, 0, 0).y;
+        }
+        function filterSwitcher(): void {
+            Launcher.Windows.select(Launcher.Windows.rows[1].key);
+            Launcher.Windows.setSearch("Fullscreen test game");
+        }
+        function clearFilter(): void { Launcher.Windows.setSearch(""); }
+        function gridLayout(): void {
+            GlobalConfig.tabSwitch.livePreviews = false;
+            GlobalConfig.tabSwitch.layout = TabSwitchLayout.Grid;
+        }
+        function resetSwitcher(): void {
+            GlobalConfig.appearance.font.scale = 1;
+            GlobalConfig.appearance.font.followSystemScale = true;
+            GlobalConfig.tabSwitch.layout = TabSwitchLayout.Caelestia;
+            GlobalConfig.tabSwitch.livePreviews = true;
+            GlobalConfig.tabSwitch.previewScale = 100;
+            GlobalConfig.tabSwitch.controlsVisibility = "hover";
+        }
+        function cancelSwitcher(): void { Launcher.Windows.cancel(true); }
+        function switcherClosed(): bool { return !Launcher.Windows.isSwitching && !Visibilities.launcherOpen; }
     }
 }
