@@ -99,9 +99,14 @@ StyledWindow {
 
     readonly property bool wantsKeyboard: panels.wantsKeyboard || widgetSettings.open
 
-    function commitLauncherFocus(): void {
-        if (actualFullscreen && visible)
-            KWinActiveWindowBridge.commitLayerFocus(contentItem);
+    function commitLayerSurface(): void {
+        if (root.actualFullscreen && root.visible)
+            LayerSurface.commit(root.contentItem);
+    }
+
+    function queueLayerSurfaceCommit(): void {
+        if (root.actualFullscreen && root.visible)
+            Qt.callLater(root.commitLayerSurface);
     }
 
     onHasFullscreenChanged: {
@@ -128,6 +133,10 @@ StyledWindow {
     WlrLayershell.exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: !wantsKeyboard && drawsOverFullscreen ? WlrLayer.Overlay : WlrLayer.Top
     WlrLayershell.keyboardFocus: wantsKeyboard ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+
+    // Let the keyboard and input mask bindings settle on both open and close.
+    onWantsKeyboardChanged: root.queueLayerSurfaceCommit()
+    onMaskChanged: root.queueLayerSurfaceCommit()
 
     onActualFullscreenChanged: {
         if (actualFullscreen) {
@@ -166,9 +175,6 @@ StyledWindow {
     }
     Connections {
         function onLauncherChanged(): void {
-            // Let the keyboard and input mask bindings settle on both open and close.
-            if (root.actualFullscreen && root.visible)
-                Qt.callLater(root.commitLauncherFocus);
             if (root.visibilities.launcher)
                 Visibilities.closeTransients("launcher");
         }
