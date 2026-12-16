@@ -14,6 +14,7 @@ Item {
 
     // How long to keep the media player around after pausing before releasing it.
     property int unloadDelay: 10000
+    readonly property real minPlaybackRate: 0.1
     readonly property bool ready: root.videoReady
     property bool videoReady: false
     property bool wantPlaying: false
@@ -31,6 +32,15 @@ Item {
         mediaPlayer.source = root.path;
     }
 
+    function easeTo(rate: real): void {
+        if (!rateAnim.running && Math.abs(mediaPlayer.playbackRate - rate) < 0.001)
+            return;
+        rateAnim.stop();
+        rateAnim.from = mediaPlayer.playbackRate;
+        rateAnim.to = rate;
+        rateAnim.start();
+    }
+
     function resume(): void {
         unloadTimer.stop();
         if (!root.path)
@@ -39,20 +49,33 @@ Item {
             root.loadSource();
             return;
         }
-        if (!root.loading && !mediaPlayer.playing)
+        if (root.loading)
+            return;
+        if (!mediaPlayer.playing)
             mediaPlayer.play();
+        root.easeTo(1);
     }
 
     function pause(): void {
-        if (mediaPlayer.playing)
-            mediaPlayer.pause();
-        if (mediaPlayer.source.toString() !== "" && !unloadTimer.running)
+        if (mediaPlayer.source.toString() === "")
+            return;
+        if (mediaPlayer.playing) {
+            if (!rateAnim.running && Math.abs(mediaPlayer.playbackRate - root.minPlaybackRate) < 0.001) {
+                mediaPlayer.pause();
+                if (!unloadTimer.running)
+                    unloadTimer.restart();
+            } else {
+                root.easeTo(root.minPlaybackRate);
+            }
+        } else if (!unloadTimer.running) {
             unloadTimer.restart();
+        }
     }
 
     function unload(): void {
         if (root.wantPlaying || mediaPlayer.source.toString() === "")
             return;
+        rateAnim.stop();
         root.resumePosition = Math.max(0, mediaPlayer.position);
         root.loading = false;
         mediaPlayer.stop();
@@ -133,6 +156,7 @@ Item {
     }
 
     onPathChanged: {
+        rateAnim.stop();
         unloadTimer.stop();
         root.videoReady = false;
         root.resumePosition = 0;
@@ -186,10 +210,15 @@ Item {
                 mediaPlayer.position = root.resumePosition;
                 root.resumePosition = 0;
             }
-            if (root.wantPlaying)
+            if (root.wantPlaying) {
+                mediaPlayer.playbackRate = root.minPlaybackRate;
                 mediaPlayer.play();
-            else
+                root.easeTo(1);
+            } else {
                 mediaPlayer.pause();
+                if (!unloadTimer.running)
+                    unloadTimer.restart();
+            }
         }
 
         onPlaybackStateChanged: {
@@ -225,6 +254,22 @@ Item {
         interval: root.unloadDelay
         repeat: false
         onTriggered: root.unload()
+    }
+
+    NumberAnimation {
+        id: rateAnim
+
+        target: mediaPlayer
+        property: "playbackRate"
+        duration: 200
+
+        onFinished: {
+            if (root.wantPlaying || Math.abs(rateAnim.to - root.minPlaybackRate) > 0.0001)
+                return;
+            mediaPlayer.pause();
+            if (mediaPlayer.source.toString() !== "" && !unloadTimer.running)
+                unloadTimer.restart();
+        }
     }
 
     Timer {
