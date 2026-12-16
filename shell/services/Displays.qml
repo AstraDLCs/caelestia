@@ -31,6 +31,7 @@ Singleton {
     /// The settings that put the layout back; empty when nothing is provisional.
     property list<string> previousLayout: []
     property string identifyTarget: ""
+    property string lockScreenDisplay: "primary"
 
     /// Outputs reappear before KScreen has settled their priorities, and they can come back
     /// in a different order after sleep. The signature covers the order as well as the set,
@@ -207,6 +208,25 @@ Singleton {
         root.apply([`output.${name}.iccprofile.${path || ""}`]);
     }
 
+    function setLockScreenDisplay(value: string): void {
+        root.lockScreenDisplay = value;
+        lockScreenDisplayWriter.command = ["kwriteconfig6", "--file", "kscreenlockerrc", "--group", "Greeter", "--key", "LockScreenDisplay", value];
+        lockScreenDisplayWriter.running = true;
+    }
+
+    function readLockScreenDisplay(): void {
+        lockScreenDisplayReader.running = false;
+        lockScreenDisplayReader.running = true;
+    }
+
+    function lockScreenDisplayLabel(value: string): string {
+        if (value === "primary")
+            return qsTr("Primary display");
+        if (value === "all")
+            return qsTr("All displays");
+        return value;
+    }
+
     function projectionMode(): string {
         const enabledCount = root.enabled.length;
         if (enabledCount <= 1)
@@ -246,7 +266,10 @@ Singleton {
         root.apply(settings);
     }
 
-    Component.onCompleted: root.refresh()
+    Component.onCompleted: {
+        root.refresh();
+        root.readLockScreenDisplay();
+    }
 
     onScreenSignatureChanged: settleTimer.restart()
 
@@ -322,6 +345,29 @@ Singleton {
                     panels[report.output] = report;
                 root.panels = panels;
             }
+        }
+    }
+
+    Process {
+        id: lockScreenDisplayReader
+
+        command: ["kreadconfig6", "--file", "kscreenlockerrc", "--group", "Greeter", "--key", "LockScreenDisplay"]
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const name = text.trim();
+                if (name.length > 0)
+                    root.lockScreenDisplay = name;
+            }
+        }
+    }
+
+    Process {
+        id: lockScreenDisplayWriter
+
+        onExited: code => {
+            if (code !== 0)
+                root.readLockScreenDisplay();
         }
     }
 

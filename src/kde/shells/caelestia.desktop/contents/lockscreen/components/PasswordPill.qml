@@ -37,6 +37,9 @@ FocusScope {
     // starts with the previous attempt's password on screen.
     property bool showPassword: false
     property bool editing: false
+    // False on the frosted greeter views, where the input stays alive to keep focus but
+    // must not leak a pointer or text cursor through the hidden UI.
+    property bool outputVisible: true
     readonly property bool canReveal: !root.pamTimeout
 
     signal loginRequested(string password)
@@ -165,6 +168,7 @@ FocusScope {
         MouseArea {
             anchors.fill: parent
             hoverEnabled: true
+            cursorShape: root.outputVisible ? Qt.IBeamCursor : Qt.ArrowCursor
             onClicked: root.activateInput()
         }
 
@@ -311,7 +315,7 @@ FocusScope {
                 TextInput {
                     id: passwordBox
                     anchors.fill: parent
-                    cursorDelegate: root.showPassword ? null : hiddenCursorDelegate
+                    cursorDelegate: root.outputVisible ? null : hiddenCursorDelegate
                     color: root.showPassword ? root.clSurfaceFg : "transparent"
                     selectionColor: Qt.alpha(root.clPrimary, 0.4)
                     selectedTextColor: root.clSurfaceFg
@@ -381,6 +385,7 @@ FocusScope {
                     anchors.fill: parent
                     visible: !root.showPassword
                     hoverEnabled: true
+                    cursorShape: root.outputVisible ? Qt.IBeamCursor : Qt.ArrowCursor
                     onClicked: root.activateInput()
                 }
 

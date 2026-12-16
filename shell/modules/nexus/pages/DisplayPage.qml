@@ -119,24 +119,7 @@ PageBase {
 
     property var primaryItems: []
     property var mirrorItemsByOutput: ({})
-    property var lockMonitorItems: []
-    property string lockMonitor: "primary"
-
-    readonly property string lockMonitorLabel: root.lockMonitor === "primary" ? qsTr("Primary display") : root.lockMonitor
-
-    property Process lockMonitorProc: Process {
-        id: lockMonitorProc
-
-        command: ["kreadconfig6", "--file", "kscreenlockerrc", "--group", "Greeter", "--key", "LockScreenDisplay"]
-        running: true
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var name = text.trim();
-                if (name.length > 0)
-                    root.lockMonitor = name;
-            }
-        }
-    }
+    property var lockScreenDisplayItems: []
 
     function projectionItem(): MenuItem {
         const value = Displays.projectionMode();
@@ -190,70 +173,57 @@ PageBase {
         return best;
     }
 
+    function createLayoutItems(specs: var): var {
+        const items = [];
+        for (const spec of specs) {
+            const item = layoutMenuItem.createObject(root, spec);
+            if (item)
+                items.push(item);
+        }
+        return items;
+    }
+
+    function destroyLayoutItems(items: var): void {
+        for (const item of items)
+            item?.destroy();
+    }
+
     function rebuildLayoutMenuItems(): void {
         const oldPrimary = root.primaryItems;
         const oldMirror = root.mirrorItemsByOutput;
-        const oldLockMonitor = root.lockMonitorItems;
+        const oldLockScreenDisplay = root.lockScreenDisplayItems;
 
-        const nextPrimary = [];
-        for (const output of Displays.ordered) {
-            const item = layoutMenuItem.createObject(root, {
-                text: output.name,
-                value: output.name
-            });
-            if (item)
-                nextPrimary.push(item);
-        }
+        const primarySpecs = [];
+        for (const output of Displays.ordered)
+            primarySpecs.push({ text: output.name, value: output.name });
+        const nextPrimary = root.createLayoutItems(primarySpecs);
 
         const nextMirror = {};
         for (const output of Displays.enabled) {
-            const items = [];
-            const noneItem = layoutMenuItem.createObject(root, {
-                text: qsTr("None"),
-                value: "none"
-            });
-            if (noneItem)
-                items.push(noneItem);
+            const specs = [{ text: qsTr("None"), value: "none" }];
             for (const target of Displays.enabled) {
-                if (target.name === output.name)
-                    continue;
-                const item = layoutMenuItem.createObject(root, {
-                    text: target.name,
-                    value: target.name
-                });
-                if (item)
-                    items.push(item);
+                if (target.name !== output.name)
+                    specs.push({ text: target.name, value: target.name });
             }
-            nextMirror[output.name] = items;
+            nextMirror[output.name] = root.createLayoutItems(specs);
         }
 
-        const nextLockMonitor = [];
-        const primaryMonitorItem = layoutMenuItem.createObject(root, {
-            text: qsTr("Primary display"),
-            value: "primary"
-        });
-        if (primaryMonitorItem)
-            nextLockMonitor.push(primaryMonitorItem);
-        for (const output of Displays.ordered) {
-            const item = layoutMenuItem.createObject(root, {
-                text: output.name,
-                value: output.name
-            });
-            if (item)
-                nextLockMonitor.push(item);
-        }
+        const lockScreenDisplaySpecs = [
+            { text: qsTr("Primary display"), value: "primary" },
+            { text: qsTr("All displays"), value: "all" }
+        ];
+        for (const output of Displays.ordered)
+            lockScreenDisplaySpecs.push({ text: output.name, value: output.name });
+        const nextLockScreenDisplay = root.createLayoutItems(lockScreenDisplaySpecs);
 
         root.primaryItems = nextPrimary;
         root.mirrorItemsByOutput = nextMirror;
-        root.lockMonitorItems = nextLockMonitor;
+        root.lockScreenDisplayItems = nextLockScreenDisplay;
 
-        for (const item of oldPrimary)
-            item?.destroy();
+        root.destroyLayoutItems(oldPrimary);
         for (const items of Object.values(oldMirror))
-            for (const item of items)
-                item?.destroy();
-        for (const item of oldLockMonitor)
-            item?.destroy();
+            root.destroyLayoutItems(items);
+        root.destroyLayoutItems(oldLockScreenDisplay);
     }
 
     function primaryItem(output: var): MenuItem {
@@ -269,8 +239,8 @@ PageBase {
         return root.mirrorItemsFor(output).find(item => item?.value === value) ?? null;
     }
 
-    function lockMonitorItem(): MenuItem {
-        return root.lockMonitorItems.find(item => item?.value === root.lockMonitor) ?? null;
+    function lockScreenDisplayItem(): MenuItem {
+        return root.lockScreenDisplayItems.find(item => item?.value === Displays.lockScreenDisplay) ?? null;
     }
 
     Component.onCompleted: {
@@ -325,13 +295,10 @@ PageBase {
             SelectRow {
                 label: qsTr("Lock screen display")
                 subtext: qsTr("Show the lock screen on one screen and leave the others frosted")
-                menuItems: root.lockMonitorItems
-                active: root.lockMonitorItem()
-                fallbackText: root.lockMonitorLabel
-                onSelected: item => {
-                    root.lockMonitor = item.value;
-                    Quickshell.execDetached(["kwriteconfig6", "--file", "kscreenlockerrc", "--group", "Greeter", "--key", "LockScreenDisplay", item.value]);
-                }
+                menuItems: root.lockScreenDisplayItems
+                active: root.lockScreenDisplayItem()
+                fallbackText: Displays.lockScreenDisplayLabel(Displays.lockScreenDisplay)
+                onSelected: item => Displays.setLockScreenDisplay(item.value)
             }
 
             ToggleRow {

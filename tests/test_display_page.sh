@@ -360,29 +360,46 @@ test_extra_display_controls_map_onto_kscreen_and_services() {
 }
 
 test_lock_screen_display_is_chosen_in_monitor_settings() {
-    local page
+    local page service
     page="$(cat "$PAGE")"
+    service="$(cat "$SERVICE")"
 
     assert_contains "$page" 'label: qsTr("Lock screen display")' \
         "the display page should choose which screen shows the lock screen"
     assert_contains "$page" 'subtext: qsTr("Show the lock screen on one screen and leave the others frosted")' \
         "the setting should explain that the other screens stay frosted"
-    assert_contains "$page" 'command: ["kreadconfig6", "--file", "kscreenlockerrc", "--group", "Greeter", "--key", "LockScreenDisplay"]' \
-        "the current choice is read from the lock screen config"
-    assert_contains "$page" 'property Process lockMonitorProc: Process {' \
-        "the config reader is a property because PageBase's default property only accepts Items"
-    assert_contains "$page" 'Quickshell.execDetached(["kwriteconfig6", "--file", "kscreenlockerrc", "--group", "Greeter", "--key", "LockScreenDisplay", item.value]);' \
-        "choosing a screen writes the lock screen config"
-    assert_contains "$page" 'root.lockMonitor = item.value;' \
-        "and updates the active choice immediately"
+    assert_contains "$service" 'command: ["kreadconfig6", "--file", "kscreenlockerrc", "--group", "Greeter", "--key", "LockScreenDisplay"]' \
+        "the display service reads the current choice from the lock screen config"
+    assert_contains "$service" 'lockScreenDisplayWriter.command = ["kwriteconfig6", "--file", "kscreenlockerrc", "--group", "Greeter", "--key", "LockScreenDisplay", value];' \
+        "and writes the choice through the same service"
+    assert_contains "$service" 'function setLockScreenDisplay(value: string): void' \
+        "so the page calls a setter rather than spelling the command"
+    assert_contains "$service" 'if (code !== 0)' \
+        "a failed write reads the config back instead of leaving the UI lying"
+    assert_contains "$service" 'function lockScreenDisplayLabel(value: string): string' \
+        "the service also owns the labels for the stored values"
+    assert_contains "$service" 'return qsTr("All displays");' \
+        "including the all-outputs value the greeter understands"
+    assert_contains "$page" 'onSelected: item => Displays.setLockScreenDisplay(item.value)' \
+        "choosing a screen updates the setting through the service"
+    assert_contains "$page" 'fallbackText: Displays.lockScreenDisplayLabel(Displays.lockScreenDisplay)' \
+        "the current choice is labelled from the shared value mapping"
     assert_contains "$page" 'text: qsTr("Primary display")' \
         "the primary display should be available as the default"
     assert_contains "$page" 'value: "primary"' \
         "following the primary display is an explicit choice"
-    assert_contains "$page" 'root.lockMonitorItems = nextLockMonitor;' \
+    assert_contains "$page" 'text: qsTr("All displays")' \
+        "the menu should offer every value the greeter accepts"
+    assert_contains "$page" 'value: "all"' \
+        "including showing the lock UI on all outputs"
+    assert_contains "$page" 'root.lockScreenDisplayItems = nextLockScreenDisplay;' \
         "the screen list should be rebuilt when outputs change"
-    assert_contains "$page" 'function lockMonitorItem(): MenuItem' \
+    assert_contains "$page" 'function lockScreenDisplayItem(): MenuItem' \
         "the current lock screen display should be resolved from the setting"
+    assert_not_contains "$page" 'kreadconfig6' \
+        "config reads live in the display service, not in the page"
+    assert_not_contains "$page" 'kwriteconfig6' \
+        "config writes live in the display service, not in the page"
 }
 
 run_tests
