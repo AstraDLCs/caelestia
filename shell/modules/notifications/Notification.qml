@@ -544,7 +544,7 @@ StyledRect {
                             inactiveColour: "transparent"
                             inactiveOnColour: root.isCritical ? Colours.palette.m3onSecondary : Colours.palette.m3onSurface
                             text: modelData.text
-                            onClicked: modelData.invoke()
+                            onClicked: root.modelData?.invokeAction(modelData)
 
                             label.horizontalAlignment: Text.AlignLeft
                             label.anchors.left: left
