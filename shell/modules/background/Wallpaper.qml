@@ -370,8 +370,7 @@ Item {
                         root.current = img;
                 }
             }
-            // Only for a video: any multimedia object loads Qt's FFmpeg backend, whose hardware
-            // probe opens CUDA and keeps a hybrid laptop's NVIDIA GPU awake.
+            // Only for a video: any multimedia object loads Qt's FFmpeg backend.
             Loader {
                 id: wallpaperVideo
 
