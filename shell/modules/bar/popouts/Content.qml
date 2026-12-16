@@ -33,6 +33,63 @@ Item {
     readonly property real availableWidth: Math.max(0, ((QsWindow.window as QsWindow)?.screen?.width ?? 0) - contentMargin * 2 - root.framePadding)
     readonly property real availableHeight: Math.max(0, ((QsWindow.window as QsWindow)?.screen?.height ?? 0) - contentMargin * 2 - root.framePadding)
 
+    readonly property var entries: [
+        { name: "greeter", source: "Greeter.qml" },
+        settingsRow("greetercontext", qsTr("Greeter settings"), "barGreeter", "greeter"),
+        { name: "activewindow", source: "Greeter.qml", previewKey: "greeter" },
+        { name: "network", source: "Network.qml", props: ({ popouts: root.popouts, view: "wireless" }) },
+        { name: "ethernet", source: "Network.qml", previewKey: "network", props: ({ popouts: root.popouts, view: "ethernet" }) },
+        { name: "wirelesspassword", source: "WirelessPassword.qml", previewKey: "network" },
+        { name: "bluetooth", source: "Bluetooth.qml" },
+        { name: "clock", source: "clock/ClockPopout.qml", props: ({}) },
+        settingsRow("clockcontext", qsTr("Clock settings"), "barClock", "clock"),
+        { name: "appmenu", source: "AppMenu.qml" },
+        settingsRow("appmenucontext", qsTr("App menu settings"), "barAppMenu", ""),
+        settingsRow("osiconcontext", qsTr("Launcher settings"), "launcher", ""),
+        settingsRow("statusiconscontext", qsTr("Status icons settings"), "barStatusIcons", ""),
+        { name: "battery", source: "Battery.qml" },
+        { name: "peripheralBattery", source: "PeripheralBattery.qml", fillsSidebar: true, props: ({}) },
+        { name: "github", source: "Github.qml" },
+        { name: "media", source: "Media.qml" },
+        { name: "weather", source: "Weather.qml" },
+        { name: "performance", source: "Performance.qml" },
+        { name: "shortcuts", source: "Shortcuts.qml", props: ({ popouts: root.popouts, visibilities: root.visibilities }) },
+        { name: "screencapture", source: "ScreenCapture.qml", props: ({ popouts: root.popouts, visibilities: root.visibilities }) },
+        { name: "keepawake", source: "KeepAwake.qml" },
+        { name: "updateIndicator", source: "Updates.qml" },
+        { name: "audio", source: "Audio.qml", minScale: 0.9 },
+        { name: "privacy", source: "Privacy.qml" },
+        { name: "nightlight", source: "NightLight.qml" },
+        { name: "kblayout", source: "kblayout/KbLayout.qml" },
+        { name: "lockstatus", source: "LockStatus.qml", previewKey: "lockStatus" },
+        { name: "notifications", source: "Notifications.qml" },
+        { name: "clipboard", source: "../../clipboard/Content.qml" },
+        { name: "dockhover", source: "DockHover.qml", previewKey: "dock" },
+        { name: "dockcontext", source: "DockContext.qml", previewKey: "dock", isContext: true },
+        settingsRow("workspacescontext", qsTr("Workspaces settings"), "barWorkspaces", ""),
+        { name: "trayOverflow", source: "TrayOverflow.qml", previewKey: "tray", contentMargin: Tokens.padding.small, fadeType: Anim.DefaultSpatial },
+        { name: "trayicons", source: "TrayIcons.qml", previewKey: "tray", isContext: true },
+        settingsRow("githubcontext", qsTr("GitHub settings"), "barGithub", ""),
+        settingsRow("mediacontext", qsTr("Media settings"), "barMedia", ""),
+        settingsRow("performancecontext", qsTr("Performance settings"), "barPerformance", ""),
+        settingsRow("weathercontext", qsTr("Weather settings"), "barWeather", ""),
+        settingsRow("screencapturecontext", qsTr("Screen Capture settings"), "barScreenCapture", ""),
+        { name: "keepawakemenu", source: "KeepAwakeMenu.qml", previewKey: "keepawake", isContext: true },
+        { name: "keepawakeexpiry", source: "KeepAwakeExpiry.qml", previewKey: "keepawake", isContext: true },
+        settingsRow("keepawakecontext", qsTr("Keep Awake settings"), "barKeepAwake", "keepawake"),
+        settingsRow("dockbgcontext", qsTr("Dock settings"), "dockPanel", ""),
+        {
+            name: "elementscontext",
+            source: "BarComponentContext.qml",
+            isContext: true,
+            props: ({
+                popouts: root.popouts,
+                label: qsTr("Elements & Modules"),
+                subPage: "taskbarElements"
+            })
+        }
+    ]
+
     function applyPopoutContext(popout: var): void {
         if (!popout)
             return;
@@ -45,6 +102,29 @@ Item {
         for (const name in context)
             if (popout.hasOwnProperty(name))
                 popout[name] = context[name];
+    }
+
+    // The settings cards are the same shape: a context popout over
+    // BarComponentContext.qml, labelled for one bar component, with a second
+    // link to the elements page. The label is passed in at the call site so
+    // lupdate still sees a qsTr literal; a row whose preview key is the name
+    // passes an empty previewKey, since the component defaults it to the name.
+    function settingsRow(name: string, label: string, subPage: string, previewKey: string): var {
+        const row = {
+            name: name,
+            source: "BarComponentContext.qml",
+            isContext: true,
+            props: ({
+                popouts: root.popouts,
+                label: label,
+                subPage: subPage,
+                secondLabel: qsTr("Elements & Modules"),
+                secondSubPage: "taskbarElements"
+            })
+        };
+        if (previewKey !== "")
+            row.previewKey = previewKey;
+        return row;
     }
 
     implicitWidth: Math.min(((currentPopout?.item?.width || currentPopout?.implicitWidth) ?? 0) + root.framePadding, availableWidth)
@@ -68,409 +148,25 @@ Item {
             height: Math.max(viewport.height, implicitHeight)
             implicitHeight: currentPopout?.item?.implicitHeight ?? 0
 
-        Popout {
-            name: "greeter"
-            previewKey: "greeter"
-            popoutSource: "Greeter.qml"
-            popoutProps: ({ popouts: root.popouts })
-        }
-
-        Popout {
-            name: "greetercontext"
-            isContext: true
-            previewKey: "greeter"
-            popoutSource: "BarComponentContext.qml"
-            popoutProps: ({
-                    popouts: root.popouts,
-                    label: qsTr("Greeter settings"),
-                    subPage: "barGreeter",
-                    secondLabel: qsTr("Elements & Modules"),
-                    secondSubPage: "taskbarElements"
-                })
-        }
-
-        Popout {
-            name: "activewindow"
-            previewKey: "greeter"
-            popoutSource: "Greeter.qml"
-            popoutProps: ({ popouts: root.popouts })
-        }
-
-        Popout {
-            id: networkPopout
-
-            name: "network"
-            popoutSource: "Network.qml"
-            popoutProps: ({
-                    popouts: root.popouts,
-                    view: "wireless"
-                })
-        }
-
-        Popout {
-            name: "ethernet"
-            previewKey: "network"
-            popoutSource: "Network.qml"
-            popoutProps: ({
-                    popouts: root.popouts,
-                    view: "ethernet"
-                })
-        }
-
-        Popout {
-            id: passwordPopout
-
-            name: "wirelesspassword"
-            previewKey: "network"
-            popoutSource: "WirelessPassword.qml"
-            popoutProps: ({ popouts: root.popouts })
-        }
-
-        Popout {
-            name: "bluetooth"
-            popoutSource: "Bluetooth.qml"
-            popoutProps: ({ popouts: root.popouts })
-        }
-
-        Popout {
-            name: "clock"
-            popoutSource: "clock/ClockPopout.qml"
-        }
-
-        Popout {
-            name: "clockcontext"
-            isContext: true
-            previewKey: "clock"
-            popoutSource: "BarComponentContext.qml"
-            popoutProps: ({
-                    popouts: root.popouts,
-                    label: qsTr("Clock settings"),
-                    subPage: "barClock",
-                    secondLabel: qsTr("Elements & Modules"),
-                    secondSubPage: "taskbarElements"
-                })
-        }
-
-        Popout {
-            name: "appmenu"
-            popoutSource: "AppMenu.qml"
-            popoutProps: ({ popouts: root.popouts })
-        }
-
-        Popout {
-            name: "appmenucontext"
-            isContext: true
-            popoutSource: "BarComponentContext.qml"
-            popoutProps: ({
-                    popouts: root.popouts,
-                    label: qsTr("App menu settings"),
-                    subPage: "barAppMenu",
-                    secondLabel: qsTr("Elements & Modules"),
-                    secondSubPage: "taskbarElements"
-                })
-        }
-
-        Popout {
-            name: "osiconcontext"
-            isContext: true
-            popoutSource: "BarComponentContext.qml"
-            popoutProps: ({
-                    popouts: root.popouts,
-                    label: qsTr("Launcher settings"),
-                    subPage: "launcher",
-                    secondLabel: qsTr("Elements & Modules"),
-                    secondSubPage: "taskbarElements"
-                })
-        }
-
-        Popout {
-            name: "statusiconscontext"
-            isContext: true
-            popoutSource: "BarComponentContext.qml"
-            popoutProps: ({
-                    popouts: root.popouts,
-                    label: qsTr("Status icons settings"),
-                    subPage: "barStatusIcons",
-                    secondLabel: qsTr("Elements & Modules"),
-                    secondSubPage: "taskbarElements"
-                })
-        }
-
-        Popout {
-            name: "battery"
-            popoutSource: "Battery.qml"
-            popoutProps: ({ popouts: root.popouts })
-        }
-
-        Popout {
-            id: peripheralBatteryPopout
-
-            name: "peripheralBattery"
-            popoutSource: "PeripheralBattery.qml"
-
-            Binding {
-                when: peripheralBatteryPopout.item !== null
-                target: peripheralBatteryPopout.item
-                property: "width"
-                value: peripheralBatteryPopout.sidebarOpen ? Math.max(0, QsServices.Visibilities.sidebarWidthFor(Tokens.sizes.sidebar.width) - root.framePadding) : peripheralBatteryPopout.item.implicitWidth
+        // ScriptModel keeps unchanged rows when a retranslation rebuilds entries.
+        Repeater {
+            model: ScriptModel {
+                values: root.entries
             }
-        }
 
-        Popout {
-            name: "github"
-            popoutSource: "Github.qml"
-            popoutProps: ({ popouts: root.popouts })
-        }
+            Popout {
+                required property var modelData
 
-        Popout {
-            name: "media"
-            popoutSource: "Media.qml"
-            popoutProps: ({ popouts: root.popouts })
-        }
-
-        Popout {
-            name: "weather"
-            popoutSource: "Weather.qml"
-            popoutProps: ({ popouts: root.popouts })
-        }
-
-        Popout {
-            name: "performance"
-            popoutSource: "Performance.qml"
-            popoutProps: ({ popouts: root.popouts })
-        }
-
-        Popout {
-            name: "shortcuts"
-            popoutSource: "Shortcuts.qml"
-            popoutProps: ({
-                    popouts: root.popouts,
-                    visibilities: root.visibilities
-                })
-        }
-
-        Popout {
-            name: "screencapture"
-            popoutSource: "ScreenCapture.qml"
-            popoutProps: ({
-                    popouts: root.popouts,
-                    visibilities: root.visibilities
-                })
-        }
-
-        Popout {
-            name: "keepawake"
-            popoutSource: "KeepAwake.qml"
-            popoutProps: ({ popouts: root.popouts })
-        }
-
-        Popout {
-            name: "updateIndicator"
-            popoutSource: "Updates.qml"
-            popoutProps: ({ popouts: root.popouts })
-        }
-
-        Popout {
-            name: "audio"
-            minScale: 0.9
-            popoutSource: "Audio.qml"
-            popoutProps: ({ popouts: root.popouts })
-        }
-
-        Popout {
-            name: "privacy"
-            popoutSource: "Privacy.qml"
-            popoutProps: ({ popouts: root.popouts })
-        }
-
-        Popout {
-            name: "nightlight"
-            popoutSource: "NightLight.qml"
-            popoutProps: ({ popouts: root.popouts })
-        }
-
-        Popout {
-            name: "kblayout"
-            popoutSource: "kblayout/KbLayout.qml"
-            popoutProps: ({ popouts: root.popouts })
-        }
-
-        Popout {
-            name: "lockstatus"
-            previewKey: "lockStatus"
-            popoutSource: "LockStatus.qml"
-            popoutProps: ({ popouts: root.popouts })
-        }
-
-        Popout {
-            name: "notifications"
-            popoutSource: "Notifications.qml"
-            popoutProps: ({ popouts: root.popouts })
-        }
-
-        Popout {
-            name: "clipboard"
-            popoutSource: "../../clipboard/Content.qml"
-            popoutProps: ({ popouts: root.popouts })
-        }
-
-        Popout {
-            name: "dockhover"
-            previewKey: "dock"
-            popoutSource: "DockHover.qml"
-            popoutProps: ({ popouts: root.popouts })
-        }
-
-        Popout {
-            name: "dockcontext"
-            isContext: true
-            previewKey: "dock"
-            popoutSource: "DockContext.qml"
-            popoutProps: ({ popouts: root.popouts })
-        }
-
-        Popout {
-            name: "workspacescontext"
-            isContext: true
-            popoutSource: "BarComponentContext.qml"
-            popoutProps: ({
-                    popouts: root.popouts,
-                    label: qsTr("Workspaces settings"),
-                    subPage: "barWorkspaces",
-                    secondLabel: qsTr("Elements & Modules"),
-                    secondSubPage: "taskbarElements"
-                })
-        }
-
-        Popout {
-            name: "trayOverflow"
-            previewKey: "tray"
-            contentMargin: Tokens.padding.small
-            fadeType: Anim.DefaultSpatial
-            popoutSource: "TrayOverflow.qml"
-            popoutProps: ({ popouts: root.popouts })
-        }
-
-        Popout {
-            name: "trayicons"
-            previewKey: "tray"
-            isContext: true
-            popoutSource: "TrayIcons.qml"
-            popoutProps: ({ popouts: root.popouts })
-        }
-
-        Popout {
-            name: "githubcontext"
-            isContext: true
-            popoutSource: "BarComponentContext.qml"
-            popoutProps: ({
-                    popouts: root.popouts,
-                    label: qsTr("GitHub settings"),
-                    subPage: "barGithub",
-                    secondLabel: qsTr("Elements & Modules"),
-                    secondSubPage: "taskbarElements"
-                })
-        }
-
-        Popout {
-            name: "mediacontext"
-            isContext: true
-            popoutSource: "BarComponentContext.qml"
-            popoutProps: ({
-                    popouts: root.popouts,
-                    label: qsTr("Media settings"),
-                    subPage: "barMedia",
-                    secondLabel: qsTr("Elements & Modules"),
-                    secondSubPage: "taskbarElements"
-                })
-        }
-
-        Popout {
-            name: "performancecontext"
-            isContext: true
-            popoutSource: "BarComponentContext.qml"
-            popoutProps: ({
-                    popouts: root.popouts,
-                    label: qsTr("Performance settings"),
-                    subPage: "barPerformance",
-                    secondLabel: qsTr("Elements & Modules"),
-                    secondSubPage: "taskbarElements"
-                })
-        }
-        Popout {
-            name: "weathercontext"
-            isContext: true
-            popoutSource: "BarComponentContext.qml"
-            popoutProps: ({
-                    popouts: root.popouts,
-                    label: qsTr("Weather settings"),
-                    subPage: "barWeather",
-                    secondLabel: qsTr("Elements & Modules"),
-                    secondSubPage: "taskbarElements"
-                })
-        }
-        Popout {
-            name: "screencapturecontext"
-            isContext: true
-            popoutSource: "BarComponentContext.qml"
-            popoutProps: ({
-                    popouts: root.popouts,
-                    label: qsTr("Screen Capture settings"),
-                    subPage: "barScreenCapture",
-                    secondLabel: qsTr("Elements & Modules"),
-                    secondSubPage: "taskbarElements"
-                })
-        }
-        Popout {
-            name: "keepawakemenu"
-            isContext: true
-            previewKey: "keepawake"
-            popoutSource: "KeepAwakeMenu.qml"
-            popoutProps: ({ popouts: root.popouts })
-        }
-        Popout {
-            name: "keepawakeexpiry"
-            isContext: true
-            previewKey: "keepawake"
-            popoutSource: "KeepAwakeExpiry.qml"
-            popoutProps: ({ popouts: root.popouts })
-        }
-        Popout {
-            name: "keepawakecontext"
-            isContext: true
-            previewKey: "keepawake"
-            popoutSource: "BarComponentContext.qml"
-            popoutProps: ({
-                    popouts: root.popouts,
-                    label: qsTr("Keep Awake settings"),
-                    subPage: "barKeepAwake",
-                    secondLabel: qsTr("Elements & Modules"),
-                    secondSubPage: "taskbarElements"
-                })
-        }
-
-        Popout {
-            name: "dockbgcontext"
-            isContext: true
-            popoutSource: "BarComponentContext.qml"
-            popoutProps: ({
-                    popouts: root.popouts,
-                    label: qsTr("Dock settings"),
-                    subPage: "dockPanel",
-                    secondLabel: qsTr("Elements & Modules"),
-                    secondSubPage: "taskbarElements"
-                })
-        }
-
-        Popout {
-            name: "elementscontext"
-            isContext: true
-            popoutSource: "BarComponentContext.qml"
-            popoutProps: ({
-                    popouts: root.popouts,
-                    label: qsTr("Elements & Modules"),
-                    subPage: "taskbarElements"
-                })
+                name: modelData.name
+                popoutSource: modelData.source
+                previewKey: modelData.previewKey ?? modelData.name
+                isContext: modelData.isContext ?? false
+                minScale: modelData.minScale ?? 0.1
+                contentMargin: modelData.contentMargin ?? NaN
+                fadeType: modelData.fadeType ?? Anim.SlowEffects
+                fillsSidebar: modelData.fillsSidebar ?? false
+                popoutProps: modelData.props ?? ({ popouts: root.popouts })
+            }
         }
 
         Repeater {
@@ -534,6 +230,9 @@ Item {
         // time. Left unset, the item's own answer is used.
         property real contentMargin: NaN
         property int fadeType: Anim.SlowEffects
+        // The peripheral battery joins the sidebar: while the sidebar is open
+        // it takes the sidebar's width instead of the width its labels need.
+        property bool fillsSidebar: false
         readonly property bool shouldBeActive: root.popouts.currentName === name
 
         readonly property real masterScale: !isNaN(GlobalConfig.bar.previewScale) ? GlobalConfig.bar.previewScale : 1.0
@@ -623,6 +322,14 @@ Item {
             target: popout.item
             property: "_isSidebarOpen"
             value: popout.sidebarOpen
+        }
+
+        // Binding evaluates value even while when is false, hence item?.
+        Binding {
+            when: popout.fillsSidebar && popout.item !== null
+            target: popout.item
+            property: "width"
+            value: popout.sidebarOpen ? Math.max(0, QsServices.Visibilities.sidebarWidthFor(Tokens.sizes.sidebar.width) - root.framePadding) : (popout.item?.implicitWidth ?? 0)
         }
     }
 }

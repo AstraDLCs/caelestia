@@ -44,7 +44,7 @@ test_the_popout_is_wired_once() {
     content="$(cat "$CONTENT")"
 
     assert_contains "$content" 'import "./clock"' "the pages are imported as a group"
-    assert_contains "$content" 'popoutSource: "clock/ClockPopout.qml"' "the clock popout answers the clock's name"
+    assert_contains "$content" 'source: "clock/ClockPopout.qml"' "the clock popout answers the clock's name"
     assert_file_contains "$WRAPPER" 'Countdowns.composing' \
         "typing a countdown or a city has to get the popout the keyboard"
 }
