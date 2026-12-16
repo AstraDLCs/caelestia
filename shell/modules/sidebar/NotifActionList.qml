@@ -144,7 +144,7 @@ Item {
                                 actionInner.item.text = "inventory";
                                 copyTimer.start();
                             } else if (action.modelData.invoke) {
-                                action.modelData.invoke();
+                                root.notif.invokeAction(action.modelData);
                             } else if (!root.notif.resident) {
                                 root.notif.close();
                             }
