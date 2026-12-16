@@ -227,7 +227,7 @@ Item {
         if (root.faceTries >= root.maxFaceAuthTries) {
             root.handleMessage(qsTr("Maximum face attempts reached. Please use password."));
         } else {
-            root.handleMessage(qsTr("Face not recognised (%1/%2). Please try again or use password.")
+            root.handleMessage(qsTr("Face not recognized (%1/%2). Please try again or use password.")
                 .arg(root.faceTries).arg(root.maxFaceAuthTries));
         }
         Qt.callLater(root.returnToRegularAfterFace);

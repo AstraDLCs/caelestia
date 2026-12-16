@@ -420,7 +420,7 @@ def face_failure_then_password(build_qml):
         and tries == 1
         and not active
         and not mock.authenticator_changed_during_face_failure
-        and "Face not recognised (1/3)" in message
+        and "Face not recognized (1/3)" in message
         and driver.message == ""
     )
 
