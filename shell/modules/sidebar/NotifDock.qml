@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Widgets
 import Caelestia.Config
 import qs.components
 import qs.components.containers
@@ -138,7 +137,7 @@ Item {
         onTextEdited: root.query = searchField.text
     }
 
-    ClippingRectangle {
+    ClipRect {
         id: clipRect
 
         anchors.left: parent.left
