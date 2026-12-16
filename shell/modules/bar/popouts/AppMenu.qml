@@ -1,5 +1,7 @@
 pragma ComponentBehavior: Bound
 
+import "./appmenu"
+import "appmenu/openApps.js" as OpenApps
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -41,31 +43,9 @@ ColumnLayout {
     readonly property string appName: {
         if (!root.hasActiveWindow)
             return qsTr("Desktop");
-        if (root.desktopEntry?.name)
-            return root.desktopEntry.name;
-        if (root.appClass) {
-            const base = root.appClass.split('.').pop() || root.appClass;
-            return base.charAt(0).toUpperCase() + base.slice(1);
-        }
-        return qsTr("App Menu");
+        return DockManager.appDisplayName(root.appClass) || qsTr("App Menu");
     }
-
-    readonly property string iconSource: {
-        if (!root.hasActiveWindow)
-            return "";
-        if (root.desktopEntry) {
-            const src = WinIcons.sourceFor(root.desktopEntry, root.appClass, root.activeWindow?.iconName ?? "", root.activeWindow?.pid ?? 0);
-            if (src)
-                return src;
-        }
-        if (root.activeWindow) {
-            const src = WinIcons.sourceForClient(root.activeWindow);
-            if (src)
-                return src;
-        }
-        return Icons.getAppIcon(root.appClass, "application-x-executable");
-    }
-
+    readonly property string iconSource: root.hasActiveWindow ? DockManager.appIconSource(root.appClass, root.activeWindow) : ""
     readonly property var appNames: [root.appClass, root.desktopEntry?.id, activeWindow?.class].filter(name => typeof name === "string" && name.length > 0)
     readonly property var allAppWindows: {
         if (!root.hasActiveWindow || !root.appClass)
@@ -73,6 +53,11 @@ ColumnLayout {
         return (Kwin.windowList || []).filter(w => w && (w.class === root.appClass || (root.desktopEntry && Kwin.windowMatchesApp(w, [root.desktopEntry.id]))));
     }
     readonly property bool hasMultipleWindows: allAppWindows.length > 1
+    readonly property var openApps: OpenApps.build(
+        Kwin.windowList,
+        (appClass, window) => DockManager.appDescriptor(appClass, window),
+        root.hasActiveWindow ? DockManager.appDescriptor(root.appClass, root.activeWindow).key : ""
+    )
     readonly property bool hasNativeMenu: Boolean(activeWindow?.menuService && activeWindow?.menuObject)
     readonly property int currentWsId: {
         if (root.activeWindow?.workspace?.id !== undefined && root.activeWindow.workspace.id !== -1)
@@ -776,75 +761,27 @@ ColumnLayout {
         }
     }
 
-    StyledRect {
-        visible: Recents.entries.length > 0 && root.hasActiveWindow
-        Layout.fillWidth: true
-        implicitHeight: recentLayout.implicitHeight + Tokens.padding.medium * 2 * root.scaleOffset
-        radius: Tokens.rounding.medium * root.scaleOffset
-        color: Colours.tPalette.m3surfaceContainer
-        clip: true
-
-        ColumnLayout {
-            id: recentLayout
-
-            width: parent.width - Tokens.padding.medium * 2 * root.scaleOffset
-            x: Tokens.padding.medium * root.scaleOffset
-            y: Tokens.padding.medium * root.scaleOffset
-            spacing: Tokens.spacing.extraSmall * root.scaleOffset
-
-            StyledText {
-                Layout.fillWidth: true
-                Layout.leftMargin: Tokens.padding.extraSmall * root.scaleOffset
-                elide: Text.ElideRight
-                text: qsTr("Recent files")
-                color: Colours.palette.m3onSurfaceVariant
-                font: Tokens.font.label.builders.medium.size(Tokens.font.label.medium.pointSize * root.fontScale).build()
-            }
-
-            Repeater {
-                model: ScriptModel {
-                    values: [...Recents.entries]
-                }
-
-                delegate: StyledRect {
-                    id: recentRow
-
-                    required property var modelData
-
-                    Layout.fillWidth: true
-                    implicitHeight: 32 * root.scaleOffset
-                    radius: Tokens.rounding.small * root.scaleOffset
-                    color: "transparent"
-
-                    StateLayer {
-                        anchors.fill: parent
-                        radius: recentRow.radius
-                        onClicked: root.openRecent(recentRow.modelData)
-                    }
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: Tokens.padding.small * root.scaleOffset
-                        anchors.rightMargin: Tokens.padding.small * root.scaleOffset
-                        spacing: Tokens.spacing.small * root.scaleOffset
-
-                        MaterialIcon {
-                            text: "description"
-                            color: Colours.palette.m3onSurfaceVariant
-                            fontStyle: Tokens.font.icon.builders.small.size(16 * root.scaleOffset).build()
-                        }
-
-                        StyledText {
-                            Layout.fillWidth: true
-                            text: recentRow.modelData?.name ?? ""
-                            font: Tokens.font.body.builders.small.size(Tokens.font.body.small.pointSize * root.fontScale).build()
-                            color: Colours.palette.m3onSurface
-                            elide: Text.ElideRight
-                        }
-                    }
-                }
-            }
+    OpenAppsSection {
+        visible: root.openApps.length > (root.hasActiveWindow ? 1 : 0)
+        apps: root.openApps
+        scaleOffset: root.scaleOffset
+        fontScale: root.fontScale
+        onAppChosen: address => {
+            Kwin.focusWindow(address);
+            root.popouts.hasCurrent = false;
         }
+        onLaunchRequested: entry => {
+            Launch.launchEntry(entry);
+            root.popouts.hasCurrent = false;
+        }
+    }
+
+    RecentFilesSection {
+        visible: Recents.entries.length > 0 && root.hasActiveWindow
+        entries: Recents.entries
+        scaleOffset: root.scaleOffset
+        fontScale: root.fontScale
+        onOpenRequested: entry => root.openRecent(entry)
     }
 
     StyledRect {

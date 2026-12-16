@@ -332,6 +332,42 @@ Singleton {
         return resolved;
     }
 
+    function appDisplayName(appClass: string): string {
+        const entry = _resolveEntry(appClass).entry;
+        if (entry?.name)
+            return entry.name;
+        if (appClass) {
+            const base = appClass.split('.').pop() || appClass;
+            return base.charAt(0).toUpperCase() + base.slice(1);
+        }
+        return "";
+    }
+
+    function appIconSource(appClass: string, window: var): string {
+        const entry = _resolveEntry(appClass).entry;
+        if (entry) {
+            const src = WinIcons.sourceFor(entry, appClass, window?.iconName ?? "", window?.pid ?? 0);
+            if (src)
+                return src;
+        }
+        if (window) {
+            const src = WinIcons.sourceForClient(window);
+            if (src)
+                return src;
+        }
+        return Icons.getAppIcon(appClass, "application-x-executable");
+    }
+
+    function appDescriptor(appClass: string, window: var): var {
+        const entry = _resolveEntry(appClass).entry;
+        return {
+            key: (entry?.id || appClass || "").toLowerCase(),
+            name: root.appDisplayName(appClass) || appClass,
+            iconSource: root.appIconSource(appClass, window),
+            entry: entry
+        };
+    }
+
     function registerMinimizeAnchor(screen: string, source: string, item: var): void {
         const src = root.dockId(source);
         const key = `${screen || ""}|${src}`;
