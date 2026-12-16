@@ -3758,6 +3758,16 @@
       <source>Drag a row to change the order</source>
       <translation>Faites glisser une ligne pour changer l&apos;ordre</translation>
     </message>
+    <message>
+        <location filename="../modules/nexus/pages/panels/taskbar/BarTray.qml" line="51"/>
+        <source>Items per row</source>
+        <translation>Éléments par ligne</translation>
+    </message>
+    <message>
+        <location filename="../modules/nexus/pages/panels/taskbar/BarTray.qml" line="52"/>
+        <source>How many icons fit in a row of the open tray</source>
+        <translation>Combien d’icônes tiennent sur une ligne de la zone de notification ouverte</translation>
+    </message>
   </context>
   <context>
     <name>BarUpdates</name>
@@ -18291,6 +18301,16 @@ Cliquez pour continuer</translation>
       <location line="+1"/>
       <source>Launch Caelestia wallpaper changer</source>
       <translation>Lancer le changeur de fond d&apos;écran Caelestia</translation>
+    </message>
+    <message>
+        <location filename="../modules/nexus/PageRowIndex.qml" line="899"/>
+        <source>Items per row</source>
+        <translation>Éléments par ligne</translation>
+    </message>
+    <message>
+        <location filename="../modules/nexus/PageRowIndex.qml" line="900"/>
+        <source>How many icons fit in a row of the open tray</source>
+        <translation>Combien d’icônes tiennent sur une ligne de la zone de notification ouverte</translation>
     </message>
   </context>
   <context>

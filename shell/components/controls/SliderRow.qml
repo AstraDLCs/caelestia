@@ -18,6 +18,9 @@ ConnectedRect {
     property var reset
     property bool iconClickable: false
     property bool compact: false
+    property real sliderWidth: 260
+
+    readonly property bool inlineLayout: root.width >= root.sliderWidth + 360
 
     signal moved(value: real)
     signal interaction(value: real)
@@ -43,74 +46,72 @@ ConnectedRect {
     Layout.fillWidth: true
     implicitHeight: rowLayout.implicitHeight + rowLayout.anchors.margins + rowLayout.anchors.topMargin
 
-    RowLayout {
+    GridLayout {
         id: rowLayout
 
         anchors.fill: parent
         anchors.margins: root.compact ? Tokens.padding.medium : Tokens.padding.largeIncreased
         anchors.topMargin: root.compact ? Tokens.padding.small : Tokens.padding.large
         anchors.rightMargin: Tokens.padding.medium
-        spacing: root.compact ? Tokens.spacing.small : Tokens.spacing.medium
+        columns: root.inlineLayout ? 2 : 1
+        rows: root.inlineLayout ? 1 : 2
+        flow: GridLayout.LeftToRight
+        columnSpacing: root.compact ? Tokens.spacing.small : Tokens.spacing.medium
+        rowSpacing: root.compact ? Tokens.spacing.small : Tokens.spacing.medium
 
-        MaterialIcon {
-            id: icon
+        RowLayout {
+            id: info
 
-            visible: text !== ""
-            color: root.enabled ? Colours.palette.m3onSurfaceVariant : Colours.disabledContent
-            fontStyle: root.compact ? Tokens.font.icon.small : Tokens.font.icon.medium
-
-            MouseArea {
-                anchors.fill: parent
-                anchors.margins: -6
-                enabled: root.iconClickable
-                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                onClicked: root.iconClicked()
-            }
-        }
-
-        ColumnLayout {
             Layout.fillWidth: true
-            spacing: root.compact ? Tokens.spacing.extraSmall : Tokens.spacing.medium
+            Layout.alignment: Qt.AlignVCenter
+            spacing: root.compact ? Tokens.spacing.small : Tokens.spacing.medium
 
-            RowLayout {
+            MaterialIcon {
+                id: icon
+
+                visible: text !== ""
+                color: root.enabled ? Colours.palette.m3onSurfaceVariant : Colours.disabledContent
+                fontStyle: root.compact ? Tokens.font.icon.small : Tokens.font.icon.medium
+
+                MouseArea {
+                    anchors.fill: parent
+                    anchors.margins: -6
+                    enabled: root.iconClickable
+                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    onClicked: root.iconClicked()
+                }
+            }
+
+            ColumnLayout {
                 Layout.fillWidth: true
-                spacing: Tokens.spacing.small
+                spacing: root.compact ? Tokens.spacing.extraSmall : Tokens.spacing.small
 
-                ColumnLayout {
+                StyledText {
+                    id: label
+
                     Layout.fillWidth: true
-                    spacing: 0
-
-                    StyledText {
-                        id: label
-
-                        Layout.fillWidth: true
-                        font: Tokens.font.body.small
-                        color: root.enabled ? Colours.palette.m3onSurface : Colours.disabledContent
-                        elide: Text.ElideRight
-                    }
-
-                    StyledText {
-                        Layout.fillWidth: true
-                        visible: root.subtext !== ""
-                        text: root.subtext
-                        color: root.enabled ? Colours.palette.m3onSurfaceVariant : Colours.disabledContent
-                        font: Tokens.font.label.small
-                        wrapMode: Text.Wrap
-                    }
+                    font: Tokens.font.body.small
+                    color: root.enabled ? Colours.palette.m3onSurface : Colours.disabledContent
+                    elide: Text.ElideRight
                 }
 
                 StyledText {
-                    id: valueLabel
-
+                    Layout.fillWidth: true
+                    visible: root.subtext !== ""
+                    text: root.subtext
                     color: root.enabled ? Colours.palette.m3onSurfaceVariant : Colours.disabledContent
-                    font: Tokens.font.body.small
-                }
-
-                SettingResetButton {
-                    Layout.alignment: Qt.AlignVCenter
-                    options: root.reset
+                    font: Tokens.font.label.small
+                    wrapMode: Text.Wrap
                 }
             }
+        }
+
+        RowLayout {
+            id: controls
+
+            Layout.fillWidth: !root.inlineLayout
+            Layout.alignment: Qt.AlignVCenter
+            spacing: root.compact ? Tokens.spacing.small : Tokens.spacing.medium
 
             CustomMouseArea {
                 function onWheel(event: WheelEvent): void {
@@ -122,6 +123,8 @@ ConnectedRect {
                 }
 
                 Layout.fillWidth: true
+                Layout.preferredWidth: root.inlineLayout ? root.sliderWidth : -1
+                implicitWidth: root.sliderWidth
                 implicitHeight: root.compact ? Tokens.padding.large : Tokens.padding.medium * 2
 
                 StyledSlider {
@@ -139,6 +142,18 @@ ConnectedRect {
                     }
                     onReleased: v => root.released(v)
                 }
+            }
+
+            StyledText {
+                id: valueLabel
+
+                color: root.enabled ? Colours.palette.m3onSurfaceVariant : Colours.disabledContent
+                font: Tokens.font.body.small
+            }
+
+            SettingResetButton {
+                Layout.alignment: Qt.AlignVCenter
+                options: root.reset
             }
         }
     }

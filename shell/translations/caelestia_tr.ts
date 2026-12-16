@@ -3758,6 +3758,16 @@
       <source>Drag a row to change the order</source>
       <translation>Sıralamayı değiştirmek için bir satırı sürükleyin</translation>
     </message>
+    <message>
+        <location filename="../modules/nexus/pages/panels/taskbar/BarTray.qml" line="51"/>
+        <source>Items per row</source>
+        <translation>Satır başına öğe</translation>
+    </message>
+    <message>
+        <location filename="../modules/nexus/pages/panels/taskbar/BarTray.qml" line="52"/>
+        <source>How many icons fit in a row of the open tray</source>
+        <translation>Açık sistem tepsisinde bir satıra kaç simge sığar</translation>
+    </message>
   </context>
   <context>
     <name>BarUpdates</name>
@@ -18291,6 +18301,16 @@ Tıklayarak devam et</translation>
       <location line="+1"/>
       <source>Launch Caelestia wallpaper changer</source>
       <translation>Caelestia duvar kağıdı değiştiriciyi başlat</translation>
+    </message>
+    <message>
+        <location filename="../modules/nexus/PageRowIndex.qml" line="899"/>
+        <source>Items per row</source>
+        <translation>Satır başına öğe</translation>
+    </message>
+    <message>
+        <location filename="../modules/nexus/PageRowIndex.qml" line="900"/>
+        <source>How many icons fit in a row of the open tray</source>
+        <translation>Açık sistem tepsisinde bir satıra kaç simge sığar</translation>
     </message>
   </context>
   <context>

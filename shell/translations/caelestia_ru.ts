@@ -3868,6 +3868,16 @@
         <source>Drag a row to change the order</source>
         <translation>Перетащите строку, чтобы изменить порядок</translation>
     </message>
+    <message>
+        <location filename="../modules/nexus/pages/panels/taskbar/BarTray.qml" line="51"/>
+        <source>Items per row</source>
+        <translation>Элементов в строке</translation>
+    </message>
+    <message>
+        <location filename="../modules/nexus/pages/panels/taskbar/BarTray.qml" line="52"/>
+        <source>How many icons fit in a row of the open tray</source>
+        <translation>Сколько значков помещается в строке открытого лотка</translation>
+    </message>
 </context>
 <context>
     <name>BarUpdates</name>
@@ -18024,6 +18034,16 @@ Click to continue</source>
         <location line="+1"/>
         <source>In pixels; a theme uses its nearest available size</source>
         <translation>В пикселях; тема использует ближайший доступный размер</translation>
+    </message>
+    <message>
+        <location filename="../modules/nexus/PageRowIndex.qml" line="899"/>
+        <source>Items per row</source>
+        <translation>Элементов в строке</translation>
+    </message>
+    <message>
+        <location filename="../modules/nexus/PageRowIndex.qml" line="900"/>
+        <source>How many icons fit in a row of the open tray</source>
+        <translation>Сколько значков помещается в строке открытого лотка</translation>
     </message>
 </context>
 <context>

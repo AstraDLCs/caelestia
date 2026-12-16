@@ -27,7 +27,7 @@ Item {
     readonly property bool currentIsContext: (content.item as Content)?.currentIsContext ?? false
     readonly property bool currentOwnsSurface: (content.item as Content)?.currentOwnsSurface ?? false
     readonly property real currentMargin: (content.item as Content)?.popoutMargin ?? Tokens.padding.large
-    readonly property bool blocksHoverNames: hasCurrent && !currentOwnsSurface && currentName !== "trayOverflow"
+    readonly property bool blocksHoverNames: hasCurrent && !currentOwnsSurface
     readonly property bool isContextPopout: hasCurrent && currentIsContext
     // hover previews and context menus are transient, so shoving panels around for
     // them feels jittery. The clock popout is deliberately NOT here — the calendar

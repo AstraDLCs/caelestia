@@ -896,6 +896,13 @@ QtObject {
             subPage: "barTray"
         },
         {
+            label: qsTr("Items per row"),
+            description: qsTr("How many icons fit in a row of the open tray"),
+            section: qsTr("Tray"),
+            pageIdx: 2,
+            subPage: "barTray"
+        },
+        {
             label: qsTr("Background"),
             section: qsTr("Tray"),
             pageIdx: 2,

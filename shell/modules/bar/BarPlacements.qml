@@ -113,6 +113,21 @@ QtObject {
         root.setPlacement(TrayRegistry.rowFor(key), state === "hidden" ? Placement.OFF : state === "visible" ? Placement.BAR : Placement.TRAY);
     }
 
+    // Pinned tray icons live in the tray's own capsule, so pinning one takes its row out
+    // of the bar and puts it in the tray order instead of giving it a second place.
+    function pinTray(key: string, beforeKey: string, after: bool): void {
+        if (key.length === 0)
+            return;
+
+        if (TrayRegistry.stateOf(key) !== "visible")
+            TrayRegistry.setState(key, "visible");
+        const rows = GlobalConfig.bar.entries ?? [];
+        const next = rows.filter(entry => TrayRegistry.keyOfRow(entry.id ?? "") !== key);
+        if (next.length !== rows.length)
+            GlobalConfig.bar.entries = next;
+        TrayRegistry.moveKey(key, beforeKey, after);
+    }
+
     function setPlacement(id: string, place: string, options: var): void {
         const kind = root.kindOf(id);
         const outcome = Placement.plan({

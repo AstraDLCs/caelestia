@@ -24,6 +24,7 @@ ROWS_JS="$REPO_ROOT/shell/modules/bar/components/rows.js"
 GESTURE="$REPO_ROOT/shell/modules/bar/components/TrayDragGesture.qml"
 CONFIG="$REPO_ROOT/shell/plugin/src/Caelestia/Config/barconfig.hpp"
 EDITOR="$REPO_ROOT/shell/modules/nexus/pages/panels/taskbar/BarComponents.qml"
+PAGE="$REPO_ROOT/shell/modules/nexus/pages/panels/taskbar/BarTray.qml"
 APPMENU="$REPO_ROOT/shell/modules/bar/components/AppMenu.qml"
 CONTENT_WINDOW="$REPO_ROOT/shell/modules/drawers/ContentWindow.qml"
 INTERACTIONS="$REPO_ROOT/shell/modules/drawers/Interactions.qml"
@@ -182,8 +183,12 @@ test_the_right_zone_is_one_system_tray_plus_the_clock() {
         "a zone names itself rather than being switched on, so the bar holds no list of zones"
     assert_file_contains "$TRAY" 'GridLayout {' \
         "the tray must use GridLayout so WrappedLoader Layout.* sizing prevents overlap"
-    assert_file_contains "$TRAY" 'delegate: root.widgetDelegate' \
-        "the tray must draw those items with the bar's own delegate"
+    assert_file_contains "$TRAY" 'delegateComponent: root.widgetDelegate' \
+        "the tray draws those items with the bar's own delegate"
+    assert_file_contains "$TRAY" 'buttonSize: root.buttonSize' \
+        "at the same button size as the pinned apps"
+    assert_file_contains "$REPO_ROOT/shell/modules/bar/components/TrayInlineButton.qml" 'opacity: extraHover.hovered ? 0.12 : 0' \
+        "with the same button hover"
     assert_file_contains "$TRAY" 'function widgetAt(barItem' \
         "the bar must still be able to route hover and clicks to a nested widget"
     assert_file_not_contains "$TRAY" 'property var widgetEntries' \
@@ -223,8 +228,8 @@ test_the_tray_arrow_opens_a_hidden_icons_panel() {
         "dropping an icon in the box moves it off the bar"
     assert_file_contains "$TRAY" 'function trayDrop(source: var, x: real, y: real): void' \
         "the tray has to resolve what a drag leaves on it"
-    assert_file_contains "$TRAY" 'BarPlacements.setPlacement(id, "bar"' \
-        "dropping an icon on the icons puts it back on the bar"
+    assert_file_contains "$TRAY" 'BarPlacements.pinTray(source.key, info.key, info.after)' \
+        "dropping an icon on the tray pins it in the shared capsule"
     assert_file_not_contains "$TRAY" 'overChevron' \
         "a drop on the chevron is a drop on the tray, so a tray emptied into the box can still take one back"
     assert_file_contains "$TRAY" 'return root.nearTray(x, y)' \
@@ -519,6 +524,10 @@ test_a_tray_icon_is_a_bar_icon() {
         "the glyph is drawn at that size instead of being scaled into it, which would stretch a glyph rendered smaller"
     assert_file_contains "$TRAY_ITEM" 'Math.round(Tokens.font.icon.small.pointSize * 1.33 * root.iconScale)' \
         "and an app's bitmap is asked for at the size it is drawn at, so it is not upscaled"
+    assert_file_contains "$TRAY_ITEM" 'StyledClippingRect {' \
+        "an app's bitmap is clipped to a small radius"
+    assert_file_contains "$TRAY_ITEM" 'radius: Tokens.rounding.extraSmall * root.iconScale' \
+        "which follows the icon's scale"
     assert_file_contains "$STATUS_ICON" 'fontScale: root.iconScale' \
         "a glyph icon is asked for at that size too, rather than scaled up from its font size"
     for gone in 'StateLayer' 'QsMenuOpener' 'Tooltip' 'TrayDragGesture' 'ColouredIcon'; do
@@ -534,12 +543,46 @@ test_the_hidden_icons_box_is_icons_only() {
         "the box holds tiles, not copy"
     assert_file_contains "$TRAY_OVERFLOW" 'BarComponents.BarWidgetCell' \
         "the widgets in the box are the bar's own, so they stay live there"
-    assert_file_contains "$TRAY_OVERFLOW" 'readonly property int maxRows: 4' \
-        "the box fills at most four rows"
-    assert_file_contains "$TRAY_OVERFLOW" 'readonly property int columns: Math.max(root.minColumns, Math.ceil(Math.sqrt(root.filled)), Math.ceil(root.filled / root.maxRows))' \
-        "the grid is the squarest shape its icons fit, and a column wider once four rows are full"
+    assert_file_contains "$TRAY_OVERFLOW" 'readonly property real innerPadding: Tokens.padding.medium * root.scaleOffset / 2' \
+        "the box's inner padding is halved"
+    assert_file_contains "$TRAY_OVERFLOW" 'readonly property real buttonSize: Math.max(22, BarWidgets.barThickness - Tokens.padding.extraSmall * 2)' \
+        "every element is a button the same size as the one in the tray capsule"
+    assert_file_contains "$TRAY_OVERFLOW" 'readonly property real cell: Math.max(44 * root.scaleOffset * root.fontScale, root.buttonSize + Tokens.padding.extraSmall * 2)' \
+        "and its cell always leaves room for that button plus p-1"
+    assert_file_contains "$TRAY_OVERFLOW" 'id: cellHover' \
+        "every element has a hover state"
+    assert_file_contains "$TRAY_OVERFLOW" 'opacity: cell.hovered ? 0.12 : 0' \
+        "the same strength the tray capsule buttons use"
+    assert_file_contains "$TRAY_OVERFLOW" 'color: Colours.palette.m3onSurface' \
+        "with the same wash"
+    assert_file_contains "$TRAY_OVERFLOW" 'radius: Tokens.rounding.full' \
+        "and the same round shape"
+    assert_file_contains "$TRAY_OVERFLOW" 'width: root.buttonSize' \
+        "at one size for every button"
+    assert_file_contains "$TRAY_OVERFLOW" 'ownHover: false' \
+        "the icons inside do not draw a second hover of their own"
+    assert_file_contains "$CONFIG" 'CONFIG_PROPERTY(int, columns, 6)' \
+        "the tray keeps an items-per-row setting"
+    assert_file_contains "$PAGE" 'SliderRow {' \
+        "and exposes it as the shared Nexus slider"
+    assert_file_contains "$PAGE" 'label: qsTr("Items per row")' \
+        "named after what it controls"
+    assert_file_contains "$PAGE" 'visible: Config.bar.tray.compact && Config.bar.tray.style === "box"' \
+        "the row is hidden when the open tray has no grid"
+    assert_file_contains "$REPO_ROOT/shell/components/controls/SliderRow.qml" 'readonly property bool inlineLayout: root.width >= root.sliderWidth + 360' \
+        "the shared slider row measures whether the slider fits beside the text"
+    assert_file_contains "$REPO_ROOT/shell/components/controls/SliderRow.qml" 'columns: root.inlineLayout ? 2 : 1' \
+        "it puts the slider on the right while it fits"
+    assert_file_contains "$REPO_ROOT/shell/components/controls/SliderRow.qml" 'Layout.fillWidth: !root.inlineLayout' \
+        "and gives it the full width once it wraps below"
+    assert_file_contains "$PAGE" 'onMoved: value => GlobalConfig.bar.tray.columns = Math.round(3 + value * 7)' \
+        "with a three-to-ten range"
+    assert_file_contains "$TRAY_OVERFLOW" 'readonly property int maxColumns: Math.max(3, Math.min(10, Config.bar.tray.columns))' \
+        "the box reads its row size from that setting"
+    assert_file_contains "$TRAY_OVERFLOW" 'readonly property int columns: Math.max(root.minColumns, Math.min(root.maxColumns, root.filled))' \
+        "a short row is only as wide as the icons in it"
     assert_file_contains "$TRAY_OVERFLOW" 'readonly property int rows: Math.max(root.minRows, Math.ceil(root.filled / root.columns))' \
-        "with no rows reserved beyond the icons themselves"
+        "and every icon past six adds another row"
     assert_file_not_contains "$TRAY_OVERFLOW" 'root.filled === 0 ? 1 : 0' \
         "a box with nothing in it is only the room it keeps: a stand-in cell reads as something to press"
     assert_file_contains "$TRAY_OVERFLOW" 'BarComponents.StatusIcon' \
@@ -569,32 +612,160 @@ test_the_bar_row_is_as_tight_as_its_icons_allow() {
         "no zone keeps a wider gap of its own"
     assert_file_contains "$BAR" 'readonly property real minX: leftZone.x + leftZone.width + Tokens.spacing.medium' \
         "while the room between the three zones stays as it was"
-    assert_file_contains "$TRAY" 'readonly property real arrowInset: root.showArrow ? Tokens.spacing.extraSmall : 0' \
-        "the chevron steps into the air its wider glyph box leaves, by the same step"
-    assert_file_contains "$TRAY" '(root.inlineMode ? root.width - width : root.arrowInset)' \
-        "and it is drawn from there rather than from the cell's own edge"
+    assert_file_not_contains "$TRAY" 'showSeparator' \
+        "the tray capsule has no separator between the chevron and its apps"
 }
 
 test_the_chevron_offers_the_same_hand_as_the_icons() {
-    local hover
-    hover="$(awk '/HoverHandler \{/,/^            \}/' "$TRAY")"
-
-    assert_contains "$hover" 'cursorShape: Qt.PointingHandCursor' \
-        "a hover handler reports the arrow by default, which is the one cursor the chevron was showing"
+    assert_file_contains "$TRAY" 'cursorShape: Qt.PointingHandCursor' \
+        "the chevron offers the same hand cursor the icons beside it use"
 }
 
 test_every_bar_icon_answers_the_pointer_like_the_chevron() {
     local icon
     icon="$(cat "$BAR_ICON")"
 
-    assert_contains "$icon" 'color: Colours.tPalette.m3surfaceContainer' \
-        "an icon on the bar takes the same wash the tray's chevron draws under the pointer"
-    assert_contains "$icon" 'opacity: area.containsMouse ? 0.9 : 0' \
-        "and shows it at the same strength, from the pointer being over the glyph"
-    assert_contains "$icon" 'width: root.glyphSize' \
-        "sized to the glyph rather than to the bar's thickness, so it reads as a pill around the icon"
-    assert_file_contains "$TRAY" 'opacity: arrowContainer.hovered ? 0.9 : 0' \
-        "the chevron still draws the wash these icons copy"
+    assert_contains "$icon" 'color: root.capsuleHover ? Colours.palette.m3onSurface : Colours.tPalette.m3surfaceContainer' \
+        "a tray button takes the dock capsule's wash while the rest keep their own"
+    assert_contains "$icon" 'opacity: root.capsuleHover ? (area.containsMouse ? 0.12 : 0) : (root.ownHover && area.containsMouse ? 0.9 : 0)' \
+        "and shows it at the dock capsule's strength"
+    assert_contains "$icon" 'width: root.hoverExtent' \
+        "sized to its button tile or the glyph"
+    assert_contains "$icon" 'StateLayer {' \
+        "an icon is a real button with a press state"
+    assert_contains "$icon" 'showHoverBackground: false' \
+        "without a second hover background of its own"
+    assert_file_contains "$TRAY" 'expandHover: false' \
+        "the tray-open button has no hover wash"
+    assert_file_contains "$TRAY" 'centerExpandIcon: true' \
+        "its icon is centred in the segment"
+    assert_file_not_contains "$TRAY" 'expandIconName' \
+        "it uses the SplitButton's original icon"
+    assert_file_not_contains "$TRAY" 'expandIconFontStyle' \
+        "and its original size"
+    assert_file_contains "$TRAY" 'expandIconAngle: {' \
+        "the icon turns to the tray's direction"
+    assert_file_contains "$TRAY" 'return root.expanded ? 270 : 90;' \
+        "left while the inline tray is closed"
+    assert_file_contains "$TRAY" 'return root.trayOpen ? (base + 180) % 360 : base;' \
+        "up for the modern tray and flipped while it is open"
+    assert_file_contains "$REPO_ROOT/shell/components/controls/SplitButton.qml" 'property bool centerExpandIcon: false' \
+        "the split button can centre its expand icon"
+}
+
+test_the_tray_buttons_hover_inside_the_capsule() {
+    assert_file_not_contains "$TRAY" 'hoverFill' \
+        "the capsule itself has no hover"
+    assert_file_not_contains "$TRAY" 'capsuleHover.hovered' \
+        "nor a capsule-wide hover state"
+    assert_file_contains "$TRAY" 'readonly property real buttonSize: Math.max(22, root.barThickness - Tokens.padding.extraSmall * 2)' \
+        "each button is smaller than the capsule"
+    assert_file_contains "$TRAY" 'readonly property int padding: root.hasContent ? Tokens.padding.extraSmall : 0' \
+        "leaving a p-1 padding inside the capsule"
+    assert_file_contains "$TRAY" 'Layout.preferredWidth: root.buttonSize' \
+        "the buttons are laid out at that size"
+    assert_file_contains "$TRAY" 'Layout.preferredHeight: root.buttonSize' \
+        "on both axes"
+    assert_file_contains "$TRAY" 'readonly property int spacing: Tokens.spacing.extraSmall' \
+        "the gap between the buttons is gap-1 too"
+    assert_file_contains "$TRAY" 'SplitButton {' \
+        "the tray capsule is the Material 3 split button"
+    assert_file_contains "$TRAY" 'expandFirst: false' \
+        "with the chevron segment last and the rest of the capsule before it"
+    assert_file_contains "$TRAY" 'vertical: !root.isHorizontal' \
+        "that follows the bar's orientation"
+    assert_file_contains "$TRAY" 'showLeft: root.hasSegments' \
+        "the main segment only shows when there is something in it"
+    assert_file_contains "$TRAY" 'showExpand: root.showArrow' \
+        "and the chevron segment only when the tray has overflow"
+    assert_file_contains "$TRAY" 'leftInteractive: false' \
+        "the main segment is a group of buttons, not one button"
+    assert_file_contains "$TRAY" 'customExpand: true' \
+        "the expand segment drives the tray instead of a menu"
+    assert_file_contains "$TRAY" 'expandOpen: root.trayOpen' \
+        "and uses the tray's open state for its radius"
+    assert_file_contains "$TRAY" 'readonly property bool trayOpen: Boolean((root.popouts && root.popouts.hasCurrent && root.popouts.currentName === "trayOverflow") || (root.inlineMode && root.expanded))' \
+        "the tray knows when it is open"
+    assert_file_contains "$TRAY" 'onExpandClicked: button => {' \
+        "the expand click is handled by the tray"
+    assert_file_contains "$TRAY" 'buttonHeight: root.barThickness' \
+        "at the bar's thickness"
+    assert_file_contains "$TRAY" 'leftColour: "transparent"' \
+        "the main segment's own shape is transparent so its button groups draw themselves"
+    assert_file_contains "$TRAY" 'expandColour: root.segmentColour' \
+        "the expand button keeps the capsule color"
+    assert_file_contains "$TRAY" 'id: keyboardSegment' \
+        "the keyboard layout is the first segment"
+    assert_file_contains "$TRAY" 'id: unpinnedSegment' \
+        "followed by the inline overflow's own split segment"
+    assert_file_contains "$TRAY" 'id: pinnedSegment' \
+        "and then the pinned apps segment"
+    assert_file_contains "$TRAY" 'id: kbLayoutLabel' \
+        "the keyboard layout is the segment label"
+    assert_file_contains "$TRAY" 'text: Kwin.kbLayout' \
+        "using the active layout code"
+    assert_file_contains "$TRAY" 'Tokens.font.mono.builders.small.scale(0.8).build()' \
+        "with a compact three-letter label"
+    assert_file_contains "$TRAY" 'text: "WWW"' \
+        "whose width is reserved from the widest three letters"
+    assert_file_contains "$TRAY" 'kbLayoutMetrics.advanceWidth + kbSidePadding * 2' \
+        "with padding on both sides of it"
+    assert_file_contains "$TRAY" 'root.openKeyboardLayout(keyboardSegment)' \
+        "and the whole segment opens the keyboard layout popout"
+    assert_file_contains "$REPO_ROOT/shell/services/KbLayout.qml" 'us: "ENG"' \
+        "the keyboard layout is shown as the three-letter Windows code"
+    assert_file_contains "$REPO_ROOT/shell/services/KbLayout.qml" 'ru: "RUS"' \
+        "for the common layouts too"
+    assert_file_contains "$REPO_ROOT/shell/services/KbLayout.qml" 'return source.slice(0, 3).toUpperCase()' \
+        "with a three-letter uppercase fallback"
+    assert_file_contains "$TRAY" 'readonly property bool unpinnedSegmentVisible: root.inlineExtraEntries.length > 0' \
+        "the unpinned segment follows the inline setting"
+    assert_file_contains "$TRAY" 'readonly property bool kbSegmentVisible: root.showTrayIcons && BarWidgets.trayAbsorbsKbLayout() && (Kwin.kbLayout || "").length > 0' \
+        "the keyboard segment knows when it has something to show"
+    assert_file_contains "$REPO_ROOT/shell/modules/bar/BarWidgets.qml" 'function trayAbsorbsKbLayout(): bool' \
+        "and the bar stops drawing the standalone keyboard icon"
+    assert_file_contains "$TRAY" 'capsuleHover: true' \
+        "the pinned apps draw the capsule hover"
+    assert_file_contains "$TRAY" 'hoverSize: root.buttonSize' \
+        "at the button's size, not the icon's"
+    assert_file_contains "$REPO_ROOT/shell/components/controls/SplitButton.qml" 'default property alias contentData: customContent.data' \
+        "the split button accepts the pinned app buttons as custom main content"
+    assert_file_contains "$REPO_ROOT/shell/components/controls/SplitButton.qml" 'property bool customExpand: false' \
+        "and can drive its expand segment without a menu"
+    assert_file_contains "$BAR_ICON" 'property bool capsuleHover: false' \
+        "the bar icon can take the capsule's hover style"
+    assert_file_contains "$BAR_ICON" 'radius: root.capsuleHover ? Tokens.rounding.full' \
+        "but only the tray's buttons are round"
+}
+
+test_bar_capsules_pad_both_axes_alike() {
+    local status dock
+
+    status="$(cat "$REPO_ROOT/shell/modules/bar/components/StatusIcons.qml")"
+    dock="$(cat "$REPO_ROOT/shell/modules/bar/components/Dock.qml")"
+
+    assert_contains "$status" 'readonly property real buttonSize: Math.max(22, root.barThickness - Tokens.padding.extraSmall * 2)' \
+        "the status pill uses the tray capsule's button size"
+    assert_contains "$status" 'readonly property int padding: root.showPill ? Tokens.padding.extraSmall : 0' \
+        "and the same p-1 inset when it is a capsule"
+    assert_contains "$status" 'readonly property int spacing: Tokens.spacing.extraSmall' \
+        "with the same gap between buttons"
+    assert_contains "$status" 'TrayInlineButton {' \
+        "each status icon is the capsule's button"
+    assert_file_contains "$REPO_ROOT/shell/modules/bar/components/TrayInlineButton.qml" 'target.ownHover = false;' \
+        "the button wrapper switches off the icon's own hover"
+    assert_file_contains "$REPO_ROOT/shell/modules/bar/components/TrayInlineButton.qml" 'target.showPressRipple = false;' \
+        "and the extra press background"
+    assert_file_contains "$REPO_ROOT/shell/modules/bar/components/TrayInlineButton.qml" 'target.width = root.buttonSize;' \
+        "while its hit target fills the same button size as the pinned icons"
+    assert_file_contains "$REPO_ROOT/shell/components/StateLayer.qml" 'property bool showPressRipple: true' \
+        "StateLayer can turn its press ripple off"
+    assert_file_contains "$REPO_ROOT/shell/modules/bar/components/BarWidgetDelegate.qml" 'function onOwnHoverChanged(): void' \
+        "the capsule hover flag also reaches icons that were already loaded"
+    assert_contains "$dock" 'property real spacing: Tokens.spacing.extraSmall' \
+        "the bar dock uses the tray's gap-1 between buttons"
+    assert_contains "$dock" 'property real padding: Tokens.padding.extraSmall' \
+        "and the tray's p-1 capsule padding"
 }
 
 test_a_drag_does_not_outlive_the_icon_that_started_it() {
@@ -624,10 +795,12 @@ test_a_drop_lands_anywhere_on_the_bar() {
 }
 
 test_a_tray_icon_dropped_on_its_neighbour_moves() {
-    assert_file_contains "$TRAY" 'beforeKey: beforeId ? TrayRegistry.keyOfRow(beforeId) : "",' \
-        "the tray draws its icons from its own order, so an icon landing on another one is ordered there too"
-    assert_file_contains "$TRAY" 'const beforeId = target?.id ?? "";' \
-        "which is the row of the icon it landed on"
+    assert_file_contains "$TRAY" 'function pinnedDrop(x: real, y: real): var' \
+        "the tray resolves the pinned slot under the pointer"
+    assert_file_contains "$TRAY" 'BarPlacements.pinTray(source.key, info.key, info.after)' \
+        "so an icon dropped on its neighbour is ordered there too"
+    assert_file_contains "$TRAY" 'TrayRegistry.moveKey(TrayDrag.key, info.key, info.after)' \
+        "and crossing an icon while dragging reorders it the way the dock does"
 
     check_js "a tray icon lands in front of the one it was dropped on" "$PLACEMENT_JS" Placement '
 const rows = [
@@ -709,7 +882,7 @@ test_the_tray_marks_a_drop_with_a_bar_not_a_ring() {
         "the marker shows wherever a drop would land, including the empty tray"
     assert_file_contains "$TRAY" 'dropMarker.slot ? Math.round(dropMarker.slot.mapToItem(root, 0, 0).x - root.spacing / 2 - width / 2)' \
         "between two icons it sits in the gap before the one it would take the place of"
-    assert_file_contains "$TRAY" ': Math.round(surface.x + surface.width / 2 - width / 2)' \
+    assert_file_contains "$TRAY" ': Math.round(root.width / 2 - width / 2)' \
         "and with no icons to sit between, in the space the first one would take"
     local status_icons="$REPO_ROOT/shell/modules/bar/components/StatusIcons.qml"
     assert_file_not_contains "$status_icons" 'border.width: root.dropTargetActive' \
@@ -754,7 +927,7 @@ test_a_move_lands_without_redrawing_the_row() {
         "the tray's icons keep their size: the row is rebuilt when the bar's list is written, not moved"
     assert_file_not_contains "$TRAY_OVERFLOW" 'from: 0' \
         "and the box's cells are not scaled in either"
-    assert_file_contains "$TRAY" 'zone: beforeId ? root.zone : undefined' \
+    assert_file_contains "$TRAY" 'zone: isTrayRow ? undefined : root.zone,' \
         "a widget dropped on the bar is placed and moved in one write"
     assert_file_contains "$PLACEMENT" "function setPlacement(id: string, place: string, options: var): void" \
         "because placing and moving are one statement"
@@ -787,23 +960,19 @@ test_the_box_is_the_size_its_cells_are() {
     assert_file_not_contains "$TRAY_OVERFLOW" 'popoutMargin' \
         "its frame is only the room the glyphs need, and the entry that opens it says so: an item is not loaded when its frame is first laid out"
     local popouts_content="$REPO_ROOT/shell/modules/bar/popouts/Content.qml"
-    assert_file_contains "$popouts_content" 'contentMargin: Tokens.padding.small' \
-        "so the box opens at that margin instead of at a panel's, and does not shrink to it mid-animation"
-    assert_file_contains "$popouts_content" 'fadeType: Anim.DefaultSpatial' \
-        "and its icons fade in on the same curve as the frame that is opening around them"
+    assert_file_not_contains "$popouts_content" 'contentMargin: Tokens.padding.small' \
+        "the box opens at the same frame margin as every other popout"
+    assert_file_not_contains "$popouts_content" 'fadeType: Anim.DefaultSpatial' \
+        "and shares the popout fade instead of asking for its own"
     local content_window="$REPO_ROOT/shell/modules/drawers/ContentWindow.qml"
-    assert_file_contains "$content_window" 'readonly property bool isFloatingTray: panels.popouts.currentName === "trayOverflow"' \
-        "the box uses popoutBg in blobGroup with a floating inset when open"
-    assert_file_contains "$content_window" 'exclude: connectedToSidebar ? [sidebarBg] : (isFloatingTray && bar.isIsland && panels.popoutsWrapper.offsetScale <= 0.08 ? [islandBarBg] : [])' \
-        "keeping it detached from the bar while open and morphing into the bar when opening or closing"
+    assert_file_not_contains "$content_window" 'isFloatingTray' \
+        "the box is not a floating tray with its own inset"
     local clip_wrapper="$REPO_ROOT/shell/modules/bar/popouts/ClipWrapper.qml"
-    assert_file_contains "$clip_wrapper" 'readonly property real floatingGap:' \
-        "pushing the floating tray box past blobGroup smoothing when open"
-    assert_file_contains "$content_window" 'vAnchor: popoutBg.isFloatingTray ? "none" : panels.popoutsWrapper.vAnchor' \
-        "blurring all four rounded corners of the floating box"
+    assert_file_not_contains "$clip_wrapper" 'floatingGap' \
+        "the box slides out from the bar like every other popout"
     local wrapper="$REPO_ROOT/shell/modules/bar/popouts/Wrapper.qml"
-    assert_file_contains "$wrapper" 'readonly property bool blocksHoverNames: hasCurrent && !currentOwnsSurface && currentName !== "trayOverflow"' \
-        "and hover names stay active while the floating tray box is open"
+    assert_file_contains "$wrapper" 'readonly property bool blocksHoverNames: hasCurrent && !currentOwnsSurface' \
+        "and it treats hover names like any other popout"
     assert_file_contains "$TRAY_OVERFLOW" 'anchors.centerIn: parent
                     visible: !widgetCell.isIcon' \
         "a widget in a cell is centred in it"
@@ -811,15 +980,72 @@ test_the_box_is_the_size_its_cells_are() {
         "and a widget too wide for the cell is fitted into it rather than left to overflow"
 }
 
-test_the_chevron_sits_outside_the_icons_surface() {
-    assert_file_contains "$TRAY" 'id: surface' \
-        "the icons share one surface, and the chevron is not in it"
-    assert_file_contains "$TRAY" 'x: root.isHorizontal ? (root.inlineMode ? Math.max(0, availableWidth - width) : root.arrowSize + root.arrowGap) : 0' \
-        "the surface starts after the chevron instead of containing it"
-    assert_file_contains "$TRAY" 'return arrowSize + arrowGap + layout.implicitWidth + padding * 2' \
-        "and the tray is as wide as both"
+test_the_chevron_sits_inside_the_shared_capsule() {
+    assert_file_contains "$TRAY" 'id: trayGroup' \
+        "the chevron and the pinned apps are one SplitButton"
+    assert_file_contains "$TRAY" 'readonly property var pinnedItems: root.showTrayIcons ? TrayRegistry.visibleItems : []' \
+        "the pinned apps come from the tray's visible list"
+    assert_file_contains "$TRAY" 'readonly property bool hasPinned: root.pinnedCount > 0' \
+        "the tray knows whether it has pinned apps"
+    assert_file_contains "$TRAY" 'readonly property bool filled: root.hasBackground && root.hasSegments' \
+        "only a capsule with apps in it is drawn"
+    assert_file_not_contains "$TRAY" 'id: separator' \
+        "the pinned apps follow the chevron directly"
+    assert_file_contains "$TRAY" 'id: pinnedRepeater' \
+        "and the pinned apps are drawn inside that same capsule"
+    assert_file_contains "$TRAY" 'Layout.alignment: root.isHorizontal ? Qt.AlignVCenter : Qt.AlignHCenter' \
+        "in the order the capsule flows"
     assert_file_contains "$TRAY" 'if (TrayDrag.active)' \
         "the box is open for the whole drag, so the icon has somewhere to land"
+}
+
+test_the_pinned_tray_apps_share_the_capsule_with_the_chevron() {
+    assert_file_contains "$TRAY" 'readonly property var pinnedItems: root.showTrayIcons ? TrayRegistry.visibleItems : []' \
+        "the pinned apps are the tray's always-visible icons"
+    assert_file_contains "$TRAY" 'readonly property bool filled: root.hasBackground && root.hasSegments' \
+        "a capsule with no pinned apps stays without a background"
+    assert_file_not_contains "$TRAY" 'id: separator' \
+        "there is no separator between the chevron and the pinned apps"
+    assert_file_contains "$TRAY" 'id: pinnedRepeater' \
+        "and drawn in the same capsule"
+    assert_file_contains "$TRAY" 'BarPlacements.pinTray(source.key, info.key, info.after)' \
+        "a drop pins the app in the tray's own order"
+    assert_file_contains "$TRAY" 'TrayRegistry.moveKey(TrayDrag.key, info.key, info.after)' \
+        "dragging a pinned app across its neighbours reorders it like the dock"
+    assert_file_contains "$TRAY" 'function pinnedDrop(x: real, y: real): var' \
+        "the slot is read from the pinned apps the pointer is over"
+    assert_file_contains "$REGISTRY" 'TrayRegistry.stateOfItem(item) !== "visible"' \
+        "pinned icons are not also drawn as separate bar entries"
+    assert_file_missing "$REPO_ROOT/shell/modules/bar/components/PinnedTray.qml" \
+        "there is no second capsule for pinned tray icons"
+    assert_file_contains "$REPO_ROOT/shell/services/ConfigMigrations.qml" 'entry.id !== "pinnedTray"' \
+        "an old saved widget list loses the retired capsule"
+}
+
+test_the_modern_tray_box_opens_like_any_other_popout() {
+    assert_file_not_contains "$REPO_ROOT/shell/modules/bar/popouts/ClipWrapper.qml" 'floatingGap' \
+        "the box is not pushed away from the bar by a floating gap"
+    assert_file_not_contains "$CONTENT_WINDOW" 'isFloatingTray' \
+        "the drawer draws it with the same plate and inset as every other popout"
+    assert_file_not_contains "$POPOUTS" 'contentMargin: Tokens.padding.small' \
+        "the box uses the standard popout frame"
+    assert_file_contains "$TRAY_OVERFLOW" 'implicitWidth: root.gridWidth' \
+        "its size is still its six-wide grid"
+}
+
+test_the_tray_drag_matches_the_dock_where_it_lands() {
+    assert_file_contains "$TRAY" 'root.pinnedDrop(TrayDrag.pos.x, TrayDrag.pos.y)' \
+        "the pinned drop marker reads the same slot the drop will take"
+    assert_file_contains "$TRAY" 'root.pinnedChild(dropMarker.info.key)' \
+        "and draws the line beside that pinned app"
+    assert_file_contains "$TRAY" 'dropMarker.after && dropMarker.slot' \
+        "past a centre the line is on the far side, like the dock"
+    assert_file_contains "$TRAY" 'onInlineModeChanged: {' \
+        "leaving inline mode resets the expansion"
+    assert_file_contains "$BAR" 'TrayDrag.kind === "icon"' \
+        "a tray icon is not dropped onto the bar as a widget row"
+    assert_file_contains "$BAR" 'if (source.kind === "icon")' \
+        "and its drop cannot leave a dead bar row behind"
 }
 
 test_appmenu_and_pinned_popouts_stay_open_until_dismissed() {
@@ -959,8 +1185,8 @@ assert.deepEqual(Rows.ordered([{ id: "b" }, { id: "a" }], ["a", "b"], byId).map(
 '
 
     assert_file_contains "$REPO_ROOT/shell/modules/bar/popouts/TrayOverflow.qml" \
-        'return Rows.ordered(list, (GlobalConfig.bar.entries ?? []).map(entry => entry.id), cell => cell.id);' \
-        "the box orders its cells with the same rule the bar places its rows with"
+        'const entryIds = (GlobalConfig.bar.entries ?? []).map(entry => entry.id).filter(id => TrayRegistry.keyOfRow(id).length === 0);' \
+        "the box orders its widgets with the bar's entries and leaves tray apps to the tray's order"
 }
 
 test_a_row_is_written_to_its_place_so_it_can_be_taken_there() {

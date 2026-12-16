@@ -33,14 +33,17 @@ Item {
     readonly property real itemSize: Math.max(24, Config.dockPanel.size)
     readonly property real iconSize: Math.min(root.itemSize, Math.max(12, Config.dockPanel.iconSize))
     readonly property bool hasLauncher: Config.dockPanel.showLauncherIcon
+    readonly property real segmentGap: Math.floor(Tokens.spacing.extraSmall / 2)
+    readonly property real launcherAdvance: root.hasLauncher ? root.itemSize + root.segmentGap : 0
     readonly property int itemCount: DockManager.dock(root.screen.name, "dockPanel").count + (hasLauncher ? 1 : 0)
     readonly property real computedContentSpan: {
         if (itemCount <= 0)
             return 0;
         const listSpan = listView ? (root.isHorizontal ? listView.contentWidth : listView.contentHeight) : 0;
         if (listSpan > 0)
-            return listSpan + (root.hasLauncher ? (root.itemSize + root.spacing) : 0);
-        return itemCount * root.itemSize + (itemCount - 1) * root.spacing;
+            return listSpan + root.launcherAdvance;
+        const appCount = Math.max(0, root.itemCount - (root.hasLauncher ? 1 : 0));
+        return (root.hasLauncher ? root.itemSize + root.segmentGap : 0) + (appCount > 0 ? appCount * root.itemSize + (appCount - 1) * root.spacing : 0);
     }
     readonly property int contentThickness: root.itemSize + root.padding * 2
     readonly property int islandMargin: isIsland ? Config.dockPanel.floatingMargin : 0
@@ -186,6 +189,7 @@ Item {
     onItemSizeChanged: root.schedulePublishMinimizeGeometry()
     onSpacingChanged: root.schedulePublishMinimizeGeometry()
     onHasLauncherChanged: root.schedulePublishMinimizeGeometry()
+    onLauncherAdvanceChanged: root.schedulePublishMinimizeGeometry()
     Component.onCompleted: root.schedulePublishMinimizeGeometry()
 
     onPointerInReachChanged: {
@@ -312,7 +316,7 @@ Item {
                         id: launcherState
 
                         anchors.fill: parent
-                        radius: Tokens.rounding.medium
+                        radius: Tokens.rounding.full
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
 
                         onEntered: {
@@ -431,8 +435,8 @@ Item {
                     id: listClip
 
                     readonly property real crossMargin: Math.ceil(root.itemSize * Math.max(1, Config.dockPanel.maxMagnification))
-                    readonly property real mainX: (root.isHorizontal && launcherButton.visible) ? (launcherButton.width + root.spacing) : 0
-                    readonly property real mainY: (!root.isHorizontal && launcherButton.visible) ? (launcherButton.height + root.spacing) : 0
+                    readonly property real mainX: (root.isHorizontal && launcherButton.visible) ? root.launcherAdvance : 0
+                    readonly property real mainY: (!root.isHorizontal && launcherButton.visible) ? root.launcherAdvance : 0
 
                     x: root.isHorizontal ? mainX : (root.position === "left" ? 0 : -crossMargin)
                     y: root.isHorizontal ? (root.position === "top" ? 0 : -crossMargin) : mainY

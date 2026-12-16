@@ -32,6 +32,9 @@ Item {
     readonly property real maxMag: Math.max(1, root.maxMagnification)
     readonly property int iconMaxSize: Math.round(root.iconSize * root.maxMag)
     readonly property int iconCacheExtent: Math.round(root.iconMaxSize * root.dpr)
+    readonly property real rawScale: !isNaN(Config.bar.scale) ? Config.bar.scale : 1.0
+    readonly property real barScale: root.rawScale < 1.0 ? Math.sqrt(Math.max(0.1, root.rawScale)) : root.rawScale
+    readonly property real iconScale: 1.2 * root.barScale
     property string position: "bottom"
     property bool isHorizontal: root.position === "top" || root.position === "bottom"
     property real magnificationScale: 1.0
@@ -289,7 +292,7 @@ Item {
 
         StyledRect {
             anchors.fill: parent
-            radius: Tokens.rounding.medium
+            radius: Tokens.rounding.extraSmall * root.iconScale
             color: Colours.palette.m3onSurface
             opacity: delegateItem.isActive ? 0.1 : 0
 
@@ -304,7 +307,7 @@ Item {
             id: hoverHighlight
 
             anchors.fill: parent
-            radius: Tokens.rounding.medium
+            radius: Tokens.rounding.extraSmall * root.iconScale
             color: Colours.palette.m3onSurface
             opacity: root.isHovered ? 0.12 : 0
 
@@ -317,7 +320,7 @@ Item {
 
         StyledRect {
             anchors.fill: parent
-            radius: Tokens.rounding.medium
+            radius: Tokens.rounding.extraSmall * root.iconScale
             color: Colours.palette.m3error
             opacity: (delegateItem.badge?.urgent ?? false) ? 0.35 : 0
 
@@ -332,7 +335,7 @@ Item {
             id: stateLayer
 
             anchors.fill: parent
-            radius: Tokens.rounding.medium
+            radius: Tokens.rounding.extraSmall * root.iconScale
             acceptedButtons: Qt.NoButton
             showHoverBackground: false
 
@@ -411,48 +414,51 @@ Item {
                 }
             ]
 
-            CachingIconImage {
-                id: icon
+            StyledClippingRect {
+                id: iconClip
 
                 anchors.centerIn: parent
-                implicitSize: root.iconMaxSize
-                width: root.iconMaxSize
-                height: root.iconMaxSize
-                scale: root.currentScale / root.maxMag
-                cacheSourceSize: Qt.size(root.iconCacheExtent, root.iconCacheExtent)
-                source: root.tile ? WinIcons.sourceFor(root.tile.entry, root.tile.appClass, root.tile.iconName, root.tile.pid ?? 0) : ""
-                visible: !root.recolourIcons
+                width: Math.round(root.iconSize * root.currentScale)
+                height: width
+                radius: Tokens.rounding.extraSmall * root.iconScale
 
-                SequentialAnimation {
-                    id: bounceAnim
+                CachingIconImage {
+                    id: icon
 
-                    NumberAnimation {
-                        target: delegateItem
-                        property: "scale"
-                        to: 0.94
-                        duration: Tokens.anim.durations.expressiveFastSpatial
-                        easing: Tokens.anim.expressiveFastSpatial
-                    }
-                    NumberAnimation {
-                        target: delegateItem
-                        property: "scale"
-                        to: 1
-                        duration: Tokens.anim.durations.expressiveFastSpatial
-                        easing: Tokens.anim.expressiveFastSpatial
+                    anchors.fill: parent
+                    implicitSize: iconClip.width
+                    cacheSourceSize: Qt.size(root.iconCacheExtent, root.iconCacheExtent)
+                    source: root.tile ? WinIcons.sourceFor(root.tile.entry, root.tile.appClass, root.tile.iconName, root.tile.pid ?? 0) : ""
+                    visible: !root.recolourIcons
+
+                    SequentialAnimation {
+                        id: bounceAnim
+
+                        NumberAnimation {
+                            target: delegateItem
+                            property: "scale"
+                            to: 0.94
+                            duration: Tokens.anim.durations.expressiveFastSpatial
+                            easing: Tokens.anim.expressiveFastSpatial
+                        }
+                        NumberAnimation {
+                            target: delegateItem
+                            property: "scale"
+                            to: 1
+                            duration: Tokens.anim.durations.expressiveFastSpatial
+                            easing: Tokens.anim.expressiveFastSpatial
+                        }
                     }
                 }
-            }
 
-            ColouredIcon {
-                anchors.centerIn: parent
-                implicitSize: root.iconMaxSize
-                width: root.iconMaxSize
-                height: root.iconMaxSize
-                scale: root.currentScale / root.maxMag
-                source: visible ? icon.source : ""
-                colour: Colours.palette.m3secondary
-                layer.enabled: visible
-                visible: root.recolourIcons
+                ColouredIcon {
+                    anchors.fill: parent
+                    implicitSize: iconClip.width
+                    source: visible ? icon.source : ""
+                    colour: Colours.palette.m3secondary
+                    layer.enabled: visible
+                    visible: root.recolourIcons
+                }
             }
         }
 

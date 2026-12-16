@@ -69,6 +69,12 @@ test_tray_tooltips_use_registry_display_name() {
         "displayName falls back to tooltipTitle when title is empty or internal"
     assert_file_contains "$TRAY_ITEM" "tooltip: root.modelData ? TrayRegistry.displayName(root.modelData) : \"\"" \
         "tray icons get their hover label from the registry rather than raw title or id"
+    assert_file_contains "$TRAY_ITEM" 'function openApp(item: var): void' \
+        "clicking a tray app resolves its window first"
+    assert_file_contains "$TRAY_ITEM" 'Kwin.focusWindow(address)' \
+        "focusing an already running app's window"
+    assert_file_contains "$TRAY_ITEM" 'Launch.launchEntry(entry)' \
+        "and launching the app when no window exists"
 }
 
 test_a_list_is_written_only_when_it_changes() {
@@ -168,8 +174,8 @@ test_an_icon_with_a_row_is_drawn_from_it_alone() {
         "the panel's own list is worked out from the icons no row placed, so one icon cannot be drawn twice"
     assert_file_contains "$BOX" "BarPlacements.setPlacement(id, BarPlacements.trayZone" \
         "an icon dropped in the box gives up its row in the bar"
-    assert_file_contains "$TRAY" 'BarPlacements.setPlacement(id, "bar",' \
-        "and the tray places dropped icons back onto the bar rather than hiding them"
+    assert_file_contains "$TRAY" 'BarPlacements.pinTray(source.key, info.key, info.after)' \
+        "and the tray pins dropped icons in its own capsule rather than hiding them"
 }
 
 test_every_icon_is_placed_from_one_list() {
