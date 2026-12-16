@@ -311,12 +311,23 @@ FocusScope {
                     selectionColor: Qt.alpha(root.clPrimary, 0.4)
                     selectedTextColor: root.clSurfaceFg
                     cursorVisible: root.showPassword && passwordBox.text.length > 0
+                    cursorDelegate: Item {
+                        width: Math.max(1.5, Math.round(2 * root.centerScale))
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: width / 2
+                            color: root.clSurfaceFg
+                            visible: root.showPassword && passwordBox.text.length > 0
+                            opacity: blinkTimer.blinkOn ? 1 : 0
+                        }
+                    }
                     echoMode: root.showPassword ? TextInput.Normal : TextInput.NoEcho
                     selectByMouse: true
                     horizontalAlignment: TextInput.AlignHCenter
                     verticalAlignment: TextInput.AlignVCenter
                     font.family: LockScreenConfig.fontBody
-                    font.pixelSize: Math.max(11, Math.round(14 * root.centerScale))
+                    font.pixelSize: Math.max(12, Math.round(16 * root.centerScale))
                     focus: true
                     enabled: !root.pamTimeout
                     text: PasswordSync.password
@@ -365,7 +376,7 @@ FocusScope {
 
                     interval: 520
                     repeat: true
-                    running: caret.visible
+                    running: caret.visible || (root.showPassword && passwordBox.activeFocus && passwordBox.text.length > 0 && !root.pamTimeout && !root.lockoutActive)
                     property bool blinkOn: true
                     onRunningChanged: if (running) blinkOn = true
                     onTriggered: blinkOn = !blinkOn
