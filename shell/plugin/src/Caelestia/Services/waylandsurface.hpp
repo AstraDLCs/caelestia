@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
+#include <qguiapplication.h>
 #include <qpa/qplatformnativeinterface.h>
-#include <wayland-client.h>
+#include <qwindow.h>
 
-#include <QGuiApplication>
-#include <QWindow>
+#include <wayland-client.h>
 
 namespace caelestia::services {
 

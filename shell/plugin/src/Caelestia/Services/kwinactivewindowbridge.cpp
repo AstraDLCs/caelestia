@@ -1,10 +1,11 @@
 #include "kwinactivewindowbridge.hpp"
 
+#include <qquickwindow.h>
+#include <qrunnable.h>
+
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QGuiApplication>
-#include <QQuickWindow>
-#include <QRunnable>
 #include <QScreen>
 #include <QTimer>
 #include <QtDBus/QDBusConnection>
@@ -551,7 +552,10 @@ void KWinActiveWindowBridge::commitLayerFocus(QQuickItem* content) {
     // Serialize the state-only commit with buffer swaps. Once Qt stops
     // exposing the window the render loop is idle and drops NoStage jobs.
     if (window->isExposed()) {
-        window->scheduleRenderJob(QRunnable::create([surface] { wl_surface_commit(surface); }), QQuickWindow::NoStage);
+        window->scheduleRenderJob(QRunnable::create([surface] {
+            wl_surface_commit(surface);
+        }),
+            QQuickWindow::NoStage);
     } else {
         wl_surface_commit(surface);
     }
