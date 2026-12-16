@@ -33,8 +33,6 @@ AUTH_HANDLER = (
 
 HARNESS_QML = """import QtQuick
 
-// Mirrors LockScreenUi: it owns an AuthHandler, calls startLogin() on Enter and
-// ensureAuthenticating() on every key press.
 Item {
     id: harness
 
