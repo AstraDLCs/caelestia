@@ -6,7 +6,6 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/install-kind.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/log.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/privileges.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/install-fs.sh"
-# shellcheck source=scripts/lib/packages.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib/packages.sh"
 
 BUNDLE_DIR="${BUNDLE_DIR:?BUNDLE_DIR not set}"
@@ -82,14 +81,6 @@ if not isinstance(config, dict):
     print(f"{cli_path} does not hold a JSON object", file=sys.stderr)
     sys.exit(3)
 
-# Assign rather than append: any posthook of ours comes out first, then the
-# current one goes in once, so re-running does not stack copies and a path left by
-# the other display manager's install does not survive. A hook the user wrote is
-# kept in front of ours; every other key is untouched.
-#
-# Only the two helpers this installer owns are recognised, the pair
-# uninstall.sh recognises too: matching any `--posthook` command would delete a
-# posthook the user wrote for a tool of their own.
 HELPERS = r"sudo\s+(?:-\S+\s+)*\S*(?:sync\.sh|caelestia-greeter-sync)\s+--posthook"
 ours = re.compile(
     r"\s*&&\s*" + HELPERS
@@ -196,9 +187,6 @@ if [[ "$DISPLAY_MANAGER" == "plasmalogin" ]]; then
         SYNC_SCRIPT="/usr/local/bin/caelestia-greeter-sync"
 
         caelestia_sudo install -d -m 0755 /usr/local/bin
-        # The helper is granted NOPASSWD sudo and run as root, so it is copied with the
-        # link refused rather than followed: `install` here would have taken whatever a
-        # planted symlink pointed at.
         if ! privileged_copy_file "$SRC_DIR/sync.sh" "$SYNC_SCRIPT" 0755; then
             die "Could not install the login screen helper from $SRC_DIR/sync.sh"
         fi
@@ -275,9 +263,6 @@ install_theme_files() {
     fi
 
     caelestia_sudo mkdir -p "$INSTALL_DIR"
-    # Copied file by file as root with O_NOFOLLOW rather than with `cp -r`: the tree was
-    # checked a moment ago, and a link planted since then is refused by the kernel instead
-    # of being followed or left for root to open later.
     if ! privileged_copy_tree "$THEME_SOURCE" "$INSTALL_DIR" contained; then
         die "Could not install the login screen theme from $THEME_SOURCE."
     fi
@@ -302,6 +287,7 @@ install_theme_files() {
             if ! tree_has_no_symlinks "$SRC_DIR/themes/full/components/shapes"; then
                 die "The shape components at $SRC_DIR/themes/full/components/shapes contain a symlink; refusing to install them as root."
             fi
+            caelestia_sudo rm -rf "$INSTALL_DIR/components/shapes"
             caelestia_sudo mkdir -p "$INSTALL_DIR/components/shapes"
             if ! privileged_copy_tree "$SRC_DIR/themes/full/components/shapes" "$INSTALL_DIR/components/shapes" contained; then
                 die "Could not install the shape components from $SRC_DIR/themes/full/components/shapes."

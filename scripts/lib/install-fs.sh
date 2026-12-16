@@ -12,13 +12,123 @@ tree_has_no_symlinks() {
     [[ -z "$found" ]]
 }
 
+privileged_sha256_bin() {
+    if [[ -x /usr/bin/sha256sum ]]; then
+        printf '%s\n' /usr/bin/sha256sum
+    elif [[ -x /bin/sha256sum ]]; then
+        printf '%s\n' /bin/sha256sum
+    else
+        return 1
+    fi
+}
+
 privileged_copy_file() {
-    local src="$1" dest="$2" mode="${3:-0644}"
+    local src="$1" dest="$2" mode="${3:-0644}" sum_bin line digest
 
     regular_file "$src" || return 1
     [[ "$dest" == /* && "$dest" != *//* ]] || return 1
-    caelestia_sudo dd if="$src" of="$dest" iflag=nofollow oflag=nofollow status=none 2>/dev/null || return 1
-    caelestia_sudo chmod "$mode" "$dest" || return 1
+    [[ "$mode" =~ ^[0-7]{3,4}$ ]] || return 1
+    case "$src" in
+        /*) ;;
+        *) src="$PWD/$src" ;;
+    esac
+    sum_bin="$(privileged_sha256_bin)" || return 1
+    line="$("$sum_bin" -- "$src" 2>/dev/null)" || return 1
+    digest="${line%% *}"
+    [[ "$digest" =~ ^[0-9a-f]{64}$ ]] || return 1
+    caelestia_sudo bash -s -- "$src" "$dest" "$mode" "$digest" <<'EOF' || return 1
+set -euo pipefail
+src="$1"
+dest="$2"
+mode="$3"
+expected="$4"
+path_components_are_safe() {
+    local path="$1" part prefix="" parts=()
+    [[ "$path" == /* ]] || return 1
+    IFS=/ read -ra parts <<< "$path"
+    for part in "${parts[@]}"; do
+        [[ -n "$part" ]] || continue
+        [[ "$part" != "." && "$part" != ".." ]] || return 1
+        prefix="$prefix/$part"
+        if [[ "$prefix" == "$path" ]]; then
+            return 0
+        fi
+        if [[ -L "$prefix" ]]; then
+            [[ "$(stat -c %u -- "$prefix" 2>/dev/null)" == "0" ]] || return 1
+            continue
+        fi
+        [[ -d "$prefix" ]] || return 1
+    done
+    return 1
+}
+case "$src" in *//*|*/./*|*/../*|*/.|*/..) exit 1 ;; esac
+case "$dest" in *//*|*/./*|*/../*|*/.|*/..) exit 1 ;; esac
+path_components_are_safe "$src" || exit 1
+[[ -f "$src" && ! -L "$src" ]] || exit 1
+path_components_are_safe "$dest" || exit 1
+[[ ! -L "$dest" ]] || exit 1
+[[ ! -e "$dest" || -f "$dest" ]] || exit 1
+if [[ -x /usr/bin/sha256sum ]]; then
+    sum_bin=/usr/bin/sha256sum
+elif [[ -x /bin/sha256sum ]]; then
+    sum_bin=/bin/sha256sum
+else
+    exit 1
+fi
+[[ "$expected" =~ ^[0-9a-f]{64}$ ]] || exit 1
+parent="${dest%/*}"
+[[ -n "$parent" ]] || parent="/"
+tmp="$(mktemp -- "$parent/.caelestia-copy.XXXXXX")" || exit 1
+trap 'rm -f -- "$tmp"' EXIT
+dd if="$src" of="$tmp" iflag=nofollow oflag=nofollow status=none 2>/dev/null || exit 1
+line="$("$sum_bin" -- "$tmp" 2>/dev/null)" || exit 1
+actual="${line%% *}"
+[[ "$actual" == "$expected" ]] || exit 1
+chmod "$mode" -- "$tmp" || exit 1
+mv -f -- "$tmp" "$dest" || exit 1
+trap - EXIT
+EOF
+}
+
+privileged_write_file() {
+    local dest="$1" mode="$2" content="$3"
+
+    [[ "$dest" == /* && "$dest" != *//* ]] || return 1
+    [[ "$mode" =~ ^[0-7]{3,4}$ ]] || return 1
+    caelestia_sudo bash -s -- "$dest" "$mode" "$content" <<'EOF' || return 1
+set -euo pipefail
+dest="$1"
+mode="$2"
+content="$3"
+path_components_are_safe() {
+    local path="$1" part prefix="" parts=()
+    [[ "$path" == /* ]] || return 1
+    IFS=/ read -ra parts <<< "$path"
+    for part in "${parts[@]}"; do
+        [[ -n "$part" ]] || continue
+        [[ "$part" != "." && "$part" != ".." ]] || return 1
+        prefix="$prefix/$part"
+        if [[ "$prefix" == "$path" ]]; then
+            return 0
+        fi
+        [[ -L "$prefix" ]] && return 1
+        [[ -d "$prefix" ]] || return 1
+    done
+    return 1
+}
+case "$dest" in *//*|*/./*|*/../*|*/.|*/..) exit 1 ;; esac
+path_components_are_safe "$dest" || exit 1
+[[ ! -L "$dest" ]] || exit 1
+[[ ! -e "$dest" || -f "$dest" ]] || exit 1
+parent="${dest%/*}"
+[[ -n "$parent" ]] || parent="/"
+tmp="$(mktemp -- "$parent/.caelestia-write.XXXXXX")" || exit 1
+trap 'rm -f -- "$tmp"' EXIT
+printf '%s' "$content" > "$tmp"
+chmod "$mode" -- "$tmp" || exit 1
+mv -f -- "$tmp" "$dest" || exit 1
+trap - EXIT
+EOF
 }
 
 staged_path_is_sensitive() {
@@ -44,14 +154,16 @@ staged_path_is_sensitive() {
 }
 
 staged_path_is_installable() {
-    local rel="$1"
+    return 1
+}
 
-    path_has_no_traversal "$rel" || return 1
-    staged_path_is_sensitive "$rel" && return 1
-    case "$rel" in
-        usr/bin/*|usr/sbin/*|usr/local/bin/*|usr/local/sbin/*|bin/*|sbin/*) return 1 ;;
-        usr/lib/*|usr/lib64/*|usr/libexec/*|usr/share/*|usr/local/lib/*|usr/local/share/*) return 0 ;;
-        share/*|lib/*|lib64/*|etc/xdg/*|etc/fonts/*) return 0 ;;
+contained_destination_is_safe() {
+    local normalized="${1%/}"
+
+    [[ -n "$normalized" && "$normalized" == /* && "$normalized" != *//* ]] || return 1
+    case "$normalized" in
+        *"/./"*|*"/../"*|*/.|*/..) return 1 ;;
+        /usr/share/sddm/themes/?*) return 0 ;;
     esac
     return 1
 }
@@ -111,6 +223,11 @@ privileged_copy_tree() {
     local normalized_dest="${dest%/}"
     [[ -n "$normalized_dest" ]] || normalized_dest="/"
     [[ "$normalized_dest" == /* ]] || return 1
+    if [[ "$layout" == "contained" ]]; then
+        contained_destination_is_safe "$normalized_dest" || return 1
+    else
+        (( ${#allow[@]} > 0 )) || return 1
+    fi
     [[ -d "$src" && ! -L "$src" && -d "$normalized_dest" && ! -L "$normalized_dest" ]] || return 1
 
     local bad entry rel count=0
@@ -124,12 +241,8 @@ privileged_copy_tree() {
     while IFS= read -r -d "" entry; do
         rel="${entry#"$src"/}"
         path_has_no_traversal "$rel" || return 1
-        if [[ "$layout" == "contained" ]]; then
-            :
-        elif (( ${#allow[@]} > 0 )); then
+        if [[ "$layout" != "contained" ]]; then
             staged_path_matches_allowlist "$rel" "${allow[@]}" || return 1
-        else
-            staged_path_is_installable "$rel" || return 1
         fi
         staged_entry_is_safe "$src" "$entry" "$rel" || return 1
         count=$((count + 1))
@@ -181,19 +294,38 @@ root_path_installable() {
     local rel="$1"
     path_has_no_traversal "$rel" || return 1
     root_path_sensitive "$rel" && return 1
-    case "$rel" in
-        usr/bin/*|usr/sbin/*|usr/local/bin/*|usr/local/sbin/*|bin/*|sbin/*) return 1 ;;
-        usr/lib/*|usr/lib64/*|usr/libexec/*|usr/share/*|usr/local/lib/*|usr/local/share/*) return 0 ;;
-        share/*|lib/*|lib64/*|etc/xdg/*|etc/fonts/*) return 0 ;;
+    return 1
+}
+
+root_contained_destination_is_safe() {
+    local normalized="${1%/}"
+    [[ -n "$normalized" && "$normalized" == /* && "$normalized" != *//* ]] || return 1
+    case "$normalized" in
+        *"/./"*|*"/../"*|*/.|*/..) return 1 ;;
+        /usr/share/sddm/themes/?*) return 0 ;;
     esac
+    return 1
+}
+
+root_path_exact_allowed() {
+    local rel="$1" pattern
+    [[ "$layout" == "contained" ]] && return 1
+    for pattern in "${allow[@]}"; do
+        [[ "$pattern" == */ ]] && continue
+        path_has_no_traversal "${pattern%/}" || return 1
+        [[ "$rel" == "$pattern" ]] && return 0
+    done
     return 1
 }
 
 root_path_allowed() {
     local rel="$1" pattern matched=0
     path_has_no_traversal "$rel" || return 1
-    [[ "$layout" == "contained" ]] && return 0
     root_path_sensitive "$rel" && return 1
+    if [[ "$layout" == "contained" ]]; then
+        root_contained_destination_is_safe "$dest" || return 1
+        return 0
+    fi
     if (( ${#allow[@]} == 0 )); then
         root_path_installable "$rel"
         return
@@ -207,6 +339,10 @@ root_path_allowed() {
     done
     [[ "$matched" -eq 1 ]]
 }
+
+if [[ "$layout" == "contained" ]]; then
+    root_contained_destination_is_safe "$dest" || exit 1
+fi
 
 make_parent() {
     local target="$1" part prefix=""
@@ -270,18 +406,23 @@ while IFS= read -r -d "" entry; do
         continue
     fi
 
+    if [[ -e "$target" || -L "$target" ]]; then
+        owner="$(stat -c %u -- "$target" 2>/dev/null || echo x)"
+        if [[ "$owner" == "0" ]]; then
+            case "/$rel/" in */bin/*|*/sbin/*)
+                status=1
+                continue
+                ;;
+            esac
+            if ! root_path_exact_allowed "$rel"; then
+                status=1
+                continue
+            fi
+        fi
+    fi
+
     if [[ -L "$entry" ]]; then
         target_name="$(readlink -- "$entry" 2>/dev/null)" || { status=1; continue; }
-        case "/$rel/" in */bin/*|*/sbin/*)
-            if [[ -e "$target" || -L "$target" ]]; then
-                owner="$(stat -c %u -- "$target" 2>/dev/null || echo x)"
-                if [[ "$owner" == "0" ]]; then
-                    status=1
-                    continue
-                fi
-            fi
-            ;;
-        esac
         if [[ -d "$target" && ! -L "$target" ]]; then
             status=1
             continue
@@ -297,16 +438,6 @@ while IFS= read -r -d "" entry; do
         status=1
         continue
     fi
-    case "/$rel/" in */bin/*|*/sbin/*)
-        if [[ -e "$target" || -L "$target" ]]; then
-            owner="$(stat -c %u -- "$target" 2>/dev/null || echo x)"
-            if [[ "$owner" == "0" ]]; then
-                status=1
-                continue
-            fi
-        fi
-        ;;
-    esac
     if ! raw="$(stat -c %a -- "$entry" 2>/dev/null)"; then
         status=1
         continue
@@ -361,16 +492,15 @@ install_staged_tree() {
         esac
     done
 
+    if (( ${#allow[@]} == 0 )); then
+        return 1
+    fi
     stage="$(mktemp -d)" || return 1
     if ! DESTDIR="$stage" "$@" >/dev/null; then
         rm -rf -- "$stage"
         return 1
     fi
-    if (( ${#allow[@]} > 0 )); then
-        privileged_copy_tree "$stage" "$dest" prefix "${allow[@]}" || status=$?
-    else
-        privileged_copy_tree "$stage" "$dest" prefix || status=$?
-    fi
+    privileged_copy_tree "$stage" "$dest" prefix "${allow[@]}" || status=$?
     rm -rf -- "$stage"
     return "$status"
 }
@@ -388,9 +518,7 @@ install_privileged_helper() {
     dest="$dest_dir/$name"
 
     caelestia_sudo install -d -m 0755 -o root -g root "$dest_dir" || return 1
-    caelestia_sudo dd if="$src" of="$dest" iflag=nofollow status=none 2>/dev/null || return 1
-    caelestia_sudo chmod 0755 "$dest" || return 1
-    caelestia_sudo chown root:root "$dest" || return 1
+    privileged_copy_file "$src" "$dest" 0755 || return 1
 
     printf '%s\n' "$dest"
 }

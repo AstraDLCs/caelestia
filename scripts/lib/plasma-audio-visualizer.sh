@@ -151,26 +151,20 @@ install_plasma_audio_visualizer_arch() {
 
 install_plasma_audio_visualizer_fedora() {
     info "Installing plasma-audio-visualizer on Fedora (Priority 1: OBS RPM package)..."
-    local fedora_ver repo_url gpgkey tmp_dir tmp_repo
+    local fedora_ver repo_url gpgkey repo_content
     fedora_ver="$(rpm -E %fedora 2>/dev/null | tr -d '[:space:]')"
     case "$fedora_ver" in ''|*[!0-9]*) fedora_ver="41" ;; esac
     repo_url="https://download.opensuse.org/repositories/home:/luisbocanegra/Fedora_${fedora_ver}/"
     gpgkey="${repo_url}repodata/repomd.xml.key"
-
-    tmp_dir="$(mktemp -d)"
-    tmp_repo="$tmp_dir/home:luisbocanegra.repo"
-    cat > "$tmp_repo" <<EOF
-[home_luisbocanegra]
+    repo_content="[home_luisbocanegra]
 name=home:luisbocanegra (Fedora_${fedora_ver})
 type=rpm-md
 baseurl=${repo_url}
 gpgcheck=1
 repo_gpgcheck=1
 gpgkey=${gpgkey}
-enabled=1
-EOF
-    if privileged_copy_file "$tmp_repo" /etc/yum.repos.d/home:luisbocanegra.repo 0644 2>/dev/null; then
-        rm -rf "$tmp_dir"
+enabled=1"
+    if privileged_write_file /etc/yum.repos.d/home:luisbocanegra.repo 0644 "$repo_content" 2>/dev/null; then
         if caelestia_sudo dnf install -y plasma-audio-visualizer 2>/dev/null; then
             ensure_plasma_audio_visualizer_permissions
             if plasma_audio_visualizer_present; then
@@ -179,8 +173,6 @@ EOF
                 return 0
             fi
         fi
-    else
-        rm -rf "$tmp_dir"
     fi
 
     warn "OBS RPM installation failed; falling back to source build for Fedora (Priority 2)..."

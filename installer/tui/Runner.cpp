@@ -63,11 +63,13 @@ pid_t spawn_step(const string &script_path, int log_fd) {
       dup2(log_fd, STDERR_FILENO);
     }
     unsetenv("CAELESTIA_SUDO_TOKEN");
-    if (!g_sudo_bin_dir.empty()) {
+    string trusted = Sudo::trusted_dir();
+    string shim_dir = trusted.empty() ? g_sudo_bin_dir : trusted;
+    if (!shim_dir.empty()) {
       string token = Sudo::step_token();
       if (!token.empty())
         setenv("CAELESTIA_SUDO_TOKEN", token.c_str(), 1);
-      string wrapper = g_sudo_bin_dir + "/step";
+      string wrapper = shim_dir + "/step";
       execl("/usr/bin/stdbuf", "stdbuf", "-oL", "-eL", wrapper.c_str(),
             script_path.c_str(), static_cast<char *>(nullptr));
       execl(wrapper.c_str(), wrapper.c_str(), script_path.c_str(),
@@ -433,12 +435,20 @@ void execute() {
   std::filesystem::remove(cache_dir + "/failed_packages.txt", fs_error);
 
   setenv("BASE_DISTRO", g_base_distro.c_str(), 1);
-  setenv("BUNDLE_DIR", g_bundle_dir.c_str(), 1);
+  string step_root = Sudo::trusted_dir();
+  if (step_root.empty())
+    step_root = g_bundle_dir;
+  setenv("BUNDLE_DIR", step_root.c_str(), 1);
+  setenv("GIT_CONFIG_COUNT", "1", 1);
+  setenv("GIT_CONFIG_KEY_0", "safe.directory", 1);
+  setenv("GIT_CONFIG_VALUE_0", step_root.c_str(), 1);
 
-
-  string current_path = getenv("PATH") ? getenv("PATH") : "/usr/bin";
-  if (!g_sudo_bin_dir.empty()) {
-    setenv("PATH", (g_sudo_bin_dir + ":" + current_path).c_str(), 1);
+  string shim_dir = Sudo::trusted_dir();
+  if (shim_dir.empty())
+    shim_dir = g_sudo_bin_dir;
+  if (!shim_dir.empty()) {
+    string system_path = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
+    setenv("PATH", (shim_dir + ":" + system_path).c_str(), 1);
   }
 
   setenv("CONFIRM_ARG", "--noconfirm", 1);
@@ -490,7 +500,7 @@ void execute() {
       dprintf(log_fd, "\n[CAELESTIA] %s\n", steps[i].name.c_str());
     }
 
-    string script = g_bundle_dir + "/" + steps[i].script_path;
+    string script = step_root + "/" + steps[i].script_path;
     pid_t child = spawn_step(script, log_fd);
     if (child < 0) {
       steps[i].status = "FAILED";

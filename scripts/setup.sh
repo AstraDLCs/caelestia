@@ -10,9 +10,7 @@ SCRIPTS_DIR="$BUNDLE_DIR/scripts"
 export BUNDLE_DIR
 export INSTALL_START_EPOCH="$(date +%s)"
 
-export PATH="$HOME/.local/bin:$PATH"
 
-# shellcheck source=scripts/lib/runtime-dir.sh
 source "$SCRIPTS_DIR/lib/runtime-dir.sh"
 
 caelestia_runtime_dir || {
@@ -26,11 +24,8 @@ else
     echo "Warning: flock is missing (util-linux); two setups started at once cannot be told apart." >&2
 fi
 
-# shellcheck source=scripts/lib/privileges.sh
 source "$SCRIPTS_DIR/lib/privileges.sh"
-# shellcheck source=scripts/lib/packages.sh
 source "$SCRIPTS_DIR/lib/packages.sh"
-# shellcheck source=scripts/lib/download.sh
 source "$SCRIPTS_DIR/lib/download.sh"
 
 run_arch_pacman_install() {
@@ -232,11 +227,6 @@ else
 
         BUILD_DIR="$BUNDLE_DIR/installer/build"
         BUILD_LOG="$(mktemp "${TMPDIR:-/tmp}/caelestia-build.XXXXXX.log")"
-        # Configure from a clean directory: cmake bakes absolute source paths into
-        # CMakeCache.txt and refuses to configure over a cache naming a different tree.
-        # One checkout routinely has two names here - ~/Desktop/caelestia-kwin and
-        # /mnt/c/.../caelestia-kwin are the same tree - and reusing that cache fails the
-        # build outright instead of falling back to anything.
         rm -rf "$BUILD_DIR"
         mkdir -p "$BUILD_DIR"
         (

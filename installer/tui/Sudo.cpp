@@ -35,32 +35,11 @@ namespace {
 string g_password;
 string g_token;
 string g_socket_path;
+string g_trusted_dir;
 int g_listen_fd = -1;
 thread g_server_thread;
 atomic<bool> g_server_stop{false};
 mutex g_request_mutex;
-
-bool write_file_excl(const string& path, const string& content, int mode) {
-    int fd = open(path.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, mode);
-    if (fd == -1) {
-        return false;
-    }
-    ssize_t written = write(fd, content.c_str(), content.size());
-    close(fd);
-    return written == static_cast<ssize_t>(content.size());
-}
-
-string shell_single_quote(const string& value) {
-    string quoted = "'";
-    for (char c : value) {
-        if (c == '\'')
-            quoted += "'\\''";
-        else
-            quoted += c;
-    }
-    quoted += "'";
-    return quoted;
-}
 
 bool make_shim_dir(string& out) {
     vector<string> candidates;
@@ -489,6 +468,156 @@ int run_mediated_command(const vector<string>& args, const int client_fds[3]) {
     return wait_status_to_exit(status);
 }
 
+bool read_fd_to_string(int fd, string& out) {
+    char buf[4096];
+    while (true) {
+        ssize_t n = read(fd, buf, sizeof(buf));
+        if (n < 0) {
+            if (errno == EINTR)
+                continue;
+            return false;
+        }
+        if (n == 0)
+            return true;
+        out.append(buf, static_cast<size_t>(n));
+    }
+}
+
+bool run_root_command(const vector<string>& args, string* out_text) {
+    int in_fd = open("/dev/null", O_RDONLY | O_CLOEXEC);
+    if (in_fd < 0)
+        return false;
+    int out_pipe[2] = {-1, -1};
+    int err_pipe[2] = {-1, -1};
+    if (pipe(out_pipe) != 0 || pipe(err_pipe) != 0) {
+        close(in_fd);
+        if (out_pipe[0] >= 0) close(out_pipe[0]);
+        if (out_pipe[1] >= 0) close(out_pipe[1]);
+        if (err_pipe[0] >= 0) close(err_pipe[0]);
+        if (err_pipe[1] >= 0) close(err_pipe[1]);
+        return false;
+    }
+    int fds[3] = {in_fd, out_pipe[1], err_pipe[1]};
+    int rc = run_mediated_command(args, fds);
+    close(in_fd);
+    close(out_pipe[1]);
+    close(err_pipe[1]);
+    string output;
+    string errtext;
+    read_fd_to_string(out_pipe[0], output);
+    read_fd_to_string(err_pipe[0], errtext);
+    close(out_pipe[0]);
+    close(err_pipe[0]);
+    if (out_text)
+        *out_text = output;
+    return rc == 0;
+}
+
+bool prepare_trusted_dir() {
+    string exe = self_exe_path();
+    if (exe.empty() || g_socket_path.empty() || g_bundle_dir.empty())
+        return false;
+    const string script = R"SH(
+set -euo pipefail
+repo="$1"
+exe="$2"
+socket="$3"
+dir="$(mktemp -d /tmp/caelestia-trusted.XXXXXX)"
+trap 'rc=$?; if [[ $rc -ne 0 ]]; then rm -rf -- "$dir"; fi' EXIT
+chmod 0755 "$dir"
+owner="$(stat -c %u -- "$repo")"
+group="$(stat -c %g -- "$repo")"
+mkdir -p "$dir/installer"
+cp -R --preserve=mode --no-preserve=ownership -- "$repo/scripts" "$dir/scripts"
+cp -R --preserve=mode --no-preserve=ownership -- "$repo/installer/distro" "$dir/installer/distro"
+if [[ -d "$repo/shell/scripts" ]]; then
+    mkdir -p "$dir/shell"
+    cp -R --preserve=mode --no-preserve=ownership -- "$repo/shell/scripts" "$dir/shell/scripts"
+fi
+if [[ -d "$repo/src" ]]; then
+    mkdir -p "$dir/src"
+    for entry in "$repo/src"/* "$repo/src"/.[!.]* "$repo/src"/..?*; do
+        [[ -e "$entry" || -L "$entry" ]] || continue
+        base="${entry##*/}"
+        case "$base" in
+            dots|yet-another-monochrome-icon-set) continue ;;
+        esac
+        cp -R --preserve=mode --no-preserve=ownership -- "$entry" "$dir/src/$base"
+    done
+    find "$dir/src" -type d -exec chmod 0755 {} +
+    find "$dir/src" -type f -exec chmod ug-s,go-w {} +
+    [[ -z "$(find "$dir/src" -type l -print -quit 2>/dev/null)" ]] || exit 1
+    for base in dots yet-another-monochrome-icon-set; do
+        [[ -e "$repo/src/$base" || -L "$repo/src/$base" ]] || continue
+        ln -s -- "$repo/src/$base" "$dir/src/$base"
+        chown -h -- "$owner:$group" "$dir/src/$base"
+    done
+    chown -- "root:$group" "$dir/src"
+    chmod 1775 "$dir/src"
+fi
+for entry in "$repo"/* "$repo"/.[!.]* "$repo"/..?*; do
+    [[ -e "$entry" || -L "$entry" ]] || continue
+    base="${entry##*/}"
+    case "$base" in
+        scripts|installer|shell|src|backups) continue ;;
+    esac
+    ln -s -- "$entry" "$dir/$base"
+done
+if [[ -d "$repo/shell" ]]; then
+    for entry in "$repo/shell"/* "$repo/shell"/.[!.]* "$repo/shell"/..?*; do
+        [[ -e "$entry" || -L "$entry" ]] || continue
+        base="${entry##*/}"
+        [[ "$base" == "scripts" ]] && continue
+        ln -s -- "$entry" "$dir/shell/$base"
+    done
+    chown -- "root:$group" "$dir/shell"
+    chmod 1775 "$dir/shell"
+fi
+if [[ ! -d "$repo/backups" ]]; then
+    install -d -m 0755 -o "$owner" -g "$group" -- "$repo/backups"
+fi
+ln -s -- "$repo/backups" "$dir/backups"
+find "$dir/scripts" "$dir/installer/distro" -type d -exec chmod 0755 {} +
+find "$dir/scripts" "$dir/installer/distro" -type f -exec chmod ug-s,go-w {} +
+if [[ -d "$dir/shell/scripts" ]]; then
+    find "$dir/shell/scripts" -type d -exec chmod 0755 {} +
+    find "$dir/shell/scripts" -type f -exec chmod ug-s,go-w {} +
+fi
+for tree in "$dir/scripts" "$dir/installer/distro" "$dir/shell/scripts"; do
+    [[ -e "$tree" ]] || continue
+    [[ -z "$(find "$tree" -type l -print -quit 2>/dev/null)" ]] || exit 1
+done
+printf '#!/bin/bash\nexec %s --caelestia-sudo-shim %s "$@"\n' "$(printf '%q' "$exe")" "$(printf '%q' "$socket")" > "$dir/sudo"
+chmod 0755 "$dir/sudo"
+cat > "$dir/step" <<'WRAPPER'
+#!/bin/bash
+unset CAELESTIA_SUDO_ENTRY_TOKEN
+CAELESTIA_SUDO_ENTRY_TOKEN="${CAELESTIA_SUDO_TOKEN:-}"
+unset CAELESTIA_SUDO_TOKEN
+__caelestia_step_script_7d1f="$1"
+shift
+source "$__caelestia_step_script_7d1f" "$@"
+WRAPPER
+chmod 0755 "$dir/step"
+printf '%s\n' "$dir"
+)SH";
+    vector<string> args = {"bash", "-c", script, "caelestia-snapshot", g_bundle_dir, exe,
+                           g_socket_path};
+    string out;
+    if (!run_root_command(args, &out))
+        return false;
+    while (!out.empty() && (out.back() == '\n' || out.back() == '\r'))
+        out.pop_back();
+    if (out.empty() || out[0] != '/' || out.find("/tmp/caelestia-trusted.") != 0)
+        return false;
+    for (char c : out) {
+        if (c == '\n' || c == '\r' || c == ' ' || c == '\t')
+            return false;
+    }
+    g_trusted_dir = out;
+    return true;
+}
+
 void close_fds(int fds[3]) {
     for (int i = 0; i < 3; ++i) {
         if (fds[i] >= 0) {
@@ -558,7 +687,33 @@ bool token_matches(const string& supplied) {
     return diff == 0;
 }
 
+vector<string> process_args(pid_t pid) {
+    vector<string> args;
+    ifstream file("/proc/" + to_string(pid) + "/cmdline", ios::binary);
+    string data((istreambuf_iterator<char>(file)), istreambuf_iterator<char>());
+    size_t start = 0;
+    while (start < data.size()) {
+        size_t end = data.find('\0', start);
+        if (end == string::npos)
+            end = data.size();
+        args.push_back(data.substr(start, end - start));
+        start = end + 1;
+    }
+    return args;
+}
+
+bool peer_is_shim(pid_t pid) {
+    string exe = self_exe_path();
+    if (exe.empty() || process_exe_path(pid) != exe)
+        return false;
+    vector<string> args = process_args(pid);
+    return args.size() >= 3 && args[1] == "--caelestia-sudo-shim" &&
+           args[2] == g_socket_path;
+}
+
 bool request_is_authorized(pid_t peer_pid, bool token_ok) {
+    if (!peer_is_shim(peer_pid))
+        return false;
     pid_t step_pid = 0;
     pid_t cur = peer_pid;
     for (int depth = 0; depth < 64; ++depth) {
@@ -598,7 +753,7 @@ bool request_is_authorized(pid_t peer_pid, bool token_ok) {
                                                    : args.substr(second_start, second_end - second_start);
         if (script.empty() || script[0] != '/')
             return false;
-        string base = g_bundle_dir;
+        string base = g_trusted_dir.empty() ? g_bundle_dir : g_trusted_dir;
         while (base.size() > 1 && base.back() == '/')
             base.pop_back();
         if (base.empty())
@@ -843,6 +998,17 @@ string Sudo::step_token() {
     return g_token;
 }
 
+string Sudo::trusted_dir() {
+    return g_trusted_dir;
+}
+
+void remove_trusted_dir() {
+    if (g_trusted_dir.empty())
+        return;
+    run_root_command({"rm", "-rf", "--", g_trusted_dir}, nullptr);
+    g_trusted_dir.clear();
+}
+
 void Sudo::cleanup() {
     g_server_stop.store(true);
     if (g_server_thread.joinable())
@@ -855,6 +1021,7 @@ void Sudo::cleanup() {
         unlink(g_socket_path.c_str());
         g_socket_path.clear();
     }
+    remove_trusted_dir();
     unsetenv("CAELESTIA_SUDO_MEDIATED");
     unsetenv("CAELESTIA_SUDO_SHIM");
     unsetenv("CAELESTIA_SUDO_TOKEN");
@@ -892,30 +1059,11 @@ bool Sudo::prepare(const string& password) {
     if (listen(g_listen_fd, 8) != 0)
         goto fail;
 
-    {
-        string exe = self_exe_path();
-        if (exe.empty())
-            goto fail;
-        string wrapper = "#!/bin/bash\nexec " + shell_single_quote(exe) +
-                         " --caelestia-sudo-shim " + shell_single_quote(g_socket_path) +
-                         " \"$@\"\n";
-        if (!write_file_excl(g_sudo_bin_dir + "/sudo", wrapper, 0700))
-            goto fail;
-        string step_wrapper =
-            "#!/bin/bash\n"
-            "unset CAELESTIA_SUDO_ENTRY_TOKEN\n"
-            "CAELESTIA_SUDO_ENTRY_TOKEN=\"${CAELESTIA_SUDO_TOKEN:-}\"\n"
-            "unset CAELESTIA_SUDO_TOKEN\n"
-            "__caelestia_step_script_7d1f=\"$1\"\n"
-            "shift\n"
-            "source \"$__caelestia_step_script_7d1f\" \"$@\"\n";
-        if (!write_file_excl(g_sudo_bin_dir + "/step", step_wrapper, 0700))
-            goto fail;
-    }
-
+    g_password = password;
     if (!make_token(g_token))
         goto fail;
-    g_password = password;
+    if (!prepare_trusted_dir())
+        goto fail;
     signal(SIGPIPE, SIG_IGN);
     invalidate_sudo_cache();
     if (!take_idle_inhibitor())
@@ -923,7 +1071,7 @@ bool Sudo::prepare(const string& password) {
     g_server_stop.store(false);
     g_server_thread = thread(server_loop);
     setenv("CAELESTIA_SUDO_MEDIATED", "1", 1);
-    setenv("CAELESTIA_SUDO_SHIM", (g_sudo_bin_dir + "/sudo").c_str(), 1);
+    setenv("CAELESTIA_SUDO_SHIM", (g_trusted_dir + "/sudo").c_str(), 1);
     unsetenv("CAELESTIA_SUDO_TOKEN");
     unsetenv("SUDO_ASKPASS");
     return true;
@@ -937,6 +1085,7 @@ fail:
         unlink(g_socket_path.c_str());
         g_socket_path.clear();
     }
+    remove_trusted_dir();
     if (!g_sudo_bin_dir.empty()) {
         std::error_code remove_error;
         std::filesystem::remove_all(g_sudo_bin_dir, remove_error);
