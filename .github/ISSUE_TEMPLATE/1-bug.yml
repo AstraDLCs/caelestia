@@ -1,0 +1,86 @@
+name: Bug report
+description: Something's not working right
+title: "[Bug]: "
+labels: ["bug", "needs triage"]
+type: bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug!
+
+        Please search [existing issues](https://github.com/caelestia-kde/caelestia/issues?q=is%3Aissue) first. If you find the same problem, add a thumbs up instead of opening a duplicate.
+
+        For configuration or usage questions, use the Help form or [Discussions](https://github.com/caelestia-kde/caelestia/discussions). Report vulnerabilities privately through [SECURITY.md](https://github.com/caelestia-kde/caelestia/blob/dev/.github/SECURITY.md).
+
+  - type: checkboxes
+    attributes:
+      label: Pre-flight checks
+      description: Please confirm these before filing.
+      options:
+        - label: I searched existing issues and this is not a duplicate
+          required: true
+        - label: This is not a security vulnerability
+          required: true
+
+  - type: textarea
+    attributes:
+      label: What happened?
+      description: What went wrong? Include the exact error or symptom.
+      placeholder: |
+        The launcher froze when I typed "terminal" and pressed Enter.
+    validations:
+      required: true
+
+  - type: textarea
+    attributes:
+      label: What did you expect?
+      description: What should have happened instead?
+      placeholder: |
+        Konsole should have opened.
+    validations:
+      required: true
+
+  - type: textarea
+    attributes:
+      label: Steps to reproduce
+      description: How can someone else trigger this? Say so if it happens every time or only intermittently.
+      placeholder: |
+        1. Open the launcher (Super+Space)
+        2. Type "terminal"
+        3. Press Enter
+    validations:
+      required: true
+
+  - type: input
+    attributes:
+      label: Caelestia version
+      description: Check with `cat ~/.config/caelestia/version` or look for the version string in the shell.
+      placeholder: e.g. v2.2.2
+    validations:
+      required: true
+
+  - type: input
+    attributes:
+      label: Distro
+      description: Which Linux distribution are you on?
+      placeholder: e.g. CachyOS, Arch, Fedora
+    validations:
+      required: true
+
+  - type: input
+    attributes:
+      label: Quickshell version
+      description: Output of `quickshell --version`.
+      placeholder: e.g. 0.2.1
+    validations:
+      required: false
+
+  - type: textarea
+    attributes:
+      label: Logs or screenshots
+      description: |
+        Paste relevant logs or drag in screenshots. `caelestia-shell-ipc log` shows live shell logs. Remove secrets, tokens and private information before posting.
+      placeholder: Drag and drop images here, or paste log output.
+    validations:
+      required: false

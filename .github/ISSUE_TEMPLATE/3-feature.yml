@@ -1,0 +1,58 @@
+name: Feature request
+description: Got an idea? We'd love to hear it
+title: "[Feature]: "
+labels: ["feature", "needs triage"]
+type: feature
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea!
+
+        Search [existing requests](https://github.com/caelestia-kde/caelestia/issues?q=is%3Aissue+label%3Afeature) first and give an existing one a thumbs up if it covers your idea. Big ideas are easier to discuss in an issue before writing code.
+
+  - type: checkboxes
+    attributes:
+      label: Pre-flight checks
+      options:
+        - label: I searched existing requests and this is not a duplicate
+          required: true
+
+  - type: textarea
+    attributes:
+      label: What problem does this solve?
+      description: Describe the workflow or limitation that makes this useful.
+      placeholder: |
+        I check the weather frequently and do not want to open a separate app.
+    validations:
+      required: true
+
+  - type: textarea
+    attributes:
+      label: What's the idea?
+      description: Describe what you would like to see. Mockups, screenshots or examples from other projects all help.
+      placeholder: |
+        A widget that shows the current weather in the top bar.
+    validations:
+      required: true
+
+  - type: textarea
+    attributes:
+      label: Alternatives considered
+      description: Are there other ways to solve the problem, or existing features you tried?
+    validations:
+      required: false
+
+  - type: textarea
+    attributes:
+      label: Additional context
+      description: Mockups, screenshots, related issues or anything else that helps.
+    validations:
+      required: false
+
+  - type: checkboxes
+    attributes:
+      label: Contribution
+      options:
+        - label: I am willing to work on this feature
+          required: false

@@ -6,7 +6,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/helpers.sh"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CLASSIFY="$REPO_ROOT/.github/scripts/classify_issue_type.sh"
-ISSUE_FORM="$REPO_ROOT/.github/ISSUE_TEMPLATE/1-issue.yml"
+TEMPLATE_DIR="$REPO_ROOT/.github/ISSUE_TEMPLATE"
 WORKFLOW="$REPO_ROOT/.github/workflows/label-issue-type.yml"
 
 classify() {
@@ -25,46 +25,35 @@ assert_typed() {
     fail "issue was left without a type label (title: $(printf '%q' "$title"))"
 }
 
-test_form_bug_option_labels_bug() {
-    local body label
+test_issue_forms_carry_type_and_triage_labels() {
+    local form
 
-    body='### Issue type
+    form="$(cat "$TEMPLATE_DIR/1-bug.yml")"
+    assert_contains "$form" 'labels: ["bug", "needs triage"]' "bug form must apply bug and needs triage"
+    assert_contains "$form" 'title: "[Bug]: "' "bug form must set a default title"
 
-- [X] Bug - something is broken or not working correctly
-- [ ] Help wanted - I need assistance with configuration, setup, or usage'
+    form="$(cat "$TEMPLATE_DIR/2-help.yml")"
+    assert_contains "$form" 'labels: ["help me", "needs triage"]' "help form must apply help me and needs triage"
+    assert_contains "$form" 'title: "[Help]: "' "help form must set a default title"
 
-    label="$(classify "Something went wrong" "$body")"
-    assert_eq "bug" "$label" "a ticked bug option should be labelled bug"
+    form="$(cat "$TEMPLATE_DIR/3-feature.yml")"
+    assert_contains "$form" 'labels: ["feature", "needs triage"]' "feature form must apply feature and needs triage"
+    assert_contains "$form" 'title: "[Feature]: "' "feature form must set a default title"
+
+    form="$(cat "$TEMPLATE_DIR/crash.yml")"
+    assert_contains "$form" 'labels: ["bug", "needs triage"]' "crash form must apply bug and needs triage"
+    assert_contains "$form" 'title: "[Crash]: "' "crash form must set a default title"
 }
 
-test_form_help_option_labels_help_me() {
-    local body label
-
-    body='### Issue type
-
-- [ ] Bug - something is broken or not working correctly
-- [X] Help wanted - I need assistance with configuration, setup, or usage'
-
-    label="$(classify "How do I set a wallpaper" "$body")"
-    assert_eq "help me" "$label" "a ticked help option should be labelled help me"
+test_old_combined_template_is_removed() {
+    [[ ! -e "$TEMPLATE_DIR/1-issue.yml" ]] || fail "the old combined bug/help form should be removed"
+    [[ ! -e "$TEMPLATE_DIR/2-feature_request.yml" ]] || fail "the old feature request form should be removed"
 }
 
-test_form_option_match_ignores_case_and_spacing() {
-    local label
-
-    label="$(classify "Something went wrong" "-  [x]  bug - something is broken or not working correctly")"
-    assert_eq "bug" "$label" "the box form should not have to match the template byte for byte"
-}
-
-test_unticked_form_options_are_not_a_signal() {
-    local body label
-
-    body='- [ ] Bug - something is broken or not working correctly
-- [ ] Help wanted - I need assistance with configuration, setup, or usage'
-
-    label="$(classify "Ambient color mode" "$body")"
-    assert_typed "$label" "Ambient color mode"
-    assert_ne "bug" "$label" "an unticked bug box is not a bug report"
+test_title_prefix_is_case_insensitive() {
+    assert_eq "bug" "$(classify "[BUG] Lock screen stays black" "")" "[BUG] should match"
+    assert_eq "feature" "$(classify "[Feature] Add Russian language support" "")" "[Feature] should match"
+    assert_eq "help me" "$(classify "[HELP] KDE native shortcuts editing" "")" "[HELP] should match"
 }
 
 test_free_form_bug_report_with_a_title_prefix_is_labelled_bug() {
@@ -82,12 +71,6 @@ The Show Desktop button in the bar intermittently does nothing.
     assert_eq "bug" "$label" "a [Bug] title should be enough without the form"
 }
 
-test_title_prefix_is_case_insensitive() {
-    assert_eq "bug" "$(classify "[BUG] Lock screen stays black" "")" "[BUG] should match"
-    assert_eq "feature" "$(classify "[Feature] Add Russian language support" "")" "[Feature] should match"
-    assert_eq "help me" "$(classify "[HELP] KDE native shortcuts editing" "")" "[HELP] should match"
-}
-
 test_feature_request_title_prefix_labels_feature() {
     assert_eq "feature" "$(classify "[Feature request] lock.enableWeather config toggle" "")" \
         "[Feature request] should match"
@@ -101,8 +84,6 @@ test_conventional_commit_prefixes_are_recognized() {
     assert_eq "feature" "$(classify "feat(bar): per monitor positioning" "")" "feat(scope): should match"
 }
 
-# A tag that says nothing about the type (severity, subsystem) must not swallow
-# the title: the keyword pass still gets a chance.
 test_unmappable_title_tag_falls_through_to_keywords() {
     assert_eq "bug" "$(classify "[CRITICAL] Shell crashes on login" "")" \
         "an unmapped tag should fall through to the keyword pass"
@@ -151,25 +132,14 @@ Create a website for the kde port
 TITLES
 }
 
-# The classifier matches the form's option text by hand. If someone rewords the
-# template, the form path silently stops working, so fail loudly here instead.
-test_issue_form_still_contains_the_option_text_the_classifier_matches() {
-    local form
-    form="$(cat "$ISSUE_FORM")"
-
-    assert_contains "$form" "Bug - something is broken" \
-        "the form's bug option text changed; update TEMPLATE_BUG_TEXT"
-    assert_contains "$form" "Help wanted - I need assistance" \
-        "the form's help option text changed; update TEMPLATE_HELP_TEXT"
-}
-
-test_workflow_uses_the_classifier() {
+test_workflow_uses_the_classifier_and_adds_needs_triage() {
     local workflow
     workflow="$(cat "$WORKFLOW")"
 
     assert_contains "$workflow" "classify_issue_type.sh" \
         "the workflow should classify through .github/scripts/classify_issue_type.sh"
     assert_contains "$workflow" "--add-label" "the workflow should still apply the label"
+    assert_contains "$workflow" "needs triage" "the workflow should apply needs triage"
     assert_contains "$workflow" "types: [opened, edited]" \
         "issues filed through the API are edited into shape after the fact"
 }
