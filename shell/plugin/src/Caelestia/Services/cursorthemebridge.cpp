@@ -276,8 +276,10 @@ void CursorThemeBridge::refresh() {
         themes.append(QVariantMap{
             { QStringLiteral("label"), theme.label },
             { QStringLiteral("value"), theme.name },
-            { QStringLiteral("preview"),
-                QStringLiteral("image://cursor-preview/") + QString::fromLatin1(QUrl::toPercentEncoding(theme.name)) },
+            {
+                QStringLiteral("preview"),
+                QStringLiteral("image://cursor-preview/") + QString::fromLatin1(QUrl::toPercentEncoding(theme.name)),
+            },
         });
     }
 
@@ -364,9 +366,12 @@ bool CursorThemeBridge::apply(const QString& theme, int size) {
         QDBusConnection::sessionBus().send(message);
 
         // GTK applications read their cursor from GSettings rather than from kcminputrc.
-        QProcess::startDetached(
-            QStringLiteral("gsettings"), { QStringLiteral("set"), QStringLiteral("org.gnome.desktop.interface"),
-                                             QStringLiteral("cursor-theme"), name });
+        QProcess::startDetached(QStringLiteral("gsettings"), {
+                                                                 QStringLiteral("set"),
+                                                                 QStringLiteral("org.gnome.desktop.interface"),
+                                                                 QStringLiteral("cursor-theme"),
+                                                                 name,
+                                                             });
         QProcess::startDetached(QStringLiteral("gsettings"), {
                                                                  QStringLiteral("set"),
                                                                  QStringLiteral("org.gnome.desktop.interface"),
