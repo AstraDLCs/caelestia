@@ -1,0 +1,28 @@
+name: Blocked label
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+    branches: ["main", "dev"]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  blocked-label:
+    name: blocked-label
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check for blocked label
+        env:
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          set -euo pipefail
+          if printf '%s' "$LABELS" | jq -e 'any(. == "blocked")' > /dev/null; then
+            echo "::error::This pull request has the 'blocked' label. Remove the label before merging."
+            exit 1
+          fi
+          echo "No 'blocked' label."
