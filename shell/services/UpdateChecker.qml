@@ -10,6 +10,7 @@ import Caelestia.Config
 import qs.services
 import "../modules/nexus/common/updateModel.js" as UpdateModel
 import "../modules/nexus/common/updateRecords.js" as UpdateRecords
+import qs.utils
 
 Singleton {
     id: root
@@ -58,7 +59,11 @@ Singleton {
     property string lastResultLabel: ""
     property string lastResultCode: ""
     property bool lastResultLogout: false
+    /// The record outlives the restart, so only a fresh one is announced.
+    property double lastResultAtMs: 0
     property string stagedLabel: ""
+    /// Kept so the next report replaces it instead of stacking.
+    property var noticeNotification: null
 
     property int progressIndex: 0
     property int progressTotal: 0
@@ -66,6 +71,12 @@ Singleton {
     property double progressAtMs: 0
 
     readonly property real progressFraction: root.progressTotal > 0 ? Math.min(1, root.progressIndex / root.progressTotal) : 0
+
+    /// The update restarts the shell, so the window covers a start just after the record.
+    readonly property int resultAnnounceWindowMs: 180000
+
+    /// The shell may still be starting when the timer writes a notice.
+    readonly property int noticeWindowMs: 600000
 
     readonly property string stateDir: `${Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state"}/caelestia`
 
@@ -173,9 +184,11 @@ Singleton {
         root.lastResultLabel = "";
         root.lastResultCode = "";
         root.lastResultLogout = false;
+        root.lastResultAtMs = 0;
         Quickshell.execDetached(["rm", "-f", `${root.stateDir}/last-update`]);
     }
 
+    /// `status|label|code|logout|time`; a record from before the time field is never announced.
     function parseRecord(line): var {
         const parts = line.trim().split("|");
         if (parts.length < 2 || parts[0] === "")
@@ -184,10 +197,85 @@ Singleton {
             status: parts[0],
             label: parts[1],
             code: parts.length > 2 ? parts[2] : "",
-            logout: parts.length > 3 && parts[3] === "1"
+            logout: parts.length > 3 && parts[3] === "1",
+            atMs: parts.length > 4 ? (parseFloat(parts[4]) || 0) * 1000 : 0
         };
     }
 
+    /// Worded here rather than in the updater so it can be translated.
+    function announceResult(): void {
+        if (root.lastResultStatus === "" || root.lastResultAtMs <= 0)
+            return;
+        if (Date.now() - root.lastResultAtMs > root.resultAnnounceWindowMs)
+            return;
+
+        const card = UpdateStatus.current;
+        Notifs.addShellNotification({
+            appName: qsTr("Caelestia"),
+            summary: card.title,
+            body: card.detail,
+            materialIcon: card.icon
+        });
+    }
+
+    /// `commits|packages|branch|time|version|newest`; the newest commit's title is free text, so it is last.
+    function parseNotice(line): var {
+        const parts = line.trim().split("|");
+        if (parts.length < 4)
+            return null;
+        return {
+            commits: parseInt(parts[0]) || 0,
+            packages: parseInt(parts[1]) || 0,
+            branch: parts[2] || "",
+            atMs: (parseFloat(parts[3]) || 0) * 1000,
+            version: parts[4] || "",
+            newest: parts.length > 5 ? parts.slice(5).join("|") : ""
+        };
+    }
+
+    function announcePending(notice): void {
+        if (notice === null || (notice.commits === 0 && notice.packages === 0))
+            return;
+        if (Date.now() - notice.atMs > root.noticeWindowMs)
+            return;
+
+        const release = notice.branch === "main" && notice.version !== "";
+        const commits = qsTr("%n commit(s) on %1", "", notice.commits).arg(notice.branch);
+        const packages = qsTr("%n package(s)", "", notice.packages);
+        let title;
+        let body;
+        if (notice.commits > 0 && notice.packages > 0) {
+            title = qsTr("Caelestia and system updates");
+            body = release ? qsTr("Caelestia %1, %2.").arg(notice.version).arg(packages) : qsTr("%1, %2.").arg(commits).arg(packages);
+        } else if (notice.commits > 0 && release) {
+            title = qsTr("Caelestia %1 is out").arg(notice.version);
+            body = qsTr("Install it from the Updates page.");
+        } else if (notice.commits > 0) {
+            title = qsTr("Caelestia update");
+            body = notice.newest !== "" ? qsTr("%1. Newest: %2").arg(commits).arg(notice.newest) : qsTr("%1.").arg(commits);
+        } else {
+            title = qsTr("System updates");
+            body = qsTr("%1.").arg(packages);
+        }
+
+        if (root.noticeNotification)
+            root.noticeNotification.close();
+
+        root.noticeNotification = Notifs.addShellNotification({
+            appName: qsTr("Caelestia"),
+            summary: title,
+            body: body,
+            materialIcon: "system_update_alt",
+            actions: [{
+                    identifier: "run",
+                    text: qsTr("Install updates"),
+                    invoke: () => Quickshell.execDetached([Paths.bin("caelestia"), "shell", "toggleNexus"])
+                }]
+        });
+    }
+
+    // The updater runs in a terminal this shell only spawns, so the lock
+    // caelestia-update holds is the only honest answer to "is it running".
     function markHandoff(version): void {
         root.handoffVersion = version === undefined ? "" : version;
         root.handoff = UpdateChecker.Handoff.Pending;
@@ -458,12 +546,15 @@ exit 1
             root.lastResultLogout = record !== null && record.logout;
             if (root.lastResultLogout)
                 loggedInSinceProcess.running = true;
+            root.lastResultAtMs = record === null ? 0 : record.atMs;
+            root.announceResult();
         }
         onLoadFailed: {
             root.lastResultStatus = "";
             root.lastResultLabel = "";
             root.lastResultCode = "";
             root.lastResultLogout = false;
+            root.lastResultAtMs = 0;
         }
     }
 
@@ -560,6 +651,20 @@ exit 1
             root.logLines = lines.slice(-10).reverse();
         }
         onLoadFailed: root.logLines = []
+    }
+
+    // Removed once announced, so a later login does not replay it.
+    FileView {
+        id: noticeFile
+
+        path: `${root.stateDir}/update-notice`
+        printErrors: false
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: {
+            root.announcePending(root.parseNotice(text()));
+            Quickshell.execDetached(["rm", "-f", `${root.stateDir}/update-notice`]);
+        }
     }
 
     Timer {

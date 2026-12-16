@@ -582,10 +582,9 @@ MouseArea {
                 anchors.margins: Tokens.padding.medium
                 spacing: Tokens.spacing.small
 
-                MaterialIcon {
-                    Layout.alignment: Qt.AlignVCenter
-                    Layout.preferredWidth: implicitWidth
-                    text: item.modelData?.icon ?? ""
+                MenuLeadingIcon {
+                    preview: item.modelData?.preview ?? ""
+                    icon: item.modelData?.icon ?? ""
                     color: Colours.palette.m3onSurfaceVariant
                 }
 

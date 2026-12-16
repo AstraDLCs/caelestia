@@ -162,8 +162,9 @@ update_state_read_log() { # <dir> [count]
     tail -n "${2:-10}" "$file" 2>/dev/null || true
 }
 
+# The time lets the shell skip an outcome that is no longer news.
 update_state_write_record() { # <dir> <file> <status> <label> [code] [logout]
-    update_state_write_line "$1" "$2" "${3}|${4}|${5:-0}|${6:-0}"
+    update_state_write_line "$1" "$2" "${3}|${4}|${5:-0}|${6:-0}|$(date +%s)"
 }
 
 update_state_write_progress() { # <dir> <index> <total> <text>

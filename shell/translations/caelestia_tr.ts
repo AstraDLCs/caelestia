@@ -5206,7 +5206,7 @@
       <translation>orada</translation>
     </message>
     <message>
-      <location line="+40"/>
+      <location line="+83"/>
       <source>Clipboard history cleared</source>
       <translation>Pano geçmişi temizlendi</translation>
     </message>
@@ -5257,12 +5257,17 @@
       <translation>A-Z</translation>
     </message>
     <message>
-      <location line="+128"/>
+      <location line="+132"/>
+      <source>Search windows</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+0"/>
       <source>Type &quot;%1&quot; for commands</source>
       <translation>Komutlar için &quot;%1&quot; yazın</translation>
     </message>
     <message>
-      <location line="+335"/>
+      <location line="+324"/>
       <source>Clear clipboard history?</source>
       <translation>Pano geçmişi temizlensin mi?</translation>
     </message>
@@ -5325,7 +5330,7 @@
   <context>
     <name>ContentList</name>
     <message>
-      <location filename="../modules/launcher/ContentList.qml" line="+274"/>
+      <location filename="../modules/launcher/ContentList.qml" line="+284"/>
       <source>Images</source>
       <translation>Görseller</translation>
     </message>
@@ -5340,7 +5345,17 @@
       <translation>Videolar</translation>
     </message>
     <message>
-      <location line="+258"/>
+      <location line="+196"/>
+      <source>No matching windows</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+0"/>
+      <source>No windows to switch to</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+73"/>
       <source>cliphist not found</source>
       <translation>cliphist bulunamadı</translation>
     </message>
@@ -5610,6 +5625,59 @@
       <location line="+3"/>
       <source>Record region</source>
       <translation>Bölgeyi kaydet</translation>
+    </message>
+  </context>
+  <context>
+    <name>CursorPage</name>
+    <message>
+      <location filename="../modules/nexus/pages/wallandstyle/CursorPage.qml" line="+24"/>
+      <source>Cursor</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+12"/>
+      <source>The pointer follows the shell&apos;s light and dark mode. Pick a theme for each mode; the size applies to both.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+7"/>
+      <source>Cursor theme</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+3"/>
+      <source>Light mode</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>Used while the shell is in light mode</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+7"/>
+      <source>Dark mode</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>Used while the shell is in dark mode</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+8"/>
+      <source>Cursor size</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+3"/>
+      <source>Size</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>In pixels; a theme uses its nearest available size</source>
+      <translation type="unfinished"/>
     </message>
   </context>
   <context>
@@ -10283,7 +10351,7 @@ Tıklayarak devam et</translation>
   <context>
     <name>LockScreenUi</name>
     <message>
-      <location filename="../../src/kde/shells/caelestia.desktop/contents/lockscreen/LockScreenUi.qml" line="+146"/>
+      <location filename="../../src/kde/shells/caelestia.desktop/contents/lockscreen/LockScreenUi.qml" line="+148"/>
       <source>Good morning</source>
       <translation>Günaydın</translation>
     </message>
@@ -12483,6 +12551,21 @@ Tıklayarak devam et</translation>
     </message>
     <message>
       <location line="+7"/>
+      <source>Cursor</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+2"/>
+      <source>Light and dark pointer themes</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>Choose the cursor theme and size, with a separate theme for light and dark mode</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+7"/>
       <location line="+123"/>
       <source>Performance</source>
       <translation>Başarım</translation>
@@ -13771,12 +13854,12 @@ Tıklayarak devam et</translation>
     </message>
     <message>
       <location line="-87"/>
-      <location line="+3074"/>
+      <location line="+3221"/>
       <source>Transparency</source>
       <translation>Şeffaflık</translation>
     </message>
     <message>
-      <location line="-3073"/>
+      <location line="-3220"/>
       <source>Enable transparency across the shell</source>
       <translation>Kabuk genelinde şeffaflığı etkinleştir</translation>
     </message>
@@ -13894,12 +13977,12 @@ Tıklayarak devam et</translation>
       <location line="+1"/>
       <location line="+7"/>
       <location line="+7"/>
-      <location line="+1755"/>
+      <location line="+1762"/>
       <source>Apps</source>
       <translation>Uygulamalar</translation>
     </message>
     <message>
-      <location line="-1764"/>
+      <location line="-1771"/>
       <source>All apps</source>
       <translation>Tüm uygulamalar</translation>
     </message>
@@ -13934,12 +14017,12 @@ Tıklayarak devam et</translation>
       <location line="+7"/>
       <location line="+6"/>
       <location line="+7"/>
-      <location line="+2350"/>
+      <location line="+2357"/>
       <source>Discord Rich Presence</source>
       <translation>Discord Zengin Durumu</translation>
     </message>
     <message>
-      <location line="-2372"/>
+      <location line="-2379"/>
       <source>Auto-detect Steam games</source>
       <translation>Steam oyunlarını otomatik algıla</translation>
     </message>
@@ -14012,7 +14095,7 @@ Tıklayarak devam et</translation>
     </message>
     <message>
       <location line="+6"/>
-      <location line="+2443"/>
+      <location line="+2450"/>
       <location line="+7"/>
       <location line="+6"/>
       <location line="+6"/>
@@ -14027,7 +14110,7 @@ Tıklayarak devam et</translation>
       <translation>Sesler</translation>
     </message>
     <message>
-      <location line="-2503"/>
+      <location line="-2510"/>
       <source>Notification and feedback sounds</source>
       <translation>Bildirim ve geri bildirim sesleri</translation>
     </message>
@@ -14063,12 +14146,12 @@ Tıklayarak devam et</translation>
       <location line="+7"/>
       <location line="+7"/>
       <location line="+287"/>
-      <location line="+2224"/>
+      <location line="+2371"/>
       <source>App menu</source>
       <translation>Uygulama menüsü</translation>
     </message>
     <message>
-      <location line="-2555"/>
+      <location line="-2702"/>
       <source>Show application icon</source>
       <translation>Uygulama simgesini göster</translation>
     </message>
@@ -14154,12 +14237,12 @@ Tıklayarak devam et</translation>
       <location line="+7"/>
       <location line="+7"/>
       <location line="+279"/>
-      <location line="+2228"/>
+      <location line="+2375"/>
       <source>Clock</source>
       <translation>Saat</translation>
     </message>
     <message>
-      <location line="-2528"/>
+      <location line="-2675"/>
       <source>Show date</source>
       <translation>Tarihi göster</translation>
     </message>
@@ -14191,7 +14274,7 @@ Tıklayarak devam et</translation>
     <message>
       <location line="+7"/>
       <location line="+279"/>
-      <location line="+656"/>
+      <location line="+663"/>
       <location line="+6"/>
       <location line="+6"/>
       <location line="+6"/>
@@ -14210,12 +14293,12 @@ Tıklayarak devam et</translation>
       <location line="+6"/>
       <location line="+6"/>
       <location line="+7"/>
-      <location line="+1464"/>
+      <location line="+1604"/>
       <source>Dock</source>
       <translation>Rıhtım</translation>
     </message>
     <message>
-      <location line="-2503"/>
+      <location line="-2650"/>
       <source>Component background</source>
       <translation>Bileşen arka planı</translation>
     </message>
@@ -14227,12 +14310,12 @@ Tıklayarak devam et</translation>
     <message>
       <location line="+1"/>
       <location line="+278"/>
-      <location line="+2230"/>
+      <location line="+2377"/>
       <source>GitHub</source>
       <translation>GitHub</translation>
     </message>
     <message>
-      <location line="-2502"/>
+      <location line="-2649"/>
       <location line="+6"/>
       <location line="+7"/>
       <location line="+7"/>
@@ -14256,12 +14339,12 @@ Tıklayarak devam et</translation>
       <location line="+7"/>
       <location line="+7"/>
       <location line="+89"/>
-      <location line="+2237"/>
+      <location line="+2384"/>
       <source>Greeter</source>
       <translation>Karşılama</translation>
     </message>
     <message>
-      <location line="-2462"/>
+      <location line="-2609"/>
       <source>Inverted</source>
       <translation>Ters çevrilmiş</translation>
     </message>
@@ -14490,12 +14573,12 @@ Tıklayarak devam et</translation>
       <location line="+7"/>
       <location line="+7"/>
       <location line="+7"/>
-      <location line="+2305"/>
+      <location line="+2452"/>
       <source>Performance</source>
       <translation>Başarım</translation>
     </message>
     <message>
-      <location line="-2321"/>
+      <location line="-2468"/>
       <source>Show values</source>
       <translation>Değerleri göster</translation>
     </message>
@@ -14556,12 +14639,12 @@ Tıklayarak devam et</translation>
     </message>
     <message>
       <location line="-67"/>
-      <location line="+359"/>
+      <location line="+366"/>
       <source>Battery</source>
       <translation>Pil</translation>
     </message>
     <message>
-      <location line="-353"/>
+      <location line="-360"/>
       <location line="+225"/>
       <location line="+1"/>
       <location line="+7"/>
@@ -14576,7 +14659,7 @@ Tıklayarak devam et</translation>
     </message>
     <message>
       <location line="+6"/>
-      <location line="+353"/>
+      <location line="+360"/>
       <location line="+1110"/>
       <location line="+6"/>
       <location line="+6"/>
@@ -14589,8 +14672,8 @@ Tıklayarak devam et</translation>
       <translation>Ağ</translation>
     </message>
     <message>
-      <location line="-1501"/>
-      <location line="+1606"/>
+      <location line="-1508"/>
+      <location line="+1613"/>
       <location line="+7"/>
       <location line="+7"/>
       <location line="+6"/>
@@ -14598,7 +14681,7 @@ Tıklayarak devam et</translation>
       <translation>Bildirimler</translation>
     </message>
     <message>
-      <location line="-1620"/>
+      <location line="-1627"/>
       <source>Peripheral battery</source>
       <translation>Çevre birimi pili</translation>
     </message>
@@ -14614,13 +14697,13 @@ Tıklayarak devam et</translation>
     </message>
     <message>
       <location line="+6"/>
-      <location line="+2195"/>
+      <location line="+2342"/>
       <location line="+203"/>
       <source>Now playing</source>
       <translation>Şimdi çalıyor</translation>
     </message>
     <message>
-      <location line="-2392"/>
+      <location line="-2539"/>
       <source>Show screenshot buttons</source>
       <translation>Ekran görüntüsü düğmelerini göster</translation>
     </message>
@@ -14633,12 +14716,12 @@ Tıklayarak devam et</translation>
       <location line="+1"/>
       <location line="+7"/>
       <location line="+7"/>
-      <location line="+2566"/>
+      <location line="+2713"/>
       <source>Screen Capture</source>
       <translation>Ekran Yakalama</translation>
     </message>
     <message>
-      <location line="-2575"/>
+      <location line="-2722"/>
       <source>Show recording buttons</source>
       <translation>Kayıt düğmelerini göster</translation>
     </message>
@@ -14670,18 +14753,18 @@ Tıklayarak devam et</translation>
     <message>
       <location line="+1"/>
       <location line="+7"/>
-      <location line="+2131"/>
+      <location line="+2278"/>
       <source>Status icons</source>
       <translation>Durum simgeleri</translation>
     </message>
     <message>
-      <location line="-2133"/>
-      <location line="+1398"/>
+      <location line="-2280"/>
+      <location line="+1405"/>
       <source>Wi-Fi</source>
       <translation>Kablosuz ağ</translation>
     </message>
     <message>
-      <location line="-1397"/>
+      <location line="-1404"/>
       <source>Show the Wi-Fi icon alongside the network icon</source>
       <translation>Ağ simgesinin yanına kablosuz ağ simgesini göster</translation>
     </message>
@@ -14701,18 +14784,18 @@ Tıklayarak devam et</translation>
       <location line="+6"/>
       <location line="+6"/>
       <location line="+7"/>
-      <location line="+2092"/>
+      <location line="+2239"/>
       <source>Tray</source>
       <translation>Tepsi</translation>
     </message>
     <message>
-      <location line="-2106"/>
-      <location line="+625"/>
+      <location line="-2253"/>
+      <location line="+632"/>
       <source>Recolor icons</source>
       <translation>Simgeleri yeniden renklendir</translation>
     </message>
     <message>
-      <location line="-619"/>
+      <location line="-626"/>
       <source>Compact</source>
       <translation>Sıkışık</translation>
     </message>
@@ -14734,7 +14817,7 @@ Tıklayarak devam et</translation>
     <message>
       <location line="+1"/>
       <location line="+7"/>
-      <location line="+2135"/>
+      <location line="+2282"/>
       <location line="+313"/>
       <location line="+6"/>
       <location line="+7"/>
@@ -14743,7 +14826,7 @@ Tıklayarak devam et</translation>
       <translation>Güncellemeler</translation>
     </message>
     <message>
-      <location line="-2470"/>
+      <location line="-2617"/>
       <source>Turn on update checking</source>
       <translation>Güncelleme kontrolünü aç</translation>
     </message>
@@ -14754,26 +14837,26 @@ Tıklayarak devam et</translation>
     </message>
     <message>
       <location line="+6"/>
-      <location line="+988"/>
+      <location line="+995"/>
       <source>Temperature</source>
       <translation>Sıcaklık</translation>
     </message>
     <message>
-      <location line="-987"/>
-      <location line="+988"/>
+      <location line="-994"/>
+      <location line="+995"/>
       <source>Units for weather temperatures</source>
       <translation>Hava durumu sıcaklıklarının birimi</translation>
     </message>
     <message>
-      <location line="-987"/>
+      <location line="-994"/>
       <location line="+7"/>
-      <location line="+262"/>
-      <location line="+1845"/>
+      <location line="+269"/>
+      <location line="+1985"/>
       <source>Weather</source>
       <translation>Hava durumu</translation>
     </message>
     <message>
-      <location line="-2109"/>
+      <location line="-2256"/>
       <source>Location</source>
       <translation>Konum</translation>
     </message>
@@ -14803,13 +14886,13 @@ Tıklayarak devam et</translation>
       <location line="+6"/>
       <location line="+6"/>
       <location line="+7"/>
-      <location line="+1979"/>
+      <location line="+2126"/>
       <location line="+195"/>
       <source>Workspaces</source>
       <translation>Çalışma alanları</translation>
     </message>
     <message>
-      <location line="-2227"/>
+      <location line="-2374"/>
       <source>Active indicator</source>
       <translation>Etkin göstergesi</translation>
     </message>
@@ -14875,12 +14958,12 @@ Tıklayarak devam et</translation>
     </message>
     <message>
       <location line="+12"/>
-      <location line="+1651"/>
+      <location line="+1658"/>
       <source>Discoverable</source>
       <translation>Keşfedilebilir</translation>
     </message>
     <message>
-      <location line="-1650"/>
+      <location line="-1657"/>
       <source>Allow nearby devices to find this one</source>
       <translation>Yakındaki aygıtların bunu bulmasına izin ver</translation>
     </message>
@@ -14896,12 +14979,12 @@ Tıklayarak devam et</translation>
     </message>
     <message>
       <location line="+6"/>
-      <location line="+663"/>
+      <location line="+670"/>
       <source>Name</source>
       <translation>Ad</translation>
     </message>
     <message>
-      <location line="-662"/>
+      <location line="-669"/>
       <location line="+6"/>
       <location line="+7"/>
       <source>Calendar</source>
@@ -14972,6 +15055,21 @@ Tıklayarak devam et</translation>
     </message>
     <message>
       <location line="+6"/>
+      <source>Size</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>In pixels; a theme uses its nearest available size</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>Cursor</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+5"/>
       <source>Enable Tab</source>
       <translation>Sekmeyi etkinleştir</translation>
     </message>
@@ -15074,20 +15172,20 @@ Tıklayarak devam et</translation>
       <location line="+503"/>
       <location line="+27"/>
       <location line="+280"/>
-      <location line="+294"/>
+      <location line="+434"/>
       <location line="+289"/>
       <source>Show on hover</source>
       <translation>Üzerine gelince göster</translation>
     </message>
     <message>
-      <location line="-2230"/>
+      <location line="-2370"/>
       <location line="+838"/>
-      <location line="+1393"/>
+      <location line="+1533"/>
       <source>Reveal when the cursor reaches the screen edge</source>
       <translation>İmleç ekran kenarına ulaşınca göster</translation>
     </message>
     <message>
-      <location line="-2230"/>
+      <location line="-2370"/>
       <location line="+7"/>
       <location line="+7"/>
       <location line="+7"/>
@@ -15100,24 +15198,24 @@ Tıklayarak devam et</translation>
     <message>
       <location line="-34"/>
       <location line="+885"/>
-      <location line="+1346"/>
+      <location line="+1486"/>
       <source>Hover trigger depth</source>
       <translation>Üzerine gelme tetikleyici derinliği</translation>
     </message>
     <message>
-      <location line="-2230"/>
+      <location line="-2370"/>
       <source>Distance in from the screen edge that opens the dashboard</source>
       <translation>Paneli açan, ekran kenarından itibaren uzaklık</translation>
     </message>
     <message>
       <location line="+6"/>
       <location line="+885"/>
-      <location line="+1346"/>
+      <location line="+1486"/>
       <source>Hover trigger width</source>
       <translation>Üzerine gelme tetikleyici genişliği</translation>
     </message>
     <message>
-      <location line="-2230"/>
+      <location line="-2370"/>
       <source>How much of the top edge opens the dashboard, as a percentage of its width</source>
       <translation>Üst kenarın ne kadarının paneli açacağı, genişliğinin yüzdesi olarak</translation>
     </message>
@@ -15127,12 +15225,12 @@ Tıklayarak devam et</translation>
       <location line="+464"/>
       <location line="+476"/>
       <location line="+280"/>
-      <location line="+590"/>
+      <location line="+730"/>
       <source>Drag threshold</source>
       <translation>Sürükleme eşiği</translation>
     </message>
     <message>
-      <location line="-2230"/>
+      <location line="-2370"/>
       <source>Pixels dragged before the dashboard opens</source>
       <translation>Panel açılmadan önce sürüklenecek piksel miktarı</translation>
     </message>
@@ -15399,12 +15497,12 @@ Tıklayarak devam et</translation>
       <location line="+519"/>
       <location line="+328"/>
       <location line="+21"/>
-      <location line="+584"/>
+      <location line="+724"/>
       <source>Enabled</source>
       <translation>Etkin</translation>
     </message>
     <message>
-      <location line="-2023"/>
+      <location line="-2163"/>
       <source>Resolution &amp; refresh rate</source>
       <translation>Çözünürlük ve yenileme hızı</translation>
     </message>
@@ -15515,12 +15613,12 @@ Tıklayarak devam et</translation>
     </message>
     <message>
       <location line="+6"/>
-      <location line="+1491"/>
+      <location line="+1569"/>
       <source>Filter by current desktop</source>
       <translation>Mevcut masaüstüne göre filtrele</translation>
     </message>
     <message>
-      <location line="-1485"/>
+      <location line="-1563"/>
       <source>Show apps from all monitors</source>
       <translation>Tüm monitörlerden uygulamaları göster</translation>
     </message>
@@ -15531,12 +15629,12 @@ Tıklayarak devam et</translation>
     </message>
     <message>
       <location line="+6"/>
-      <location line="+1480"/>
+      <location line="+1531"/>
       <source>Preview window on desktop</source>
       <translation>Masaüstünde pencere önizlemesi</translation>
     </message>
     <message>
-      <location line="-1474"/>
+      <location line="-1525"/>
       <source>Icon size</source>
       <translation>Simge boyutu</translation>
     </message>
@@ -15607,12 +15705,12 @@ Tıklayarak devam et</translation>
     </message>
     <message>
       <location line="+6"/>
-      <location line="+1542"/>
+      <location line="+1682"/>
       <source>Screen edge</source>
       <translation>Ekran kenarı</translation>
     </message>
     <message>
-      <location line="-1541"/>
+      <location line="-1681"/>
       <source>Position of the floating dock on the screen</source>
       <translation>Ekranda kayan dock&apos;un konumu</translation>
     </message>
@@ -15663,12 +15761,12 @@ Tıklayarak devam et</translation>
     </message>
     <message>
       <location line="+6"/>
-      <location line="+1507"/>
+      <location line="+1647"/>
       <source>Dodge focused window only</source>
       <translation>Yalnızca odaklı pencereden kaç</translation>
     </message>
     <message>
-      <location line="-1506"/>
+      <location line="-1646"/>
       <source>Only hide when the focused window overlaps the dock</source>
       <translation>Odaklanmış pencere dock&apos;u kapladığında gizle</translation>
     </message>
@@ -15709,12 +15807,12 @@ Tıklayarak devam et</translation>
     </message>
     <message>
       <location line="+6"/>
-      <location line="+1445"/>
+      <location line="+1585"/>
       <source>Island mode</source>
       <translation>Ada modu</translation>
     </message>
     <message>
-      <location line="-1444"/>
+      <location line="-1584"/>
       <source>Detach the dock from screen edges into a floating island pill</source>
       <translation>Dock&apos;u ekran kenarlarından ayrıştırarak kayan ada tabletine dönüştür</translation>
     </message>
@@ -16810,7 +16908,7 @@ Tıklayarak devam et</translation>
     </message>
     <message>
       <location line="+6"/>
-      <location line="+861"/>
+      <location line="+1001"/>
       <location line="+7"/>
       <location line="+7"/>
       <location line="+7"/>
@@ -16820,13 +16918,13 @@ Tıklayarak devam et</translation>
       <translation>Sistem bildirimleri</translation>
     </message>
     <message>
-      <location line="-894"/>
+      <location line="-1034"/>
       <source>Fullscreen behavior, appearance, and sound</source>
       <translation>Tam ekran davranışı, görünüm ve ses</translation>
     </message>
     <message>
       <location line="+6"/>
-      <location line="+769"/>
+      <location line="+909"/>
       <location line="+6"/>
       <location line="+6"/>
       <location line="+6"/>
@@ -16844,7 +16942,7 @@ Tıklayarak devam et</translation>
       <translation>Sistem bildirim olayları</translation>
     </message>
     <message>
-      <location line="-846"/>
+      <location line="-986"/>
       <source>Choose which system changes show a toast</source>
       <translation>Hangi sistem değişikliklerinin balon göstereceğini seçin</translation>
     </message>
@@ -16891,12 +16989,12 @@ Tıklayarak devam et</translation>
     </message>
     <message>
       <location line="+6"/>
-      <location line="+713"/>
+      <location line="+853"/>
       <source>Volume</source>
       <translation>Ses düzeyi</translation>
     </message>
     <message>
-      <location line="-712"/>
+      <location line="-852"/>
       <source>Show indicator on speaker volume changes</source>
       <translation>Hoparlör ses seviyesi değişikliklerinde göstergeyi göster</translation>
     </message>
@@ -16912,12 +17010,12 @@ Tıklayarak devam et</translation>
     </message>
     <message>
       <location line="+6"/>
-      <location line="+706"/>
+      <location line="+846"/>
       <source>Brightness</source>
       <translation>Parlaklık</translation>
     </message>
     <message>
-      <location line="-705"/>
+      <location line="-845"/>
       <source>Show indicator on display brightness changes</source>
       <translation>Ekran parlaklığı değişikliklerinde göstergeyi göster</translation>
     </message>
@@ -17144,12 +17242,12 @@ Tıklayarak devam et</translation>
       <location line="+1"/>
       <location line="+7"/>
       <location line="+7"/>
-      <location line="+771"/>
+      <location line="+911"/>
       <source>Quick Share</source>
       <translation>Hızlı Paylaşım</translation>
     </message>
     <message>
-      <location line="-779"/>
+      <location line="-919"/>
       <source>Advertise this machine so nearby devices can send to it</source>
       <translation>Bu makineyi tanıt, yakın cihazların ona göndermesini sağla</translation>
     </message>
@@ -17475,16 +17573,38 @@ Tıklayarak devam et</translation>
       <location line="+1"/>
       <location line="+6"/>
       <location line="+6"/>
+      <location line="+6"/>
+      <location line="+6"/>
+      <location line="+7"/>
+      <location line="+7"/>
+      <location line="+7"/>
+      <location line="+6"/>
+      <location line="+6"/>
+      <location line="+7"/>
+      <location line="+6"/>
+      <location line="+7"/>
+      <location line="+6"/>
       <location line="+7"/>
       <location line="+7"/>
       <location line="+7"/>
       <location line="+7"/>
+      <location line="+6"/>
+      <location line="+6"/>
       <location line="+7"/>
+      <location line="+6"/>
+      <location line="+7"/>
+      <location line="+6"/>
+      <location line="+6"/>
+      <location line="+6"/>
+      <location line="+7"/>
+      <location line="+6"/>
+      <location line="+7"/>
+      <location line="+6"/>
       <source>Window Switcher</source>
       <translation>Pencere Değiştirici</translation>
     </message>
     <message>
-      <location line="-42"/>
+      <location line="-182"/>
       <source>Forward</source>
       <translation>İleri</translation>
     </message>
@@ -17494,9 +17614,69 @@ Tıklayarak devam et</translation>
       <translation>Geri</translation>
     </message>
     <message>
-      <location line="+7"/>
-      <source>Only show windows belonging to the active virtual desktop</source>
-      <translation>Sadece aktif sanal masaüstüne ait pencereleri göster</translation>
+      <location line="+6"/>
+      <source>Current application</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>Applications only</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>Switch when the shortcut is released</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>Turn off to keep the switcher open until you press Enter or click a window.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>Start on the next window</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>Skip the current window when possible.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>Delay in milliseconds</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>A quick tap can switch windows before the panel opens.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>Selection on hover</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>H, J, K, and L navigation</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>Enable window search</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>Type to search, or press Ctrl+F to open search.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>Show search when opening</source>
+      <translation type="unfinished"/>
     </message>
     <message>
       <location line="+7"/>
@@ -17505,13 +17685,33 @@ Tıklayarak devam et</translation>
     </message>
     <message>
       <location line="+6"/>
-      <source>Layout</source>
-      <translation>Düzen</translation>
+      <source>Window order</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>Show one entry per application</source>
+      <translation type="unfinished"/>
     </message>
     <message>
       <location line="+1"/>
-      <source>Carousel scrolls the previews in one row. Grid arranges them like the overview, so each window keeps its shape and position</source>
-      <translation>Karusel tek satırda önizlemeleri kaydırır. Izgara, her pencereyi şekli ve konumu koruyacak şekilde düzenler</translation>
+      <source>Each entry switches to the most recently focused matching window.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+7"/>
+      <source>Only show windows belonging to the active virtual desktop</source>
+      <translation>Sadece aktif sanal masaüstüne ait pencereleri göster</translation>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>Show windows from all screens</source>
+      <translation>Tüm ekranlardaki pencereleri göster</translation>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>Include windows from all connected monitors</source>
+      <translation>Bağlı tüm monitörlerden pencereleri dahil et</translation>
     </message>
     <message>
       <location line="+6"/>
@@ -17525,13 +17725,84 @@ Tıklayarak devam et</translation>
     </message>
     <message>
       <location line="+6"/>
-      <source>Show windows from all screens</source>
-      <translation>Tüm ekranlardaki pencereleri göster</translation>
+      <source>Place minimized windows last</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>Include fullscreen windows</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>Layout</source>
+      <translation>Düzen</translation>
     </message>
     <message>
       <location line="+1"/>
-      <source>Include windows from all connected monitors</source>
-      <translation>Bağlı tüm monitörlerden pencereleri dahil et</translation>
+      <source>Use a scrolling carousel, a grid of previews, or compact application icons.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>Tile size as a percentage</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>Grid columns</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>Use 0 to choose the column count automatically.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <location line="+197"/>
+      <source>Live window previews</source>
+      <translation>Canlı pencere önizlemeleri</translation>
+    </message>
+    <message>
+      <location line="-191"/>
+      <source>Window titles</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>Include application names in titles</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>Window controls</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>You can also use Ctrl+Shift+W to close, Ctrl+Shift+M to minimize or restore, and Ctrl+Shift+F to toggle fullscreen.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>Show on</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>Screen connector</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>Use a connector name such as DP-1. If it is unavailable, the switcher follows the pointer.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>Center the carousel</source>
+      <translation type="unfinished"/>
     </message>
     <message>
       <location line="+7"/>
@@ -17710,12 +17981,7 @@ Tıklayarak devam et</translation>
       <translation>Görev çubuğu önizlemelerini ölçekler</translation>
     </message>
     <message>
-      <location line="+6"/>
-      <source>Live window previews</source>
-      <translation>Canlı pencere önizlemeleri</translation>
-    </message>
-    <message>
-      <location line="+1"/>
+      <location line="+7"/>
       <source>Live thumbnails in hover, overview, and Alt+Tab. Turn this off if screen sharing or the camera in other apps freezes</source>
       <translation>Canlı küçük resimler, fare üstü, genel görünüm ve Alt+Tab. Ekran paylaşımı veya diğer uygulamalardaki kamera donduruyorsa kapatın</translation>
     </message>
@@ -18296,7 +18562,7 @@ Tıklayarak devam et</translation>
   <context>
     <name>PasswordPill</name>
     <message>
-      <location filename="../../src/kde/shells/caelestia.desktop/contents/lockscreen/components/PasswordPill.qml" line="+95"/>
+      <location filename="../../src/kde/shells/caelestia.desktop/contents/lockscreen/components/PasswordPill.qml" line="+122"/>
       <source>Please wait...</source>
       <translation>Lütfen bekleyin...</translation>
     </message>
@@ -21142,17 +21408,27 @@ Kabul etmeden önce %1&apos;ün bu kodu gösterdiğini kontrol edin: %2</transla
       <translation>Panoya geçmişi aç</translation>
     </message>
     <message>
-      <location line="+23"/>
+      <location line="+18"/>
       <source>Open window switcher</source>
       <translation>Pencere değiştiriciyi aç</translation>
     </message>
     <message>
-      <location line="+18"/>
+      <location line="+8"/>
       <source>Open window switcher (reverse)</source>
       <translation>Pencere değiştiriciyi ters aç</translation>
     </message>
     <message>
-      <location line="+18"/>
+      <location line="+8"/>
+      <source>Switch windows of the current application</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+8"/>
+      <source>Switch applications</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+8"/>
       <source>Open wallpaper picker</source>
       <translation>Duvar kağıdı seçiciyi aç</translation>
     </message>
@@ -21797,7 +22073,7 @@ Kabul etmeden önce %1&apos;ün bu kodu gösterdiğini kontrol edin: %2</transla
   <context>
     <name>TabSwitcherPanel</name>
     <message>
-      <location filename="../modules/nexus/pages/panels/TabSwitcherPanel.qml" line="+27"/>
+      <location filename="../modules/nexus/pages/panels/TabSwitcherPanel.qml" line="+29"/>
       <source>Carousel</source>
       <translation>Döngü</translation>
     </message>
@@ -21807,17 +22083,85 @@ Kabul etmeden önce %1&apos;ün bu kodu gösterdiğini kontrol edin: %2</transla
       <translation>Izgara</translation>
     </message>
     <message>
-      <location line="+12"/>
+      <location line="+5"/>
+      <source>Icons</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+8"/>
+      <source>Most recently focused</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+5"/>
+      <source>Application name</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+5"/>
+      <source>Window title</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+5"/>
+      <source>Oldest window first</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+8"/>
+      <source>Screen under the pointer</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+5"/>
+      <source>Focused window screen</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+5"/>
+      <source>Named screen</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+8"/>
+      <source>Follow the layout</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+5"/>
+      <location line="+28"/>
+      <source>Always</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="-23"/>
+      <location line="+18"/>
+      <source>Selected window</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="-13"/>
+      <location line="+23"/>
+      <source>Hidden</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="-15"/>
+      <source>On hover</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+27"/>
       <source>Window Switcher</source>
       <translation>Pencere Değiştirici</translation>
     </message>
     <message>
-      <location line="+36"/>
+      <location line="+38"/>
       <source>General</source>
       <translation>Genel</translation>
     </message>
     <message>
-      <location line="+4"/>
+      <location line="+3"/>
       <source>Window switcher</source>
       <translation>Pencere değiştirici</translation>
     </message>
@@ -21837,22 +22181,77 @@ Kabul etmeden önce %1&apos;ün bu kodu gösterdiğini kontrol edin: %2</transla
       <translation>Geri</translation>
     </message>
     <message>
+      <location line="+12"/>
+      <source>Current application</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+12"/>
+      <source>Applications only</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
       <location line="+11"/>
-      <source>Behavior</source>
-      <translation>Davranış</translation>
+      <source>Selection</source>
+      <translation type="unfinished"/>
     </message>
     <message>
       <location line="+3"/>
-      <source>Filter by current desktop</source>
-      <translation>Mevcut masaüstüne göre filtrele</translation>
+      <source>Switch when the shortcut is released</source>
+      <translation type="unfinished"/>
     </message>
     <message>
       <location line="+1"/>
-      <source>Only show windows belonging to the active virtual desktop</source>
-      <translation>Sadece aktif sanal masaüstüne ait pencereleri göster</translation>
+      <source>Turn off to keep the switcher open until you press Enter or click a window.</source>
+      <translation type="unfinished"/>
     </message>
     <message>
-      <location line="+14"/>
+      <location line="+7"/>
+      <source>Start on the next window</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>Skip the current window when possible.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+7"/>
+      <source>Delay in milliseconds</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>A quick tap can switch windows before the panel opens.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+10"/>
+      <source>Selection on hover</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+7"/>
+      <source>H, J, K, and L navigation</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+7"/>
+      <source>Enable window search</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>Type to search, or press Ctrl+F to open search.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+8"/>
+      <source>Show search when opening</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+7"/>
       <source>Preview window on desktop</source>
       <translation>Masaüstünde pencere önizlemesi</translation>
     </message>
@@ -21863,28 +22262,33 @@ Kabul etmeden önce %1&apos;ün bu kodu gösterdiğini kontrol edin: %2</transla
     </message>
     <message>
       <location line="+15"/>
-      <source>Display</source>
-      <translation>Görünüm</translation>
+      <source>Windows</source>
+      <translation type="unfinished"/>
     </message>
     <message>
       <location line="+3"/>
-      <source>Layout</source>
-      <translation>Düzen</translation>
-    </message>
-    <message>
-      <location line="+1"/>
-      <source>Carousel scrolls the previews in one row. Grid arranges them like the overview, so each window keeps its shape and position</source>
-      <translation>Karusel tek satırda önizlemeleri kaydırır. Izgara, her pencereyi şekli ve konumu koruyacak şekilde düzenler</translation>
+      <source>Window order</source>
+      <translation type="unfinished"/>
     </message>
     <message>
       <location line="+7"/>
-      <source>Show minimized windows</source>
-      <translation>Küçükleştirilmiş pencereleri göster</translation>
+      <source>Show one entry per application</source>
+      <translation type="unfinished"/>
     </message>
     <message>
       <location line="+1"/>
-      <source>Include minimized windows in the window switcher</source>
-      <translation>Küçükleştirilmiş pencereleri pencere değiştiricide dahil et</translation>
+      <source>Each entry switches to the most recently focused matching window.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+7"/>
+      <source>Filter by current desktop</source>
+      <translation>Mevcut masaüstüne göre filtrele</translation>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>Only show windows belonging to the active virtual desktop</source>
+      <translation>Sadece aktif sanal masaüstüne ait pencereleri göster</translation>
     </message>
     <message>
       <location line="+14"/>
@@ -21895,6 +22299,111 @@ Kabul etmeden önce %1&apos;ün bu kodu gösterdiğini kontrol edin: %2</transla
       <location line="+1"/>
       <source>Include windows from all connected monitors</source>
       <translation>Bağlı tüm monitörlerden pencereleri dahil et</translation>
+    </message>
+    <message>
+      <location line="+14"/>
+      <source>Show minimized windows</source>
+      <translation>Küçükleştirilmiş pencereleri göster</translation>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>Include minimized windows in the window switcher</source>
+      <translation>Küçükleştirilmiş pencereleri pencere değiştiricide dahil et</translation>
+    </message>
+    <message>
+      <location line="+15"/>
+      <source>Place minimized windows last</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+7"/>
+      <source>Include fullscreen windows</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+7"/>
+      <source>Exclude an application</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+25"/>
+      <source>Appearance</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+3"/>
+      <source>Layout</source>
+      <translation>Düzen</translation>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>Use a scrolling carousel, a grid of previews, or compact application icons.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+7"/>
+      <source>Tile size as a percentage</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+11"/>
+      <source>Grid columns</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>Use 0 to choose the column count automatically.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+11"/>
+      <source>Live window previews</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+7"/>
+      <source>Window titles</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+8"/>
+      <source>Include application names in titles</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+7"/>
+      <source>Window controls</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>You can also use Ctrl+Shift+W to close, Ctrl+Shift+M to minimize or restore, and Ctrl+Shift+F to toggle fullscreen.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+8"/>
+      <source>Placement</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+3"/>
+      <source>Show on</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+8"/>
+      <source>Screen connector</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+2"/>
+      <source>Use a connector name such as DP-1. If it is unavailable, the switcher follows the pointer.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+7"/>
+      <source>Center the carousel</source>
+      <translation type="unfinished"/>
     </message>
   </context>
   <context>
@@ -23130,7 +23639,74 @@ The bar disappears while it runs: Plasma&apos;s own desktop and panel come back 
   <context>
     <name>UpdateChecker</name>
     <message>
-      <location filename="../services/UpdateChecker.qml" line="+327"/>
+      <location filename="../services/UpdateChecker.qml" line="+214"/>
+      <location line="+51"/>
+      <source>Caelestia</source>
+      <translation type="unfinished"/>
+    </message>
+    <message numerus="yes">
+      <location line="-22"/>
+      <source>%n commit(s) on %1</source>
+      <translation type="unfinished"/>
+    </message>
+    <message numerus="yes">
+      <location line="+1"/>
+      <source>%n package(s)</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+4"/>
+      <source>Caelestia and system updates</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>Caelestia %1, %2.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+0"/>
+      <source>%1, %2.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+2"/>
+      <source>Caelestia %1 is out</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>Install it from the Updates page.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+2"/>
+      <source>Caelestia update</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>%1. Newest: %2</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+0"/>
+      <location line="+3"/>
+      <source>%1.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="-1"/>
+      <source>System updates</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+14"/>
+      <source>Install updates</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+144"/>
       <source>The update check failed</source>
       <translation>Güncelleme kontrolü başarısız oldu</translation>
     </message>
@@ -25723,6 +26299,52 @@ The bar disappears while it runs: Plasma&apos;s own desktop and panel come back 
       <location line="+0"/>
       <source>Images</source>
       <translation>Görseller</translation>
+    </message>
+  </context>
+  <context>
+    <name>WindowSwitcherActions</name>
+    <message>
+      <location filename="../modules/launcher/items/WindowSwitcherActions.qml" line="+31"/>
+      <source>Restore window</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+0"/>
+      <source>Minimize window</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+10"/>
+      <source>Exit fullscreen</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+0"/>
+      <source>Enter fullscreen</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+10"/>
+      <source>Close window</source>
+      <translation type="unfinished"/>
+    </message>
+  </context>
+  <context>
+    <name>Windows</name>
+    <message>
+      <location filename="../modules/launcher/services/Windows.qml" line="+120"/>
+      <source>Untitled window</source>
+      <translation type="unfinished"/>
+    </message>
+    <message numerus="yes">
+      <location line="+2"/>
+      <source>%1 (%n windows)</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+2"/>
+      <source>%1 · %2</source>
+      <translation type="unfinished"/>
     </message>
   </context>
   <context>

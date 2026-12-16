@@ -5206,7 +5206,7 @@
       <translation type="unfinished"/>
     </message>
     <message>
-      <location line="+40"/>
+      <location line="+83"/>
       <source>Clipboard history cleared</source>
       <translation>已清空剪貼簿歷史</translation>
     </message>
@@ -5257,12 +5257,17 @@
       <translation type="unfinished"/>
     </message>
     <message>
-      <location line="+128"/>
+      <location line="+132"/>
+      <source>Search windows</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+0"/>
       <source>Type &quot;%1&quot; for commands</source>
       <translation>輸入 &quot;%1&quot; 搜尋命令</translation>
     </message>
     <message>
-      <location line="+335"/>
+      <location line="+324"/>
       <source>Clear clipboard history?</source>
       <translation>清空剪貼簿歷史？</translation>
     </message>
@@ -5325,7 +5330,7 @@
   <context>
     <name>ContentList</name>
     <message>
-      <location filename="../modules/launcher/ContentList.qml" line="+274"/>
+      <location filename="../modules/launcher/ContentList.qml" line="+284"/>
       <source>Images</source>
       <translation>圖片</translation>
     </message>
@@ -5340,7 +5345,17 @@
       <translation>影片</translation>
     </message>
     <message>
-      <location line="+258"/>
+      <location line="+196"/>
+      <source>No matching windows</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+0"/>
+      <source>No windows to switch to</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+73"/>
       <source>cliphist not found</source>
       <translation>未找到 cliphist</translation>
     </message>
@@ -5610,6 +5625,59 @@
       <location line="+3"/>
       <source>Record region</source>
       <translation>區域錄製</translation>
+    </message>
+  </context>
+  <context>
+    <name>CursorPage</name>
+    <message>
+      <location filename="../modules/nexus/pages/wallandstyle/CursorPage.qml" line="+24"/>
+      <source>Cursor</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+12"/>
+      <source>The pointer follows the shell&apos;s light and dark mode. Pick a theme for each mode; the size applies to both.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+7"/>
+      <source>Cursor theme</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+3"/>
+      <source>Light mode</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>Used while the shell is in light mode</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+7"/>
+      <source>Dark mode</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>Used while the shell is in dark mode</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+8"/>
+      <source>Cursor size</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+3"/>
+      <source>Size</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>In pixels; a theme uses its nearest available size</source>
+      <translation type="unfinished"/>
     </message>
   </context>
   <context>
@@ -10280,7 +10348,7 @@ Click to continue</source>
   <context>
     <name>LockScreenUi</name>
     <message>
-      <location filename="../../src/kde/shells/caelestia.desktop/contents/lockscreen/LockScreenUi.qml" line="+146"/>
+      <location filename="../../src/kde/shells/caelestia.desktop/contents/lockscreen/LockScreenUi.qml" line="+148"/>
       <source>Good morning</source>
       <translation type="unfinished"/>
     </message>
@@ -12480,6 +12548,21 @@ Click to continue</source>
     </message>
     <message>
       <location line="+7"/>
+      <source>Cursor</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+2"/>
+      <source>Light and dark pointer themes</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>Choose the cursor theme and size, with a separate theme for light and dark mode</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+7"/>
       <location line="+123"/>
       <source>Performance</source>
       <translation>效能</translation>
@@ -13768,12 +13851,12 @@ Click to continue</source>
     </message>
     <message>
       <location line="-87"/>
-      <location line="+3074"/>
+      <location line="+3221"/>
       <source>Transparency</source>
       <translation>透明度</translation>
     </message>
     <message>
-      <location line="-3073"/>
+      <location line="-3220"/>
       <source>Enable transparency across the shell</source>
       <translation>在整個 Shell 啟用透明度</translation>
     </message>
@@ -13891,12 +13974,12 @@ Click to continue</source>
       <location line="+1"/>
       <location line="+7"/>
       <location line="+7"/>
-      <location line="+1755"/>
+      <location line="+1762"/>
       <source>Apps</source>
       <translation>應用</translation>
     </message>
     <message>
-      <location line="-1764"/>
+      <location line="-1771"/>
       <source>All apps</source>
       <translation>全部應用</translation>
     </message>
@@ -13931,12 +14014,12 @@ Click to continue</source>
       <location line="+7"/>
       <location line="+6"/>
       <location line="+7"/>
-      <location line="+2350"/>
+      <location line="+2357"/>
       <source>Discord Rich Presence</source>
       <translation>Discord 富媒體狀態</translation>
     </message>
     <message>
-      <location line="-2372"/>
+      <location line="-2379"/>
       <source>Auto-detect Steam games</source>
       <translation>自動檢測 Steam 遊戲</translation>
     </message>
@@ -14009,7 +14092,7 @@ Click to continue</source>
     </message>
     <message>
       <location line="+6"/>
-      <location line="+2443"/>
+      <location line="+2450"/>
       <location line="+7"/>
       <location line="+6"/>
       <location line="+6"/>
@@ -14024,7 +14107,7 @@ Click to continue</source>
       <translation type="unfinished"/>
     </message>
     <message>
-      <location line="-2503"/>
+      <location line="-2510"/>
       <source>Notification and feedback sounds</source>
       <translation type="unfinished"/>
     </message>
@@ -14060,12 +14143,12 @@ Click to continue</source>
       <location line="+7"/>
       <location line="+7"/>
       <location line="+287"/>
-      <location line="+2224"/>
+      <location line="+2371"/>
       <source>App menu</source>
       <translation type="unfinished"/>
     </message>
     <message>
-      <location line="-2555"/>
+      <location line="-2702"/>
       <source>Show application icon</source>
       <translation type="unfinished"/>
     </message>
@@ -14151,12 +14234,12 @@ Click to continue</source>
       <location line="+7"/>
       <location line="+7"/>
       <location line="+279"/>
-      <location line="+2228"/>
+      <location line="+2375"/>
       <source>Clock</source>
       <translation>時鐘</translation>
     </message>
     <message>
-      <location line="-2528"/>
+      <location line="-2675"/>
       <source>Show date</source>
       <translation>顯示日期</translation>
     </message>
@@ -14188,7 +14271,7 @@ Click to continue</source>
     <message>
       <location line="+7"/>
       <location line="+279"/>
-      <location line="+656"/>
+      <location line="+663"/>
       <location line="+6"/>
       <location line="+6"/>
       <location line="+6"/>
@@ -14207,12 +14290,12 @@ Click to continue</source>
       <location line="+6"/>
       <location line="+6"/>
       <location line="+7"/>
-      <location line="+1464"/>
+      <location line="+1604"/>
       <source>Dock</source>
       <translation>底座</translation>
     </message>
     <message>
-      <location line="-2503"/>
+      <location line="-2650"/>
       <source>Component background</source>
       <translation>元件背景</translation>
     </message>
@@ -14224,12 +14307,12 @@ Click to continue</source>
     <message>
       <location line="+1"/>
       <location line="+278"/>
-      <location line="+2230"/>
+      <location line="+2377"/>
       <source>GitHub</source>
       <translation type="unfinished"/>
     </message>
     <message>
-      <location line="-2502"/>
+      <location line="-2649"/>
       <location line="+6"/>
       <location line="+7"/>
       <location line="+7"/>
@@ -14253,12 +14336,12 @@ Click to continue</source>
       <location line="+7"/>
       <location line="+7"/>
       <location line="+89"/>
-      <location line="+2237"/>
+      <location line="+2384"/>
       <source>Greeter</source>
       <translation>歡迎器</translation>
     </message>
     <message>
-      <location line="-2462"/>
+      <location line="-2609"/>
       <source>Inverted</source>
       <translation>反轉</translation>
     </message>
@@ -14487,12 +14570,12 @@ Click to continue</source>
       <location line="+7"/>
       <location line="+7"/>
       <location line="+7"/>
-      <location line="+2305"/>
+      <location line="+2452"/>
       <source>Performance</source>
       <translation>效能</translation>
     </message>
     <message>
-      <location line="-2321"/>
+      <location line="-2468"/>
       <source>Show values</source>
       <translation type="unfinished"/>
     </message>
@@ -14553,12 +14636,12 @@ Click to continue</source>
     </message>
     <message>
       <location line="-67"/>
-      <location line="+359"/>
+      <location line="+366"/>
       <source>Battery</source>
       <translation>電池</translation>
     </message>
     <message>
-      <location line="-353"/>
+      <location line="-360"/>
       <location line="+225"/>
       <location line="+1"/>
       <location line="+7"/>
@@ -14573,7 +14656,7 @@ Click to continue</source>
     </message>
     <message>
       <location line="+6"/>
-      <location line="+353"/>
+      <location line="+360"/>
       <location line="+1110"/>
       <location line="+6"/>
       <location line="+6"/>
@@ -14586,8 +14669,8 @@ Click to continue</source>
       <translation>網路</translation>
     </message>
     <message>
-      <location line="-1501"/>
-      <location line="+1606"/>
+      <location line="-1508"/>
+      <location line="+1613"/>
       <location line="+7"/>
       <location line="+7"/>
       <location line="+6"/>
@@ -14595,7 +14678,7 @@ Click to continue</source>
       <translation>通知</translation>
     </message>
     <message>
-      <location line="-1620"/>
+      <location line="-1627"/>
       <source>Peripheral battery</source>
       <translation>外設電池</translation>
     </message>
@@ -14611,13 +14694,13 @@ Click to continue</source>
     </message>
     <message>
       <location line="+6"/>
-      <location line="+2195"/>
+      <location line="+2342"/>
       <location line="+203"/>
       <source>Now playing</source>
       <translation>正在播放</translation>
     </message>
     <message>
-      <location line="-2392"/>
+      <location line="-2539"/>
       <source>Show screenshot buttons</source>
       <translation type="unfinished"/>
     </message>
@@ -14630,12 +14713,12 @@ Click to continue</source>
       <location line="+1"/>
       <location line="+7"/>
       <location line="+7"/>
-      <location line="+2566"/>
+      <location line="+2713"/>
       <source>Screen Capture</source>
       <translation type="unfinished"/>
     </message>
     <message>
-      <location line="-2575"/>
+      <location line="-2722"/>
       <source>Show recording buttons</source>
       <translation type="unfinished"/>
     </message>
@@ -14667,18 +14750,18 @@ Click to continue</source>
     <message>
       <location line="+1"/>
       <location line="+7"/>
-      <location line="+2131"/>
+      <location line="+2278"/>
       <source>Status icons</source>
       <translation>狀態圖示</translation>
     </message>
     <message>
-      <location line="-2133"/>
-      <location line="+1398"/>
+      <location line="-2280"/>
+      <location line="+1405"/>
       <source>Wi-Fi</source>
       <translation type="unfinished"/>
     </message>
     <message>
-      <location line="-1397"/>
+      <location line="-1404"/>
       <source>Show the Wi-Fi icon alongside the network icon</source>
       <translation type="unfinished"/>
     </message>
@@ -14698,18 +14781,18 @@ Click to continue</source>
       <location line="+6"/>
       <location line="+6"/>
       <location line="+7"/>
-      <location line="+2092"/>
+      <location line="+2239"/>
       <source>Tray</source>
       <translation>托盤</translation>
     </message>
     <message>
-      <location line="-2106"/>
-      <location line="+625"/>
+      <location line="-2253"/>
+      <location line="+632"/>
       <source>Recolor icons</source>
       <translation>重新著色圖示</translation>
     </message>
     <message>
-      <location line="-619"/>
+      <location line="-626"/>
       <source>Compact</source>
       <translation>緊湊模式</translation>
     </message>
@@ -14731,7 +14814,7 @@ Click to continue</source>
     <message>
       <location line="+1"/>
       <location line="+7"/>
-      <location line="+2135"/>
+      <location line="+2282"/>
       <location line="+313"/>
       <location line="+6"/>
       <location line="+7"/>
@@ -14740,7 +14823,7 @@ Click to continue</source>
       <translation>更新</translation>
     </message>
     <message>
-      <location line="-2470"/>
+      <location line="-2617"/>
       <source>Turn on update checking</source>
       <translation type="unfinished"/>
     </message>
@@ -14751,26 +14834,26 @@ Click to continue</source>
     </message>
     <message>
       <location line="+6"/>
-      <location line="+988"/>
+      <location line="+995"/>
       <source>Temperature</source>
       <translation>溫度</translation>
     </message>
     <message>
-      <location line="-987"/>
-      <location line="+988"/>
+      <location line="-994"/>
+      <location line="+995"/>
       <source>Units for weather temperatures</source>
       <translation>天氣溫度單位</translation>
     </message>
     <message>
-      <location line="-987"/>
+      <location line="-994"/>
       <location line="+7"/>
-      <location line="+262"/>
-      <location line="+1845"/>
+      <location line="+269"/>
+      <location line="+1985"/>
       <source>Weather</source>
       <translation>天氣</translation>
     </message>
     <message>
-      <location line="-2109"/>
+      <location line="-2256"/>
       <source>Location</source>
       <translation type="unfinished"/>
     </message>
@@ -14800,13 +14883,13 @@ Click to continue</source>
       <location line="+6"/>
       <location line="+6"/>
       <location line="+7"/>
-      <location line="+1979"/>
+      <location line="+2126"/>
       <location line="+195"/>
       <source>Workspaces</source>
       <translation>工作區</translation>
     </message>
     <message>
-      <location line="-2227"/>
+      <location line="-2374"/>
       <source>Active indicator</source>
       <translation>活動指示器</translation>
     </message>
@@ -14872,12 +14955,12 @@ Click to continue</source>
     </message>
     <message>
       <location line="+12"/>
-      <location line="+1651"/>
+      <location line="+1658"/>
       <source>Discoverable</source>
       <translation>可被發現</translation>
     </message>
     <message>
-      <location line="-1650"/>
+      <location line="-1657"/>
       <source>Allow nearby devices to find this one</source>
       <translation>允許附近裝置發現此裝置</translation>
     </message>
@@ -14893,12 +14976,12 @@ Click to continue</source>
     </message>
     <message>
       <location line="+6"/>
-      <location line="+663"/>
+      <location line="+670"/>
       <source>Name</source>
       <translation type="unfinished"/>
     </message>
     <message>
-      <location line="-662"/>
+      <location line="-669"/>
       <location line="+6"/>
       <location line="+7"/>
       <source>Calendar</source>
@@ -14969,6 +15052,21 @@ Click to continue</source>
     </message>
     <message>
       <location line="+6"/>
+      <source>Size</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>In pixels; a theme uses its nearest available size</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>Cursor</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+5"/>
       <source>Enable Tab</source>
       <translation type="unfinished"/>
     </message>
@@ -15071,20 +15169,20 @@ Click to continue</source>
       <location line="+503"/>
       <location line="+27"/>
       <location line="+280"/>
-      <location line="+294"/>
+      <location line="+434"/>
       <location line="+289"/>
       <source>Show on hover</source>
       <translation>懸停顯示</translation>
     </message>
     <message>
-      <location line="-2230"/>
+      <location line="-2370"/>
       <location line="+838"/>
-      <location line="+1393"/>
+      <location line="+1533"/>
       <source>Reveal when the cursor reaches the screen edge</source>
       <translation>游標到達螢幕邊緣時顯示</translation>
     </message>
     <message>
-      <location line="-2230"/>
+      <location line="-2370"/>
       <location line="+7"/>
       <location line="+7"/>
       <location line="+7"/>
@@ -15097,24 +15195,24 @@ Click to continue</source>
     <message>
       <location line="-34"/>
       <location line="+885"/>
-      <location line="+1346"/>
+      <location line="+1486"/>
       <source>Hover trigger depth</source>
       <translation>懸停觸發深度</translation>
     </message>
     <message>
-      <location line="-2230"/>
+      <location line="-2370"/>
       <source>Distance in from the screen edge that opens the dashboard</source>
       <translation>觸發儀表盤的螢幕邊緣內滑距離</translation>
     </message>
     <message>
       <location line="+6"/>
       <location line="+885"/>
-      <location line="+1346"/>
+      <location line="+1486"/>
       <source>Hover trigger width</source>
       <translation>懸停觸發寬度</translation>
     </message>
     <message>
-      <location line="-2230"/>
+      <location line="-2370"/>
       <source>How much of the top edge opens the dashboard, as a percentage of its width</source>
       <translation>頂部邊緣多大比例（以自身寬度百分比計）觸發儀表盤</translation>
     </message>
@@ -15124,12 +15222,12 @@ Click to continue</source>
       <location line="+464"/>
       <location line="+476"/>
       <location line="+280"/>
-      <location line="+590"/>
+      <location line="+730"/>
       <source>Drag threshold</source>
       <translation>拖拽閾值</translation>
     </message>
     <message>
-      <location line="-2230"/>
+      <location line="-2370"/>
       <source>Pixels dragged before the dashboard opens</source>
       <translation>儀表盤開啟前需拖拽的畫素數</translation>
     </message>
@@ -15396,12 +15494,12 @@ Click to continue</source>
       <location line="+519"/>
       <location line="+328"/>
       <location line="+21"/>
-      <location line="+584"/>
+      <location line="+724"/>
       <source>Enabled</source>
       <translation>已啟用</translation>
     </message>
     <message>
-      <location line="-2023"/>
+      <location line="-2163"/>
       <source>Resolution &amp; refresh rate</source>
       <translation type="unfinished"/>
     </message>
@@ -15512,12 +15610,12 @@ Click to continue</source>
     </message>
     <message>
       <location line="+6"/>
-      <location line="+1491"/>
+      <location line="+1569"/>
       <source>Filter by current desktop</source>
       <translation type="unfinished"/>
     </message>
     <message>
-      <location line="-1485"/>
+      <location line="-1563"/>
       <source>Show apps from all monitors</source>
       <translation type="unfinished"/>
     </message>
@@ -15528,12 +15626,12 @@ Click to continue</source>
     </message>
     <message>
       <location line="+6"/>
-      <location line="+1480"/>
+      <location line="+1531"/>
       <source>Preview window on desktop</source>
       <translation type="unfinished"/>
     </message>
     <message>
-      <location line="-1474"/>
+      <location line="-1525"/>
       <source>Icon size</source>
       <translation>圖示大小</translation>
     </message>
@@ -15604,12 +15702,12 @@ Click to continue</source>
     </message>
     <message>
       <location line="+6"/>
-      <location line="+1542"/>
+      <location line="+1682"/>
       <source>Screen edge</source>
       <translation type="unfinished"/>
     </message>
     <message>
-      <location line="-1541"/>
+      <location line="-1681"/>
       <source>Position of the floating dock on the screen</source>
       <translation type="unfinished"/>
     </message>
@@ -15660,12 +15758,12 @@ Click to continue</source>
     </message>
     <message>
       <location line="+6"/>
-      <location line="+1507"/>
+      <location line="+1647"/>
       <source>Dodge focused window only</source>
       <translation>僅避開聚焦的視窗</translation>
     </message>
     <message>
-      <location line="-1506"/>
+      <location line="-1646"/>
       <source>Only hide when the focused window overlaps the dock</source>
       <translation type="unfinished"/>
     </message>
@@ -15706,12 +15804,12 @@ Click to continue</source>
     </message>
     <message>
       <location line="+6"/>
-      <location line="+1445"/>
+      <location line="+1585"/>
       <source>Island mode</source>
       <translation type="unfinished"/>
     </message>
     <message>
-      <location line="-1444"/>
+      <location line="-1584"/>
       <source>Detach the dock from screen edges into a floating island pill</source>
       <translation type="unfinished"/>
     </message>
@@ -16807,7 +16905,7 @@ Click to continue</source>
     </message>
     <message>
       <location line="+6"/>
-      <location line="+861"/>
+      <location line="+1001"/>
       <location line="+7"/>
       <location line="+7"/>
       <location line="+7"/>
@@ -16817,13 +16915,13 @@ Click to continue</source>
       <translation type="unfinished"/>
     </message>
     <message>
-      <location line="-894"/>
+      <location line="-1034"/>
       <source>Fullscreen behavior, appearance, and sound</source>
       <translation>全屏行為、外觀與聲音</translation>
     </message>
     <message>
       <location line="+6"/>
-      <location line="+769"/>
+      <location line="+909"/>
       <location line="+6"/>
       <location line="+6"/>
       <location line="+6"/>
@@ -16841,7 +16939,7 @@ Click to continue</source>
       <translation type="unfinished"/>
     </message>
     <message>
-      <location line="-846"/>
+      <location line="-986"/>
       <source>Choose which system changes show a toast</source>
       <translation>選擇哪些系統變化顯示提示</translation>
     </message>
@@ -16888,12 +16986,12 @@ Click to continue</source>
     </message>
     <message>
       <location line="+6"/>
-      <location line="+713"/>
+      <location line="+853"/>
       <source>Volume</source>
       <translation>音量</translation>
     </message>
     <message>
-      <location line="-712"/>
+      <location line="-852"/>
       <source>Show indicator on speaker volume changes</source>
       <translation type="unfinished"/>
     </message>
@@ -16909,12 +17007,12 @@ Click to continue</source>
     </message>
     <message>
       <location line="+6"/>
-      <location line="+706"/>
+      <location line="+846"/>
       <source>Brightness</source>
       <translation>亮度</translation>
     </message>
     <message>
-      <location line="-705"/>
+      <location line="-845"/>
       <source>Show indicator on display brightness changes</source>
       <translation type="unfinished"/>
     </message>
@@ -17141,12 +17239,12 @@ Click to continue</source>
       <location line="+1"/>
       <location line="+7"/>
       <location line="+7"/>
-      <location line="+771"/>
+      <location line="+911"/>
       <source>Quick Share</source>
       <translation type="unfinished"/>
     </message>
     <message>
-      <location line="-779"/>
+      <location line="-919"/>
       <source>Advertise this machine so nearby devices can send to it</source>
       <translation type="unfinished"/>
     </message>
@@ -17472,16 +17570,38 @@ Click to continue</source>
       <location line="+1"/>
       <location line="+6"/>
       <location line="+6"/>
+      <location line="+6"/>
+      <location line="+6"/>
+      <location line="+7"/>
+      <location line="+7"/>
+      <location line="+7"/>
+      <location line="+6"/>
+      <location line="+6"/>
+      <location line="+7"/>
+      <location line="+6"/>
+      <location line="+7"/>
+      <location line="+6"/>
       <location line="+7"/>
       <location line="+7"/>
       <location line="+7"/>
       <location line="+7"/>
+      <location line="+6"/>
+      <location line="+6"/>
       <location line="+7"/>
+      <location line="+6"/>
+      <location line="+7"/>
+      <location line="+6"/>
+      <location line="+6"/>
+      <location line="+6"/>
+      <location line="+7"/>
+      <location line="+6"/>
+      <location line="+7"/>
+      <location line="+6"/>
       <source>Window Switcher</source>
       <translation type="unfinished"/>
     </message>
     <message>
-      <location line="-42"/>
+      <location line="-182"/>
       <source>Forward</source>
       <translation type="unfinished"/>
     </message>
@@ -17491,8 +17611,68 @@ Click to continue</source>
       <translation type="unfinished"/>
     </message>
     <message>
-      <location line="+7"/>
-      <source>Only show windows belonging to the active virtual desktop</source>
+      <location line="+6"/>
+      <source>Current application</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>Applications only</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>Switch when the shortcut is released</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>Turn off to keep the switcher open until you press Enter or click a window.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>Start on the next window</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>Skip the current window when possible.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>Delay in milliseconds</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>A quick tap can switch windows before the panel opens.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>Selection on hover</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>H, J, K, and L navigation</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>Enable window search</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>Type to search, or press Ctrl+F to open search.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>Show search when opening</source>
       <translation type="unfinished"/>
     </message>
     <message>
@@ -17502,12 +17682,32 @@ Click to continue</source>
     </message>
     <message>
       <location line="+6"/>
-      <source>Layout</source>
+      <source>Window order</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>Show one entry per application</source>
       <translation type="unfinished"/>
     </message>
     <message>
       <location line="+1"/>
-      <source>Carousel scrolls the previews in one row. Grid arranges them like the overview, so each window keeps its shape and position</source>
+      <source>Each entry switches to the most recently focused matching window.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+7"/>
+      <source>Only show windows belonging to the active virtual desktop</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>Show windows from all screens</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>Include windows from all connected monitors</source>
       <translation type="unfinished"/>
     </message>
     <message>
@@ -17522,12 +17722,83 @@ Click to continue</source>
     </message>
     <message>
       <location line="+6"/>
-      <source>Show windows from all screens</source>
+      <source>Place minimized windows last</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>Include fullscreen windows</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>Layout</source>
       <translation type="unfinished"/>
     </message>
     <message>
       <location line="+1"/>
-      <source>Include windows from all connected monitors</source>
+      <source>Use a scrolling carousel, a grid of previews, or compact application icons.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>Tile size as a percentage</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>Grid columns</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>Use 0 to choose the column count automatically.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <location line="+197"/>
+      <source>Live window previews</source>
+      <translation>即時視窗預覽</translation>
+    </message>
+    <message>
+      <location line="-191"/>
+      <source>Window titles</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>Include application names in titles</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>Window controls</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>You can also use Ctrl+Shift+W to close, Ctrl+Shift+M to minimize or restore, and Ctrl+Shift+F to toggle fullscreen.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>Show on</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>Screen connector</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>Use a connector name such as DP-1. If it is unavailable, the switcher follows the pointer.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>Center the carousel</source>
       <translation type="unfinished"/>
     </message>
     <message>
@@ -17707,12 +17978,7 @@ Click to continue</source>
       <translation>縮放工作列懸停預覽</translation>
     </message>
     <message>
-      <location line="+6"/>
-      <source>Live window previews</source>
-      <translation>即時視窗預覽</translation>
-    </message>
-    <message>
-      <location line="+1"/>
+      <location line="+7"/>
       <source>Live thumbnails in hover, overview, and Alt+Tab. Turn this off if screen sharing or the camera in other apps freezes</source>
       <translation type="unfinished"/>
     </message>
@@ -18293,7 +18559,7 @@ Click to continue</source>
   <context>
     <name>PasswordPill</name>
     <message>
-      <location filename="../../src/kde/shells/caelestia.desktop/contents/lockscreen/components/PasswordPill.qml" line="+95"/>
+      <location filename="../../src/kde/shells/caelestia.desktop/contents/lockscreen/components/PasswordPill.qml" line="+122"/>
       <source>Please wait...</source>
       <translation type="unfinished"/>
     </message>
@@ -21134,17 +21400,27 @@ Check that %1 shows this code before accepting: %2</source>
       <translation type="unfinished"/>
     </message>
     <message>
-      <location line="+23"/>
+      <location line="+18"/>
       <source>Open window switcher</source>
       <translation type="unfinished"/>
     </message>
     <message>
-      <location line="+18"/>
+      <location line="+8"/>
       <source>Open window switcher (reverse)</source>
       <translation type="unfinished"/>
     </message>
     <message>
-      <location line="+18"/>
+      <location line="+8"/>
+      <source>Switch windows of the current application</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+8"/>
+      <source>Switch applications</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+8"/>
       <source>Open wallpaper picker</source>
       <translation type="unfinished"/>
     </message>
@@ -21789,7 +22065,7 @@ Check that %1 shows this code before accepting: %2</source>
   <context>
     <name>TabSwitcherPanel</name>
     <message>
-      <location filename="../modules/nexus/pages/panels/TabSwitcherPanel.qml" line="+27"/>
+      <location filename="../modules/nexus/pages/panels/TabSwitcherPanel.qml" line="+29"/>
       <source>Carousel</source>
       <translation type="unfinished"/>
     </message>
@@ -21799,17 +22075,85 @@ Check that %1 shows this code before accepting: %2</source>
       <translation type="unfinished"/>
     </message>
     <message>
-      <location line="+12"/>
+      <location line="+5"/>
+      <source>Icons</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+8"/>
+      <source>Most recently focused</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+5"/>
+      <source>Application name</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+5"/>
+      <source>Window title</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+5"/>
+      <source>Oldest window first</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+8"/>
+      <source>Screen under the pointer</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+5"/>
+      <source>Focused window screen</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+5"/>
+      <source>Named screen</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+8"/>
+      <source>Follow the layout</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+5"/>
+      <location line="+28"/>
+      <source>Always</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="-23"/>
+      <location line="+18"/>
+      <source>Selected window</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="-13"/>
+      <location line="+23"/>
+      <source>Hidden</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="-15"/>
+      <source>On hover</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+27"/>
       <source>Window Switcher</source>
       <translation type="unfinished"/>
     </message>
     <message>
-      <location line="+36"/>
+      <location line="+38"/>
       <source>General</source>
       <translation>常規</translation>
     </message>
     <message>
-      <location line="+4"/>
+      <location line="+3"/>
       <source>Window switcher</source>
       <translation type="unfinished"/>
     </message>
@@ -21829,22 +22173,77 @@ Check that %1 shows this code before accepting: %2</source>
       <translation type="unfinished"/>
     </message>
     <message>
+      <location line="+12"/>
+      <source>Current application</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+12"/>
+      <source>Applications only</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
       <location line="+11"/>
-      <source>Behavior</source>
-      <translation>行為</translation>
+      <source>Selection</source>
+      <translation type="unfinished"/>
     </message>
     <message>
       <location line="+3"/>
-      <source>Filter by current desktop</source>
+      <source>Switch when the shortcut is released</source>
       <translation type="unfinished"/>
     </message>
     <message>
       <location line="+1"/>
-      <source>Only show windows belonging to the active virtual desktop</source>
+      <source>Turn off to keep the switcher open until you press Enter or click a window.</source>
       <translation type="unfinished"/>
     </message>
     <message>
-      <location line="+14"/>
+      <location line="+7"/>
+      <source>Start on the next window</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>Skip the current window when possible.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+7"/>
+      <source>Delay in milliseconds</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>A quick tap can switch windows before the panel opens.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+10"/>
+      <source>Selection on hover</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+7"/>
+      <source>H, J, K, and L navigation</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+7"/>
+      <source>Enable window search</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>Type to search, or press Ctrl+F to open search.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+8"/>
+      <source>Show search when opening</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+7"/>
       <source>Preview window on desktop</source>
       <translation type="unfinished"/>
     </message>
@@ -21855,27 +22254,32 @@ Check that %1 shows this code before accepting: %2</source>
     </message>
     <message>
       <location line="+15"/>
-      <source>Display</source>
-      <translation>顯示</translation>
-    </message>
-    <message>
-      <location line="+3"/>
-      <source>Layout</source>
+      <source>Windows</source>
       <translation type="unfinished"/>
     </message>
     <message>
-      <location line="+1"/>
-      <source>Carousel scrolls the previews in one row. Grid arranges them like the overview, so each window keeps its shape and position</source>
+      <location line="+3"/>
+      <source>Window order</source>
       <translation type="unfinished"/>
     </message>
     <message>
       <location line="+7"/>
-      <source>Show minimized windows</source>
+      <source>Show one entry per application</source>
       <translation type="unfinished"/>
     </message>
     <message>
       <location line="+1"/>
-      <source>Include minimized windows in the window switcher</source>
+      <source>Each entry switches to the most recently focused matching window.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+7"/>
+      <source>Filter by current desktop</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>Only show windows belonging to the active virtual desktop</source>
       <translation type="unfinished"/>
     </message>
     <message>
@@ -21886,6 +22290,111 @@ Check that %1 shows this code before accepting: %2</source>
     <message>
       <location line="+1"/>
       <source>Include windows from all connected monitors</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+14"/>
+      <source>Show minimized windows</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>Include minimized windows in the window switcher</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+15"/>
+      <source>Place minimized windows last</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+7"/>
+      <source>Include fullscreen windows</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+7"/>
+      <source>Exclude an application</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+25"/>
+      <source>Appearance</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+3"/>
+      <source>Layout</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>Use a scrolling carousel, a grid of previews, or compact application icons.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+7"/>
+      <source>Tile size as a percentage</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+11"/>
+      <source>Grid columns</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>Use 0 to choose the column count automatically.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+11"/>
+      <source>Live window previews</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+7"/>
+      <source>Window titles</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+8"/>
+      <source>Include application names in titles</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+7"/>
+      <source>Window controls</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>You can also use Ctrl+Shift+W to close, Ctrl+Shift+M to minimize or restore, and Ctrl+Shift+F to toggle fullscreen.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+8"/>
+      <source>Placement</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+3"/>
+      <source>Show on</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+8"/>
+      <source>Screen connector</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+2"/>
+      <source>Use a connector name such as DP-1. If it is unavailable, the switcher follows the pointer.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+7"/>
+      <source>Center the carousel</source>
       <translation type="unfinished"/>
     </message>
   </context>
@@ -23118,7 +23627,74 @@ The bar disappears while it runs: Plasma&apos;s own desktop and panel come back 
   <context>
     <name>UpdateChecker</name>
     <message>
-      <location filename="../services/UpdateChecker.qml" line="+327"/>
+      <location filename="../services/UpdateChecker.qml" line="+214"/>
+      <location line="+51"/>
+      <source>Caelestia</source>
+      <translation type="unfinished"/>
+    </message>
+    <message numerus="yes">
+      <location line="-22"/>
+      <source>%n commit(s) on %1</source>
+      <translation type="unfinished"/>
+    </message>
+    <message numerus="yes">
+      <location line="+1"/>
+      <source>%n package(s)</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+4"/>
+      <source>Caelestia and system updates</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>Caelestia %1, %2.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+0"/>
+      <source>%1, %2.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+2"/>
+      <source>Caelestia %1 is out</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>Install it from the Updates page.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+2"/>
+      <source>Caelestia update</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>%1. Newest: %2</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+0"/>
+      <location line="+3"/>
+      <source>%1.</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="-1"/>
+      <source>System updates</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+14"/>
+      <source>Install updates</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+144"/>
       <source>The update check failed</source>
       <translation type="unfinished"/>
     </message>
@@ -25711,6 +26287,52 @@ The bar disappears while it runs: Plasma&apos;s own desktop and panel come back 
       <location line="+0"/>
       <source>Images</source>
       <translation>圖片</translation>
+    </message>
+  </context>
+  <context>
+    <name>WindowSwitcherActions</name>
+    <message>
+      <location filename="../modules/launcher/items/WindowSwitcherActions.qml" line="+31"/>
+      <source>Restore window</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+0"/>
+      <source>Minimize window</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+10"/>
+      <source>Exit fullscreen</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+0"/>
+      <source>Enter fullscreen</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+10"/>
+      <source>Close window</source>
+      <translation type="unfinished"/>
+    </message>
+  </context>
+  <context>
+    <name>Windows</name>
+    <message>
+      <location filename="../modules/launcher/services/Windows.qml" line="+120"/>
+      <source>Untitled window</source>
+      <translation type="unfinished"/>
+    </message>
+    <message numerus="yes">
+      <location line="+2"/>
+      <source>%1 (%n windows)</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+2"/>
+      <source>%1 · %2</source>
+      <translation type="unfinished"/>
     </message>
   </context>
   <context>

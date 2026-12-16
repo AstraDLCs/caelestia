@@ -5703,6 +5703,59 @@
     </message>
 </context>
 <context>
+    <name>CursorPage</name>
+    <message>
+        <location filename="../modules/nexus/pages/wallandstyle/CursorPage.qml" line="+23"/>
+        <source>Cursor</source>
+        <translation>Курсор</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>The pointer follows the shell&apos;s light and dark mode. Pick a theme for each mode; the size applies to both.</source>
+        <translation>Указатель следует за светлой и тёмной темой оболочки. Выберите тему для каждого режима; размер применяется к обоим.</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Cursor theme</source>
+        <translation>Тема курсора</translation>
+    </message>
+    <message>
+        <location line="+23"/>
+        <source>Light mode</source>
+        <translation>Светлый режим</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Used while the shell is in light mode</source>
+        <translation>Используется, когда оболочка в светлом режиме</translation>
+    </message>
+    <message>
+        <location line="+24"/>
+        <source>Dark mode</source>
+        <translation>Тёмный режим</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Used while the shell is in dark mode</source>
+        <translation>Используется, когда оболочка в тёмном режиме</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Cursor size</source>
+        <translation>Размер курсора</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Size</source>
+        <translation type="unfinished">Размер</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>In pixels; a theme uses its nearest available size</source>
+        <translation>В пикселях; тема использует ближайший доступный размер</translation>
+    </message>
+</context>
+<context>
     <name>DashboardPanel</name>
     <message>
         <location filename="../modules/nexus/pages/panels/DashboardPanel.qml" line="+21"/>
@@ -12971,6 +13024,21 @@ Click to continue</source>
         <source>This page is not available in this build. Update the shell to get it.</source>
         <translation>Эта страница недоступна в этой сборке. Обновите оболочку.</translation>
     </message>
+    <message>
+        <location line="+1"/>
+        <source>Choose the cursor theme and size, with a separate theme for light and dark mode</source>
+        <translation>Выберите тему и размер курсора, отдельную тему для светлого и тёмного режима</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Cursor</source>
+        <translation>Курсор</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Light and dark pointer themes</source>
+        <translation>Светлая и тёмная темы указателя</translation>
+    </message>
 </context>
 <context>
     <name>PageRowIndex</name>
@@ -17919,6 +17987,43 @@ Click to continue</source>
         <location line="+6"/>
         <source>Random order</source>
         <translation>Случайный порядок</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <location line="+7"/>
+        <location line="+7"/>
+        <source>Cursor</source>
+        <translation>Курсор</translation>
+    </message>
+    <message>
+        <location line="+20"/>
+        <source>Light mode</source>
+        <translation>Светлый режим</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Used while the shell is in light mode</source>
+        <translation>Используется, когда оболочка в светлом режиме</translation>
+    </message>
+    <message>
+        <location line="-9"/>
+        <source>Dark mode</source>
+        <translation>Тёмный режим</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Used while the shell is in dark mode</source>
+        <translation>Используется, когда оболочка в тёмном режиме</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Size</source>
+        <translation type="unfinished">Размер</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>In pixels; a theme uses its nearest available size</source>
+        <translation>В пикселях; тема использует ближайший доступный размер</translation>
     </message>
 </context>
 <context>

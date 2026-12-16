@@ -242,8 +242,11 @@ test_update_state_names_a_run_the_way_the_page_reads_it() {
     dir="$tmp/state"
 
     update_state_write_record "$dir" last-update ok "abc1234" 0 1
-    assert_eq "ok|abc1234|0|1" "$(update_state_read_line "$dir" last-update)" \
+    line="$(update_state_read_line "$dir" last-update)"
+    assert_eq "ok|abc1234|0|1" "$(printf '%s' "$line" | cut -d'|' -f1-4)" \
         "the outcome record is the one line the shell splits"
+    [[ "$(printf '%s' "$line" | cut -d'|' -f5)" =~ ^[0-9]+$ ]] \
+        || fail "the outcome record carries the time it was written"
 
     update_state_log_run "$dir" "aaa1111" "bbb2222" "dev" "ok" "12"
     line="$(update_state_read_log "$dir" 1)"
