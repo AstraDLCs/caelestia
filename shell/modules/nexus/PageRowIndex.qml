@@ -1080,6 +1080,13 @@ QtObject {
             subPage: "clipboard"
         },
         {
+            label: qsTr("Size"),
+            description: qsTr("In pixels; a theme uses its nearest available size"),
+            section: qsTr("Cursor"),
+            pageIdx: 0,
+            subPage: "cursor"
+        },
+        {
             label: qsTr("Enable Tab"),
             section: qsTr("Dashboard"),
             pageIdx: 2,

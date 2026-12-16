@@ -118,6 +118,16 @@ QtObject {
             }
 
             Page {
+                key: "cursor"
+                label: qsTr("Cursor")
+                icon: "mouse"
+                status: qsTr("Light and dark pointer themes")
+                description: qsTr("Choose the cursor theme and size, with a separate theme for light and dark mode")
+                keywords: ["cursor", "pointer", "mouse", "bibata", "material", "size", "light", "dark"]
+                component: Component { CursorPage {} }
+            }
+
+            Page {
                 key: "performance"
                 label: qsTr("Performance")
                 icon: "speed"
