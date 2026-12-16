@@ -234,11 +234,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install Build Dependencies
+      - name: Verify Build Dependencies
         run: |
           set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq cmake g++ make
+          cmake --version
+          g++ --version
+          make --version
 
       - name: Build Installer TUI
         run: |
