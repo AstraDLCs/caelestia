@@ -41,6 +41,9 @@ Item {
 
     property var pendingDelete: null
 
+    readonly property real editorShiftPadding: Tokens.padding.medium
+    readonly property real emptyShapeRadius: Tokens.rounding.extraLarge
+
     readonly property string stateDir: decodeURIComponent(String(Paths.state).replace(/^file:\/\//, ""))
 
     readonly property string notesDir: `${root.stateDir}/notes`
@@ -965,7 +968,7 @@ Item {
                         Anim {
                             target: editorShift
                             property: "y"
-                            to: Tokens.padding.medium
+                            to: root.editorShiftPadding
                             type: Anim.FastSpatial
                         }
                     }
@@ -1289,7 +1292,7 @@ Item {
                             Anim {
                                 target: emptyShape
                                 property: "radius"
-                                to: Tokens.rounding.extraLarge
+                                to: root.emptyShapeRadius
                                 type: Anim.SlowSpatial
                             }
                             Anim {
