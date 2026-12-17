@@ -284,6 +284,21 @@ test_the_tray_arrow_opens_a_hidden_icons_panel() {
         "the placement writer owns the bar's entry list; the only other file that rewrites a saved one is the migration"
 }
 
+test_shell_health_is_available_as_a_bar_widget() {
+    local widget="$REPO_ROOT/shell/modules/bar/components/ShellHealthWidget.qml"
+
+    assert_file_contains "$REGISTRY" '{ id: "shellHealth", zone: "right" }' \
+        "Shell health is a registered taskbar widget"
+    assert_file_contains "$DELEGATE" 'roleValue: "shellHealth"' \
+        "and the bar delegate draws it"
+    assert_file_contains "$EDITOR" '"shellHealth": { icon: "health_and_safety", name: qsTr("Shell health"), category: "system" }' \
+        "the taskbar editor can find it"
+    assert_file_contains "$widget" 'initialPageIdx: "shellHealth"' \
+        "clicking the taskbar icon opens Shell health"
+    assert_file_contains "$widget" 'entryId: "shellHealth"' \
+        "and it is draggable like the other bar widgets"
+}
+
 test_the_scroll_halves_step_volume_and_brightness_and_can_be_swapped() {
     if ! command -v node >/dev/null 2>&1; then
         skip_test "node is not available"

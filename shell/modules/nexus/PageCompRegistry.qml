@@ -525,8 +525,18 @@ QtObject {
             key: "system"
             label: qsTr("System")
             icon: "settings_suggest"
-            description: qsTr("Session, language, accessibility, storage")
+            description: qsTr("Session, health, language, accessibility, storage")
             defaultPage: "session"
+
+            Page {
+                key: "shellHealth"
+                label: qsTr("Shell health")
+                icon: "health_and_safety"
+                status: qsTr("Overall health, one-click fixes, recovery, and checks by area")
+                description: qsTr("See the shell's health at a glance, fix issues with one click or open where they belong, and understand restarts, safe mode, and config problems")
+                keywords: ["doctor", "check", "checks", "fix", "diagnose", "crash", "recovery", "safe mode", "diagnostics", "health", "report", "log", "dashboard", "repair", "config"]
+                component: Component { ShellHealthPage {} }
+            }
 
             Page {
                 key: "session"
@@ -578,15 +588,6 @@ QtObject {
                 component: Component { AboutPage {} }
             }
 
-            Page {
-                key: "shellHealth"
-                label: qsTr("Shell health")
-                icon: "health_and_safety"
-                status: qsTr("Overall health, one-click fixes, recovery, and checks by area")
-                description: qsTr("See the shell's health at a glance, fix issues with one click or open where they belong, and understand restarts, safe mode, and config problems")
-                keywords: ["doctor", "check", "checks", "fix", "diagnose", "crash", "recovery", "safe mode", "diagnostics", "health", "report", "log", "dashboard", "repair", "config"]
-                component: Component { ShellHealthPage {} }
-            }
         },
 
         Category {

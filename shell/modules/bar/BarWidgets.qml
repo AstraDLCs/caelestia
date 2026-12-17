@@ -25,6 +25,7 @@ QtObject {
         { id: "tray", zone: "right" },
         { id: "pinnedTray", zone: "right" },
         { id: "updateIndicator", zone: "right" },
+        { id: "shellHealth", zone: "right" },
         { id: "github", zone: "right" },
         { id: "media", zone: "right" },
         { id: "clock", zone: "right" },

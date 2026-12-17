@@ -28,6 +28,9 @@ StyledRect {
 
         const builtIn = [
             {
+                id: "shellHealth"
+            },
+            {
                 id: "hotspot"
             },
             {
@@ -118,6 +121,7 @@ StyledRect {
         case "bluetooth": return "bluetooth";
         case "mic": return "mic";
         case "settings": return "settings";
+        case "shellHealth": return "health_and_safety";
         case "gameMode": return "gamepad";
         case "colorpicker": return "colorize";
         case "wallpaper": return "wallpaper";
@@ -142,6 +146,7 @@ StyledRect {
         case "bluetooth": return qsTr("Bluetooth");
         case "mic": return qsTr("Microphone");
         case "settings": return qsTr("Settings");
+        case "shellHealth": return qsTr("Shell health");
         case "colorpicker": return qsTr("Color picker");
         case "launcher": return qsTr("Launcher");
         case "overview": return qsTr("Overview");
@@ -589,6 +594,22 @@ StyledRect {
                         onClicked: {
                             root.visibilities.utilities = false;
                             execTimer.pendingAction = () => WindowFactory.create();
+                            execTimer.restart();
+                        }
+                    }
+                }
+                DelegateChoice {
+                    roleValue: "shellHealth"
+                    delegate: Toggle {
+                        icon: "health_and_safety"
+                        isToggle: false
+                        inactiveOnColour: Colours.palette.m3onSurfaceVariant
+                        onClicked: {
+                            root.visibilities.utilities = false;
+                            execTimer.pendingAction = () => WindowFactory.create(null, {
+                                initialPageIdx: "shellHealth",
+                                initialSubPage: "shellHealth"
+                            });
                             execTimer.restart();
                         }
                     }
