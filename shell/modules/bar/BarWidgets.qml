@@ -1,6 +1,7 @@
 pragma Singleton
 
 import QtQuick
+import Quickshell
 import Caelestia.Config
 import qs.services
 import "../../services/trayplacement.js" as Placement
@@ -10,7 +11,10 @@ QtObject {
 
     readonly property real rawScale: !isNaN(Config.bar.scale) ? Config.bar.scale : 1.0
     readonly property real barScale: rawScale < 1.0 ? Math.sqrt(Math.max(0.1, rawScale)) : rawScale
+    readonly property string screenName: Screens.screens[0]?.name ?? Quickshell.screens[0]?.name ?? ""
     readonly property int barThickness: Math.round(Tokens.sizes.bar.innerWidth * barScale)
+
+    Tokens.screen: root.screenName
 
     readonly property list<var> widgets: [
         { id: "logo", zone: "left" },

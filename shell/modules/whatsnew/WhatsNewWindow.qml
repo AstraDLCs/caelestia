@@ -145,8 +145,8 @@ FloatingWindow {
             root.reveal(false);
     }
 
-    contentItem.Config.screen: screen ? screen.name : (Screens.activeScreen?.name ?? "")
-    contentItem.Tokens.screen: screen ? screen.name : (Screens.activeScreen?.name ?? "")
+    contentItem.Config.screen: screen ? screen.name : (Screens.screens[0]?.name ?? Quickshell.screens[0]?.name ?? "")
+    contentItem.Tokens.screen: screen ? screen.name : (Screens.screens[0]?.name ?? Quickshell.screens[0]?.name ?? "")
 
     // A window is visible unless it is told otherwise, so this has to be a binding: set from
     // the state file instead, the window maps for the moment it takes to read that file and

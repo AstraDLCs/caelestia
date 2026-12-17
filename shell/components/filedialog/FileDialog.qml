@@ -85,8 +85,8 @@ LazyLoader {
             accepted(here);
         }
 
-        contentItem.Config.screen: screen ? screen.name : (Screens.activeScreen?.name ?? "")
-        contentItem.Tokens.screen: screen ? screen.name : (Screens.activeScreen?.name ?? "")
+        contentItem.Config.screen: screen ? screen.name : (Screens.screens[0]?.name ?? Quickshell.screens[0]?.name ?? "")
+        contentItem.Tokens.screen: screen ? screen.name : (Screens.screens[0]?.name ?? Quickshell.screens[0]?.name ?? "")
 
         implicitWidth: 1000
         implicitHeight: 600

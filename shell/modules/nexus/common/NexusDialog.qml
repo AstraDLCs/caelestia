@@ -47,6 +47,8 @@ Item {
     Popup {
         id: dialog
 
+        Config.screen: root.Config.screen
+        Tokens.screen: root.Config.screen
         width: 340
         padding: Tokens.padding.large
         height: contentColumn.implicitHeight + Tokens.padding.large * 2

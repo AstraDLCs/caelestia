@@ -133,8 +133,8 @@ Singleton {
             minimumSize.width: Math.max(1050, Tokens.sizes.nexus.minWidth)
             minimumSize.height: Tokens.sizes.nexus.minHeight
 
-            contentItem.Config.screen: screen ? screen.name : (Screens.activeScreen?.name ?? "")
-            contentItem.Tokens.screen: screen ? screen.name : (Screens.activeScreen?.name ?? "")
+            contentItem.Config.screen: screen ? screen.name : (Screens.screens[0]?.name ?? Quickshell.screens[0]?.name ?? "")
+            contentItem.Tokens.screen: screen ? screen.name : (Screens.screens[0]?.name ?? Quickshell.screens[0]?.name ?? "")
 
             title: PageRegistry.pages[nexus.nState.currentPageIdx] ? PageRegistry.pages[nexus.nState.currentPageIdx].label : "Nexus"
 
