@@ -2859,6 +2859,13 @@ QtObject {
             subPage: "session"
         },
         {
+            label: qsTr("Show all checks"),
+            description: qsTr("%1 checks in total, %2 need attention"),
+            section: qsTr("Shell health"),
+            pageIdx: 5,
+            subPage: "shellHealth"
+        },
+        {
             label: qsTr("Enabled"),
             description: qsTr("Show the sidebar at the edge of the screen"),
             section: qsTr("Sidebar"),

@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import Caelestia
 import Caelestia.Config
 import qs.components
@@ -11,9 +12,10 @@ import qs.utils
 import qs.modules.nexus
 import qs.modules.nexus.common
 
-// Everything the shell knows about its own last starts, in one place: the health ledger
-// shell/scripts/shell-health.sh keeps, the plugins that failed to load, and the issues found
-// in the config. It is where "Config loaded with N issues" and the recovery notice both lead.
+// Everything the shell knows about itself in one place: the doctor report from
+// shell/scripts/shell-doctor.py, the health ledger shell/scripts/shell-health.sh keeps, the
+// plugins that failed to load, and the issues found in the config. It is where "Config loaded
+// with N issues" and the recovery notice both lead.
 PageBase {
     id: root
 
@@ -28,6 +30,92 @@ PageBase {
         };
     })
     readonly property var crash: ShellHealth.crash
+    readonly property var report: ShellHealth.doctor
+    readonly property var checks: root.report !== null && root.report.checks ? root.report.checks : []
+    readonly property var summary: root.report !== null && root.report.summary
+        ? root.report.summary
+        : ({ ok: 0, info: 0, warning: 0, error: 0, skipped: 0, fixed: 0 })
+    readonly property var issues: root.checks.filter(check => check.status === "error" || check.status === "warning")
+    readonly property var fixedChecks: root.checks.filter(check => check.fixed === true)
+    readonly property bool scanning: ShellHealth.doctorRunning
+    property bool showAllChecks: false
+
+    readonly property var categoryGroups: {
+        const groups = [];
+        const byName = {};
+        for (const check of root.checks) {
+            if (!byName[check.category]) {
+                byName[check.category] = { category: check.category, checks: [], errors: 0, warnings: 0 };
+                groups.push(byName[check.category]);
+            }
+            const group = byName[check.category];
+            group.checks.push(check);
+            if (check.status === "error")
+                group.errors++;
+            else if (check.status === "warning")
+                group.warnings++;
+        }
+        return groups.map(group => {
+            var title = group.category;
+            if (group.errors > 0)
+                title += " · " + (group.errors === 1 ? qsTr("1 error") : qsTr("%1 errors").arg(group.errors));
+            if (group.warnings > 0)
+                title += " · " + (group.warnings === 1 ? qsTr("1 warning") : qsTr("%1 warnings").arg(group.warnings));
+            return { id: group.category, title: title, checks: group.checks };
+        });
+    }
+
+    readonly property string doctorTitle: {
+        if (root.scanning && root.report === null)
+            return qsTr("Checking the shell");
+        if (ShellHealth.doctorError !== "")
+            return qsTr("The health check failed");
+        if (root.report === null)
+            return qsTr("Not checked yet");
+        if (root.summary.error > 0)
+            return root.summary.error === 1 ? qsTr("1 problem needs attention") : qsTr("%1 problems need attention").arg(root.summary.error);
+        if (root.summary.warning > 0)
+            return root.summary.warning === 1 ? qsTr("1 warning") : qsTr("%1 warnings").arg(root.summary.warning);
+        return qsTr("All good");
+    }
+    readonly property string doctorDetail: {
+        if (ShellHealth.doctorError !== "")
+            return ShellHealth.doctorError;
+        if (root.report === null)
+            return root.scanning ? qsTr("Looking for problems in the shell.") : qsTr("Run the checks to look for problems.");
+        let text = qsTr("%1 errors, %2 warnings, %3 ok").arg(root.summary.error).arg(root.summary.warning).arg(root.summary.ok);
+        if (root.summary.skipped > 0)
+            text += " · " + qsTr("%1 skipped").arg(root.summary.skipped);
+        if (root.summary.fixed > 0)
+            text += " · " + qsTr("%1 fixed").arg(root.summary.fixed);
+        return text;
+    }
+    readonly property string doctorIcon: {
+        if (ShellHealth.doctorError !== "")
+            return "error";
+        if (root.report === null)
+            return root.scanning ? "hourglass_top" : "health_and_safety";
+        if (root.summary.error > 0)
+            return "error";
+        if (root.summary.warning > 0)
+            return "warning";
+        return "check_circle";
+    }
+    readonly property color doctorColour: {
+        if (ShellHealth.doctorError !== "" || (root.report !== null && root.summary.error > 0))
+            return Colours.palette.m3error;
+        if (root.report !== null && root.summary.warning > 0)
+            return Colours.palette.m3tertiary;
+        if (root.report !== null)
+            return Colours.palette.m3primary;
+        return Colours.palette.m3onSurfaceVariant;
+    }
+    readonly property string doctorWhen: {
+        if (ShellHealth.doctorAt <= 0)
+            return "";
+        const ago = qsTr("%1 ago").arg(UpdateStatus.formatDuration(UpdateStatus.now - ShellHealth.doctorAt));
+        return `${Time.locale.toString(new Date(ShellHealth.doctorAt), "d MMM yyyy, HH:mm")} · ${ago}`;
+    }
 
     readonly property bool clean: !PluginLoader.safeMode && root.failures.length === 0 && root.diagnostics.length === 0
 
@@ -51,13 +139,97 @@ PageBase {
         return `${Time.locale.toString(new Date(seconds * 1000), "d MMM yyyy, HH:mm")} · ${ago}`;
     }
 
+    function _statusIcon(status): string {
+        switch (status) {
+        case "error":
+            return "error";
+        case "warning":
+            return "warning";
+        case "ok":
+            return "check_circle";
+        case "info":
+            return "info";
+        case "skipped":
+            return "remove_circle_outline";
+        default:
+            return "help";
+        }
+    }
+
+    function _statusLabel(status): string {
+        switch (status) {
+        case "error":
+            return qsTr("Error");
+        case "warning":
+            return qsTr("Warning");
+        case "ok":
+            return qsTr("OK");
+        case "info":
+            return qsTr("Info");
+        case "skipped":
+            return qsTr("Skipped");
+        default:
+            return "";
+        }
+    }
+
+    function _statusColour(status): color {
+        switch (status) {
+        case "error":
+            return Colours.palette.m3error;
+        case "warning":
+            return Colours.palette.m3tertiary;
+        case "ok":
+            return Colours.palette.m3primary;
+        default:
+            return Colours.palette.m3onSurfaceVariant;
+        }
+    }
+
+    function _copyCommand(command): void {
+        Quickshell.clipboardText = command;
+        Toaster.toast(qsTr("Command copied"), qsTr("Run it in a terminal to fix this issue."), "content_copy");
+    }
+
     title: qsTr("Shell health")
+
+    Component.onCompleted: {
+        if (ShellHealth.doctor === null && !ShellHealth.doctorRunning)
+            ShellHealth.refreshDoctor();
+    }
 
     ColumnLayout {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
         spacing: Tokens.spacing.large
+
+        SettingsSection {
+            title: qsTr("Health")
+
+            action: SectionAction {
+                text: root.scanning ? qsTr("Checking…") : qsTr("Run checks")
+                onClicked: {
+                    if (!root.scanning)
+                        ShellHealth.refreshDoctor();
+                }
+            }
+
+            SettingsRow {
+                icon: root.doctorIcon
+                iconColour: root.doctorColour
+                label: root.doctorTitle
+                subtext: root.doctorDetail
+                wrapSubtext: true
+            }
+
+            SettingsRow {
+                visible: root.doctorWhen !== ""
+                icon: "schedule"
+                label: qsTr("Last checked")
+                readout: root.doctorWhen
+            }
+        }
 
         SettingsSection {
             title: qsTr("This start")
@@ -86,6 +258,121 @@ PageBase {
                 icon: "restart_alt"
                 label: qsTr("Failed starts in a row")
                 readout: String(ShellHealth.streak)
+            }
+        }
+
+        SettingsSection {
+            title: qsTr("Needs attention")
+            visible: root.report !== null
+
+            Repeater {
+                model: root.issues
+
+                delegate: SettingsRow {
+                    id: checkRow
+
+                    required property var modelData
+
+                    readonly property bool canFix: modelData.fix !== null && modelData.fix !== undefined
+                        && (modelData.fix.kind === "auto" || modelData.fix.kind === "explicit")
+                    readonly property bool canCopy: modelData.fix !== null && modelData.fix !== undefined
+                        && modelData.fix.kind === "manual" && modelData.fix.command !== ""
+
+                    icon: root._statusIcon(modelData.status)
+                    iconColour: root._statusColour(modelData.status)
+                    label: modelData.title
+                    subtext: {
+                        let text = modelData.detail || "";
+                        if (canCopy)
+                            text += (text.length > 0 ? "\n" : "") + modelData.fix.command;
+                        return text;
+                    }
+                    wrapSubtext: true
+
+                    TextButton {
+                        visible: checkRow.canFix
+                        text: modelData.fix ? modelData.fix.label : qsTr("Fix")
+                        type: TextButton.Tonal
+                        enabled: !root.scanning
+                        onClicked: ShellHealth.fixCheck(modelData.id)
+                    }
+
+                    TextButton {
+                        visible: checkRow.canCopy
+                        text: qsTr("Copy command")
+                        type: TextButton.Text
+                        onClicked: root._copyCommand(modelData.fix.command)
+                    }
+                }
+            }
+
+            SettingsRow {
+                visible: root.issues.length === 0
+                icon: "check_circle"
+                iconColour: Colours.palette.m3primary
+                label: qsTr("Nothing needs attention")
+                subtext: root.checks.length > 0 ? qsTr("Every check passed or was skipped.") : qsTr("No checks were run.")
+            }
+        }
+
+        SettingsSection {
+            title: qsTr("Fixed automatically")
+            visible: root.fixedChecks.length > 0
+
+            Repeater {
+                model: root.fixedChecks
+
+                delegate: SettingsRow {
+                    required property var modelData
+
+                    icon: "auto_fix_high"
+                    iconColour: Colours.palette.m3primary
+                    label: modelData.title
+                    subtext: modelData.detail
+                    wrapSubtext: true
+                }
+            }
+        }
+
+        SettingsSection {
+            title: qsTr("All checks")
+            visible: root.report !== null && root.checks.length > 0
+
+            ToggleRow {
+                text: qsTr("Show all checks")
+                subtext: qsTr("%1 checks in total, %2 need attention").arg(root.checks.length).arg(root.issues.length)
+                checked: root.showAllChecks
+                onToggled: root.showAllChecks = checked
+            }
+        }
+
+        Repeater {
+            model: root.showAllChecks ? root.categoryGroups : []
+
+            delegate: ColumnLayout {
+                required property var modelData
+
+                Layout.fillWidth: true
+                spacing: Tokens.spacing.large
+
+                SettingsSection {
+                    title: modelData.title
+
+                    Repeater {
+                        model: modelData.checks
+
+                        delegate: SettingsRow {
+                            required property var modelData
+
+                            icon: root._statusIcon(modelData.status)
+                            iconColour: root._statusColour(modelData.status)
+                            label: modelData.title
+                            subtext: modelData.detail
+                            wrapSubtext: true
+                            readout: root._statusLabel(modelData.status)
+                        }
+                    }
+                }
             }
         }
 

@@ -582,9 +582,9 @@ QtObject {
                 key: "shellHealth"
                 label: qsTr("Shell health")
                 icon: "health_and_safety"
-                status: qsTr("Last crash, failed plugins, and config issues")
-                description: qsTr("Why the shell restarted or needed safe mode, which plugins failed to load, and options the config could not read")
-                keywords: ["crash", "recovery", "safe mode", "diagnostics", "health", "report", "log"]
+                status: qsTr("Checks, fixes, crashes, plugins, and config issues")
+                description: qsTr("Diagnose the shell, fix what the shell owns, and see why it restarted, needed safe mode, or could not read an option")
+                keywords: ["doctor", "check", "checks", "fix", "diagnose", "crash", "recovery", "safe mode", "diagnostics", "health", "report", "log"]
                 component: Component { ShellHealthPage {} }
             }
         },
