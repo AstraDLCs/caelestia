@@ -133,6 +133,7 @@ shell_health_last_error() { # <since-epoch>
     command -v journalctl >/dev/null 2>&1 || return 0
     line="$(journalctl --user -u "$(shell_health_unit)" --since "@$since" --no-pager -o cat 2>/dev/null |
         grep -E 'ERROR:|Failed to load configuration' | tail -n 1 || true)"
+    line="$(printf '%s' "$line" | sed -E $'s/\x1b\\[[0-9;]*[A-Za-z]//g')"
     line="${line#"${line%%[![:space:]]*}"}"
     line="${line%"${line##*[![:space:]]}"}"
     printf '%s' "${line:0:300}"

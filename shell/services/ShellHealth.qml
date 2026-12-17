@@ -150,6 +150,10 @@ Singleton {
         };
     }
 
+    function _plain(value): string {
+        return String(value ?? "").replace(/\x1b\[[0-9;]*[A-Za-z]/g, "").trim();
+    }
+
     function parseCrash(text): var {
         const parts = String(text || "").trim().split("|");
         if (parts.length < 3 || parts[0] === "")
@@ -158,7 +162,7 @@ Singleton {
             epoch: root._number(parts[0]),
             result: parts[1],
             status: parts[2],
-            detail: parts.slice(3).join("|")
+            detail: root._plain(parts.slice(3).join("|"))
         };
     }
 
