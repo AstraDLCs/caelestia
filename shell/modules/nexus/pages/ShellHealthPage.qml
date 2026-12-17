@@ -461,7 +461,7 @@ PageBase {
         }
 
         SettingsSection {
-            title: qsTr("Fixed automatically")
+            title: qsTr("Fixed in the last check")
             visible: root.fixedChecks.length > 0
 
             Repeater {
