@@ -2211,7 +2211,6 @@ QtObject {
         },
         {
             label: qsTr("Face unlock"),
-            description: qsTr("Allow face authentication on the lock screen"),
             section: qsTr("Lock Screen"),
             pageIdx: 0,
             subPage: "lockScreen"
