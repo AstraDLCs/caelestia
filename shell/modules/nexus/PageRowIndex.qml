@@ -896,6 +896,13 @@ QtObject {
             subPage: "barTray"
         },
         {
+            label: qsTr("Collapse extra icons into the box"),
+            description: qsTr("Icons marked In box wait in the tray box. When off, every shown icon stays on the bar."),
+            section: qsTr("Tray"),
+            pageIdx: 2,
+            subPage: "barTray"
+        },
+        {
             label: qsTr("Background"),
             section: qsTr("Tray"),
             pageIdx: 2,
@@ -903,12 +910,6 @@ QtObject {
         },
         {
             label: qsTr("Recolor icons"),
-            section: qsTr("Tray"),
-            pageIdx: 2,
-            subPage: "barTray"
-        },
-        {
-            label: qsTr("Compact"),
             section: qsTr("Tray"),
             pageIdx: 2,
             subPage: "barTray"
@@ -3640,13 +3641,6 @@ QtObject {
         {
             label: qsTr("Quick Toggles"),
             description: qsTr("Show the Quick Toggles card"),
-            section: qsTr("Quick toggle panel"),
-            pageIdx: 2,
-            subPage: "utilitiesPanel"
-        },
-        {
-            label: qsTr("Custom order"),
-            description: qsTr("Rearrange toggles with drag handles"),
             section: qsTr("Quick toggle panel"),
             pageIdx: 2,
             subPage: "utilitiesPanel"

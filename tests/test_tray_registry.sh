@@ -99,6 +99,30 @@ assert.deepStrictEqual(Icons.ordered([], ["a"]), [], "no rows need no order");
 '
 }
 
+test_tray_placement_has_one_vocabulary_and_one_writer() {
+    assert_file_contains "$REGISTRY" 'label: qsTr("On bar")' "the bar state is named plainly"
+    assert_file_contains "$REGISTRY" 'label: qsTr("In box")' "the overflow state says where the icon waits"
+    assert_file_contains "$REGISTRY" 'label: qsTr("Hidden")' "and hidden stays hidden"
+    assert_file_contains "$REGISTRY" 'function moveBy(key: string, delta: int): void' \
+        "the registry can step an icon for keyboard reordering"
+    assert_file_contains "$PLACEMENTS" 'function setTrayState(key: string, state: string): void' \
+        "the settings page and the picker share one tray-state writer"
+    assert_file_contains "$PLACEMENTS" 'function resetTrayIcons(): void' \
+        "tray placement has its own reset"
+    assert_file_contains "$PLACEMENTS" 'function forgetTrayIcon(key: string): void' \
+        "forgetting an icon cleans up its bar row too"
+    assert_file_contains "$ICONS_PANEL" 'TrayStateButton {' \
+        "the picker uses the same tri-state control as settings"
+    assert_file_contains "$PAGE" 'TrayStateButton {' \
+        "and settings uses it too"
+    assert_file_contains "$PAGE" 'BarPlacements.resetTrayIcons()' \
+        "the page resets only tray placement"
+    assert_file_contains "$PAGE" 'BarPlacements.moveTrayIcon(stateRow.modelData.key, -1)' \
+        "the page offers a keyboard-reachable move action"
+    assert_file_contains "$PAGE" 'reset: ({ node: GlobalConfig.bar.tray, setting: "style" })' \
+        "tray style can be reset like every other appearance option"
+}
+
 test_the_bar_and_the_popout_read_one_list() {
     assert_file_contains "$REGISTRY" "readonly property var trayItems" "the registry publishes the bar's icons"
     assert_file_contains "$REGISTRY" "readonly property var barItems" "the registry publishes the list the bar actually draws"

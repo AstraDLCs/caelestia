@@ -6,6 +6,7 @@ import Quickshell
 import Caelestia.Config
 import qs.components
 import qs.components.controls
+import qs.services
 import qs.utils
 import qs.modules.nexus.common
 
@@ -14,66 +15,6 @@ PageBase {
 
     readonly property bool drawerEnabled: Config.utilities.enabled
     readonly property bool quickTogglesEnabled: root.drawerEnabled && Config.utilities.showQuickToggles
-
-    readonly property var connectivityToggles: [
-        { id: "wifi", label: qsTr("Wi-Fi") },
-        { id: "hotspot", label: qsTr("Hotspot") },
-        { id: "bluetooth", label: qsTr("Bluetooth") },
-        { id: "vpn", label: qsTr("VPN") },
-        { id: "quickShare", label: qsTr("Quick Share") }
-    ]
-    readonly property var toolToggles: [
-        { id: "settings", label: qsTr("Settings") },
-        { id: "shellHealth", label: qsTr("Shell Health") },
-        { id: "colorpicker", label: qsTr("Color Picker") },
-        { id: "launcher", label: qsTr("Launcher") },
-        { id: "overview", label: qsTr("Overview") },
-        { id: "dashboard", label: qsTr("Dashboard") },
-        { id: "wallpaper", label: qsTr("Wallpaper") }
-    ]
-    readonly property var systemToggles: [
-        { id: "mic", label: qsTr("Microphone") },
-        { id: "dnd", label: qsTr("Do Not Disturb") },
-        { id: "gameMode", label: qsTr("Game Mode") },
-        { id: "pauseWallpaper", label: qsTr("Pause Wallpaper") },
-        { id: "visualiser", label: qsTr("Audio Visualizer") },
-        { id: "nightlight", label: qsTr("Night Light") },
-        { id: "easyeffects", label: qsTr("EasyEffects") },
-        { id: "keepAwake", label: qsTr("Keep Awake") },
-        { id: "restartShell", label: qsTr("Restart Shell") }
-    ]
-
-    readonly property var allToggleDefs: [...root.connectivityToggles, ...root.toolToggles, ...root.systemToggles]
-    readonly property bool customOrder: Config.utilities.quickTogglesCustomOrder ?? false
-    readonly property var orderedIds: {
-        const labels = {};
-        root.allToggleDefs.forEach(d => {
-            labels[d.id] = d.label;
-        });
-        const stored = Config.utilities.quickToggles || [];
-        const known = stored.filter(t => t.id in labels).map(t => t.id);
-        const knownSet = new Set(known);
-        const missing = root.allToggleDefs.filter(d => !knownSet.has(d.id)).map(d => d.id);
-        return [...known, ...missing];
-    }
-
-    function toggleLabel(id: string): string {
-        const def = root.allToggleDefs.find(d => d.id === id);
-        return def ? def.label : id;
-    }
-
-    function toggleEnabled(id: string): bool {
-        const stored = Config.utilities.quickToggles || [];
-        const found = stored.find(t => t.id === id);
-        return found ? found.enabled !== false : true;
-    }
-
-    function writeOrder(ids: var): void {
-        GlobalConfig.utilities.quickToggles = ids.map(id => ({
-                    id: id,
-                    enabled: root.toggleEnabled(id)
-                }));
-    }
 
     title: qsTr("Quick toggle panel")
     isSubPage: true
@@ -186,25 +127,14 @@ PageBase {
         }
 
         SettingsSection {
-            title: qsTr("Quick toggle content")
+            title: qsTr("Quick toggles")
             visible: root.quickTogglesEnabled
+            description: qsTr("Drag a row to change its order. Use the switch to show or hide a toggle in the panel.")
 
-            ToggleRow {
-                visible: root.quickTogglesEnabled
-                text: qsTr("Custom order")
-                subtext: qsTr("Rearrange toggles with drag handles")
-                // Custom reset: the row reads a local property, default is off
-                reset: ({
-                    customGet: () => Config.utilities.quickTogglesCustomOrder ?? false,
-                    customSet: v => {
-                        GlobalConfig.utilities.quickTogglesCustomOrder = v;
-                    },
-                    customDef: false
-                })
-                checked: root.customOrder
-                onToggled: {
-                    GlobalConfig.utilities.quickTogglesCustomOrder = checked;
-                }
+            action: SectionAction {
+                visible: !QuickToggleRegistry.isDefault
+                text: qsTr("Reset to defaults")
+                onClicked: QuickToggleRegistry.resetToDefaults()
             }
 
             StepperRow {
@@ -220,114 +150,41 @@ PageBase {
             }
 
             ListEditor {
+                id: toggles
+
                 function labelFor(item: var): string {
-                    return root.toggleLabel(item);
+                    return item.label;
                 }
 
                 function toggledFor(item: var): bool {
-                    return root.toggleEnabled(item);
+                    return item.enabled;
                 }
 
-                visible: root.quickTogglesEnabled && root.customOrder
+                function disabledFor(item: var): bool {
+                    return !item.available;
+                }
+
+                function iconFor(item: var): string {
+                    return item.icon;
+                }
+
+                function subtextFor(item: var): string {
+                    if (!item.available)
+                        return qsTr("%1 · %2").arg(item.group).arg(item.unavailableReason);
+                    return item.group;
+                }
+
+                visible: root.quickTogglesEnabled
                 allowRemove: false
-                values: root.orderedIds
-                onItemMoved: (from, to) => {
-                    const ids = [...root.orderedIds];
-                    const moved = ids.splice(from, 1)[0];
-                    ids.splice(to, 0, moved);
-                    root.writeOrder(ids);
-                }
+                allowToggle: true
+                values: QuickToggleRegistry.entries
+                onItemMoved: (from, to) => QuickToggleRegistry.move(from, to)
                 onItemToggled: (index, checked) => {
-                    const stored = Config.utilities.quickToggles || [];
-                    const id = root.orderedIds[index];
-                    const entry = stored.find(t => t.id === id);
-                    if (entry) {
-                        const list = stored.map(t => ({
-                                    id: t.id,
-                                    enabled: t.id === id ? checked : (t.enabled !== false)
-                                }));
-                        GlobalConfig.utilities.quickToggles = list;
-                    } else {
-                        GlobalConfig.utilities.quickToggles = [...stored.map(t => ({
-                                    id: t.id,
-                                    enabled: t.enabled !== false
-                                })), {
-                                id: id,
-                                enabled: checked
-                            }];
-                    }
+                    const entry = QuickToggleRegistry.entries[index];
+                    if (entry && entry.available)
+                        QuickToggleRegistry.setEnabled(entry.id, checked);
                 }
             }
-        }
-
-        SettingsSection {
-            title: qsTr("Connectivity")
-            visible: root.quickTogglesEnabled && !root.customOrder
-
-            Repeater {
-                id: connectivityRepeater
-
-                model: root.quickTogglesEnabled && !root.customOrder ? root.connectivityToggles : []
-
-                delegate: QuickToggleRow {
-                    first: index === 0
-                    last: index === connectivityRepeater.count - 1
-                }
-            }
-        }
-
-        SettingsSection {
-            title: qsTr("Tools")
-            visible: root.quickTogglesEnabled && !root.customOrder
-
-            Repeater {
-                id: toolRepeater
-
-                model: root.quickTogglesEnabled && !root.customOrder ? root.toolToggles : []
-
-                delegate: QuickToggleRow {
-                    first: index === 0
-                    last: index === toolRepeater.count - 1
-                }
-            }
-        }
-
-        SettingsSection {
-            title: qsTr("System")
-            visible: root.quickTogglesEnabled && !root.customOrder
-
-            Repeater {
-                id: systemRepeater
-
-                model: root.quickTogglesEnabled && !root.customOrder ? root.systemToggles : []
-
-                delegate: QuickToggleRow {
-                    first: index === 0
-                    last: index === systemRepeater.count - 1
-                }
-            }
-        }
-    }
-
-    component QuickToggleRow: ToggleRow {
-        required property var modelData
-        required property int index
-
-        text: modelData.label
-        checked: {
-            const toggles = Config.utilities.quickToggles || [];
-            const toggle = toggles.find(item => item.id === modelData.id);
-            return toggle ? toggle.enabled !== false : true;
-        }
-        onToggled: {
-            const toggles = JSON.parse(JSON.stringify(GlobalConfig.utilities.quickToggles || []));
-            const toggleIndex = toggles.findIndex(item => item.id === modelData.id);
-            if (toggleIndex >= 0) {
-                toggles[toggleIndex].enabled = checked;
-            } else {
-                toggles.push({ id: modelData.id, enabled: checked });
-            }
-            GlobalConfig.utilities.quickToggles = toggles;
         }
     }
 }

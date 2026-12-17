@@ -40,6 +40,10 @@ ListView {
         return false;
     }
 
+    function disabledFor(item: var): bool {
+        return false;
+    }
+
     function iconFor(item: var): string {
         return "";
     }
@@ -292,6 +296,7 @@ ListView {
                 id: itemBg
 
                 anchors.fill: parent
+                opacity: root?.disabledFor(item.modelData) ? 0.5 : 1
                 color: item.isExpanded ? Colours.layer(Colours.palette.m3surfaceContainerHigh, 1) : Colours.tPalette.m3surfaceContainer
                 radius: item.lerpRadius(Tokens.rounding.extraSmall, Tokens.rounding.large)
                 topLeftRadius: item.lerpRadius(item.topRadius, Tokens.rounding.large)
@@ -436,6 +441,7 @@ ListView {
 
                             onLoaded: {
                                 trailingLoader.item.modelData = Qt.binding(() => item.modelData);
+                                trailingLoader.item.itemIndex = Qt.binding(() => item.itemIndex);
                                 trailingLoader.item.isLast = Qt.binding(() => item.itemIndex === (root?.count ?? 0) - 1);
                             }
                         }
@@ -444,6 +450,7 @@ ListView {
                             id: enabledSwitch
 
                             visible: root?.allowToggle ?? false
+                            enabled: !(root?.disabledFor(item.modelData) ?? false)
                             checked: root?.toggledFor(item.modelData) ?? false
                             font: Tokens.font.icon.medium
                             onToggled: root?.itemToggled(item.itemIndex, checked)
