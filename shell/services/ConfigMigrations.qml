@@ -105,6 +105,33 @@ Singleton {
         utilities.quickToggles = next;
     }
 
+    function migrateShellHealthQuickToggle(): void {
+        const utilities = GlobalConfig.utilities;
+        if (!utilities.isOverride("quickToggles"))
+            return;
+
+        const toggles = utilities.quickToggles || [];
+        const existing = toggles.findIndex(toggle => toggle.id === "shellHealth");
+        if (existing >= 0 && toggles[existing].enabled === false)
+            return;
+
+        const perPage = Math.max(2, Math.min(12, utilities.quickTogglesPerPage ?? 6));
+        if (existing >= 0 && existing < perPage)
+            return;
+
+        const enabled = existing >= 0 ? toggles[existing].enabled !== false : true;
+        const next = toggles.filter(toggle => toggle.id !== "shellHealth").map(toggle => ({
+                    id: toggle.id,
+                    enabled: toggle.enabled !== false
+                }));
+        let insertAt = next.findIndex(toggle => toggle.id === "settings");
+        insertAt = insertAt < 0 ? 0 : insertAt + 1;
+        if (insertAt >= perPage)
+            insertAt = 0;
+        next.splice(Math.min(insertAt, next.length), 0, { id: "shellHealth", enabled: enabled });
+        utilities.quickToggles = next;
+    }
+
     function migrateTemperatureUnits(): void {
         const services = GlobalConfig.services;
 
@@ -225,6 +252,7 @@ Singleton {
         root.migrateWorkspaceDisplay();
         root.migrateDashboardMediaVisual();
         root.migrateQuickToggles();
+        root.migrateShellHealthQuickToggle();
         root.migrateTemperatureUnits();
         root.migrateClockFormat();
         root.migratePerMonitor();
