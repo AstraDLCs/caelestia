@@ -12,6 +12,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/toolchain.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/update-state.sh"
 
 export BUNDLE_DIR="${BUNDLE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+SOURCE_DIR="${CAELESTIA_SOURCE_DIR:-$BUNDLE_DIR}"
 SHELL_DIR="$BUNDLE_DIR/shell"
 
 write_shell_environment() {
@@ -334,7 +335,7 @@ shell_qt_abi() {
 }
 
 shell_release_tag() {
-    sed -nE 's/^[[:space:]]*VERSION=//p' "$BUNDLE_DIR/.github/version.env" 2>/dev/null | tr -d '[:space:]'
+    sed -nE 's/^[[:space:]]*VERSION=//p' "$SOURCE_DIR/.github/version.env" 2>/dev/null | tr -d '[:space:]'
 }
 
 checkout_may_use_prebuilt() {
@@ -342,15 +343,15 @@ checkout_may_use_prebuilt() {
     revision="$(shell_release_tag)"
     [[ -n "$revision" ]] || return 1
 
-    head="$(git -C "$BUNDLE_DIR" rev-parse HEAD 2>/dev/null || true)"
+    head="$(git -C "$SOURCE_DIR" rev-parse HEAD 2>/dev/null || true)"
     [[ -n "$head" ]] || return 1
 
-    if [[ "$(git -C "$BUNDLE_DIR" describe --tags --exact-match "$head" 2>/dev/null || true)" == "$revision" ]]; then
+    if [[ "$(git -C "$SOURCE_DIR" describe --tags --exact-match "$head" 2>/dev/null || true)" == "$revision" ]]; then
         return 0
     fi
 
-    [[ "$(git -C "$BUNDLE_DIR" branch --show-current 2>/dev/null || true)" == "main" ]] || return 1
-    [[ "$head" == "$(git -C "$BUNDLE_DIR" rev-parse --verify --quiet refs/remotes/origin/main 2>/dev/null || true)" ]]
+    [[ "$(git -C "$SOURCE_DIR" branch --show-current 2>/dev/null || true)" == "main" ]] || return 1
+    [[ "$head" == "$(git -C "$SOURCE_DIR" rev-parse --verify --quiet refs/remotes/origin/main 2>/dev/null || true)" ]]
 }
 
 prebuilt_modules_resolve() {
@@ -718,7 +719,7 @@ else
     warn "Failed to copy yet-another-monochrome-icon-set."
 fi
 
-record_installed_revision "$BUNDLE_DIR" "$HOME/.config/quickshell/caelestia" || true
+record_installed_revision "$SOURCE_DIR" "$HOME/.config/quickshell/caelestia" || true
 
 cleanup_legacy_fonts
 

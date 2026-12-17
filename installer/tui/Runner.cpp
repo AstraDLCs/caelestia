@@ -214,6 +214,9 @@ void configure_step_environment(const std::string& cache_dir, const std::string&
     setenv("CAELESTIA_RUN_ID", run_id.c_str(), 1);
     setenv("CAELESTIA_LOG_FILE", log_path.c_str(), 1);
     setenv("CAELESTIA_NONINTERACTIVE", "1", 1);
+    setenv("CAELESTIA_SETUP_RUNNING", "1", 1);
+    if (!g_bundle_dir.empty())
+        setenv("CAELESTIA_SOURCE_DIR", g_bundle_dir.c_str(), 1);
     std::string shim_dir = Sudo::trusted_dir();
     if (shim_dir.empty())
         shim_dir = g_sudo_bin_dir;
