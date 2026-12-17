@@ -97,6 +97,8 @@ test_shell_health_is_available_from_the_quick_toggles() {
         "the quick toggle settings can show, hide, and reorder every toggle"
     assert_file_contains "$panel" 'QuickToggleRegistry.move(from, to)' \
         "and its order comes from the same registry"
+    assert_file_contains "$panel" 'leadingComponent: Component {' \
+        "toggles are drawn with Material icons rather than an image source"
     assert_file_contains "$migrations" 'function migrateShellHealthQuickToggle(): void' \
         "existing quick toggle layouts are moved so Shell health is on the first page"
     assert_file_contains "$migrations" 'root.migrateShellHealthQuickToggle()' \

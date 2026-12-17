@@ -164,10 +164,6 @@ PageBase {
                     return !item.available;
                 }
 
-                function iconFor(item: var): string {
-                    return item.icon;
-                }
-
                 function subtextFor(item: var): string {
                     if (!item.available)
                         return qsTr("%1 · %2").arg(item.group).arg(item.unavailableReason);
@@ -183,6 +179,17 @@ PageBase {
                     const entry = QuickToggleRegistry.entries[index];
                     if (entry && entry.available)
                         QuickToggleRegistry.setEnabled(entry.id, checked);
+                }
+
+                leadingComponent: Component {
+                    MaterialIcon {
+                        property var modelData: null
+                        property int itemIndex: -1
+
+                        text: modelData?.icon ?? "toggle_on"
+                        color: Colours.palette.m3onSurfaceVariant
+                        fontStyle: Tokens.font.icon.medium
+                    }
                 }
             }
         }
