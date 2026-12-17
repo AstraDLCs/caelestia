@@ -128,10 +128,18 @@ QtObject {
 
     function moveTray(from: int, to: int): void {
         TrayRegistry.move(from, to);
+        root.orderTrayRows();
     }
 
     function moveTrayIcon(key: string, delta: int): void {
         TrayRegistry.moveBy(key, delta);
+        root.orderTrayRows();
+    }
+
+    function orderTrayRows(): void {
+        const entries = GlobalConfig.bar.entries ?? [];
+        const ordered = Placement.arrangeTrayRows(entries, TrayRegistry.rowPrefix, GlobalConfig.bar.tray.order ?? []);
+        root.replaceAll(ordered);
     }
 
     function forgetTrayIcon(key: string): void {

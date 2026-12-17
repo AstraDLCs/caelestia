@@ -99,6 +99,26 @@ assert.deepStrictEqual(Icons.ordered([], ["a"]), [], "no rows need no order");
 '
 }
 
+test_reordering_the_tray_moves_icons_with_a_bar_row() {
+    check_js "settings order moves the bar rows a tray icon holds" "$SERVICES/trayplacement.js" Placement '
+const rows = [
+    { id: "tray:a", enabled: true, zone: "right" },
+    { id: "clock", enabled: true, zone: "right" },
+    { id: "tray:b", enabled: true, zone: "right" },
+    { id: "tray:c", enabled: true, zone: "tray" }
+];
+const moved = Placement.arrangeTrayRows(rows, "tray:", ["b", "a", "c"]);
+assert.deepEqual(moved.map(row => row.id), ["tray:b", "clock", "tray:a", "tray:c"], "the tray order moves the icons around the widget between them");
+assert.strictEqual(moved[1], rows[1], "the widget between them stays in its slot");
+assert.strictEqual(moved[3], rows[3], "a boxed row keeps its own place");
+assert.strictEqual(Placement.arrangeTrayRows(rows, "tray:", ["a", "b", "c"]), rows, "an order that is already right writes nothing");
+'
+    assert_file_contains "$PLACEMENTS" 'function orderTrayRows(): void' \
+        "both ways of stepping a tray icon put their rows back in the same order"
+    assert_file_contains "$PLACEMENTS" 'Placement.arrangeTrayRows(entries, TrayRegistry.rowPrefix' \
+        "the bar reads the tray order through the same placement model"
+}
+
 test_tray_placement_has_one_vocabulary_and_one_writer() {
     assert_file_contains "$REGISTRY" 'label: qsTr("On bar")' "the bar state is named plainly"
     assert_file_contains "$REGISTRY" 'label: qsTr("In box")' "the overflow state says where the icon waits"

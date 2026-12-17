@@ -48,6 +48,53 @@ function sameRows(a, b) {
     return true;
 }
 
+// The tray's order is the one list both the bar and the box read. An icon
+// dragged onto the bar also keeps its own row there, so stepping it from
+// settings has to move that row too, without disturbing the widgets sharing
+// the slots it uses.
+function arrangeTrayRows(rows, prefix, order) {
+    var list = rows || [];
+    var rank = {};
+    var keys = order || [];
+    for (var i = 0; i < keys.length; i++)
+        rank[keys[i]] = i;
+
+    var slots = [];
+    var trayRows = [];
+    for (var j = 0; j < list.length; j++) {
+        var row = list[j];
+        var id = row.id || "";
+        if (!id.startsWith(prefix) || row.enabled === false || (row.zone || "") === TRAY_ZONE)
+            continue;
+        slots.push(j);
+        trayRows.push(row);
+    }
+    if (trayRows.length < 2)
+        return list;
+
+    var sorted = trayRows.slice().sort(function (a, b) {
+        var ar = rank[a.id.substring(prefix.length)];
+        var br = rank[b.id.substring(prefix.length)];
+        if (ar === undefined)
+            ar = Number.MAX_SAFE_INTEGER;
+        if (br === undefined)
+            br = Number.MAX_SAFE_INTEGER;
+        return ar - br;
+    });
+    var changed = false;
+    for (var k = 0; k < sorted.length; k++) {
+        if (sorted[k] !== trayRows[k])
+            changed = true;
+    }
+    if (!changed)
+        return list;
+
+    var next = list.slice();
+    for (var slot = 0; slot < slots.length; slot++)
+        next[slots[slot]] = sorted[slot];
+    return next;
+}
+
 function declaredIndex(widgets, id) {
     var list = widgets || [];
     for (var i = 0; i < list.length; i++) {
