@@ -130,12 +130,17 @@ function normalizeSettings(specs) {
         var spec = list[i];
         if (!spec || !text(spec.id))
             continue;
-        out.push(Object.assign({}, spec, {
+        var field = Object.assign({}, spec, {
             label: text(spec.label, spec.id),
             description: text(spec.description),
             group: text(spec.group),
             icon: text(spec.icon)
-        }));
+        });
+        if ("default" in field) {
+            field.defaultValue = field.default;
+            delete field.default;
+        }
+        out.push(field);
     }
     return out;
 }

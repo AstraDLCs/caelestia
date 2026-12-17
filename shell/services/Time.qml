@@ -29,8 +29,8 @@ Singleton {
     readonly property string amPmStr: timeComponents[2] ?? ""
     readonly property string hourShortStr: {
         if (!Units.twelveHourClock)
-            return root.hourStr;
-        const h = root.hours % 12;
+            return hourStr;
+        const h = hours % 12;
         return String(h === 0 ? 12 : h);
     }
 

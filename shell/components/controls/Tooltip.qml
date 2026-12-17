@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import Quickshell
 import Caelestia
 import Caelestia.Config
 import qs.components
@@ -14,8 +15,16 @@ Popup {
     property int delay: 500
     property int timeout: 0
 
-    readonly property string screenName: root.target ? (root.target.Window.window?.screen?.name ?? "") : ""
+    readonly property string screenName: {
+        if (root.target) {
+            const name = (root.target.QsWindow.window as QsWindow)?.screen?.name;
+            if (name)
+                return name;
+        }
+        return Screens.activeScreen?.name ?? Screens.screens[0]?.name ?? "";
+    }
     Config.screen: root.screenName
+    Tokens.screen: root.screenName
 
     property real _maxContentWidth: 360
     property bool tooltipVisible: false
@@ -29,6 +38,10 @@ Popup {
     }
 
     function _updateMaxContentWidth(): void {
+        if (!Tokens.screen) {
+            root._maxContentWidth = 360;
+            return;
+        }
         const parentWidth = root.parent ? root.parent.width : 0;
         if (parentWidth <= 0) {
             root._maxContentWidth = 360;
@@ -39,7 +52,7 @@ Popup {
     }
 
     function updatePosition() {
-        if (!target || !parent)
+        if (!target || !parent || !Tokens.screen)
             return;
 
         Qt.callLater(() => {
@@ -128,6 +141,7 @@ Popup {
         id: tooltipRect
 
         Config.screen: root.screenName
+        Tokens.screen: root.screenName
         readonly property real _contentWidth: Math.min(Math.ceil(tooltipMeasure.implicitWidth), root._maxContentWidth)
 
         implicitWidth: _contentWidth + Tokens.padding.medium * 2

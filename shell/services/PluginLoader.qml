@@ -164,7 +164,13 @@ Item {
         CaelestiaApi.plugins.available.clear();
 
         for (const plugin of root.plugins) {
-            CaelestiaApi.plugins.available.append(plugin);
+            const entry = Object.assign({}, plugin);
+            entry.settings = (plugin.settings || []).map(field => {
+                const copy = Object.assign({}, field);
+                delete copy.defaultValue;
+                return copy;
+            });
+            CaelestiaApi.plugins.available.append(entry);
             if (plugin.enabled)
                 root.loadPlugin(plugin);
             root._syncSurfaces(plugin, plugin.enabled);
