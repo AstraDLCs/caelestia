@@ -144,4 +144,80 @@ test_workflow_uses_the_classifier_and_adds_needs_triage() {
         "issues filed through the API are edited into shape after the fact"
 }
 
+workflow_run_script() {
+    awk '
+        $0 == "        run: |" { capture = 1; next }
+        capture {
+            if (substr($0, 1, 10) == "          ") { print substr($0, 11); next }
+            if ($0 ~ /^[[:space:]]*$/) { print ""; next }
+            exit
+        }
+    ' "$1"
+}
+
+run_issue_workflow() {
+    local event_json="$1"
+    local tmp event_file gh_log script
+    tmp="$(new_tmpdir)"
+    event_file="$tmp/event.json"
+    gh_log="$tmp/gh.log"
+    script="$tmp/run.sh"
+    printf '%s' "$event_json" > "$event_file"
+    : > "$gh_log"
+    mkdir -p "$tmp/bin"
+    cat > "$tmp/bin/gh" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$GH_LOG"
+STUB
+    chmod +x "$tmp/bin/gh"
+    workflow_run_script "$WORKFLOW" > "$script"
+
+    WORKFLOW_CALLS=""
+    WORKFLOW_OUTPUT=""
+    WORKFLOW_STATUS=0
+    WORKFLOW_OUTPUT="$(
+        cd "$REPO_ROOT" &&
+        PATH="$tmp/bin:$PATH" \
+        GH_LOG="$gh_log" \
+        EVENT_PATH="$event_file" \
+        REPO="owner/repo" \
+        ISSUE_NUMBER="7" \
+        GITHUB_TOKEN="test-token" \
+        bash "$script" 2>&1
+    )" || WORKFLOW_STATUS=$?
+    WORKFLOW_CALLS="$(cat "$gh_log")"
+    rm -rf "$tmp"
+}
+
+test_editing_a_triaged_issue_does_not_restore_needs_triage() {
+    run_issue_workflow '{"action":"edited","issue":{"number":7,"title":"Launcher freezes","body":"","labels":[{"name":"bug"}]}}'
+
+    assert_eq "0" "$WORKFLOW_STATUS" "edited issue workflow failed: $WORKFLOW_OUTPUT"
+    assert_eq "" "$WORKFLOW_CALLS" "an edit must not put needs triage back"
+}
+
+test_opened_issue_with_type_label_still_gets_needs_triage() {
+    run_issue_workflow '{"action":"opened","issue":{"number":7,"title":"Launcher freezes","body":"","labels":[{"name":"bug"}]}}'
+
+    assert_eq "0" "$WORKFLOW_STATUS" "opened issue workflow failed: $WORKFLOW_OUTPUT"
+    assert_eq "issue edit 7 --repo owner/repo --add-label needs triage" "$WORKFLOW_CALLS" \
+        "a newly opened typed issue without the triage label should get needs triage"
+}
+
+test_edited_unlabeled_issue_only_gets_a_type_label() {
+    run_issue_workflow '{"action":"edited","issue":{"number":7,"title":"fix: dock icon left behind","body":"","labels":[]}}'
+
+    assert_eq "0" "$WORKFLOW_STATUS" "edited issue workflow failed: $WORKFLOW_OUTPUT"
+    assert_eq "issue edit 7 --repo owner/repo --add-label bug" "$WORKFLOW_CALLS" \
+        "an edited unlabeled issue should get a type label without needs triage"
+}
+
+test_opened_unlabeled_issue_gets_type_and_needs_triage() {
+    run_issue_workflow '{"action":"opened","issue":{"number":7,"title":"crash on login","body":"","labels":[]}}'
+
+    assert_eq "0" "$WORKFLOW_STATUS" "opened issue workflow failed: $WORKFLOW_OUTPUT"
+    assert_eq "issue edit 7 --repo owner/repo --add-label bug --add-label needs triage" "$WORKFLOW_CALLS" \
+        "a newly opened unlabeled issue should get both labels"
+}
+
 run_tests
