@@ -37,6 +37,7 @@ Singleton {
     property bool fixingAll: false
     property string _activeFix: ""
     property var fixOutcome: null
+    property bool _liveReady: false
 
     // What the launcher had to change for this start: null, or { kind, detail, epoch, ack }.
     property var recovery: null
@@ -383,6 +384,8 @@ Singleton {
     }
 
     function _syncLiveFacts(): void {
+        if (!root._liveReady)
+            return;
         root.doctorLiveFile.setText(root._liveFactsJson());
     }
 
@@ -445,6 +448,8 @@ Singleton {
     }
 
     Component.onCompleted: {
+        root._liveReady = true;
+        root._syncLiveFacts();
         // The healthy mark on disk still belongs to the previous run: this one writes its own
         // five seconds in. Reading the records here is what tells a restart of a working
         // shell from a start that never got up.
