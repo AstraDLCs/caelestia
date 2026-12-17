@@ -107,6 +107,8 @@ test_tray_placement_has_one_vocabulary_and_one_writer() {
         "the registry can step an icon for keyboard reordering"
     assert_file_contains "$PLACEMENTS" 'function setTrayState(key: string, state: string): void' \
         "the settings page and the picker share one tray-state writer"
+    assert_file_contains "$PLACEMENTS" 'row.zone ?? "") === Placement.TRAY_ZONE ? { zone: root.declaredZone(id) }' \
+        "choosing On bar for an icon waiting in the box moves its row onto the bar"
     assert_file_contains "$PLACEMENTS" 'function resetTrayIcons(): void' \
         "tray placement has its own reset"
     assert_file_contains "$PLACEMENTS" 'function forgetTrayIcon(key: string): void' \

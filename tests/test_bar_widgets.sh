@@ -503,6 +503,15 @@ assert.equal(shown.trayState, "visible");
 assert.deepEqual(shown.rows.map(entry => [entry.id, entry.enabled]), [["tray", true], ["tray:cachy-update", true]],
     "shown again in the place the row held");
 
+const unboxed = Placement.plan(Object.assign({}, request, {
+    rows: [{ id: "tray", enabled: true, zone: "right" }, { id: "tray:cachy-update", enabled: true, zone: "tray" }],
+    place: "bar",
+    zone: "right"
+}));
+assert.equal(unboxed.trayState, "visible");
+assert.equal(unboxed.rows.find(entry => entry.id === "tray:cachy-update").zone, "right",
+    "choosing On bar for an icon waiting in the box leaves its box row behind");
+
 const boxed = Placement.plan(Object.assign({}, request, {
     rows: [{ id: "tray", enabled: true, zone: "right" }, { id: "tray:cachy-update", enabled: true, zone: "right" }],
     place: "tray"

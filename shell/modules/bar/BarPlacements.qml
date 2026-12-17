@@ -120,7 +120,10 @@ QtObject {
     }
 
     function setTrayState(key: string, state: string): void {
-        root.setPlacement(TrayRegistry.rowFor(key), state === "hidden" ? Placement.OFF : state === "visible" ? Placement.BAR : Placement.TRAY);
+        const id = TrayRegistry.rowFor(key);
+        const row = Placement.rowOf(GlobalConfig.bar.entries ?? [], id);
+        const options = state === "visible" && row && (row.zone ?? "") === Placement.TRAY_ZONE ? { zone: root.declaredZone(id) } : undefined;
+        root.setPlacement(id, state === "hidden" ? Placement.OFF : state === "visible" ? Placement.BAR : Placement.TRAY, options);
     }
 
     function moveTray(from: int, to: int): void {
