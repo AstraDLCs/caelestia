@@ -276,7 +276,7 @@ Item {
     function applyNotes(list: var): void {
         const selId = root.selectedNote ? root.selectedNote.id : null;
         root.notes = list;
-        root.selectedIndex = selId === null ? -1 : list.findIndex(n => n.id === selId);
+        root.selectedIndex = selId === null ? (list.length > 0 ? 0 : -1) : list.findIndex(n => n.id === selId);
     }
 
     function parseDump(out: string): void {

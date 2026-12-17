@@ -309,7 +309,7 @@ PageBase {
                             anchors.rightMargin: Tokens.padding.medium
                             verticalAlignment: TextInput.AlignVCenter
                             color: Colours.palette.m3onSurface
-                            placeholderText: "krunner,yakuake,spectacle..."
+                            placeholderText: "krunner, yakuake, spectacle…"
                             text: KrohnkiteConfig.ignoreClass
                             onAccepted: KrohnkiteConfig.ignoreClass = text
                         }

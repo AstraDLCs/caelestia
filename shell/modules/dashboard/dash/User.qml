@@ -22,14 +22,15 @@ Item {
         "It's not awesome, it's KDE Plasma!",
         "This text is random.",
         "Read the wiki.",
-        "If its finally done, start again",
-        "So you reset cause it broke.. Right? Right??",
+        "If it's finally done, start again",
+        "So you reset 'cause it broke… Right? Right??",
         "KWin is watching.",
         "Powered by Qt 6 and caffeine.",
-        "My desktop, My rules."
+        "My desktop, my rules."
     ]
     property string kdeSplashText: kdeSplashes[Math.floor(Math.random() * kdeSplashes.length)]
     readonly property string welcomeText: Config.dashboard.welcomeMessage.trim() || kdeSplashText
+    readonly property string wmDisplay: (SysInfo.wm || "").toLowerCase() === "kde" ? "KDE Plasma" : (SysInfo.wm || "")
 
     anchors.fill: parent
     anchors.margins: Tokens.padding.large
@@ -214,7 +215,7 @@ Item {
         anchors.leftMargin: Tokens.spacing.small
         anchors.verticalCenterOffset: Math.round(fontInfo.pointSize * 0.1)
 
-        text: qsTr("up %1").arg(SysInfo.uptime.split(",").slice(0, 2).join(","))
+        text: qsTr("Up %1").arg(SysInfo.uptime.split(",").slice(0, 2).join(","))
         width: Tokens.sizes.dashboard.userWidth - x - Tokens.padding.extraLarge
         elide: Text.ElideRight
     }
@@ -278,7 +279,7 @@ Item {
                 id: wmText
 
                 anchors.verticalCenter: parent.verticalCenter
-                text: Config.dashboard.showKdeSplash && root.welcomeText !== "" ? root.welcomeText : SysInfo.wm + "..."
+                text: Config.dashboard.showKdeSplash && root.welcomeText !== "" ? root.welcomeText : root.wmDisplay
                 color: Colours.palette.m3onSecondaryContainer
                 font: Tokens.font.body.builders.small.vaxis("slnt", -4).build()
                 width: Math.min(implicitWidth, Tokens.sizes.dashboard.userWidth - wmContainer.x - Tokens.padding.medium * 2 - (wmIcon.visible ? wmIcon.implicitWidth + wmLabel.spacing : 0) - Tokens.padding.extraLarge)
