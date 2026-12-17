@@ -49,8 +49,7 @@ Singleton {
             });
         }
         return TrayIcons.ordered(rows, GlobalConfig.bar.tray.order).map(row => Object.assign({}, row, {
-                state: root.stateOf(row.key),
-                placement: Placement.trayFallback(root.stateOf(row.key), GlobalConfig.bar.tray.compact)
+                state: root.stateOf(row.key)
             }));
     }
 

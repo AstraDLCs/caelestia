@@ -32,7 +32,6 @@ QtObject {
                 kind: "trayItem",
                 id: id,
                 key: item.key,
-                trayState: item.state ?? TrayRegistry.stateOf(item.key),
                 place: root.placementOf(id),
                 active: item.running !== false
             });

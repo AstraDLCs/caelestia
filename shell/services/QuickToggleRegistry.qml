@@ -83,10 +83,6 @@ Singleton {
         return root.definitionOf(id)?.icon ?? "toggle_on";
     }
 
-    function groupFor(id: string): string {
-        return root.definitionOf(id)?.group ?? "";
-    }
-
     function unavailableReason(id: string): string {
         switch (id) {
         case "vpn":
@@ -98,10 +94,6 @@ Singleton {
         default:
             return "";
         }
-    }
-
-    function isAvailable(id: string): bool {
-        return root.unavailableReason(id) === "";
     }
 
     function makeEntry(def: var, enabled: bool): var {
@@ -154,22 +146,6 @@ Singleton {
         if (from < 0 || from >= rows.length || to < 0 || to >= rows.length || from === to)
             return;
         rows.splice(to, 0, rows.splice(from, 1)[0]);
-        root.write(rows);
-    }
-
-    function moveBefore(id: string, beforeId: string): void {
-        if (id === beforeId)
-            return;
-        const rows = root.entries.map(entry => ({
-                    id: entry.id,
-                    enabled: entry.enabled
-                }));
-        const from = rows.findIndex(entry => entry.id === id);
-        if (from < 0)
-            return;
-        const moved = rows.splice(from, 1)[0];
-        const at = rows.findIndex(entry => entry.id === beforeId);
-        rows.splice(at < 0 ? rows.length : at, 0, moved);
         root.write(rows);
     }
 
