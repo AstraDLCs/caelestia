@@ -5,6 +5,11 @@ import qs.utils
 QtObject {
     id: root
 
+    property string screenName: ""
+
+    Config.screen: root.screenName
+    Tokens.screen: root.screenName
+
     readonly property var types: [
         {
             type: "clock",

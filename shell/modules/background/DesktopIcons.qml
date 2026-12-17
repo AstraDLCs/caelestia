@@ -127,7 +127,9 @@ Item {
     property var previewSpans: null
     property var previewOrigin: null
     readonly property var displaySpans: previewSpans ?? spans
-    readonly property WidgetCatalog widgetCatalog: WidgetCatalog {}
+    readonly property WidgetCatalog widgetCatalog: WidgetCatalog {
+        screenName: root.screenData.name
+    }
 
     property string ctrlAdded: ""
     property point pressPoint

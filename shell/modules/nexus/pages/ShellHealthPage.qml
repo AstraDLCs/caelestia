@@ -31,12 +31,10 @@ PageBase {
 
     readonly property bool clean: !PluginLoader.safeMode && root.failures.length === 0 && root.diagnostics.length === 0
 
-    readonly property string statusTitle: ShellHealth.recoveryTitle !== "" ? ShellHealth.recoveryTitle : (PluginLoader.safeMode ? qsTr("Safe mode") : qsTr("Running"))
+    readonly property string statusTitle: PluginLoader.safeMode ? (ShellHealth.recoveryTitle !== "" ? ShellHealth.recoveryTitle : qsTr("Safe mode")) : qsTr("Running")
     readonly property string statusDetail: {
-        if (ShellHealth.recoveryTitle !== "")
-            return ShellHealth.recoveryDetail;
         if (PluginLoader.safeMode)
-            return qsTr("Plugins are turned off.");
+            return ShellHealth.recoveryDetail !== "" ? ShellHealth.recoveryDetail : qsTr("Plugins are turned off.");
         if (root.clean)
             return qsTr("%1 plugins on, nothing failed.").arg(PluginLoader.enabledCount);
         return qsTr("%1 plugins on, %2 need attention.").arg(PluginLoader.enabledCount).arg(root.failures.length + root.diagnostics.length);
@@ -88,6 +86,25 @@ PageBase {
                 icon: "restart_alt"
                 label: qsTr("Failed starts in a row")
                 readout: String(ShellHealth.streak)
+            }
+        }
+
+        SettingsSection {
+            title: qsTr("Last recovery")
+            visible: ShellHealth.recovery !== null
+
+            SettingsRow {
+                icon: "health_and_safety"
+                iconColour: Colours.palette.m3error
+                label: ShellHealth.recoveryTitle
+                subtext: ShellHealth.recoveryDetail
+                wrapSubtext: true
+            }
+
+            SettingsRow {
+                icon: "today"
+                label: qsTr("When")
+                readout: ShellHealth.recovery === null ? qsTr("never") : root._when(ShellHealth.recovery.epoch)
             }
         }
 

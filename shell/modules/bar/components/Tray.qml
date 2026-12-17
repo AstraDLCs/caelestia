@@ -355,7 +355,7 @@ Item {
             }
 
             TapHandler {
-                margin: Tokens.padding.extraSmall
+                margin: root.Tokens.padding.extraSmall
                 cursorShape: Qt.PointingHandCursor
                 onTapped: root.toggleOverflow()
             }

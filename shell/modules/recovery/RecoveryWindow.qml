@@ -61,6 +61,9 @@ FloatingWindow {
         root.dismiss();
     }
 
+    contentItem.Config.screen: screen ? screen.name : (Screens.activeScreen?.name ?? "")
+    contentItem.Tokens.screen: screen ? screen.name : (Screens.activeScreen?.name ?? "")
+
     implicitWidth: root.contentWidth + Tokens.padding.largeIncreased * 2
     implicitHeight: layout.implicitHeight + Tokens.padding.largeIncreased * 2
     minimumSize.width: root.implicitWidth

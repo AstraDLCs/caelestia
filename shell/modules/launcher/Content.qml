@@ -802,6 +802,8 @@ Item {
     Popup {
         id: clearClipboardConfirmPopup
 
+        Config.screen: root.Config.screen
+        Tokens.screen: root.Config.screen
         modal: true
         focus: true
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
