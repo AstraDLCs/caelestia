@@ -584,6 +584,36 @@ test_plugin_errors_prefer_a_disableable_plugin() {
     rm -f "$out"
 }
 
+test_parallel_checks_share_the_shell_process_lookup() {
+    local fixture out
+    fixture="$(new_fixture)"
+    mkdir -p "$fixture/proc/4242"
+    printf '%s\0' "/usr/bin/quickshell" "-n" "-p" "$fixture/config/shell.qml" \
+        > "$fixture/proc/4242/cmdline"
+    printf '%s\0' \
+        "CAELESTIA_SHELL_CONFIG=$fixture/config/shell.qml" \
+        "QML2_IMPORT_PATH=$fixture/qml:$fixture/home/.config/quickshell/caelestia" \
+        "XDG_SESSION_TYPE=wayland" \
+        "WAYLAND_DISPLAY=wayland-1" \
+        "XDG_CURRENT_DESKTOP=KDE" \
+        > "$fixture/proc/4242/environ"
+    stub_bin "$fixture/bin" pgrep '
+sleep 0.1
+printf "4242\n"
+'
+    out="$(mktemp)"
+
+    run_doctor "$fixture" install.liveness env.shell-process env.session --json \
+        >"$out" 2>/dev/null
+    assert_eq "ok" "$(check_status "$out" install.liveness)" \
+        "liveness finds the shell"
+    assert_eq "ok" "$(check_status "$out" env.shell-process)" \
+        "the shell process environment is read"
+    assert_eq "ok" "$(check_status "$out" env.session)" \
+        "the session check reads the shell environment"
+    rm -f "$out"
+}
+
 test_shell_process_environment_is_checked() {
     local fixture out envfile
     fixture="$(new_fixture)"

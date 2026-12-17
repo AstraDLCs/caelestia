@@ -8,6 +8,7 @@ import os
 import re
 import shutil
 import subprocess
+import threading
 from pathlib import Path
 
 from .model import CMD_TIMEOUT, JOURNAL_TIMEOUT, RunResult, clean
@@ -50,6 +51,10 @@ class Context:
         self._shell_pid: int | None = None
         self._os_release_loaded = False
         self._os_release: dict[str, str] = {}
+        # Checks run in parallel on one Context; these caches must load once, not race.
+        self._shell_pid_lock = threading.Lock()
+        self._live_lock = threading.Lock()
+        self._os_release_lock = threading.Lock()
 
     def _resolve_shell_config(self) -> Path:
         explicit = self.env.get("CAELESTIA_SHELL_CONFIG")
@@ -154,13 +159,16 @@ class Context:
         return [part.decode("utf-8", "replace") for part in raw.split(b"\0") if part]
 
     def shell_pid(self) -> int | None:
-        if self._shell_pid_loaded:
+        with self._shell_pid_lock:
+            if not self._shell_pid_loaded:
+                self._shell_pid = self._find_shell_pid()
+                self._shell_pid_loaded = True
             return self._shell_pid
-        self._shell_pid_loaded = True
+
+    def _find_shell_pid(self) -> int | None:
         override = self.env.get("CAELESTIA_DOCTOR_SHELL_PID")
         if override:
-            self._shell_pid = int(override) if override.isdigit() else None
-            return self._shell_pid
+            return int(override) if override.isdigit() else None
         target = str(self.shell_config)
         pgrep = self.which("pgrep")
         if pgrep:
@@ -169,8 +177,7 @@ class Context:
             for line in result.stdout.splitlines():
                 line = line.strip()
                 if line.isdigit():
-                    self._shell_pid = int(line)
-                    return self._shell_pid
+                    return int(line)
         for pid in self._proc_pids():
             argv = self.cmdline_of(pid)
             if not argv:
@@ -180,9 +187,7 @@ class Context:
                 continue
             exe = os.path.basename(argv[0])
             if exe in ("quickshell", "qs") or any("quickshell" in arg or arg == "qs" for arg in argv):
-                self._shell_pid = pid
                 return pid
-        self._shell_pid = None
         return None
 
     def shell_environ(self, pid: int | None = None) -> dict[str, str] | None:
@@ -202,9 +207,13 @@ class Context:
         return env
 
     def live_facts(self) -> dict | None:
-        if self._live_loaded:
+        with self._live_lock:
+            if not self._live_loaded:
+                self._live = self._load_live_facts()
+                self._live_loaded = True
             return self._live
-        self._live_loaded = True
+
+    def _load_live_facts(self) -> dict | None:
         inline = self.env.get("CAELESTIA_DOCTOR_LIVE")
         if inline:
             try:
@@ -212,8 +221,7 @@ class Context:
             except ValueError:
                 data = None
             if isinstance(data, dict):
-                self._live = data
-                return self._live
+                return data
         explicit = bool(getattr(self.args, "live", None))
         try:
             raw = self.live_path.read_text(encoding="utf-8", errors="replace")
@@ -227,8 +235,7 @@ class Context:
             return None
         if not explicit and self.shell_pid() is None:
             return None
-        self._live = data
-        return self._live
+        return data
 
     def journal_tail(self, lines: int = 200) -> str:
         if not self.which("journalctl"):
@@ -240,9 +247,13 @@ class Context:
         return result.stdout
 
     def os_release(self) -> dict[str, str]:
-        if self._os_release_loaded:
+        with self._os_release_lock:
+            if not self._os_release_loaded:
+                self._os_release = self._load_os_release()
+                self._os_release_loaded = True
             return self._os_release
-        self._os_release_loaded = True
+
+    def _load_os_release(self) -> dict[str, str]:
         path = Path(self.env.get("CAELESTIA_DOCTOR_OS_RELEASE") or "/etc/os-release")
         data: dict[str, str] = {}
         try:
@@ -253,7 +264,6 @@ class Context:
                 data[key.strip()] = value.strip().strip('"').strip("'")
         except OSError:
             pass
-        self._os_release = data
         return data
 
     def distro_family(self) -> str:
