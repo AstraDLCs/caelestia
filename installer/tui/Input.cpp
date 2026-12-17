@@ -67,19 +67,32 @@ bool read_more(int timeout_ms) {
     int ready = poll(&pfd, 1, timeout_ms);
     if (ready == 0)
         return false;
-    if (ready < 0) {
-        if (errno == EINTR && g_resized)
-            return false;
+    if (ready < 0)
+        return false;
+    if (pfd.revents & (POLLERR | POLLNVAL)) {
+        g_quit = true;
         return false;
     }
-    if (!(pfd.revents & POLLIN))
+    if (pfd.revents & POLLIN) {
+        char buf[512];
+        ssize_t n = read(STDIN_FILENO, buf, sizeof(buf));
+        if (n > 0) {
+            g_pending.append(buf, static_cast<size_t>(n));
+            return true;
+        }
+        if (n == 0) {
+            g_quit = true;
+            return false;
+        }
+        if (errno != EINTR && errno != EAGAIN && errno != EWOULDBLOCK)
+            g_quit = true;
         return false;
-    char buf[512];
-    ssize_t n = read(STDIN_FILENO, buf, sizeof(buf));
-    if (n <= 0)
+    }
+    if (pfd.revents & POLLHUP) {
+        g_quit = true;
         return false;
-    g_pending.append(buf, static_cast<size_t>(n));
-    return true;
+    }
+    return false;
 }
 } // namespace
 

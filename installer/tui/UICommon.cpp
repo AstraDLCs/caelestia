@@ -189,6 +189,8 @@ void refresh_size(AppContext& app) {
 bool ensure_size(AppContext& app) {
     refresh_size(app);
     while (app.caps.width < kMinWidth || app.caps.height < kMinHeight) {
+        if (g_quit)
+            return false;
         draw_too_small(app);
         std::string key = Input::wait_key(120);
         if (key == "escape" || key == "ctrl_c" || key == "signal_interrupt")
