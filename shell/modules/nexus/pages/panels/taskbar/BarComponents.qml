@@ -35,6 +35,7 @@ PageBase {
             "tray": { icon: "expand_more", name: qsTr("System tray"), category: "system" },
             "pinnedTray": { icon: "push_pin", name: qsTr("Pinned tray icons"), category: "system" },
             "updateIndicator": { icon: "update", name: qsTr("Updates"), category: "system" },
+            "shellHealth": { icon: "health_and_safety", name: qsTr("Shell health"), category: "system" },
             "clock": { icon: "schedule", name: qsTr("Clock"), category: "system" },
             "statusIcons": { icon: "wifi", name: qsTr("Status icons"), category: "system" },
             "perfCpu": { icon: "memory", name: qsTr("CPU"), category: "sensors", available: Cpu.name.length > 0, unavailableText: qsTr("CPU sensor not detected") },

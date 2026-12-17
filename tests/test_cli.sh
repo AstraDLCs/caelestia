@@ -129,7 +129,7 @@ test_help_lists_the_commands() {
     assert_contains "$RUN_OUTPUT" "Usage: caelestia" "help shows a usage line"
 
     local command
-    for command in shell install update login-screen wallpaper scheme screenshot record version; do
+    for command in shell safe-mode doctor crash install update login-screen wallpaper scheme screenshot record version; do
         assert_contains "$RUN_OUTPUT" "$command" "help should mention '$command'"
     done
 
@@ -192,6 +192,33 @@ test_version_reports_the_checkout_version() {
 
     assert_status 0 "$RUN_STATUS" "version should succeed"
     assert_eq "caelestia $expected" "$RUN_OUTPUT" "the checkout version is reported"
+}
+
+test_doctor_forwards_to_the_helper() {
+    if ! command -v python3 >/dev/null 2>&1; then
+        skip_test "python3 is not available"
+        return 0
+    fi
+    setup_stubs
+
+    local config
+    config="$(new_tmpdir)"
+    mkdir -p "$config/scripts"
+    printf '%s\n' \
+        'import os' \
+        'import sys' \
+        'with open(os.environ["CALLS"], "w", encoding="utf-8") as handle:' \
+        '    handle.write(" ".join(sys.argv[1:]))' \
+        > "$config/scripts/shell-doctor.py"
+    : > "$CALLS"
+
+    RUN_OUTPUT="$(CALLS="$CALLS" CAELESTIA_BIN_DIR="$STUB_DIR" \
+        CAELESTIA_SHELL_CONFIG="$config/shell.qml" \
+        bash "$CLI" doctor --json --category KDE 2>&1)"
+    RUN_STATUS=$?
+
+    assert_status 0 "$RUN_STATUS" "doctor should succeed"
+    assert_eq "--json --category KDE" "$(cat "$CALLS")" "doctor forwards its arguments to the helper"
 }
 
 run_tests

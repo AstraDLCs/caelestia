@@ -6,6 +6,7 @@ import Quickshell
 import Caelestia
 import Caelestia.Config
 import Caelestia.Services
+import qs.services
 
 Singleton {
     id: root
@@ -198,7 +199,7 @@ Singleton {
     function disconnectFromNetwork(): void { NmQt.disconnectFromNetwork(); }
 
     function rescanWifi(): void { NmQt.rescanWifi(); }
-    function enableWifi(enabled: bool, callback: var): void { NmQt.enableWifi(enabled, callback); }
+    function enableWifi(enabled: bool, callback: var): void { Radios.setWifiEnabled(enabled, callback); }
     function toggleWifi(callback: var): void { NmQt.toggleWifi(callback); }
 
     function getWirelessDeviceDetails(interfaceName: string, callback: var): void {

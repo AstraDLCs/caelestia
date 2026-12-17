@@ -356,6 +356,7 @@ class BarConfig : public settings::ObjectNode {
                 { u"inStatusPill"_s, false } }),
             vmap({ { u"id"_s, u"pinnedTray"_s }, { u"enabled"_s, false }, { u"zone"_s, u"right"_s } }),
             vmap({ { u"id"_s, u"updateIndicator"_s }, { u"enabled"_s, false }, { u"zone"_s, u"tray"_s } }),
+            vmap({ { u"id"_s, u"shellHealth"_s }, { u"enabled"_s, false }, { u"zone"_s, u"right"_s } }),
             vmap({ { u"id"_s, u"github"_s }, { u"enabled"_s, false }, { u"zone"_s, u"right"_s } }),
             vmap({ { u"id"_s, u"media"_s }, { u"enabled"_s, false }, { u"zone"_s, u"right"_s } }),
             vmap({ { u"id"_s, u"perfCpu"_s }, { u"enabled"_s, false }, { u"zone"_s, u"right"_s } }),

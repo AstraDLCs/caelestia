@@ -79,4 +79,23 @@ test_a_popout_in_the_stack_s_corner_pushes_it_aside() {
         "measured from the corner, not from where the stack has been pushed to, or the two chase each other"
 }
 
+test_shell_health_is_available_from_the_quick_toggles() {
+    local toggles="$REPO_ROOT/shell/modules/utilities/cards/Toggles.qml"
+    local panel="$REPO_ROOT/shell/modules/nexus/pages/panels/UtilitiesPanel.qml"
+    local migrations="$REPO_ROOT/shell/services/ConfigMigrations.qml"
+
+    assert_file_contains "$toggles" 'id: "shellHealth"' \
+        "Shell health is a built-in quick toggle"
+    assert_file_contains "$toggles" 'roleValue: "shellHealth"' \
+        "and the quick toggle row draws it"
+    assert_file_contains "$toggles" 'initialPageIdx: "shellHealth"' \
+        "clicking it opens the Shell health page"
+    assert_file_contains "$panel" '{ id: "shellHealth", label: qsTr("Shell Health") }' \
+        "the quick toggle settings can show, hide, and reorder it"
+    assert_file_contains "$migrations" 'function migrateShellHealthQuickToggle(): void' \
+        "existing quick toggle layouts are moved so Shell health is on the first page"
+    assert_file_contains "$migrations" 'root.migrateShellHealthQuickToggle()' \
+        "and the migration runs at startup"
+}
+
 run_tests

@@ -154,6 +154,14 @@ DelegateChooser {
         }
     }
     DelegateChoice {
+        roleValue: "shellHealth"
+        delegate: WrappedLoader {
+            sourceComponent: ShellHealthWidget {
+                popouts: root.popouts
+            }
+        }
+    }
+    DelegateChoice {
         roleValue: "perfCpu"
         delegate: WrappedLoader {
             visible: enabled && Cpu.name.length > 0

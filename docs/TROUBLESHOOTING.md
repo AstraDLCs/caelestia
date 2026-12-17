@@ -176,12 +176,17 @@ itself. Because it relaunches in place, neither the unit nor the launcher sees t
 two crash folders in a quarter of an hour are read as a crash loop, and the shell turns plugins
 off for itself.
 
-**Where to look.** Open **Nexus → System → Shell health** (or run `caelestia crash show`). It
-shows the last crash, why the shell recovered, which plugins failed to load, and any options the
-config could not read - the issues the "Config loaded with N issues" toast only counts. **Copy
-crash report** builds a markdown report (build, distro, kernel, crash signal, stack trace, end of
-the shell log) that you can paste into the crash issue template; **Open an issue** opens it.
-Nothing is sent anywhere unless you paste it yourself.
+**Where to look.** Open **Nexus → System → Shell health** (or run `caelestia crash show`). The
+dashboard leads with the overall health state and a ring showing how many checks passed, then
+lists issues as cards with one primary action each. The shell fixes what it owns (including
+removing invalid config options, with a timestamped `shell.json.bak-*` backup first) and the
+rest open the relevant config file, folder, shell log or Nexus page instead of making you copy a
+command; technical evidence and raw commands stay under **Details**. **Fix all** runs only the
+safe, non-disruptive fixes. **Run checks** runs the same diagnostics `caelestia doctor` prints in
+a terminal across startup, install, environment, config, plugins, KDE integration, dependencies
+and services. **Copy crash report** builds a markdown report (build, distro, kernel, crash
+signal, stack trace, end of the shell log) that you can paste into the crash issue template;
+**Open an issue** opens it. Nothing is sent anywhere unless you paste it yourself.
 
 **By hand.** To restart Caelestia without loading plugins, or to go back to loading them:
 
@@ -233,6 +238,8 @@ in. `systemctl --user show-environment` lists what the systemd user manager has.
 
 ### 3.3 Window Thumbnails / Screencast Not Working
 
+Run `caelestia doctor` and look at the `kde.wayland-desktop` check.
+
 KWin only grants `zkde_screencast_unstable_v1` to clients whose `.desktop` file lists the protocol.
 
 **Fix:**
@@ -282,6 +289,8 @@ bash scripts/04a-window-rules.sh
 The rule uses substring matching (`wmclassmatch 2`), omits `types` (matching both Dialog and Normal window types), enforces `placement 0` (NoPlacement to prevent centering), forces 0% active and inactive opacity, and marks the window to stay below others while skipping taskbars, pagers, and window switchers.
 
 ### 3.3.3 Shell Crash-Loops When MangoHud Is Enabled Session-Wide ([#940](https://github.com/caelestia-kde/caelestia/issues/940))
+
+Run `caelestia doctor` and look at the `env.mangohud` check.
 
 With `MANGOHUD=1` set for the whole session (common on gaming distributions, e.g. in
 `~/.config/environment.d/`), the shell dies seconds after it starts and
@@ -385,6 +394,8 @@ trigger any of this.
 
 ### 3.8 Workspace Tracker Effect Stops Loading After a KDE Update
 
+Run `caelestia doctor` and look at the `kde.workspace-tracker` check.
+
 The workspace pills show the focused screen's desktop on every screen, swiping
 does not track the gesture, and the shell reports that the workspace tracker
 effect is not running.
@@ -416,6 +427,8 @@ every login until the effect is rebuilt. Rebuilding it and logging back in clear
 the record, so a later breakage is announced again.
 
 ### 3.9 Copy/Paste Crashes Krita or Inkscape (cliphist.service)
+
+Run `caelestia doctor` and look at the `services.cliphist` check.
 
 Krita crashes when a selection is copied and pasted inside the document, while
 pasting an image copied from another application works. Inkscape crashes on
@@ -1096,6 +1109,8 @@ roaming client sitting on a weak radio of a strong network.
 
 ### 7.1 Legacy qs-kwin-bridge Service
 
+Run `caelestia doctor` and look at the `kde.legacy-services` check.
+
 The old `qs-kwin-bridge` Python daemon is now disabled in favor of native C++ plugins. If you see it running:
 ```bash
 systemctl --user disable --now qs-kwin-bridge.service
@@ -1108,6 +1123,8 @@ The recording patch restarts `plasma-xdg-desktop-portal-kde` before each recordi
 - The user's systemd session is in a bad state
 
 ### 7.3 ydotoold (On-Screen Keyboard)
+
+Run `caelestia doctor` and look at the `services.ydotoold` check.
 
 `ydotoold` needs access to `/dev/uinput`. The installer writes
 `/etc/udev/rules.d/70-uinput.rules`, which tags the device for the active session
@@ -1736,6 +1753,28 @@ The list shows file names, not added and removed counts. The clone is
 row. File names come from the trees the clone already has.
 
 ## 11. Diagnostic Commands Reference
+
+### Shell Doctor
+
+```bash
+caelestia doctor                   # diagnose the shell and list findings
+caelestia doctor --verbose         # include evidence for every check
+caelestia doctor --category KDE    # run one category
+caelestia doctor --list            # list every check id
+caelestia doctor --json            # schema-1 report on stdout for scripts
+caelestia doctor --fix ID          # apply a shell-owned fix and re-check it
+caelestia doctor --auto-fix        # apply the safe automatic fixes
+caelestia doctor --auto-fix --dry-run  # show what auto-fix would change
+```
+
+Scans are read-only and never use the network. Exit codes: `0` healthy (or every requested fix
+resolved), `1` errors remain (or warnings with `--strict`), `2` usage or engine failure. Fixes
+are limited to shell-owned state: restart the shell, read or clear its flags, toggle a plugin,
+reset or reload a shell service, and remove invalid options from `shell.json` after writing a
+timestamped backup beside it. Packages, sudo-required operations and other external fixes are
+reported with a UI destination (config, folder, log or Nexus page) and a copyable command under
+the issue details. The shell runs the safe auto-fixes once after a start becomes healthy; set
+`CAELESTIA_DOCTOR_AUTOFIX=0` to opt out, and auto-fix is skipped in safe mode.
 
 ### System State Checks
 

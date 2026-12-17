@@ -277,8 +277,12 @@ Item {
 
         if (enable)
             root.loadPlugin(plugin);
-        else
+        else {
             root.unloadPlugin(plugin.id || plugin.name);
+            // The failure was an attempt to load it; once it is off, it is no longer a
+            // load error and the health page should stop naming it.
+            root._setLoadError(plugin.id || plugin.name, "");
+        }
         root._syncSurfaces(plugin, enable);
     }
 

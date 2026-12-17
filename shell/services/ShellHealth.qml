@@ -18,7 +18,26 @@ Singleton {
     id: root
 
     readonly property string helper: Quickshell.shellPath("scripts/shell-health.sh")
+    readonly property string doctorScript: Quickshell.shellPath("scripts/shell-doctor.py")
     readonly property string configPath: Quickshell.shellPath("shell.qml")
+    readonly property string configFile: `${Paths.config}/shell.json`
+    readonly property string doctorLivePath: `${Paths.state}/doctor-live.json`
+
+    // What the last doctor scan said: the schema-1 report shell-doctor.py printed, or null.
+    property var doctor: null
+    property bool doctorRunning: false
+    property string doctorError: ""
+    property double doctorAt: 0
+    property var _doctorNextArgs: null
+    // The doctor scan to run once the pending helper write has landed, or null.
+    property var _doctorAfterHelper: null
+    // The check or group currently being fixed, the id whose result is pending, and the
+    // last result so a failed fix can say why without replacing the report.
+    property string fixingId: ""
+    property bool fixingAll: false
+    property string _activeFix: ""
+    property var fixOutcome: null
+    property bool _liveReady: false
 
     // What the launcher had to change for this start: null, or { kind, detail, epoch, ack }.
     property var recovery: null
@@ -223,6 +242,151 @@ Singleton {
         if (root.recovery !== null)
             root.recovery = Object.assign({}, root.recovery, { ack: true });
         root.runHelper(["ack"]);
+        root._doctorAfterHelper = [];
+    }
+
+    // What only the running shell knows: the options the config could not read and the
+    // plugins that failed to load. The doctor reads this from --live or from the file the
+    // service keeps beside the health ledger, so a terminal run sees the same facts.
+    function _configDiagnostics(): var {
+        const out = [];
+        const items = GlobalConfig.diagnostics;
+        for (let i = 0; i < items.length; i++) {
+            const item = items[i];
+            out.push({ option: String(item.option ?? ""), message: String(item.message ?? "") });
+        }
+        return out;
+    }
+
+    function _livePluginErrors(): var {
+        const out = {};
+        const errors = PluginLoader.loadErrors || {};
+        for (const key in errors) {
+            const plugin = PluginLoader.pluginById(key);
+            if (plugin !== null && !plugin.enabled)
+                continue;
+            out[key] = errors[key];
+        }
+        return out;
+    }
+
+    function _liveFactsJson(): string {
+        const suspect = root.suspect;
+        return JSON.stringify({
+            schema: 1,
+            writtenAt: Date.now() / 1000,
+            safeMode: PluginLoader.safeMode,
+            enabledCount: PluginLoader.enabledCount,
+            loadedCount: PluginLoader.loadedCount,
+            pluginLoadErrors: root._livePluginErrors(),
+            configDiagnostics: root._configDiagnostics(),
+            suspect: suspect === null ? null : { id: suspect.id || suspect.name, name: suspect.name }
+        });
+    }
+
+    // Runs the doctor in the background. A request that arrives during a scan is queued so a
+    // fix clicked mid-scan is not lost, the same way the helper commands queue above.
+    function runDoctor(args): void {
+        if (doctorProcess.running) {
+            root._doctorNextArgs = args || [];
+            return;
+        }
+        if (root._activeFix === "")
+            root.fixOutcome = null;
+        const facts = root._liveFactsJson();
+        doctorLiveFile.setText(facts);
+        root.doctorError = "";
+        root.doctorRunning = true;
+        doctorProcess.environment = {
+            CAELESTIA_DOCTOR_LIVE: facts,
+            CAELESTIA_SHELL_CONFIG: root.configPath
+        };
+        doctorProcess.command = ["python3", root.doctorScript, "--json"].concat(args || []);
+        doctorProcess.running = true;
+    }
+
+    function _isDisruptiveAction(action): bool {
+        return action === "safe_mode_on" || action === "safe_mode_off" || action === "restart_shell"
+            || action === "start_shell" || action === "ack_recovery" || action === "clear_record";
+    }
+
+    function isSafeFix(fix): bool {
+        return fix !== null && fix !== undefined && (fix.kind === "explicit" || fix.kind === "auto")
+            && String(fix.action ?? "") !== "" && !root._isDisruptiveAction(fix.action);
+    }
+
+    function safeFixIds(): var {
+        const checks = root.doctor !== null && root.doctor !== undefined && root.doctor.checks
+            ? root.doctor.checks
+            : [];
+        const ids = [];
+        for (let i = 0; i < checks.length; i++) {
+            const check = checks[i];
+            if ((check.status === "error" || check.status === "warning") && root.isSafeFix(check.fix))
+                ids.push(check.id);
+        }
+        return ids;
+    }
+
+    function fixCheck(id): bool {
+        if (root.doctorRunning)
+            return false;
+        root.fixingId = id;
+        root.fixingAll = false;
+        root._activeFix = id;
+        root.fixOutcome = null;
+        root.runDoctor(["--fix", id]);
+        return true;
+    }
+
+    function fixAllSafe(): bool {
+        if (root.doctorRunning)
+            return false;
+        const ids = root.safeFixIds();
+        if (ids.length === 0)
+            return false;
+        root.fixingId = "";
+        root.fixingAll = true;
+        root._activeFix = "__all__";
+        root.fixOutcome = null;
+        root.runDoctor(["--fix"].concat(ids));
+        return true;
+    }
+
+    function openFixTarget(fix): bool {
+        if (fix === null || fix === undefined)
+            return false;
+        const target = String(fix.uiTarget ?? "") || String(fix.target ?? "");
+        switch (fix.ui) {
+        case "open_config":
+            Launch.exec(["xdg-open", target || root.configFile]);
+            return true;
+        case "open_folder":
+            if (target !== "")
+                Launch.exec(["xdg-open", target]);
+            return target !== "";
+        case "open_page":
+            return false;
+        case "open_log":
+            if (Launch.terminalAvailable) {
+                Launch.runHeldInTerminal(["journalctl", "--user", "-u", target || "caelestia-shell.service", "-n", "200", "--no-pager"]);
+                return true;
+            }
+            root.copyLog();
+            return true;
+        default:
+            return false;
+        }
+    }
+
+    function refreshDoctor(): void {
+        root.runDoctor([]);
+    }
+
+    function _syncLiveFacts(): void {
+        if (!root._liveReady)
+            return;
+        doctorLiveFile.setText(root._liveFactsJson());
     }
 
     function turnPluginsBackOn(): void {
@@ -231,6 +395,7 @@ Singleton {
 
     function clearRecord(): void {
         root.runHelper(["clear"]);
+        root._doctorAfterHelper = [];
     }
 
     function copyLog(): void {
@@ -251,7 +416,8 @@ Singleton {
         reportProcess.environment = {
             CAELESTIA_SHELL_CONFIG: root.configPath,
             CAELESTIA_REPORT_CONFIG_ISSUES: configIssues === 0 ? "none" : String(configIssues),
-            CAELESTIA_REPORT_PLUGIN_FAILURES: failures.length === 0 ? "none" : failures.join(", ")
+            CAELESTIA_REPORT_PLUGIN_FAILURES: failures.length === 0 ? "none" : failures.join(", "),
+            CAELESTIA_DOCTOR_LIVE: root._liveFactsJson()
         };
         reportProcess.command = ["bash", Quickshell.shellPath("scripts/crash-report.sh")];
         reportProcess.running = true;
@@ -282,6 +448,8 @@ Singleton {
     }
 
     Component.onCompleted: {
+        root._liveReady = true;
+        root._syncLiveFacts();
         // The healthy mark on disk still belongs to the previous run: this one writes its own
         // five seconds in. Reading the records here is what tells a restart of a working
         // shell from a start that never got up.
@@ -358,6 +526,13 @@ Singleton {
         onLoaded: root.commit = text().trim().slice(0, 7)
     }
 
+    FileView {
+        id: doctorLiveFile
+
+        printErrors: false
+        path: root.doctorLivePath
+    }
+
     Process {
         id: reportProcess
 
@@ -393,6 +568,11 @@ Singleton {
         onExited: {
             root.refresh();
             root._runPending();
+            if (root._doctorAfterHelper !== null && root._pending.length === 0 && !helperProcess.running) {
+                const args = root._doctorAfterHelper;
+                root._doctorAfterHelper = null;
+                root.runDoctor(args);
+            }
         }
     }
 
@@ -417,12 +597,118 @@ Singleton {
         }
     }
 
+    Process {
+        id: doctorProcess
+
+        stderr: StdioCollector { id: doctorErr }
+        stdout: StdioCollector { id: doctorOut }
+
+        onExited: code => {
+            root.doctorRunning = false;
+            const activeFix = root._activeFix;
+            root._activeFix = "";
+            root.fixingId = "";
+            root.fixingAll = false;
+            const raw = String(doctorOut.text || "").trim();
+            let parsed = null;
+            if (raw !== "") {
+                try {
+                    parsed = JSON.parse(raw);
+                } catch (error) {
+                    parsed = null;
+                }
+            }
+            if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
+                root.doctor = parsed;
+                root.doctorAt = Date.now();
+                root.doctorError = "";
+            } else {
+                root.doctorError = String(doctorErr.text || "").trim() || qsTr("The health check did not finish (exit %1).").arg(code);
+            }
+            if (activeFix !== "") {
+                if (activeFix === "__all__") {
+                    const fixed = parsed !== null && parsed.summary ? root._number(parsed.summary.fixed) : 0;
+                    root.fixOutcome = { id: activeFix, ok: fixed > 0, message: "" };
+                    if (fixed > 0)
+                        Toaster.toast(qsTr("Issues fixed"), qsTr("%1 checks were resolved.").arg(fixed), "check_circle");
+                } else if (parsed !== null && parsed.checks) {
+                    let check = null;
+                    for (const item of parsed.checks) {
+                        if (item.id === activeFix) {
+                            check = item;
+                            break;
+                        }
+                    }
+                    const ok = check !== null && check.fixed === true;
+                    root.fixOutcome = {
+                        id: activeFix,
+                        ok: ok,
+                        message: ok ? "" : (check !== null ? (check.detail || check.title) : root.doctorError)
+                    };
+                    if (ok) {
+                        Toaster.toast(qsTr("Issue fixed"), qsTr("The check passed after the fix."), "check_circle");
+                    }
+                } else {
+                    root.fixOutcome = { id: activeFix, ok: false, message: root.doctorError };
+                }
+            }
+            root.changed();
+            if (root._doctorNextArgs !== null) {
+                const next = root._doctorNextArgs;
+                root._doctorNextArgs = null;
+                root.runDoctor(next);
+            }
+        }
+    }
+
+    Connections {
+        function onDiagnosticsChanged(): void {
+            root._syncLiveFacts();
+        }
+
+        target: GlobalConfig
+    }
+
+    Connections {
+        function onLoadErrorsChanged(): void {
+            root._syncLiveFacts();
+        }
+
+        target: PluginLoader
+    }
+
+    IpcHandler {
+        function acknowledge(): void {
+            root.acknowledge();
+        }
+
+        function disablePlugin(id: string): bool {
+            const plugin = PluginLoader.pluginById(id);
+            if (plugin === null)
+                return false;
+            PluginLoader.setPluginEnabled(plugin.id || plugin.name, false);
+            doctorLiveFile.setText(root._liveFactsJson());
+            return true;
+        }
+
+        function recheck(): void {
+            root.runDoctor([]);
+        }
+
+        target: "shellHealth"
+    }
+
     Timer {
         id: healthyTimer
 
         interval: 5000
         repeat: false
-        onTriggered: root.runHelper(["healthy"])
+        onTriggered: {
+            root.runHelper(["healthy"]);
+            // The safe auto-fixes run once the start has been marked healthy. The script
+            // decides which fixes qualify and skips them in safe mode or when opted out.
+            root._doctorAfterHelper = ["--auto-fix"];
+        }
     }
 
     Timer {

@@ -25,6 +25,7 @@ QtObject {
         { id: "tray", zone: "right" },
         { id: "pinnedTray", zone: "right" },
         { id: "updateIndicator", zone: "right" },
+        { id: "shellHealth", zone: "right" },
         { id: "github", zone: "right" },
         { id: "media", zone: "right" },
         { id: "clock", zone: "right" },
@@ -275,7 +276,7 @@ QtObject {
     // Widgets the bar draws as one of its icons carry their own drag, so the wrapper
     // around them must not add a second gesture.
     function dragsItself(kind: string): bool {
-        return kind === "statusIcon" || kind === "trayItem" || kind === "keepawake" || kind === "updateIndicator";
+        return kind === "statusIcon" || kind === "trayItem" || kind === "keepawake" || kind === "updateIndicator" || kind === "shellHealth";
     }
 
     function entriesOf(node: var): var {
@@ -306,6 +307,7 @@ QtObject {
             || TrayRegistry.keyOfRow(id).length > 0
             || id === "keepawake"
             || id === "updateIndicator"
+            || id === "shellHealth"
             || id === "pinnedTray";
     }
 

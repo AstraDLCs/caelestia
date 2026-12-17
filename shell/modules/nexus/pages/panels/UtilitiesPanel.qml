@@ -24,6 +24,7 @@ PageBase {
     ]
     readonly property var toolToggles: [
         { id: "settings", label: qsTr("Settings") },
+        { id: "shellHealth", label: qsTr("Shell Health") },
         { id: "colorpicker", label: qsTr("Color Picker") },
         { id: "launcher", label: qsTr("Launcher") },
         { id: "overview", label: qsTr("Overview") },
