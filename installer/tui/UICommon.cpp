@@ -1,0 +1,346 @@
+#include "UIInternal.hpp"
+#include "Auth.hpp"
+#include "Canvas.hpp"
+#include "Globals.hpp"
+#include "Input.hpp"
+#include "Model.hpp"
+#include "Sudo.hpp"
+#include "Term.hpp"
+#include "Theme.hpp"
+
+#include <algorithm>
+#include <cerrno>
+#include <chrono>
+#include <csignal>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fcntl.h>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <poll.h>
+#include <sstream>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+namespace UI::Detail {
+std::string read_file_range(const std::string& path) {
+    std::ifstream file(path, std::ios::binary);
+    if (!file)
+        return "";
+    file.seekg(0, std::ios::end);
+    std::streamoff length = file.tellg();
+    const std::streamoff kMax = 1024 * 1024;
+    if (length > kMax)
+        file.seekg(length - kMax, std::ios::beg);
+    else
+        file.seekg(0, std::ios::beg);
+    std::ostringstream out;
+    out << file.rdbuf();
+    return out.str();
+}
+
+std::string safe_str(const char* value) {
+    return value ? value : "";
+}
+
+void append_wrapped(std::vector<TextLine>& lines, const std::string& text, Role role, int width,
+                    int attr) {
+    for (const auto& piece : CanvasUtil::wrap_text(text, width)) {
+        TextLine line;
+        line.text = piece;
+        line.role = role;
+        line.attr = attr;
+        lines.push_back(std::move(line));
+    }
+}
+
+void draw_lines(Canvas& canvas, const std::vector<TextLine>& lines, int x, int y, int w, int h,
+                int scroll) {
+    int shown = 0;
+    for (int i = scroll; i < static_cast<int>(lines.size()) && shown < h; ++i, ++shown) {
+        const auto& line = lines[static_cast<size_t>(i)];
+        canvas.put(x, y + shown, CanvasUtil::fit_text(line.text, w), line.role, Role::Surface,
+                   line.attr);
+    }
+}
+
+void configure_theme(AppContext& app) {
+    app.theme.configure(app.caps, app.opts.no_color, app.opts.glyph_pref, app.opts.style_pref);
+}
+
+void blit(AppContext& app, const Canvas& canvas) {
+    std::cout << "\x1b[?2026h" << canvas.render(app.theme) << "\x1b[?2026l" << std::flush;
+}
+
+void draw_chrome(AppContext& app, Canvas& canvas, const std::string& screen,
+                 const std::string& footer) {
+    int w = canvas.width();
+    int h = canvas.height();
+    canvas.clear(Role::Surface);
+    canvas.box(0, 0, w, h, "", Role::Accent, Role::Surface, Role::Primary, app.theme.unicode());
+    std::string title = " CAELESTIA · " + screen + " ";
+    canvas.put(2, 0, title, Role::Primary, Role::Surface, AttrBold);
+    std::string machine = app.facts.distro_pretty;
+    if (!app.facts.arch.empty() && app.facts.arch != "unknown")
+        machine += " · " + app.facts.arch;
+    if (!machine.empty()) {
+        int width = static_cast<int>(CanvasUtil::display_width(machine));
+        canvas.put(std::max(2, w - width - 3), 0, " " + machine + " ", Role::Muted, Role::Surface);
+    }
+    if (h >= 4) {
+        canvas.fill(1, h - 2, w - 2, 1, Role::OnAccent, Role::Container);
+        canvas.put(2, h - 2, CanvasUtil::fit_text(footer, w - 4), Role::OnAccent, Role::Container,
+                   AttrBold);
+    }
+}
+
+std::string normalize_key(AppContext& app, const std::string& key) {
+    if (key.empty()) {
+        if (g_resized.exchange(false)) {
+            UI::refresh_size(app);
+        }
+        return "";
+    }
+    if (key == "ctrl_z") {
+        Term::suspend();
+        UI::refresh_size(app);
+        return "";
+    }
+    if (key == "ctrl_l") {
+        UI::refresh_size(app);
+        return "";
+    }
+    if (key == "ctrl_t") {
+        app.opts.style_pref = app.theme.rich() ? 1 : 2;
+        configure_theme(app);
+        return "";
+    }
+    if (key == "?") {
+        UI::help_overlay(app);
+        return "";
+    }
+    return key;
+}
+
+void draw_too_small(AppContext& app) {
+    Canvas canvas(app.caps.width, app.caps.height);
+    canvas.clear(Role::Surface);
+    int mid = std::max(1, canvas.height() / 2);
+    canvas.put_center(mid - 1, "Terminal too small", Role::Error, Role::Surface, AttrBold);
+    canvas.put_center(mid, "Need at least 80x24 (have " + std::to_string(app.caps.width) + "x" +
+                               std::to_string(app.caps.height) + ")",
+                      Role::Foreground, Role::Surface);
+    canvas.put_center(mid + 1, "Resize the terminal, or press Esc to quit", Role::Muted,
+                      Role::Surface);
+    blit(app, canvas);
+}
+
+int max_scroll_for(const std::vector<TextLine>& lines, int height) {
+    return std::max(0, static_cast<int>(lines.size()) - height);
+}
+
+
+std::string status_label(const std::string& status) {
+    if (status == "RUNNING")
+        return "running";
+    if (status == "OK")
+        return "done";
+    if (status == "WARN")
+        return "warn";
+    if (status == "FAILED")
+        return "failed";
+    if (status == "SKIPPED")
+        return "skipped";
+    if (status == "IGNORED")
+        return "ignored";
+    return "pending";
+}
+
+Role status_role(const std::string& status) {
+    if (status == "RUNNING")
+        return Role::Primary;
+    if (status == "OK")
+        return Role::Ok;
+    if (status == "WARN")
+        return Role::Warn;
+    if (status == "FAILED")
+        return Role::Error;
+    if (status == "SKIPPED")
+        return Role::Skipped;
+    if (status == "IGNORED")
+        return Role::Ignored;
+    return Role::Muted;
+}
+
+} // namespace UI::Detail
+
+namespace UI {
+using namespace Detail;
+
+void refresh_size(AppContext& app) {
+    Term::get_size();
+    app.caps.width = g_term_width;
+    app.caps.height = g_term_height;
+}
+
+bool ensure_size(AppContext& app) {
+    refresh_size(app);
+    while (app.caps.width < kMinWidth || app.caps.height < kMinHeight) {
+        draw_too_small(app);
+        std::string key = Input::wait_key(120);
+        if (key == "escape" || key == "ctrl_c" || key == "signal_interrupt")
+            return false;
+        refresh_size(app);
+        configure_theme(app);
+    }
+    configure_theme(app);
+    return true;
+}
+
+std::vector<std::string> read_log_tail(const std::string& path, size_t max_lines) {
+    std::string content = read_file_range(path);
+    std::vector<std::string> lines;
+    std::string line;
+    for (char c : content) {
+        if (c == '\n') {
+            lines.push_back(Term::strip_ansi(line));
+            line.clear();
+        } else {
+            line += c;
+        }
+    }
+    if (!line.empty())
+        lines.push_back(Term::strip_ansi(line));
+    if (lines.size() > max_lines)
+        lines.erase(lines.begin(), lines.end() - static_cast<long>(max_lines));
+    return lines;
+}
+
+void help_overlay(AppContext& app) {
+    if (!app.caps.tty)
+        return;
+    while (!g_quit) {
+        if (app.caps.width < kMinWidth || app.caps.height < kMinHeight) {
+            ensure_size(app);
+            refresh_size(app);
+        }
+        Canvas canvas(app.caps.width, app.caps.height);
+        draw_chrome(app, canvas, "HELP", "Esc / Enter close");
+        int box_w = std::min(canvas.width() - 8, 74);
+        int box_h = std::min(canvas.height() - 6, 20);
+        int bx = (canvas.width() - box_w) / 2;
+        int by = (canvas.height() - box_h) / 2;
+        canvas.box(bx, by, box_w, box_h, "KEYS", Role::Accent, Role::Panel, Role::Primary,
+                   app.theme.unicode());
+        std::vector<TextLine> lines;
+        auto add = [&](const std::string& key, const std::string& text) {
+            lines.push_back({CanvasUtil::fit_text(key, 18) + "  " + text, Role::Foreground});
+        };
+        add("Up/Down j/k", "Move through lists");
+        add("Enter / Space", "Select, toggle, or continue");
+        add("Left/Right", "Change a selected option");
+        add("Tab/Shift+Tab", "Next/previous question");
+        add("Esc", "Back or close an overlay");
+        add("1-9", "Jump to an item in a list");
+        add("? / F1", "Show this help");
+        add("L", "View the full log (during a run or on the result)");
+        add("Ctrl+L / F3", "Redraw the screen");
+        add("Ctrl+T / F4", "Toggle rich and basic rendering");
+        add("Ctrl+Z", "Suspend the installer");
+        add("Ctrl+C", "Cancel; choose to finish the step or stop now");
+        add("", "");
+        add("Modes", "--plain is linear text; --ascii/--no-color force basic mode.");
+        add("Secrets", "Passwords are never written to disk or passed as flags.");
+        int row_y = by + 2;
+        for (size_t i = 0; i < lines.size() && row_y < by + box_h - 2; ++i, ++row_y)
+            canvas.put(bx + 2, row_y, CanvasUtil::fit_text(lines[i].text, box_w - 4), lines[i].role,
+                       Role::Panel);
+        blit(app, canvas);
+        std::string key = Input::wait_key();
+        if (key == "escape" || key == "enter" || key == "?" || key == "signal_interrupt")
+            return;
+    }
+}
+
+void error_screen(AppContext& app, const std::string& title, const std::string& message,
+                  const std::string& fix) {
+    if (!app.caps.tty)
+        return;
+    while (!g_quit) {
+        refresh_size(app);
+        Canvas canvas(std::max(app.caps.width, kMinWidth), std::max(app.caps.height, kMinHeight));
+        draw_chrome(app, canvas, "ERROR", "Enter / Esc close");
+        int w = canvas.width() - 10;
+        int h = 12;
+        int x = (canvas.width() - w) / 2;
+        int y = (canvas.height() - h) / 2;
+        canvas.box(x, y, w, h, "PROBLEM", Role::Error, Role::Panel, Role::Error,
+                   app.theme.unicode());
+        int row = y + 2;
+        row += canvas.put_wrapped(x + 2, row, w - 4, 2, title, Role::Error, Role::Panel, AttrBold);
+        row++;
+        row += canvas.put_wrapped(x + 2, row, w - 4, 4, message, Role::Foreground, Role::Panel);
+        if (!fix.empty()) {
+            row++;
+            row += canvas.put_wrapped(x + 2, row, w - 4, 3, fix, Role::Warn, Role::Panel);
+        }
+        blit(app, canvas);
+        std::string key = Input::wait_key();
+        if (key == "enter" || key == "escape" || key == "signal_interrupt")
+            return;
+    }
+}
+
+
+bool confirm_typed(AppContext& app, const std::string& title, const std::string& prompt,
+                   const std::string& expected) {
+    std::string value;
+    while (!g_quit) {
+        refresh_size(app);
+        if (!ensure_size(app))
+            return false;
+        Canvas canvas(app.caps.width, app.caps.height);
+        draw_chrome(app, canvas, title, "Enter confirm   Esc cancel");
+        int w = 66, h = 10;
+        int bx = (canvas.width() - w) / 2;
+        int by = (canvas.height() - h) / 2;
+        canvas.box(bx, by, w, h, title, Role::Warn, Role::Panel, Role::Warn, app.theme.unicode());
+        canvas.put_wrapped(bx + 2, by + 2, w - 4, 2, prompt, Role::Foreground, Role::Panel);
+        canvas.put(bx + 2, by + 5, "> ", Role::Primary, Role::Panel, AttrBold);
+        canvas.put(bx + 4, by + 5, CanvasUtil::fit_text(value, w - 8) + "_", Role::Primary,
+                   Role::Panel);
+        blit(app, canvas);
+        std::string key = Input::wait_key();
+        if (key.empty()) {
+            if (g_resized.exchange(false))
+                refresh_size(app);
+            continue;
+        }
+        if (key == "escape" || key == "ctrl_c")
+            return false;
+        if (key == "backspace" || key == "delete") {
+            Input::pop_last_utf8(value);
+            continue;
+        }
+        if (key == "enter") {
+            if (Model::trim_copy(value) == expected)
+                return true;
+            value.clear();
+            continue;
+        }
+        if (key.rfind("paste:", 0) == 0) {
+            for (char c : key.substr(6))
+                if (static_cast<unsigned char>(c) >= 32 &&
+                    static_cast<unsigned char>(c) != 127)
+                    value += c;
+        } else if (Input::is_text_input(key)) {
+            value += key;
+        }
+    }
+    return false;
+}
+
+} // namespace UI

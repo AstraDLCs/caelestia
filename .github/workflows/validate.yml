@@ -399,8 +399,8 @@ jobs:
 
       - name: Run installer unit tests
         run: |
-          cmake --build installer/build --target step-policy-tests --parallel
-          ctest --test-dir installer/build --output-on-failure -R step-policy-tests
+          cmake --build installer/build --parallel
+          ctest --test-dir installer/build --output-on-failure
 
   runtime-smoke:
     name: Installed QML runtime smoke
