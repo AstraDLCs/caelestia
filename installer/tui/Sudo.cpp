@@ -549,14 +549,14 @@ if [[ -d "$repo/src" ]]; then
         [[ -e "$entry" || -L "$entry" ]] || continue
         base="${entry##*/}"
         case "$base" in
-            dots|yet-another-monochrome-icon-set) continue ;;
+            yet-another-monochrome-icon-set) continue ;;
         esac
         cp -R --preserve=mode --no-preserve=ownership -- "$entry" "$dir/src/$base"
     done
     find "$dir/src" -type d -exec chmod 0755 {} +
     find "$dir/src" -type f -exec chmod ug-s,go-w {} +
     [[ -z "$(find "$dir/src" -type l -print -quit 2>/dev/null)" ]] || exit 1
-    for base in dots yet-another-monochrome-icon-set; do
+    for base in yet-another-monochrome-icon-set; do
         [[ -e "$repo/src/$base" || -L "$repo/src/$base" ]] || continue
         ln -s -- "$repo/src/$base" "$dir/src/$base"
         chown -h -- "$owner:$group" "$dir/src/$base"
