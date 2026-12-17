@@ -564,12 +564,8 @@ StyledRect {
                     roleValue: "bluetooth"
                     delegate: Toggle {
                         icon: "bluetooth"
-                        checked: Bluetooth.defaultAdapter?.enabled ?? false // qmllint disable unresolved-type
-                        onClicked: {
-                            const adapter = Bluetooth.defaultAdapter; // qmllint disable unresolved-type
-                            if (adapter)
-                                adapter.enabled = !adapter.enabled;
-                        }
+                        checked: Radios.bluetoothEnabled
+                        onClicked: Radios.setBluetoothEnabled(!Radios.bluetoothEnabled)
                     }
                 }
                 DelegateChoice {

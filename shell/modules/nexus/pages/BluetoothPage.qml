@@ -15,7 +15,7 @@ PageBase {
     id: root
 
     readonly property BluetoothAdapter adapter: Bluetooth.defaultAdapter // qmllint disable unresolved-type
-    readonly property bool btEnabled: adapter?.enabled ?? false
+    readonly property bool btEnabled: Radios.bluetoothEnabled
 
     title: qsTr("Bluetooth")
 
@@ -33,10 +33,7 @@ PageBase {
                 font: Tokens.font.body.medium
                 horizontalPadding: Tokens.padding.largeIncreased
                 checked: root.btEnabled
-                onToggled: {
-                    if (root.adapter)
-                        root.adapter.enabled = checked;
-                }
+                onToggled: Radios.setBluetoothEnabled(checked)
             }
 
             ItemList {
