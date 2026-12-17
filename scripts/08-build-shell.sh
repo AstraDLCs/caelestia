@@ -335,23 +335,24 @@ shell_qt_abi() {
 }
 
 shell_release_tag() {
-    sed -nE 's/^[[:space:]]*VERSION=//p' "$SOURCE_DIR/.github/version.env" 2>/dev/null | tr -d '[:space:]'
+    local source_dir="${CAELESTIA_SOURCE_DIR:-$BUNDLE_DIR}"
+    sed -nE 's/^[[:space:]]*VERSION=//p' "$source_dir/.github/version.env" 2>/dev/null | tr -d '[:space:]'
 }
 
 checkout_may_use_prebuilt() {
-    local head revision
+    local head revision source_dir="${CAELESTIA_SOURCE_DIR:-$BUNDLE_DIR}"
     revision="$(shell_release_tag)"
     [[ -n "$revision" ]] || return 1
 
-    head="$(git -C "$SOURCE_DIR" rev-parse HEAD 2>/dev/null || true)"
+    head="$(git -C "$source_dir" rev-parse HEAD 2>/dev/null || true)"
     [[ -n "$head" ]] || return 1
 
-    if [[ "$(git -C "$SOURCE_DIR" describe --tags --exact-match "$head" 2>/dev/null || true)" == "$revision" ]]; then
+    if [[ "$(git -C "$source_dir" describe --tags --exact-match "$head" 2>/dev/null || true)" == "$revision" ]]; then
         return 0
     fi
 
-    [[ "$(git -C "$SOURCE_DIR" branch --show-current 2>/dev/null || true)" == "main" ]] || return 1
-    [[ "$head" == "$(git -C "$SOURCE_DIR" rev-parse --verify --quiet refs/remotes/origin/main 2>/dev/null || true)" ]]
+    [[ "$(git -C "$source_dir" branch --show-current 2>/dev/null || true)" == "main" ]] || return 1
+    [[ "$head" == "$(git -C "$source_dir" rev-parse --verify --quiet refs/remotes/origin/main 2>/dev/null || true)" ]]
 }
 
 prebuilt_modules_resolve() {

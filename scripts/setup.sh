@@ -26,6 +26,7 @@ Common options (forwarded):
   --help, -h              Show installer help
   --version, -V           Show installer version
   --dry-run, -n           Print the plan without changing anything
+  --demo                  Interactive flow with simulated steps; changes nothing
   --yes, -y               Accept defaults and install build tools if needed
   --no-input              Never prompt; fail if input is required
   --preset NAME           recommended, minimal, or custom

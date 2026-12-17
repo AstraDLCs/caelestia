@@ -79,6 +79,10 @@ bool parse_cli(int argc, char** argv, CliOptions& options, std::string& error) {
             options.dry_run = true;
             continue;
         }
+        if (arg == "--demo") {
+            options.demo = true;
+            continue;
+        }
         if (arg == "--json") {
             options.json = true;
             continue;
@@ -220,6 +224,7 @@ Options:
   -y, --yes                  Accept defaults and run without prompts
   --no-input                 Fail instead of prompting when input is required
   -n, --dry-run              Validate and print the plan without changing anything
+  --demo                     Run the interactive flow with simulated steps; make no changes
   --json                     Emit newline-delimited JSON events on stdout
   --plain                    Line-oriented text output (no full-screen UI)
   --no-color                 Disable color
@@ -243,6 +248,7 @@ Examples:
   caelestia-install --config ~/.config/caelestia-kde/answers.json --set INSTALL_SDDM=false
   caelestia-install --json --yes
   caelestia-install --action uninstall --dry-run
+  caelestia-install --demo
 
 The interactive UI supports ?, L (log), Ctrl+L (redraw), Ctrl+T (rich/basic), and Ctrl+C.
 Documentation: https://github.com/caelestia-kde/caelestia

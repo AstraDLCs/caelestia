@@ -61,7 +61,58 @@ bool write_all(int fd, const char* data, size_t length) {
     return true;
 }
 
-pid_t spawn_step(const std::string& script_path, int log_fd) {
+int demo_delay_ms(const Model::Step& step) {
+    if (step.id == "update" || step.id == "uninstall")
+        return 1800;
+    return 900;
+}
+
+int demo_step_delay(const Model::Step& step) {
+    int delay = demo_delay_ms(step);
+    if (const char* value = std::getenv("CAELESTIA_DEMO_STEP_DELAY_MS")) {
+        int parsed = std::atoi(value);
+        if (parsed >= 0)
+            delay = parsed;
+    }
+    return delay;
+}
+
+bool demo_matches(const char* env_name, const Model::Step& step) {
+    const char* value = std::getenv(env_name);
+    if (!value || !*value)
+        return false;
+    return step.id == value || step.script_path == value || step.name == value;
+}
+
+[[noreturn]] void run_demo_step(const Model::Step& step) {
+    if (step.id == "update") {
+        dprintf(STDOUT_FILENO,
+                "  [INFO]  Demo mode: would update Caelestia from the bundle. No changes are made.\n");
+    } else if (step.id == "uninstall") {
+        dprintf(STDOUT_FILENO,
+                "  [INFO]  Demo mode: would remove Caelestia and restore backups. No changes are made.\n");
+    } else {
+        dprintf(STDOUT_FILENO, "  [INFO]  Demo mode: would run %s. No changes are made.\n",
+                step.script_path.c_str());
+    }
+    int delay = demo_step_delay(step);
+    int slept = 0;
+    while (slept < delay) {
+        int chunk = std::min(100, delay - slept);
+        usleep(static_cast<useconds_t>(chunk) * 1000);
+        slept += chunk;
+    }
+    if (demo_matches("CAELESTIA_DEMO_FAIL_STEP", step)) {
+        dprintf(STDOUT_FILENO, "  [ERR]   Demo mode: simulated failure in %s.\n", step.name.c_str());
+        _exit(1);
+    }
+    if (demo_matches("CAELESTIA_DEMO_WARN_STEP", step))
+        dprintf(STDOUT_FILENO, "  [WARN]  Demo mode: simulated warning in %s.\n", step.name.c_str());
+    dprintf(STDOUT_FILENO, "  [OK]    Demo mode: simulated %s.\n", step.name.c_str());
+    _exit(0);
+}
+
+pid_t spawn_step(const Model::Step& step, const std::string& script_path, int log_fd, bool demo) {
     pid_t child = fork();
     if (child < 0)
         return -1;
@@ -79,6 +130,8 @@ pid_t spawn_step(const std::string& script_path, int log_fd) {
         }
         unsetenv("CAELESTIA_SUDO_TOKEN");
         unsetenv("CAELESTIA_SUDO_ENTRY_TOKEN");
+        if (demo)
+            run_demo_step(step);
         std::string trusted = Sudo::trusted_dir();
         std::string shim_dir = trusted.empty() ? g_sudo_bin_dir : trusted;
         if (!shim_dir.empty()) {
@@ -259,7 +312,7 @@ Model::RunResult execute(AppContext& app, const Model::Plan& plan, const RunOpti
     std::string log_path = options.log_path;
     if (log_path.empty())
         log_path = paths.logs_dir + "/" + options.run_id + ".log";
-    std::string step_root = Sudo::trusted_dir();
+    std::string step_root = options.demo ? std::string() : Sudo::trusted_dir();
     if (step_root.empty())
         step_root = options.bundle_dir;
     configure_step_environment(paths.cache_dir, step_root, options.run_id, log_path,
@@ -399,7 +452,7 @@ Model::RunResult execute(AppContext& app, const Model::Plan& plan, const RunOpti
         dprintf(log_fd, "\n[CAELESTIA] %s\n", step.name.c_str());
 
         std::string script = step_root + "/" + step.script_path;
-        pid_t child = spawn_step(script, log_fd);
+        pid_t child = spawn_step(step, script, log_fd, options.demo);
         if (child < 0) {
             step.status = "FAILED";
             step.duration_ms = 0;
@@ -559,7 +612,10 @@ Model::RunResult execute(AppContext& app, const Model::Plan& plan, const RunOpti
             info.error_detail = detail_text;
             info.log_path = log_path;
             info.backup_path = backup;
-            info.repro_command = "BUNDLE_DIR=" + step_root + " bash " + script;
+            if (options.demo)
+                info.repro_command = "Demo mode: simulated step; no script was executed.";
+            else
+                info.repro_command = "BUNDLE_DIR=" + step_root + " bash " + script;
 
             if (!options.interactive) {
                 result.failed_steps.push_back(step.name);

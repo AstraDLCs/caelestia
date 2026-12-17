@@ -76,6 +76,15 @@ void test_cli() {
           "uninstall alias parses");
     check(alias.action == Model::Action::Uninstall && alias.action_set, "uninstall alias sets action");
 
+    std::vector<std::string> demo_args = {"caelestia-install", "--demo"};
+    std::vector<char*> demo_argv;
+    for (auto& arg : demo_args)
+        demo_argv.push_back(arg.data());
+    CliOptions demo_opts;
+    check(parse_cli(static_cast<int>(demo_argv.size()), demo_argv.data(), demo_opts, error),
+          "demo flag parses");
+    check(demo_opts.demo && !demo_opts.force_non_interactive(), "demo keeps interactive mode");
+
     std::vector<std::string> resume_args = {"caelestia-install", "--resume", "--no-resume"};
     std::vector<char*> resume_argv;
     for (auto& arg : resume_args)

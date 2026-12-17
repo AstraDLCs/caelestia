@@ -19,6 +19,7 @@ struct CliOptions {
     bool yes = false;
     bool no_input = false;
     bool dry_run = false;
+    bool demo = false;
     bool json = false;
     bool plain = false;
     bool no_color = false;

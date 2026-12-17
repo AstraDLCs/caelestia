@@ -81,7 +81,7 @@ void draw_chrome(AppContext& app, Canvas& canvas, const std::string& screen,
     int h = canvas.height();
     canvas.clear(Role::Surface);
     canvas.box(0, 0, w, h, "", Role::Accent, Role::Surface, Role::Primary, app.theme.unicode());
-    std::string title = " CAELESTIA · " + screen + " ";
+    std::string title = " CAELESTIA · " + screen + (app.opts.demo ? " · DEMO" : "") + " ";
     canvas.put(2, 0, title, Role::Primary, Role::Surface, AttrBold);
     std::string machine = app.facts.distro_pretty;
     if (!app.facts.arch.empty() && app.facts.arch != "unknown")

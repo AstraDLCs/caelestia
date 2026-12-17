@@ -42,6 +42,11 @@ bool plan_screen(AppContext& app, const Model::Plan& plan) {
                                   : plan.action == Model::Action::Update ? "Review before update"
                                                                          : "Review before uninstall";
         lines.push_back({heading, Role::Primary, AttrBold});
+        if (app.opts.demo) {
+            lines.push_back({"DEMO MODE — nothing will be installed, updated, or removed.", Role::Warn,
+                             AttrBold});
+            lines.push_back({"", Role::Foreground});
+        }
         for (const auto& line : plan.lines)
             append_wrapped(lines, line, Role::Foreground, wrap_w);
         if (!plan.blockers.empty()) {
@@ -144,11 +149,16 @@ bool result_screen(AppContext& app, const Model::RunResult& result) {
         Canvas canvas(app.caps.width, app.caps.height);
         bool has_problem = result.exit_code != 0 || result.failed_count > 0 || result.cancelled;
         bool has_notes = result.warn_count > 0 || result.ignored_count > 0 || result.skipped_count > 0;
-        std::string title = has_problem ? "INSTALLATION STOPPED"
-                                        : has_notes ? "INSTALLATION COMPLETE (NOTES)"
-                                                    : "INSTALLATION COMPLETE";
+        std::string action_title = app.action == Model::Action::Update      ? "UPDATE"
+                                   : app.action == Model::Action::Uninstall ? "UNINSTALL"
+                                                                             : "INSTALLATION";
+        std::string title = has_problem ? action_title + " STOPPED"
+                                        : has_notes ? action_title + " COMPLETE (NOTES)"
+                                                    : action_title + " COMPLETE";
         Role title_role = has_problem ? Role::Error : has_notes ? Role::Warn : Role::Ok;
-        draw_chrome(app, canvas, "RESULT", "L full log   D diagnostics   O log out   Enter exit");
+        draw_chrome(app, canvas, "RESULT",
+                    app.opts.demo ? "L full log   D diagnostics   Enter exit"
+                                  : "L full log   D diagnostics   O log out   Enter exit");
         int x = 4, y = 3;
         int w = canvas.width() - 8;
         canvas.put(x, y++, title, title_role, Role::Surface, AttrBold);
@@ -191,10 +201,14 @@ bool result_screen(AppContext& app, const Model::RunResult& result) {
         list_section("Ignored steps", result.ignored_steps, Role::Ignored);
         list_section("Skipped steps", result.skipped_steps, Role::Skipped);
         if (y < canvas.height() - 5) {
+            std::string next_step =
+                app.opts.demo ? "Demo mode: nothing on this system was changed."
+                : app.action == Model::Action::Uninstall
+                    ? "Removed Caelestia files; backups remain where the uninstaller left them."
+                    : "Log out and back in to activate your new session.";
             canvas.put(x, y++, "Next steps", Role::Primary, Role::Surface, AttrBold);
-            canvas.put(x + 2, y++, CanvasUtil::fit_text(
-                                         "Log out and back in to activate your new session.", w - 2),
-                       Role::Foreground, Role::Surface);
+            canvas.put(x + 2, y++, CanvasUtil::fit_text(next_step, w - 2), Role::Foreground,
+                       Role::Surface);
             if (has_problem)
                 canvas.put_wrapped(x + 2, y, w - 2, 2,
                                    "Open the full log or diagnostics before retrying.",
@@ -226,7 +240,7 @@ bool result_screen(AppContext& app, const Model::RunResult& result) {
                 out << "failed=" << result.failed_count << " ignored=" << result.ignored_count
                     << " skipped=" << result.skipped_count << "\n";
             }
-        } else if (key == "o" || key == "O") {
+        } else if ((key == "o" || key == "O") && !app.opts.demo) {
             logout = true;
             return logout;
         } else if (key == "enter" || key == "escape" || key == "q" || key == "ctrl_c") {

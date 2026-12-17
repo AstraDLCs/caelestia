@@ -10,6 +10,7 @@ struct AppContext;
 namespace Runner {
 struct RunOptions {
     bool interactive = true;
+    bool demo = false;
     bool json = false;
     bool plain = false;
     bool resume = false;

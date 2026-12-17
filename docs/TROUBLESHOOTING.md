@@ -1490,9 +1490,12 @@ caelestia-install --dry-run                 # validate and print the plan
 caelestia-install --preset minimal --yes    # run with a preset (needs sudo/askpass)
 caelestia-install --config answers.json --json --yes
 caelestia-install --action uninstall --dry-run
+caelestia-install --demo                    # full interactive flow, simulated steps, no changes
 ```
 
-Options include `--preset recommended|minimal|custom`, `--config`, `--save-config`, `--set ID=value`, `--yes`, `--no-input`, `--dry-run`, `--json`, `--plain`, `--no-color`, `--ascii`, `--unicode`, `--basic`, `--rich`, `--debug`, `--log-file`, `--resume`, `--no-resume`, and `--force`. See `caelestia-install --help`.
+Options include `--preset recommended|minimal|custom`, `--config`, `--save-config`, `--set ID=value`, `--yes`, `--no-input`, `--dry-run`, `--demo`, `--json`, `--plain`, `--no-color`, `--ascii`, `--unicode`, `--basic`, `--rich`, `--debug`, `--log-file`, `--resume`, `--no-resume`, and `--force`. See `caelestia-install --help`.
+
+`--demo` runs the complete interactive install, update, or uninstall flow (plan, confirmation, progress, result) against simulated steps in an isolated temporary state directory. No packages, files, services, or configuration are changed, and logout is disabled. Set `CAELESTIA_DEMO_FAIL_STEP=<step-id>` or `CAELESTIA_DEMO_WARN_STEP=<step-id>` to preview the failure or warning paths.
 ### 8.4 Stale Lock Files
 
 If the script is killed with **SIGKILL** (not SIGTERM), lock files may persist:

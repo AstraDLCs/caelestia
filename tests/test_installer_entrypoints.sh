@@ -14,6 +14,7 @@ test_setup_help_documents_forwarded_options() {
     assert_status 0 "$?" "setup.sh --help should succeed"
     assert_contains "$out" "Usage: scripts/setup.sh" "help should show usage"
     assert_contains "$out" -- "--dry-run" "help should mention dry-run"
+    assert_contains "$out" -- "--demo" "help should mention demo mode"
     assert_contains "$out" -- "--yes" "help should mention --yes"
     assert_contains "$out" -- "--preset" "help should mention presets"
 }
@@ -40,6 +41,7 @@ test_troubleshooting_documents_installer_contract() {
     docs="$(cat "$REPO_ROOT/docs/TROUBLESHOOTING.md")"
     assert_contains "$docs" "Installer Exit Codes and Logs" "docs should document exit codes and logs"
     assert_contains "$docs" "--dry-run" "docs should document non-interactive flags"
+    assert_contains "$docs" "--demo" "docs should document demo mode"
     assert_contains "$docs" "Ctrl+T" "docs should document TUI mode keys"
     assert_contains "$docs" "pam_fprintd.so" "docs should document privilege routes"
 }

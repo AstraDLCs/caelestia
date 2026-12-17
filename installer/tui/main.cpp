@@ -136,6 +136,21 @@ int main(int argc, char** argv) {
         return Model::ExitCode::Ok;
     }
 
+    if (opts.demo) {
+        const char* home = std::getenv("HOME");
+        std::string cache_root = (home && *home) ? std::string(home) + "/.cache" : "/tmp";
+        if (const char* xdg_cache = std::getenv("XDG_CACHE_HOME"))
+            if (*xdg_cache)
+                cache_root = xdg_cache;
+        std::string demo_base = cache_root + "/caelestia-kde/demo";
+        std::error_code ec;
+        std::filesystem::remove_all(demo_base, ec);
+        std::filesystem::create_directories(demo_base + "/config", ec);
+        std::filesystem::create_directories(demo_base + "/cache", ec);
+        setenv("XDG_CONFIG_HOME", (demo_base + "/config").c_str(), 1);
+        setenv("XDG_CACHE_HOME", (demo_base + "/cache").c_str(), 1);
+    }
+
     std::signal(SIGWINCH, handle_sigwinch);
     std::signal(SIGINT, handle_sigint);
     std::signal(SIGTERM, handle_sigterm);
@@ -244,8 +259,8 @@ int main(int argc, char** argv) {
         if (!Model::parse_action(chosen, action))
             action = Model::Action::Install;
         action_from_menu = true;
-        app.action = action;
     }
+    app.action = action;
 
     if (action == Model::Action::Exit) {
         Term::restore();
@@ -261,6 +276,34 @@ int main(int argc, char** argv) {
         return Model::build_plan(action, app.menu, app.answers, app.facts, force);
     };
 
+    bool logout = false;
+    auto run_demo_action = [&](const Model::Plan& plan, bool interactive_ui) -> int {
+        Runner::RunOptions run_opts;
+        run_opts.interactive = interactive_ui;
+        run_opts.json = opts.json;
+        run_opts.plain = !interactive_ui && !opts.json;
+        run_opts.resume = false;
+        run_opts.no_resume = true;
+        run_opts.demo = true;
+        run_opts.run_id = Model::make_run_id();
+        run_opts.log_path = opts.log_file;
+        run_opts.plan_hash = plan.hash;
+        run_opts.answers = app.answers.values;
+        run_opts.bundle_dir = g_bundle_dir;
+        app.run_id = run_opts.run_id;
+        app.log_path = run_opts.log_path;
+        Model::RunResult result = Runner::execute(app, plan, run_opts);
+        if (interactive_ui) {
+            logout = UI::result_screen(app, result);
+            Term::restore();
+            Sudo::cleanup();
+            guard.active = false;
+            if (result.exit_code == Model::ExitCode::Ok && !logout)
+                std::cout << "\nDemo run complete. No changes were made.\n";
+        }
+        return result.exit_code;
+    };
+
     if (action == Model::Action::Update || action == Model::Action::Uninstall) {
         Model::Plan plan = make_plan(opts.force);
         if (want_tui) {
@@ -274,6 +317,7 @@ int main(int argc, char** argv) {
                         }
                         if (!Model::parse_action(chosen, action) || action == Model::Action::Exit)
                             return Model::ExitCode::Ok;
+                        app.action = action;
                         if (action == Model::Action::Install)
                             break;
                         plan = make_plan(opts.force);
@@ -290,6 +334,8 @@ int main(int argc, char** argv) {
                                      plan.blockers.front().fix);
                     return Model::ExitCode::Prerequisite;
                 }
+                if (opts.demo)
+                    return run_demo_action(plan, true);
                 std::string script = g_bundle_dir +
                                      (action == Model::Action::Update ? "/update.sh" : "/uninstall.sh");
                 guard.active = false;
@@ -307,6 +353,8 @@ int main(int argc, char** argv) {
                 print_plan_output(app, plan);
                 return Model::ExitCode::Ok;
             }
+            if (opts.demo)
+                return run_demo_action(plan, false);
             std::string script = g_bundle_dir +
                                  (action == Model::Action::Update ? "/update.sh" : "/uninstall.sh");
             guard.active = false;
@@ -384,33 +432,36 @@ int main(int argc, char** argv) {
         } else if (!opts.yes && !opts.json && !caps.tty) {
             return fail_usage("non-interactive install requires --yes", opts.json);
         }
-        bool authorized = Auth::prepare_without_password();
-        if (!authorized && caps.tty && !opts.no_input && !opts.json)
-            authorized = Auth::authorize_in_terminal_and_prepare();
-        if (!authorized)
-            authorized = Auth::authorize_with_askpass_and_prepare();
-        if (!authorized) {
-            std::string message =
-                "administrator authorization is required; run sudo -v first or configure an askpass "
-                "helper";
-            if (opts.json)
-                emit_json_error("auth", message);
-            else
-                std::cerr << "caelestia-install: " << message << std::endl;
-            return Model::ExitCode::Auth;
+        if (!opts.demo) {
+            bool authorized = Auth::prepare_without_password();
+            if (!authorized && caps.tty && !opts.no_input && !opts.json)
+                authorized = Auth::authorize_in_terminal_and_prepare();
+            if (!authorized)
+                authorized = Auth::authorize_with_askpass_and_prepare();
+            if (!authorized) {
+                std::string message =
+                    "administrator authorization is required; run sudo -v first or configure an "
+                    "askpass helper";
+                if (opts.json)
+                    emit_json_error("auth", message);
+                else
+                    std::cerr << "caelestia-install: " << message << std::endl;
+                return Model::ExitCode::Auth;
+            }
+            std::string save_error;
+            if (!Model::write_install_env(paths.install_env, app.answers.values, save_error)) {
+                if (opts.json)
+                    emit_json_error("config", save_error);
+                else
+                    std::cerr << "caelestia-install: " << save_error << std::endl;
+                return Model::ExitCode::Runtime;
+            }
+            app.answers.preset = Model::detect_preset(app.menu, app.answers.values);
+            Model::save_answers_file(paths.answers_file, app.answers, save_error);
         }
-        std::string save_error;
-        if (!Model::write_install_env(paths.install_env, app.answers.values, save_error)) {
-            if (opts.json)
-                emit_json_error("config", save_error);
-            else
-                std::cerr << "caelestia-install: " << save_error << std::endl;
-            return Model::ExitCode::Runtime;
-        }
-        app.answers.preset = Model::detect_preset(app.menu, app.answers.values);
-        Model::save_answers_file(paths.answers_file, app.answers, save_error);
         Runner::RunOptions run_opts;
         run_opts.interactive = false;
+        run_opts.demo = opts.demo;
         run_opts.json = opts.json;
         run_opts.plain = !opts.json;
         run_opts.resume = false;
@@ -433,7 +484,6 @@ int main(int argc, char** argv) {
 
     bool completed = false;
     int exit_code = Model::ExitCode::Ok;
-    bool logout = false;
     bool resume_flow = resume_requested;
     while (!g_quit && !completed) {
         if (resume_flow) {
@@ -446,6 +496,7 @@ int main(int argc, char** argv) {
                 Term::restore();
                 return g_quit ? 130 : Model::ExitCode::Ok;
             }
+            app.action = action;
             if (action != Model::Action::Install) {
                 // Delegate update/uninstall to the same branch used above.
                 Model::Plan plan = make_plan(opts.force);
@@ -462,6 +513,8 @@ int main(int argc, char** argv) {
                     Term::restore();
                     return Model::ExitCode::Prerequisite;
                 }
+                if (opts.demo)
+                    return run_demo_action(plan, true);
                 std::string script = g_bundle_dir +
                                      (action == Model::Action::Update ? "/update.sh" : "/uninstall.sh");
                 guard.active = false;
@@ -488,22 +541,25 @@ int main(int argc, char** argv) {
             Model::Plan plan = make_plan(opts.force);
             if (!UI::plan_screen(app, plan))
                 break;
-            std::string save_error;
-            if (!Model::write_install_env(paths.install_env, app.answers.values, save_error)) {
-                UI::error_screen(app, "Could not save installer answers", save_error,
-                                 "Check permissions on ~/.config/caelestia-kde and retry.");
-                continue;
+            if (!opts.demo) {
+                std::string save_error;
+                if (!Model::write_install_env(paths.install_env, app.answers.values, save_error)) {
+                    UI::error_screen(app, "Could not save installer answers", save_error,
+                                     "Check permissions on ~/.config/caelestia-kde and retry.");
+                    continue;
+                }
+                app.answers.preset = Model::detect_preset(app.menu, app.answers.values);
+                Model::save_answers_file(paths.answers_file, app.answers, save_error);
+                if (!UI::auth_screen(app))
+                    continue;
             }
-            app.answers.preset = Model::detect_preset(app.menu, app.answers.values);
-            Model::save_answers_file(paths.answers_file, app.answers, save_error);
-            if (!UI::auth_screen(app))
-                continue;
             Runner::RunOptions run_opts;
             run_opts.interactive = true;
+            run_opts.demo = opts.demo;
             run_opts.json = false;
             run_opts.plain = false;
             run_opts.resume = resume_requested;
-            run_opts.no_resume = opts.no_resume;
+            run_opts.no_resume = opts.demo ? true : opts.no_resume;
             run_opts.run_id = resume_requested && !resume_run_id.empty() ? resume_run_id
                                                                         : Model::make_run_id();
             run_opts.log_path = !opts.log_file.empty() ? opts.log_file
@@ -528,15 +584,18 @@ int main(int argc, char** argv) {
     Term::restore();
     Sudo::cleanup();
     guard.active = false;
-    if (logout) {
+    if (logout && !opts.demo) {
         std::cout << "\nLogging out...\n";
         if (run_shell("qdbus6 org.kde.Shutdown /Shutdown org.kde.Shutdown.logout 2>/dev/null") != 0)
             std::cerr << "[installer] warning: the session did not accept the logout request; log "
                          "out manually."
                       << std::endl;
     } else if (exit_code == Model::ExitCode::Ok) {
-        std::cout << "\nCaelestia installation complete. Log out and back in to activate your new "
-                     "session.\n";
+        if (opts.demo)
+            std::cout << "\nDemo run complete. No changes were made.\n";
+        else
+            std::cout << "\nCaelestia installation complete. Log out and back in to activate your "
+                         "new session.\n";
     }
     return exit_code;
 }
