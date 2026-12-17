@@ -81,8 +81,10 @@ Item {
     }
 
     Connections {
-        target: DesktopLayout
+        function onShowPreviewsChanged() {
+            root.failed = false;
+        }
 
-        onShowPreviewsChanged: root.failed = false
+        target: DesktopLayout
     }
 }

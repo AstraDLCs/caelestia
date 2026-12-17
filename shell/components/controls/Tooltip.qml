@@ -14,6 +14,9 @@ Popup {
     property int delay: 500
     property int timeout: 0
 
+    readonly property string screenName: root.target ? (root.target.Window.window?.screen?.name ?? "") : ""
+    Config.screen: root.screenName
+
     property real _maxContentWidth: 360
     property bool tooltipVisible: false
     property Timer showTimer: Timer {
@@ -124,6 +127,7 @@ Popup {
     contentItem: StyledRect {
         id: tooltipRect
 
+        Config.screen: root.screenName
         readonly property real _contentWidth: Math.min(Math.ceil(tooltipMeasure.implicitWidth), root._maxContentWidth)
 
         implicitWidth: _contentWidth + Tokens.padding.medium * 2

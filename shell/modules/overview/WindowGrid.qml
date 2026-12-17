@@ -817,6 +817,10 @@ Item {
         }
     }
     StyledRect {
+        id: prevBtn
+
+        property bool hovered: hoverPrev.hovered
+
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
         anchors.leftMargin: Tokens.padding.large
@@ -828,6 +832,10 @@ Item {
         visible: listView.currentIndex > 0
 
         HoverHandler { id: hoverPrev }
+        Tooltip {
+            target: prevBtn
+            text: qsTr("Previous workspace")
+        }
         StateLayer {
             anchors.fill: parent
             radius: parent.radius
@@ -843,6 +851,10 @@ Item {
         }
     }
     StyledRect {
+        id: nextBtn
+
+        property bool hovered: hoverNext.hovered
+
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
         anchors.rightMargin: Tokens.padding.large
@@ -854,6 +866,10 @@ Item {
         visible: listView.currentIndex < listView.count - 1
 
         HoverHandler { id: hoverNext }
+        Tooltip {
+            target: nextBtn
+            text: qsTr("Next workspace")
+        }
         StateLayer {
             anchors.fill: parent
             radius: parent.radius

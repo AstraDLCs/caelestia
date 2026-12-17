@@ -11,21 +11,23 @@ import qs.services
 Item {
     id: root
 
+    property bool active: true
+
     anchors.top: parent.top
     anchors.bottom: parent.bottom
 
     implicitWidth: layout.implicitWidth + layout.anchors.margins * 2
 
     ServiceRef {
-        service: root.visible ? Cpu : null
+        service: root.active ? Cpu : null
     }
 
     ServiceRef {
-        service: root.visible ? Memory : null
+        service: root.active ? Memory : null
     }
 
     ServiceRef {
-        service: root.visible ? Storage : null
+        service: root.active ? Storage : null
     }
 
     ColumnLayout {
@@ -65,6 +67,8 @@ Item {
         strokeWidth: Tokens.sizes.dashboard.resourceProgressThickness
 
         Behavior on clampedVal {
+            enabled: root.active
+
             Anim {}
         }
 

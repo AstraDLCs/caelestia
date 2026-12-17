@@ -62,7 +62,7 @@ PageBase {
         IconTextButton {
             text: qsTr("Reset typography")
             icon: "restart_alt"
-            type: root.dirty ? TextButton.Filled : TextButton.Tonal
+            type: TextButton.Tonal
             enabled: root.dirty
             onClicked: {
                 const font = GlobalConfig.appearance.font;

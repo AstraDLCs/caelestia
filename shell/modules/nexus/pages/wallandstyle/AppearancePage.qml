@@ -42,7 +42,7 @@ PageBase {
 
             text: resetBtn.armed ? qsTr("Sure?") : qsTr("Reset theme")
             icon: "restart_alt"
-            type: root.dirty ? TextButton.Filled : TextButton.Tonal
+            type: TextButton.Tonal
             enabled: root.dirty || resetBtn.armed
             onClicked: {
                 if (resetBtn.armed) {

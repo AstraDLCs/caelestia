@@ -101,7 +101,8 @@ StyledRect {
                         Layout.fillWidth: true
                         text: qsTr("Screen Capture")
                         font: Tokens.font.body.medium
-                        elide: Text.ElideRight
+                        wrapMode: Text.WordWrap
+                        maximumLineCount: 2
                     }
 
                     RowLayout {
@@ -439,7 +440,7 @@ StyledRect {
                 }
 
                 SequentialAnimation on opacity {
-                    running: !Recorder.paused && Tokens.anim.enabled
+                    running: root.visibilities.utilities && Recorder.running && !Recorder.paused && Tokens.anim.enabled
                     alwaysRunToEnd: true
                     loops: Animation.Infinite
 

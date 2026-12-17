@@ -224,7 +224,7 @@ StyledRect {
 
         StyledText {
             Layout.alignment: Qt.AlignVCenter
-            text: Time.hourStr
+            text: Time.hourShortStr
             font: root.font.build()
             color: root.colour
         }

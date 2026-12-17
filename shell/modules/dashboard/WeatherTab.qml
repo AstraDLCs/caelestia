@@ -111,9 +111,9 @@ Item {
         }
 
         if (hourNow < 17)
-            parts.push(qsTr("high of %1").arg(Weather.formatTemp(today.maxTempC, true)));
+            parts.push(qsTr("high of %1").arg(Weather.formatTemp(today.maxTempC)));
         else
-            parts.push(qsTr("down to %1 overnight").arg(Weather.formatTemp(Math.min(...hours.map(h => h.tempC)), true)));
+            parts.push(qsTr("down to %1 overnight").arg(Weather.formatTemp(Math.min(...hours.map(h => h.tempC)))));
 
         return parts.join(", ") + ".";
     }

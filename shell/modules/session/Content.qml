@@ -161,21 +161,37 @@ Column {
             id: mediaComponent
 
             Item {
+                id: mediaItem
+
                 readonly property bool useDino: GlobalConfig.general.caelestiaMode && entryDelegate.modelData?.id === "gif" && !(entryDelegate.modelData?.media)
                 readonly property string mediaSource: useDino ? "root:/assets/dino.gif" : root.resolvedMedia(entryDelegate.modelData)
 
                 implicitWidth: root.buttonWidth
-                implicitHeight: Tokens.sizes.session.button
+                implicitHeight: mediaColumn.implicitHeight
 
-                MediaView {
+                Column {
+                    id: mediaColumn
+
                     anchors.centerIn: parent
-                    width: Tokens.sizes.session.button
-                    height: Tokens.sizes.session.button
-                    path: parent.mediaSource
-                    speed: Config.general.sessionGifSpeed
-                    playing: root.visible && visible
-                    colourise: parent.useDino
-                    visible: parent.mediaSource !== ""
+                    spacing: Tokens.spacing.extraSmall
+
+                    MediaView {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: Tokens.sizes.session.button
+                        height: Tokens.sizes.session.button
+                        path: mediaItem.mediaSource
+                        speed: Config.general.sessionGifSpeed
+                        playing: root.visible && visible
+                        colourise: mediaItem.useDino
+                        visible: mediaItem.mediaSource !== ""
+                    }
+
+                    StyledText {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: root.resolvedLabel(entryDelegate.modelData)
+                        color: Colours.palette.m3onSurface
+                        font: Tokens.font.body.small
+                    }
                 }
             }
         }

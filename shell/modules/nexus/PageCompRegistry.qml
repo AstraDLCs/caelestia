@@ -101,7 +101,7 @@ QtObject {
                 key: "typography"
                 label: qsTr("Typography")
                 icon: "font_download"
-                status: qsTr("%1% text, %2% spacing").arg(Math.round(GlobalConfig.appearance.font.scale * 100)).arg(Math.round(GlobalConfig.appearance.spacing.scale * 100))
+                status: qsTr("%1% text, %2% spacing, %3% padding").arg(Math.round(GlobalConfig.appearance.font.scale * 100)).arg(Math.round(GlobalConfig.appearance.spacing.scale * 100)).arg(Math.round(GlobalConfig.appearance.padding.scale * 100))
                 description: qsTr("Fonts, the monospace font, and the shell's text, spacing and padding scales")
                 keywords: ["font", "typeface", "monospace", "text size", "scale", "spacing", "padding"]
                 component: Component { TypographyPage {} }

@@ -291,6 +291,8 @@ Singleton {
 
         if (root.restartedAfterCrash)
             crashToast.start();
+        if (root.safeMode && !root.needsRecoveryWindow)
+            safeModeToast.start();
     }
 
     FileView {
@@ -417,6 +419,14 @@ Singleton {
         interval: 5000
         repeat: false
         onTriggered: root.runHelper(["healthy"])
+    }
+
+    Timer {
+        id: safeModeToast
+
+        interval: 1500
+        repeat: false
+        onTriggered: Toaster.toast(qsTr("Safe mode is on"), qsTr("Plugins are paused. Open System → Shell health to turn them back on."), "shield", Toast.Warning)
     }
 
     Timer {

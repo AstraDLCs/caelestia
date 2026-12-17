@@ -378,18 +378,14 @@ Rectangle {
                                     id: lineText
                                     anchors.left: parent.left
                                     anchors.right: parent.right
-                                    textFormat: Text.StyledText
+                                    textFormat: Text.PlainText
                                     elide: Text.ElideRight
+                                    color: root.clSurfaceFg
                                     font { pixelSize: LockScreenConfig.sizeSmall; family: LockScreenConfig.fontBody }
                                     text: {
                                         var sum = (modelData.summary || "").replace(/\n/g, " ");
                                         var body = (modelData.body || "").replace(/\n/g, " ");
-                                        sum = sum.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-                                        body = body.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-                                        if (body.length > 0) {
-                                            return "<font color='" + root.clSurfaceFg + "'>" + sum + "</font>  <font color='" + root.clOutline + "'>" + body + "</font>";
-                                        }
-                                        return "<font color='" + root.clSurfaceFg + "'>" + sum + "</font>";
+                                        return body.length > 0 ? sum + "  " + body : sum;
                                     }
                                 }
                             }

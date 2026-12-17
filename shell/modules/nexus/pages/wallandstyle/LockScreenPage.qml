@@ -18,6 +18,8 @@ PageBase {
 
     property string customWallpaperPath: ""
 
+    readonly property bool faceAuthAvailable: FaceAuthSetup.state === FaceAuthSetup.State.Unknown || FaceAuthSetup.providerAvailable
+
     readonly property list<MenuItem> fprintTriesItems: [
         MenuItem {
             property int value: 1
@@ -135,16 +137,16 @@ PageBase {
             ]);
             return;
         }
-        FaceAuthSetup.sync(Config.lock.faceAuthProvider === FaceAuthProvider.Visage ? "visage" : "howdy");
+        FaceAuthSetup.sync(GlobalConfig.lock.faceAuthProvider === FaceAuthProvider.Visage ? "visage" : "howdy");
     }
 
     function syncFaceProvider(): void {
-        if (Config.lock.enableFaceAuth)
+        if (GlobalConfig.lock.enableFaceAuth)
             syncFaceAuth(true);
     }
 
     Component.onCompleted: {
-        FaceAuthSetup.provider = Config.lock.faceAuthProvider === FaceAuthProvider.Visage ? "visage" : "howdy";
+        FaceAuthSetup.provider = GlobalConfig.lock.faceAuthProvider === FaceAuthProvider.Visage ? "visage" : "howdy";
         if (PrivilegedHelpers.resolved)
             FaceAuthSetup.check(FaceAuthSetup.provider);
     }
@@ -181,7 +183,7 @@ PageBase {
                 text: qsTr("Sync with desktop wallpaper")
                 subtext: qsTr("Keep the lock screen wallpaper in sync with the desktop wallpaper")
                 reset: ({ node: GlobalConfig.lock, setting: "syncWallpaper" })
-                checked: Config.lock.syncWallpaper
+                checked: GlobalConfig.lock.syncWallpaper
                 onToggled: {
                     GlobalConfig.lock.syncWallpaper = checked;
                     GlobalConfig.save();
@@ -193,7 +195,7 @@ PageBase {
             }
 
             NavRow {
-                visible: !Config.lock.syncWallpaper
+                visible: !GlobalConfig.lock.syncWallpaper
                 Layout.fillWidth: true
                 icon: "image"
                 label: qsTr("Lock screen wallpaper")
@@ -218,7 +220,7 @@ PageBase {
                 text: qsTr("Blur wallpaper")
                 subtext: qsTr("Blur the whole wallpaper instead of only the area behind the widgets")
                 reset: ({ node: GlobalConfig.lock, setting: "blurWallpaper" })
-                checked: Config.lock.blurWallpaper
+                checked: GlobalConfig.lock.blurWallpaper
                 onToggled: {
                     GlobalConfig.lock.blurWallpaper = checked;
                     GlobalConfig.save();
@@ -234,7 +236,7 @@ PageBase {
                 text: qsTr("Fingerprint unlock")
                 subtext: qsTr("Allow fingerprint authentication on the lock screen")
                 reset: ({ node: GlobalConfig.lock, setting: "enableFprint" })
-                checked: Config.lock.enableFprint
+                checked: GlobalConfig.lock.enableFprint
                 onToggled: {
                     GlobalConfig.lock.enableFprint = checked;
                     GlobalConfig.save();
@@ -247,7 +249,7 @@ PageBase {
                 subtext: qsTr("Tries before falling back to password")
                 active: {
                     for (let i = 0; i < fprintTriesItems.length; i++) {
-                        if (fprintTriesItems[i].value === Config.lock.maxFprintTries)
+                        if (fprintTriesItems[i].value === GlobalConfig.lock.maxFprintTries)
                             return fprintTriesItems[i];
                     }
                     return fprintTriesItems[2];
@@ -262,9 +264,11 @@ PageBase {
             ToggleRow {
                 Layout.fillWidth: true
                 text: qsTr("Face unlock")
-                subtext: qsTr("Allow face authentication on the lock screen")
+                subtext: root.faceAuthAvailable ? qsTr("Allow face authentication on the lock screen") : qsTr("Install %1 to enable face unlock").arg(FaceAuthSetup.providerLabel)
+                enabled: root.faceAuthAvailable || GlobalConfig.lock.enableFaceAuth
+                opacity: enabled ? 1 : 0.5
                 reset: ({ node: GlobalConfig.lock, setting: "enableFaceAuth" })
-                checked: Config.lock.enableFaceAuth
+                checked: GlobalConfig.lock.enableFaceAuth
                 onToggled: {
                     GlobalConfig.lock.enableFaceAuth = checked;
                     GlobalConfig.save();
@@ -273,13 +277,13 @@ PageBase {
             }
 
             SelectRow {
-                visible: Config.lock.enableFaceAuth
+                visible: GlobalConfig.lock.enableFaceAuth
                 Layout.fillWidth: true
                 label: qsTr("Face authentication provider")
                 subtext: qsTr("Which face recognition tool to use")
                 active: {
                     for (let i = 0; i < faceProviderItems.length; i++) {
-                        if (faceProviderItems[i].value === Config.lock.faceAuthProvider)
+                        if (faceProviderItems[i].value === GlobalConfig.lock.faceAuthProvider)
                             return faceProviderItems[i];
                     }
                     return faceProviderItems[0];
@@ -293,13 +297,13 @@ PageBase {
             }
 
             SelectRow {
-                visible: Config.lock.enableFaceAuth
+                visible: GlobalConfig.lock.enableFaceAuth
                 Layout.fillWidth: true
                 label: qsTr("Face authentication attempts")
                 subtext: qsTr("Tries before falling back to password")
                 active: {
                     for (let i = 0; i < fprintTriesItems.length; i++) {
-                        if (fprintTriesItems[i].value === Config.lock.maxFaceAuthTries)
+                        if (fprintTriesItems[i].value === GlobalConfig.lock.maxFaceAuthTries)
                             return fprintTriesItems[i];
                     }
                     return fprintTriesItems[2];
@@ -312,12 +316,12 @@ PageBase {
             }
 
             ToggleRow {
-                visible: Config.lock.enableFaceAuth
+                visible: GlobalConfig.lock.enableFaceAuth
                 Layout.fillWidth: true
                 text: qsTr("Face unlock on wake")
                 subtext: qsTr("Start face authentication after resuming from sleep")
                 reset: ({ node: GlobalConfig.lock, setting: "triggerFaceAuthOnWake" })
-                checked: Config.lock.triggerFaceAuthOnWake
+                checked: GlobalConfig.lock.triggerFaceAuthOnWake
                 onToggled: {
                     GlobalConfig.lock.triggerFaceAuthOnWake = checked;
                     GlobalConfig.save();
@@ -325,7 +329,6 @@ PageBase {
             }
 
             RowButton {
-                visible: Config.lock.enableFaceAuth
                 icon: "face"
                 text: qsTr("Face authentication setup")
                 subtext: FaceAuthSetup.status
@@ -343,7 +346,7 @@ PageBase {
                 text: qsTr("Lock screen transitions")
                 subtext: qsTr("Animate when locking and unlocking")
                 reset: ({ node: GlobalConfig.lock, setting: "animateTransitions" })
-                checked: Config.lock.animateTransitions
+                checked: GlobalConfig.lock.animateTransitions
                 onToggled: {
                     GlobalConfig.lock.animateTransitions = checked;
                     GlobalConfig.save();
@@ -375,7 +378,7 @@ PageBase {
                 text: qsTr("Rotate profile picture shape")
                 subtext: qsTr("Continuously rotate the profile picture shape")
                 reset: ({ node: GlobalConfig.lock, setting: "rotateProfilePic" })
-                checked: Config.lock.rotateProfilePic
+                checked: GlobalConfig.lock.rotateProfilePic
                 onToggled: {
                     GlobalConfig.lock.rotateProfilePic = checked;
                     GlobalConfig.save();
@@ -387,7 +390,7 @@ PageBase {
                 text: qsTr("Lock on startup")
                 subtext: qsTr("Lock the session shortly after logging in")
                 reset: ({ node: GlobalConfig.lock, setting: "lockOnStartup" })
-                checked: Config.lock.lockOnStartup
+                checked: GlobalConfig.lock.lockOnStartup
                 onToggled: {
                     GlobalConfig.lock.lockOnStartup = checked;
                     GlobalConfig.save();
@@ -399,7 +402,7 @@ PageBase {
                 text: qsTr("Hide notifications")
                 subtext: qsTr("Hide notification previews until you unlock")
                 reset: ({ node: GlobalConfig.lock, setting: "hideNotifs" })
-                checked: Config.lock.hideNotifs
+                checked: GlobalConfig.lock.hideNotifs
                 onToggled: {
                     GlobalConfig.lock.hideNotifs = checked;
                     GlobalConfig.save();
@@ -411,7 +414,7 @@ PageBase {
                 text: qsTr("Recolor logo")
                 subtext: qsTr("Tint the lock screen artwork to match the palette")
                 reset: ({ node: GlobalConfig.lock, setting: "recolourLogo" })
-                checked: Config.lock.recolourLogo
+                checked: GlobalConfig.lock.recolourLogo
                 onToggled: {
                     GlobalConfig.lock.recolourLogo = checked;
                     GlobalConfig.save();
@@ -427,7 +430,7 @@ PageBase {
                 text: qsTr("Sleep")
                 subtext: qsTr("Show sleep action on the lock screen")
                 reset: ({ node: GlobalConfig.lock, setting: "showSleep" })
-                checked: Config.lock.showSleep
+                checked: GlobalConfig.lock.showSleep
                 onToggled: {
                     GlobalConfig.lock.showSleep = checked;
                     GlobalConfig.save();
@@ -439,7 +442,7 @@ PageBase {
                 text: qsTr("Hibernate")
                 subtext: qsTr("Show hibernate action on the lock screen")
                 reset: ({ node: GlobalConfig.lock, setting: "showHibernate" })
-                checked: Config.lock.showHibernate
+                checked: GlobalConfig.lock.showHibernate
                 onToggled: {
                     GlobalConfig.lock.showHibernate = checked;
                     GlobalConfig.save();
@@ -451,7 +454,7 @@ PageBase {
                 text: qsTr("Switch user")
                 subtext: qsTr("Show switch user action on the lock screen")
                 reset: ({ node: GlobalConfig.lock, setting: "showSwitchUser" })
-                checked: Config.lock.showSwitchUser
+                checked: GlobalConfig.lock.showSwitchUser
                 onToggled: {
                     GlobalConfig.lock.showSwitchUser = checked;
                     GlobalConfig.save();
@@ -463,7 +466,7 @@ PageBase {
                 text: qsTr("Log out")
                 subtext: qsTr("Show log out action on the lock screen")
                 reset: ({ node: GlobalConfig.lock, setting: "showLogout" })
-                checked: Config.lock.showLogout
+                checked: GlobalConfig.lock.showLogout
                 onToggled: {
                     GlobalConfig.lock.showLogout = checked;
                     GlobalConfig.save();
@@ -475,7 +478,7 @@ PageBase {
                 text: qsTr("Restart")
                 subtext: qsTr("Show restart action on the lock screen")
                 reset: ({ node: GlobalConfig.lock, setting: "showReboot" })
-                checked: Config.lock.showReboot
+                checked: GlobalConfig.lock.showReboot
                 onToggled: {
                     GlobalConfig.lock.showReboot = checked;
                     GlobalConfig.save();
@@ -487,7 +490,7 @@ PageBase {
                 text: qsTr("Shut down")
                 subtext: qsTr("Show shut down action on the lock screen")
                 reset: ({ node: GlobalConfig.lock, setting: "showShutdown" })
-                checked: Config.lock.showShutdown
+                checked: GlobalConfig.lock.showShutdown
                 onToggled: {
                     GlobalConfig.lock.showShutdown = checked;
                     GlobalConfig.save();
