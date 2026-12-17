@@ -276,10 +276,10 @@ void Canvas::box(int x, int y, int w, int h, const std::string& title, Role bord
     if (w < 2 || h < 2)
         return;
     fill(x, y, w, h, Role::Foreground, bg);
-    std::string tl = unicode ? "┌" : "+";
-    std::string tr = unicode ? "┐" : "+";
-    std::string bl = unicode ? "└" : "+";
-    std::string br = unicode ? "┘" : "+";
+    std::string tl = unicode ? "╭" : "+";
+    std::string tr = unicode ? "╮" : "+";
+    std::string bl = unicode ? "╰" : "+";
+    std::string br = unicode ? "╯" : "+";
     std::string hz = unicode ? "─" : "-";
     std::string vt = unicode ? "│" : "|";
     std::string hline;

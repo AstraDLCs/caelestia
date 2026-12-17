@@ -39,8 +39,10 @@ void draw_run(AppContext& app, const RunSnapshot& snapshot) {
     if (snapshot.pending_cancel)
         footer = "Finishing current step, then stopping...   L log";
     draw_chrome(app, canvas, snapshot.paused ? "RUN PAUSED" : "RUNNING", footer);
-    int x = 3, y = 2;
-    int w = canvas.width() - 6;
+
+    Layout layout = layout_for(app);
+    int col_w = std::min(layout.w, layout.wide ? 82 : 76);
+    int col_x = centered_x(canvas.width(), col_w);
     int total = static_cast<int>(snapshot.steps.size());
     int completed = 0;
     for (const auto& step : snapshot.steps) {
@@ -48,57 +50,95 @@ void draw_run(AppContext& app, const RunSnapshot& snapshot) {
             step.status == "SKIPPED" || step.status == "IGNORED")
             ++completed;
     }
-    int bar_w = std::min(28, std::max(8, w - 48));
+    int focus = std::clamp(static_cast<int>(snapshot.current_index), 0, std::max(0, total - 1));
+    int y = layout.y;
+
+    int bar_w = std::clamp(col_w - 14, 12, 52);
     int filled = total > 0 ? completed * bar_w / total : 0;
     filled = std::clamp(filled, 0, bar_w);
-    bool arrow = filled < bar_w;
-    std::string bar = "[" + std::string(static_cast<size_t>(filled), '=') +
-                      (arrow ? ">" : "") +
-                      std::string(static_cast<size_t>(std::max(0, bar_w - filled - (arrow ? 1 : 0))),
-                                  ' ') +
-                      "]";
-    std::string progress = bar + " " + std::to_string(completed) + "/" + std::to_string(total);
-    progress += "   elapsed " + Model::format_duration(snapshot.elapsed_seconds);
-    if (snapshot.estimate_seconds > 0)
-        progress += "   ETA " + Model::format_duration(std::max(0.0, snapshot.estimate_seconds - snapshot.elapsed_seconds));
-    canvas.put(x, y++, CanvasUtil::fit_text(progress, w), Role::Primary, Role::Surface, AttrBold);
-    y++;
-    int list_h = canvas.height() - y - 5;
-    std::vector<std::pair<std::string, std::pair<Role, std::string>>> rows;
-    for (const auto& step : snapshot.steps) {
+    std::string fill_glyph = app.theme.unicode() ? "█" : "#";
+    std::string empty_glyph = app.theme.unicode() ? "░" : "-";
+    std::string filled_str;
+    std::string empty_str;
+    for (int i = 0; i < bar_w; ++i)
+        (i < filled ? filled_str : empty_str) += (i < filled ? fill_glyph : empty_glyph);
+    canvas.put(col_x, y, filled_str, Role::Accent, Role::Surface);
+    int fill_width = static_cast<int>(CanvasUtil::display_width(filled_str));
+    canvas.put(col_x + fill_width, y, empty_str, Role::Rule, Role::Surface);
+    int percent = total > 0 ? completed * 100 / total : 0;
+    canvas.put(col_x + bar_w + 2, y, std::to_string(percent) + "%", Role::Primary, Role::Surface,
+               AttrBold);
+    y += 2;
+
+    const Model::Step* current = total > 0 ? &snapshot.steps[static_cast<size_t>(focus)] : nullptr;
+    int card_h = snapshot.detail.empty() ? 4 : 5;
+    canvas.box(col_x, y, col_w, card_h, "", Role::Rule, Role::Panel, Role::Primary,
+               app.theme.unicode());
+    int cy = y + 1;
+    {
+        std::string spinner = app.theme.spinner(snapshot.spinner_frame % 4);
+        std::string step_name = current ? current->name : "Preparing";
+        canvas.put(col_x + 2, cy, spinner, Role::Accent, Role::Panel, AttrBold);
+        canvas.put(col_x + 4, cy++, CanvasUtil::fit_text(step_name, col_w - 6), Role::Primary,
+                   Role::Panel, AttrBold);
+        std::string status_line = "Step " + std::to_string(std::min(focus + 1, std::max(1, total))) +
+                                  " of " + std::to_string(total) + ui_dot(app) + "elapsed " +
+                                  Model::format_duration(snapshot.elapsed_seconds);
+        double eta = snapshot.estimate_seconds - snapshot.elapsed_seconds;
+        if (eta >= 1.0)
+            status_line += ui_dot(app) + "ETA " + Model::format_duration(eta);
+        if (snapshot.paused)
+            status_line += ui_dot(app) + "paused";
+        if (snapshot.pending_cancel)
+            status_line += ui_dot(app) + "stopping after this step";
+        canvas.put(col_x + 4, cy++, CanvasUtil::fit_text(status_line, col_w - 6), Role::Muted,
+                   Role::Panel);
+        if (!snapshot.detail.empty())
+            canvas.put(col_x + 4, cy, CanvasUtil::fit_text(snapshot.detail, col_w - 6), Role::Muted,
+                       Role::Panel);
+    }
+    y += card_h + 1;
+
+    int max_rows = std::max(3, canvas.height() - y - 4);
+    int visible = std::min(total, std::min(max_rows, layout.tall ? 7 : 5));
+    int start = std::clamp(focus - visible / 2, 0, std::max(0, total - visible));
+    int end = std::min(total, start + visible);
+    if (start > 0) {
+        canvas.put(col_x + 2, y++, (app.theme.unicode() ? "↑ " : "^ ") + std::to_string(start) + " completed", Role::Muted,
+                   Role::Surface);
+    }
+    for (int idx = start; idx < end; ++idx) {
+        const Model::Step& step = snapshot.steps[static_cast<size_t>(idx)];
         Role role = status_role(step.status);
         std::string glyph = app.theme.status_glyph(step.status);
-        if (step.status == "RUNNING") {
+        if (step.status == "RUNNING" || (idx == focus && !snapshot.paused && step.status == "PENDING")) {
             glyph = app.theme.spinner(snapshot.spinner_frame % 4);
             role = Role::Primary;
         }
-        std::string name = step.name;
-        std::string status = status_label(step.status);
-        rows.push_back({glyph + " " + name, {role, status}});
+        bool active = idx == focus && !snapshot.paused;
+        Role bg = active ? Role::Container : Role::Surface;
+        Role text_role = active ? Role::OnAccent : (step.status == "PENDING" ? Role::Muted : Role::Foreground);
+        if (active)
+            canvas.fill(col_x, y, col_w, 1, Role::OnAccent, Role::Container);
+        canvas.put(col_x + 1, y, glyph, active ? Role::Accent : role, bg, AttrBold);
+        canvas.put(col_x + 3, y, CanvasUtil::fit_text(step.name, col_w - 15), text_role, bg,
+                   active ? AttrBold : AttrNone);
+        std::string label = status_label(step.status);
+        int lx = col_x + col_w - static_cast<int>(CanvasUtil::display_width(label)) - 1;
+        canvas.put(lx, y, label, text_role, bg);
+        y++;
     }
-    int focus = std::clamp(static_cast<int>(snapshot.current_index), 0, std::max(0, total - 1));
-    int scroll = 0;
-    if (static_cast<int>(rows.size()) > list_h && focus >= list_h)
-        scroll = focus - list_h + 1;
-    for (int r = 0; r < list_h && scroll + r < static_cast<int>(rows.size()); ++r) {
-        int idx = scroll + r;
-        bool current = idx == focus && !snapshot.paused;
-        std::string line = "  " + rows[static_cast<size_t>(idx)].first;
-        int attr = current ? AttrBold : AttrNone;
-        canvas.put(x, y + r, CanvasUtil::fit_text(line, w - 12), rows[static_cast<size_t>(idx)].second.first,
-                   Role::Surface, attr);
-        std::string label = rows[static_cast<size_t>(idx)].second.second;
-        canvas.put(canvas.width() - 4 - static_cast<int>(label.size()), y + r, label,
-                   rows[static_cast<size_t>(idx)].second.first, Role::Surface);
-    }
-    int detail_y = canvas.height() - 5;
-    if (snapshot.paused) {
-        canvas.fill(2, detail_y - 1, canvas.width() - 4, 3, Role::OnAccent, Role::Warn, " ");
-        canvas.put(4, detail_y - 1, "PAUSED — press Enter to resume, L to view the log, Ctrl+C to cancel",
-                   Role::OnAccent, Role::Warn, AttrBold);
-    } else if (!snapshot.detail.empty()) {
-        canvas.put(x, detail_y, CanvasUtil::fit_text(snapshot.detail, w), Role::Muted,
+    if (end < total)
+        canvas.put(col_x + 2, y, (app.theme.unicode() ? "↓ " : "v ") + std::to_string(total - end) + " remaining", Role::Muted,
                    Role::Surface);
+
+    if (snapshot.paused) {
+        int py = canvas.height() - 3;
+        canvas.fill(col_x, py, col_w, 1, Role::OnAccent, Role::Warn);
+        canvas.put(col_x + 1, py, CanvasUtil::fit_text(
+                                       "Paused " + ui_dash(app) + " Enter resumes the failure card, L opens the log",
+                                       col_w - 2),
+                   Role::OnAccent, Role::Warn, AttrBold);
     }
     blit(app, canvas);
 }
@@ -107,7 +147,7 @@ std::string failure_card(AppContext& app, const FailureInfo& info) {
     const std::vector<std::string> actions = {"Retry", "Skip", "Ignore", "Stop"};
     const std::vector<std::string> descriptions = {
         "Run this step again from the beginning.",
-        "Mark this step skipped and continue with the remaining steps.",
+        "Skip this step and continue with the remaining steps.",
         "Continue and record this step as ignored.",
         "Stop here; completed work and this log are preserved.",
     };
@@ -117,43 +157,45 @@ std::string failure_card(AppContext& app, const FailureInfo& info) {
         if (!ensure_size(app))
             return "paused";
         Canvas canvas(app.caps.width, app.caps.height);
-        int w = std::min(canvas.width() - 6, 92);
-        int h = std::min(canvas.height() - 4, 26);
-        int bx = (canvas.width() - w) / 2;
-        int by = (canvas.height() - h) / 2;
+        Layout layout = layout_for(app);
         draw_chrome(app, canvas, "FAILED", "Left/Right choose   Enter confirm   Esc pause");
-        canvas.box(bx, by, w, h, "STEP FAILED", Role::Error, Role::Panel, Role::Error,
+        int w = std::min(layout.w, layout.wide ? 84 : 78);
+        int h = std::min(layout.h, 22);
+        int bx = centered_x(canvas.width(), w);
+        int by = layout.y + std::max(0, (layout.h - h) / 2);
+        canvas.box(bx, by, w, h, "Step failed", Role::Rule, Role::Panel, Role::Error,
                    app.theme.unicode());
         int row = by + 2;
-        canvas.put(bx + 2, row++, "Step: " + info.step_name, Role::Error, Role::Panel, AttrBold);
-        canvas.put(bx + 2, row++, CanvasUtil::fit_text("Script: " + info.script_path, w - 4),
+        canvas.put(bx + 2, row, app.theme.glyph("cross"), Role::Error, Role::Panel, AttrBold);
+        canvas.put(bx + 4, row++, CanvasUtil::fit_text(info.step_name, w - 8), Role::Foreground,
+                   Role::Panel, AttrBold);
+        row++;
+        canvas.put(bx + 2, row++, "Last output", Role::Muted, Role::Panel);
+        std::string detail = info.error_detail.empty() ? "(no output captured)" : info.error_detail;
+        row += canvas.put_wrapped(bx + 2, row, w - 4, 5, detail, Role::Foreground, Role::Panel);
+        row++;
+        canvas.put(bx + 2, row++, CanvasUtil::fit_text("Log: " + info.log_path, w - 4),
                    Role::Muted, Role::Panel);
-        row++;
-        canvas.put(bx + 2, row++, "Last output:", Role::Error, Role::Panel);
-        row += canvas.put_wrapped(bx + 2, row, w - 4, 6, info.error_detail, Role::Foreground,
-                                  Role::Panel);
-        row++;
-        canvas.put(bx + 2, row++, CanvasUtil::fit_text("Log: " + info.log_path, w - 4), Role::Muted,
-                   Role::Panel);
-        if (!info.backup_path.empty())
-            canvas.put(bx + 2, row++,
-                       CanvasUtil::fit_text("Backup: " + info.backup_path, w - 4), Role::Muted,
-                       Role::Panel);
-        if (!info.repro_command.empty())
-            canvas.put(bx + 2, row++,
-                       CanvasUtil::fit_text("Reproduce: " + info.repro_command, w - 4),
-                       Role::Secondary, Role::Panel);
+        if (!info.backup_path.empty() && row < by + h - 5)
+            canvas.put(bx + 2, row++, CanvasUtil::fit_text("Backup: " + info.backup_path, w - 4),
+                       Role::Muted, Role::Panel);
         int opt_y = by + h - 4;
+        const int cell_w = 12;
         for (size_t i = 0; i < actions.size(); ++i) {
             bool active = static_cast<int>(i) == selected;
-            std::string label = (active ? app.theme.glyph("arrow") : " ") + " " + actions[i];
-            canvas.put(bx + 3 + static_cast<int>(i) * 16, opt_y, label,
-                       active ? Role::Primary : Role::Muted, Role::Panel,
-                       active ? AttrBold : AttrNone);
+            int ax = bx + 2 + static_cast<int>(i) * cell_w;
+            if (active)
+                canvas.fill(ax, opt_y, cell_w - 1, 1, Role::OnAccent, Role::Container);
+            std::string label = actions[i];
+            if (active)
+                label = app.theme.glyph("bar") + " " + label;
+            canvas.put(ax + (active ? 0 : 1), opt_y, label,
+                       active ? Role::OnAccent : Role::Foreground,
+                       active ? Role::Container : Role::Panel, active ? AttrBold : AttrNone);
         }
         canvas.put(bx + 2, by + h - 2,
                    CanvasUtil::fit_text(descriptions[static_cast<size_t>(selected)], w - 4),
-                   Role::Secondary, Role::Panel);
+                   Role::Muted, Role::Panel);
         blit(app, canvas);
         std::string key = normalize_key(app, Input::wait_key());
         if (key.empty())
@@ -184,17 +226,20 @@ std::string paused_screen(AppContext& app, const FailureInfo& info) {
         if (!ensure_size(app))
             return "stop";
         Canvas canvas(app.caps.width, app.caps.height);
-        draw_chrome(app, canvas, "RUN PAUSED", "Enter resume card   L log   Ctrl+C stop");
-        int bx = (canvas.width() - 66) / 2;
-        int by = canvas.height() / 2 - 4;
-        canvas.box(bx, by, 66, 9, "PAUSED", Role::Warn, Role::Panel, Role::Warn,
+        Layout layout = layout_for(app);
+        draw_chrome(app, canvas, "PAUSED", "Enter resume   L log   Ctrl+C stop");
+        int w = std::min(layout.w, 58);
+        int h = 8;
+        int bx = centered_x(canvas.width(), w);
+        int by = layout.y + std::max(0, (layout.h - h) / 2);
+        canvas.box(bx, by, w, h, "Paused", Role::Rule, Role::Panel, Role::Warn,
                    app.theme.unicode());
-        canvas.put(bx + 2, by + 2, "The run is paused after a failed step:", Role::Foreground,
+        canvas.put(bx + 2, by + 2, "The run is paused after a failed step:", Role::Muted,
                    Role::Panel);
-        canvas.put(bx + 2, by + 3, CanvasUtil::fit_text(info.step_name, 62), Role::Error, Role::Panel,
-                   AttrBold);
-        canvas.put_wrapped(bx + 2, by + 5, 62, 2,
-                           "Enter reopens the failure card. Nothing else happens until you choose.",
+        canvas.put(bx + 2, by + 3, CanvasUtil::fit_text(info.step_name, w - 4), Role::Error,
+                   Role::Panel, AttrBold);
+        canvas.put_wrapped(bx + 2, by + 5, w - 4, 2,
+                           "Enter reopens the failure card. Nothing else runs until you choose.",
                            Role::Secondary, Role::Panel);
         blit(app, canvas);
         std::string key = normalize_key(app, Input::wait_key());
@@ -204,9 +249,7 @@ std::string paused_screen(AppContext& app, const FailureInfo& info) {
             return "resume";
         if (key == "l" || key == "L")
             run_log_view(app, info.log_path);
-        else if (key == "ctrl_c")
-            return "stop";
-        else if (key == "escape")
+        else if (key == "ctrl_c" || key == "escape")
             return "stop";
     }
     return "stop";
@@ -216,7 +259,7 @@ std::string cancel_card(AppContext& app) {
     std::vector<std::string> options = {"Keep running", "Stop after this step", "Stop now"};
     std::vector<std::string> helps = {
         "Return to the run.",
-        "Let the current step finish, save progress, and stop before the next step.",
+        "Finish the current step, save progress, and stop before the next step.",
         "Terminate the current step now; completed work and the log are preserved.",
     };
     int selected = 0;
@@ -225,33 +268,32 @@ std::string cancel_card(AppContext& app) {
         if (!ensure_size(app))
             return "continue";
         Canvas canvas(app.caps.width, app.caps.height);
-        draw_chrome(app, canvas, "CANCEL", "Left/Right choose   Enter confirm   Esc keep running");
-        int w = 66, h = 12;
-        int bx = (canvas.width() - w) / 2;
-        int by = (canvas.height() - h) / 2;
-        canvas.box(bx, by, w, h, "STOP INSTALLATION?", Role::Warn, Role::Panel, Role::Warn,
+        Layout layout = layout_for(app);
+        draw_chrome(app, canvas, "CANCEL", "Up/Down choose   Enter confirm   Esc keep running");
+        int w = std::min(layout.w, 58);
+        int h = 12;
+        int bx = centered_x(canvas.width(), w);
+        int by = layout.y + std::max(0, (layout.h - h) / 2);
+        canvas.box(bx, by, w, h, "Stop installation?", Role::Rule, Role::Panel, Role::Warn,
                    app.theme.unicode());
         canvas.put_wrapped(bx + 2, by + 2, w - 4, 2,
-                           "Stopping leaves completed steps in place and keeps the log.", Role::Foreground,
+                           "Completed steps stay in place and the log is kept.", Role::Muted,
                            Role::Panel);
         for (size_t i = 0; i < options.size(); ++i) {
             bool active = static_cast<int>(i) == selected;
-            std::string label = (active ? app.theme.glyph("arrow") : " ") + " " + options[i];
-            canvas.put(bx + 3, by + 4 + static_cast<int>(i), label,
-                       active ? Role::Primary : Role::Foreground, Role::Panel,
-                       active ? AttrBold : AttrNone);
+            draw_choice_row(app, canvas, bx + 1, by + 4 + static_cast<int>(i), w - 2, active,
+                            options[i]);
         }
-        canvas.put_wrapped(bx + 2, by + h - 2, w - 4, 1, helps[static_cast<size_t>(selected)],
-                           Role::Secondary, Role::Panel);
+        canvas.put(bx + 2, by + h - 2,
+                   CanvasUtil::fit_text(helps[static_cast<size_t>(selected)], w - 4),
+                   Role::Secondary, Role::Panel);
         blit(app, canvas);
         std::string key = normalize_key(app, Input::wait_key());
         if (key.empty())
             continue;
-        if (key == "KEY_left" || key == "KEY_right") {
-            selected = (selected + (key == "KEY_right" ? 1 : -1) + 3) % 3;
-        } else if (key == "KEY_up")
+        if (key == "KEY_left" || key == "KEY_up")
             selected = std::max(0, selected - 1);
-        else if (key == "KEY_down")
+        else if (key == "KEY_right" || key == "KEY_down")
             selected = std::min(2, selected + 1);
         else if (key.size() == 1 && key[0] >= '1' && key[0] <= '3')
             selected = key[0] - '1';
@@ -278,20 +320,22 @@ void run_log_view(AppContext& app, const std::string& log_path) {
         if (!ensure_size(app))
             return;
         lines = read_log_tail(log_path, 5000);
-        int show = std::max(1, app.caps.height - 6);
+        Canvas canvas(app.caps.width, app.caps.height);
+        Layout layout = layout_for(app);
+        int show = std::max(1, layout.h - 1);
         long max_top = std::max(0L, static_cast<long>(lines.size()) - show);
         if (follow)
             top = max_top;
         top = std::clamp(top, 0L, max_top);
-        Canvas canvas(app.caps.width, app.caps.height);
         draw_chrome(app, canvas, "LOG",
                     std::string(follow ? "Following" : "Paused") +
-                        "   Up/Down/PgUp/PgDn scroll   n/p issues   L/Esc close");
-        canvas.draw_log(2, 2, canvas.width() - 4, show, lines, top, app.theme, Role::Surface);
+                        "   Up/Down scroll   n/p issues   L/Esc close");
+        canvas.draw_log(layout.x, layout.y, layout.w, show, lines, top, app.theme,
+                        Role::Surface);
         if (max_top > 0)
-            canvas.put(canvas.width() - 8, canvas.height() - 3,
-                       std::to_string(top) + "/" + std::to_string(max_top), Role::Muted,
-                       Role::Container);
+            canvas.put(layout.x + layout.w - 11, layout.y + show,
+                       std::to_string(top + 1) + "/" + std::to_string(max_top + 1), Role::Muted,
+                       Role::Surface);
         blit(app, canvas);
         std::string key = normalize_key(app, Input::wait_key(follow ? 150 : -1));
         if (key.empty())

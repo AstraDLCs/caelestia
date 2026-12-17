@@ -49,6 +49,7 @@ bool Theme::load(const std::string& path, std::string& error) {
     palette_.clear();
     glyphs_.clear();
     splash_art_.clear();
+    splash_art_ascii_.clear();
     errors_.clear();
 
     std::ifstream file(path);
@@ -86,6 +87,11 @@ bool Theme::load(const std::string& path, std::string& error) {
                 for (const auto& line : splash["art"])
                     if (line.is_string())
                         splash_art_.push_back(line.get<std::string>());
+            }
+            if (splash.contains("art_ascii") && splash["art_ascii"].is_array()) {
+                for (const auto& line : splash["art_ascii"])
+                    if (line.is_string())
+                        splash_art_ascii_.push_back(line.get<std::string>());
             }
             if (splash.contains("author") && splash["author"].is_string())
                 author_ = splash["author"].get<std::string>();
@@ -139,15 +145,15 @@ Rgb Theme::role_color(Role role) const {
         auto it = palette_.find(name);
         return it != palette_.end() ? it->second : fallback;
     };
-    const Rgb surface = get("surface", {10, 15, 15});
-    const Rgb on_surface = get("on_surface", {220, 232, 230});
-    const Rgb primary = get("primary", {155, 208, 204});
-    const Rgb accent = get("accent", {106, 229, 225});
-    const Rgb container = get("container", {37, 91, 88});
-    const Rgb muted = get("muted", {109, 120, 118});
-    const Rgb success = get("success", {181, 204, 186});
-    const Rgb warning = get("warning", {232, 200, 122});
-    const Rgb error = get("error", {250, 116, 111});
+    const Rgb surface = get("surface", {8, 17, 16});
+    const Rgb on_surface = get("on_surface", {224, 236, 234});
+    const Rgb primary = get("primary", {168, 220, 214});
+    const Rgb accent = get("accent", {99, 230, 220});
+    const Rgb container = get("container", {28, 68, 66});
+    const Rgb muted = get("muted", {127, 145, 142});
+    const Rgb success = get("success", {154, 217, 184});
+    const Rgb warning = get("warning", {234, 203, 122});
+    const Rgb error = get("error", {255, 127, 118});
 
     Rgb result = on_surface;
     switch (role) {
@@ -158,7 +164,7 @@ Rgb Theme::role_color(Role role) const {
         result = surface;
         break;
     case Role::Panel:
-        result = palette_.count("panel") ? get("panel", surface) : mix(surface, container, 0.22);
+        result = palette_.count("panel") ? get("panel", surface) : mix(surface, container, 0.2);
         break;
     case Role::Foreground:
     case Role::OnSurface:
@@ -168,7 +174,7 @@ Rgb Theme::role_color(Role role) const {
         result = muted;
         break;
     case Role::Rule:
-        result = palette_.count("rule") ? get("rule", muted) : mix(muted, surface, 0.35);
+        result = palette_.count("rule") ? get("rule", muted) : mix(muted, surface, 0.55);
         break;
     case Role::Primary:
         result = primary;
@@ -177,10 +183,10 @@ Rgb Theme::role_color(Role role) const {
         result = accent;
         break;
     case Role::Secondary:
-        result = get("secondary", {176, 204, 201});
+        result = get("secondary", {168, 198, 194});
         break;
     case Role::Tertiary:
-        result = get("tertiary", {213, 239, 255});
+        result = get("tertiary", {207, 233, 255});
         break;
     case Role::Container:
         result = container;
@@ -201,7 +207,7 @@ Rgb Theme::role_color(Role role) const {
         result = palette_.count("skipped") ? get("skipped", muted) : muted;
         break;
     case Role::OnAccent:
-        result = palette_.count("on_accent") ? get("on_accent", surface) : surface;
+        result = palette_.count("on_accent") ? get("on_accent", on_surface) : on_surface;
         break;
     default:
         result = on_surface;
@@ -302,35 +308,25 @@ std::string Theme::attr(int attr_value) const {
 }
 
 std::string Theme::glyph(const std::string& name) const {
-    auto it = glyphs_.find(name);
-    if (it != glyphs_.end())
-        return it->second;
     static const std::map<std::string, std::pair<std::string, std::string>> fallbacks = {
-        {"pending", {"o", "[ ]"}},
-        {"running", {"@", "[>]"}},
-        {"ok", {"+", "[OK]"}},
-        {"warn", {"!", "[WARN]"}},
-        {"failed", {"x", "[ERR]"}},
-        {"skipped", {"-", "[SKIP]"}},
-        {"ignored", {"~", "[IGN]"}},
-        {"checkbox_on", {"[x]", "[x]"}},
-        {"checkbox_off", {"[ ]", "[ ]"}},
-        {"select_left", {"<", "<"}},
-        {"select_right", {">", ">"}},
-        {"arrow", {">", ">"}},
-        {"bullet", {"*", "*"}},
-        {"check", {"+", "OK"}},
-        {"cross", {"x", "x"}},
-        {"dot", {"-", "-"}},
-        {"square", {"*", "-"}},
-        {"diamond", {"*", "+"}},
-        {"spinner0", {"-", "|"}},
-        {"spinner1", {"\\", "/"}},
-        {"spinner2", {"|", "-"}},
-        {"spinner3", {"/", "\\"}},
-        {"up", {"^", "^"}},
-        {"down", {"v", "v"}},
+        {"pending", {"○", "o"}},      {"running", {"◐", "@"}},
+        {"ok", {"✓", "[OK]"}},        {"warn", {"⚠", "[WARN]"}},
+        {"failed", {"✗", "[ERR]"}},   {"skipped", {"–", "-"}},
+        {"ignored", {"~", "~"}},      {"checkbox_on", {"◉", "[x]"}},
+        {"checkbox_off", {"○", "[ ]"}}, {"select_left", {"‹", "<"}},
+        {"select_right", {"›", ">"}}, {"arrow", {"❯", ">"}},
+        {"bullet", {"•", "*"}},       {"check", {"✓", "+"}},
+        {"cross", {"✗", "x"}},        {"caution", {"⚠", "!"}},
+        {"dot", {"·", "."}},          {"square", {"▪", "*"}},
+        {"diamond", {"◆", "+"}},      {"bar", {"▌", "|"}},
+        {"rule", {"─", "-"}},         {"up", {"↑", "^"}},
+        {"down", {"↓", "v"}},
     };
+    if (unicode_) {
+        auto it = glyphs_.find(name);
+        if (it != glyphs_.end())
+            return it->second;
+    }
     auto fit = fallbacks.find(name);
     if (fit == fallbacks.end())
         return "?";
@@ -341,11 +337,11 @@ std::string Theme::status_glyph(const std::string& status) const {
     if (status == "RUNNING")
         return glyph("running");
     if (status == "OK")
-        return glyph("ok");
+        return glyph("check");
     if (status == "WARN")
-        return glyph("warn");
+        return glyph("caution");
     if (status == "FAILED")
-        return glyph("failed");
+        return glyph("cross");
     if (status == "SKIPPED")
         return glyph("skipped");
     if (status == "IGNORED")
@@ -354,8 +350,10 @@ std::string Theme::status_glyph(const std::string& status) const {
 }
 
 std::string Theme::spinner(size_t frame) const {
-    if (!unicode_)
-        return glyph("spinner" + std::to_string(frame % 4));
+    if (unicode_) {
+        static const char* frames[] = {"⠋", "⠙", "⠹", "⠸"};
+        return frames[frame % 4];
+    }
     static const char* frames[] = {"|", "/", "-", "\\"};
     return frames[frame % 4];
 }

@@ -63,6 +63,7 @@ class Theme {
     std::string status_glyph(const std::string& status) const;
     std::string spinner(size_t frame) const;
     const std::vector<std::string>& splash_art() const { return splash_art_; }
+    const std::vector<std::string>& splash_art_ascii() const { return splash_art_ascii_; }
     const std::string& splash_author() const { return author_; }
     const std::string& splash_co_author() const { return co_author_; }
     const std::vector<std::string>& errors() const { return errors_; }
@@ -76,8 +77,9 @@ class Theme {
     std::map<std::string, Rgb> palette_;
     std::map<std::string, std::string> glyphs_;
     std::vector<std::string> splash_art_;
-    std::string author_ = "By @ladybug-me";
-    std::string co_author_ = "Co-maintainer: 0xSolanaceae";
+    std::vector<std::string> splash_art_ascii_;
+    std::string author_ = "ladybug";
+    std::string co_author_ = "0xSolanaceae";
     std::vector<std::string> errors_;
 
     bool color_enabled_ = true;

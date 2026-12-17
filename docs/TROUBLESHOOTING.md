@@ -1477,7 +1477,7 @@ Every run writes a log under `${XDG_CACHE_HOME:-$HOME/.cache}/caelestia-kde/logs
 
 ### 8.3 Installer TUI Controls, Modes, and Automation
 
-**Global keys:** `↑/↓` or `j/k` move, `Enter`/`Space` select or toggle, `←/→` change a select, `Tab`/`Shift+Tab` move between questions, `Esc` goes back, `1–9` jump to an item, `?`/`F1` opens help, `L` opens the full log, `Ctrl+L` redraws, `Ctrl+T` toggles Rich/Basic rendering, `Ctrl+Z` suspends, and `Ctrl+C` cancels (with a choice to stop after the current step or stop now).
+**Global keys:** `↑/↓` or `j/k` move, `Enter`/`Space` select or toggle, `←/→` change a select, `Tab`/`Shift+Tab` move between questions, `Esc` goes back, `1–9` jump to an item, `D` shows or hides details on the system check and review screens, `?`/`F1` opens help, `L` opens the full log, `Ctrl+L` redraws, `Ctrl+T` toggles Rich/Basic rendering, `Ctrl+Z` suspends, and `Ctrl+C` cancels (with a choice to stop after the current step or stop now).
 
 **Terminal modes:** Rich uses Unicode and color with graceful fallback from truecolor to 256-color to 16-color to none. Basic uses ASCII and monochrome. Plain (`--plain`) is a line-oriented text mode for screen readers and serial/remote sessions. `NO_COLOR`, `TERM=dumb`, `--no-color`, `--ascii`, and `--unicode` are respected. The minimum interactive size is 80×24.
 
@@ -1496,6 +1496,7 @@ caelestia-install --demo                    # full interactive flow, simulated s
 Options include `--preset recommended|minimal|custom`, `--config`, `--save-config`, `--set ID=value`, `--yes`, `--no-input`, `--dry-run`, `--demo`, `--json`, `--plain`, `--no-color`, `--ascii`, `--unicode`, `--basic`, `--rich`, `--debug`, `--log-file`, `--resume`, `--no-resume`, and `--force`. See `caelestia-install --help`.
 
 `--demo` runs the complete interactive install, update, or uninstall flow (plan, confirmation, progress, result) against simulated steps in an isolated temporary state directory. No packages, files, services, or configuration are changed, and logout is disabled. Set `CAELESTIA_DEMO_FAIL_STEP=<step-id>` or `CAELESTIA_DEMO_WARN_STEP=<step-id>` to preview the failure or warning paths.
+
 ### 8.4 Stale Lock Files
 
 If the script is killed with **SIGKILL** (not SIGTERM), lock files may persist:

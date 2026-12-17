@@ -313,6 +313,14 @@ void test_canvas_and_theme(const std::string& root) {
     check(theme.glyph("ok").size() > 0, "theme provides glyphs");
     check(theme.spinner(0).size() > 0 && theme.spinner(1).size() > 0,
           "spinner frames present");
+    check(theme.splash_author() == "ladybug" && theme.splash_co_author() == "0xSolanaceae",
+          "theme carries both credits");
+    caps.unicode = false;
+    theme.configure(caps, false, 1, 2);
+    check(theme.glyph("ok") == "[OK]", "ascii mode falls back to ascii glyphs");
+    caps.unicode = true;
+    theme.configure(caps, false, 2, 2);
+    check(theme.glyph("ok") == "✓", "unicode mode uses configured glyphs");
 
     caps.depth = 0;
     Theme no_color;
@@ -338,7 +346,7 @@ void test_canvas_and_theme(const std::string& root) {
     unicode_box.clear();
     unicode_box.box(0, 0, 40, 8, "BOX", Role::Primary, Role::Panel, Role::Primary, true);
     std::string uni = unicode_box.render(color_theme);
-    check(uni.find("┌") != std::string::npos && uni.find("┐") != std::string::npos,
+    check(uni.find("╭") != std::string::npos && uni.find("╮") != std::string::npos,
           "unicode box borders rendered");
     check(uni.find("\x1b[38;2;") != std::string::npos, "truecolor SGR emitted");
 

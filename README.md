@@ -59,7 +59,7 @@ Caelestia runs on Arch-based systems, Fedora 42 or later, and Debian-based distr
 ```bash
 curl -fsSL caelestiakde.com/install.sh | sh
 ```
-The installer TUI walks through a preflight check (This Machine), a setup preset, a reviewable plan, administrator authorization, the run, and a result screen. It keeps a per-run log, saves your answers for re-runs, and can resume an interrupted install. Run `caelestia-install --help` or press `?` in the TUI for keys and options; `--dry-run` prints the plan without changing anything, and `--demo` runs the full interactive flow with simulated steps and no changes.
+The installer TUI walks through a preflight check (This Machine), a setup preset, a reviewable plan, administrator authorization, the run, and a result screen. Screens scale to the terminal size, keep decisions concise, and hide exhaustive details behind `D`; credits: ladybug and 0xSolanaceae. It keeps a per-run log, saves your answers for re-runs, and can resume an interrupted install. Run `caelestia-install --help` or press `?` in the TUI for keys and options; `--dry-run` prints the plan without changing anything, and `--demo` runs the full interactive flow with simulated steps and no changes.
 
 
 ## Update

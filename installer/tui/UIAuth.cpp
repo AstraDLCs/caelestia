@@ -60,29 +60,27 @@ bool auth_screen(AppContext& app) {
         if (!ensure_size(app))
             return false;
         Canvas canvas(app.caps.width, app.caps.height);
+        Layout layout = layout_for(app);
         draw_chrome(app, canvas, "AUTH", "Up/Down move   Enter select   Esc back");
-        int x = 4;
-        int row = 3;
-        canvas.put(x, row++, "Administrator access is needed to install packages and themes.",
-                   Role::Primary, Role::Surface, AttrBold);
-        canvas.put(x, row++, "Choose how to authorize. No password is stored on disk.",
-                   Role::Muted, Role::Surface);
-        row++;
+        int col_w = std::min(layout.w, layout.wide ? 64 : 56);
+        int col_x = centered_x(canvas.width(), col_w);
+        int gap = layout.tall ? 2 : 1;
+        int block_h = 2 + gap + static_cast<int>(routes.size()) + gap + 2;
+        int row = layout.y + std::max(0, (layout.h - block_h) / 2);
+        canvas.put(col_x, row++, "Administrator access", Role::Primary, Role::Surface, AttrBold);
+        canvas.put(col_x, row++, "Choose how to authorize. Nothing is stored on disk.", Role::Muted,
+                   Role::Surface);
+        row += gap;
         for (size_t i = 0; i < routes.size(); ++i) {
             bool active = static_cast<int>(i) == selected;
-            std::string line = (active ? app.theme.glyph("arrow") : " ") + " " + routes[i].title;
-            canvas.put(x + 1, row++, line, active ? Role::Primary : Role::Foreground, Role::Surface,
-                       active ? AttrBold : AttrNone);
+            draw_choice_row(app, canvas, col_x, row++, col_w, active, routes[i].title);
         }
-        row++;
-        canvas.put_wrapped(x + 1, row, canvas.width() - x - 6, 3,
-                           routes[static_cast<size_t>(selected)].help, Role::Secondary,
-                           Role::Surface);
-        if (!route_error.empty()) {
-            int err_y = canvas.height() - 7;
-            canvas.put_wrapped(x, err_y, canvas.width() - x - 4, 2, route_error, Role::Error,
+        row += gap;
+        canvas.put_wrapped(col_x + 2, row, col_w - 4, 2,
+                           routes[static_cast<size_t>(selected)].help, Role::Muted, Role::Surface);
+        if (!route_error.empty())
+            canvas.put_wrapped(col_x, canvas.height() - 4, col_w, 2, route_error, Role::Error,
                                Role::Surface);
-        }
         blit(app, canvas);
         std::string key = normalize_key(app, Input::wait_key());
         if (key.empty())
@@ -111,20 +109,21 @@ bool auth_screen(AppContext& app) {
                     if (!ensure_size(app))
                         return false;
                     Canvas card(app.caps.width, app.caps.height);
-                    draw_chrome(app, card, "AUTH · PASSWORD", "Enter verify   Esc back");
-                    int w = 64;
+                    Layout layout = layout_for(app);
+                    draw_chrome(app, card, "AUTH" + ui_dot(app) + "PASSWORD", "Enter verify   Esc back");
+                    int w = std::min(layout.w, 60);
                     int h = 11;
-                    int bx = (card.width() - w) / 2;
-                    int by = (card.height() - h) / 2;
-                    card.box(bx, by, w, h, "ADMINISTRATOR PASSWORD", Role::Accent, Role::Panel,
+                    int bx = centered_x(card.width(), w);
+                    int by = layout.y + std::max(0, (layout.h - h) / 2);
+                    card.box(bx, by, w, h, "Administrator password", Role::Rule, Role::Panel,
                              Role::Primary, app.theme.unicode());
                     card.put_wrapped(bx + 2, by + 2, w - 4, 2,
-                                     "Root privileges are required to install packages and themes.",
+                                     "Root privileges are needed to install packages and themes.",
                                      Role::Foreground, Role::Panel);
-                    card.put(bx + 2, by + 5, "Password: ", Role::Primary, Role::Panel, AttrBold);
+                    card.put(bx + 2, by + 5, "Password", Role::Muted, Role::Panel);
                     std::string masked(password.size(), '*');
-                    masked.resize(30, ' ');
-                    card.put(bx + 12, by + 5, masked, Role::Foreground, Role::Panel);
+                    masked.resize(28, ' ');
+                    card.put(bx + 13, by + 5, masked + "_", Role::Primary, Role::Panel);
                     if (!error.empty())
                         card.put_wrapped(bx + 2, by + 7, w - 4, 2, error, Role::Error, Role::Panel);
                     std::string lock = Auth::faillock_warning();
@@ -160,10 +159,13 @@ bool auth_screen(AppContext& app) {
                             continue;
                         {
                             Canvas verifying(app.caps.width, app.caps.height);
-                            draw_chrome(app, verifying, "AUTH · PASSWORD", "Verifying...");
-                            int vx = (verifying.width() - 44) / 2;
-                            int vy = verifying.height() / 2;
-                            verifying.box(vx, vy, 44, 5, "CHECKING PASSWORD", Role::Accent,
+                            Layout verify_layout = layout_for(app);
+                            draw_chrome(app, verifying, "AUTH" + ui_dot(app) + "PASSWORD", "Verifying...");
+                            int vw = std::min(verify_layout.w, 44);
+                            int vx = centered_x(verifying.width(), vw);
+                            int vy = verify_layout.y +
+                                     std::max(0, (verify_layout.h - 5) / 2);
+                            verifying.box(vx, vy, vw, 5, "Checking password", Role::Rule,
                                           Role::Panel, Role::Primary, app.theme.unicode());
                             verifying.put(vx + 2, vy + 2, "Verifying administrator password...",
                                           Role::Warn, Role::Panel);
@@ -205,10 +207,12 @@ bool auth_screen(AppContext& app) {
             if (id == "fingerprint") {
                 {
                     Canvas wait(app.caps.width, app.caps.height);
-                    draw_chrome(app, wait, "AUTH · FINGERPRINT", "Waiting for the reader...");
-                    int bx = (wait.width() - 52) / 2;
-                    int by = wait.height() / 2 - 2;
-                    wait.box(bx, by, 52, 5, "FINGERPRINT", Role::Accent, Role::Panel, Role::Primary,
+                    Layout wait_layout = layout_for(app);
+                    draw_chrome(app, wait, "AUTH" + ui_dot(app) + "FINGERPRINT", "Waiting for the reader...");
+                    int ww = std::min(wait_layout.w, 52);
+                    int bx = centered_x(wait.width(), ww);
+                    int by = wait_layout.y + std::max(0, (wait_layout.h - 5) / 2);
+                    wait.box(bx, by, ww, 5, "Fingerprint", Role::Rule, Role::Panel, Role::Primary,
                              app.theme.unicode());
                     wait.put(bx + 2, by + 2, "Touch the fingerprint reader now...", Role::Warn,
                              Role::Panel);
@@ -223,10 +227,12 @@ bool auth_screen(AppContext& app) {
             if (id == "askpass") {
                 {
                     Canvas wait(app.caps.width, app.caps.height);
-                    draw_chrome(app, wait, "AUTH · ASKPASS", "Waiting for the helper...");
-                    int bx = (wait.width() - 56) / 2;
-                    int by = wait.height() / 2 - 2;
-                    wait.box(bx, by, 56, 5, "ASKPASS HELPER", Role::Accent, Role::Panel,
+                    Layout wait_layout = layout_for(app);
+                    draw_chrome(app, wait, "AUTH" + ui_dot(app) + "ASKPASS", "Waiting for the helper...");
+                    int ww = std::min(wait_layout.w, 56);
+                    int bx = centered_x(wait.width(), ww);
+                    int by = wait_layout.y + std::max(0, (wait_layout.h - 5) / 2);
+                    wait.box(bx, by, ww, 5, "Askpass helper", Role::Rule, Role::Panel,
                              Role::Primary, app.theme.unicode());
                     wait.put(bx + 2, by + 2, "Waiting for the askpass helper to authorize...",
                              Role::Warn, Role::Panel);
