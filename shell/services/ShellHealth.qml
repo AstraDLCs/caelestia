@@ -386,7 +386,7 @@ Singleton {
     function _syncLiveFacts(): void {
         if (!root._liveReady)
             return;
-        root.doctorLiveFile.setText(root._liveFactsJson());
+        doctorLiveFile.setText(root._liveFactsJson());
     }
 
     function turnPluginsBackOn(): void {
