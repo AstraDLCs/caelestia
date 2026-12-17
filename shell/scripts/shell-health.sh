@@ -133,19 +133,15 @@ shell_health_last_error() { # <since-epoch>
     command -v journalctl >/dev/null 2>&1 || return 0
     line="$(journalctl --user -u "$(shell_health_unit)" --since "@$since" --no-pager -o cat 2>/dev/null |
         grep -E 'ERROR:|Failed to load configuration' | tail -n 1 || true)"
+    line="$(printf '%s' "$line" | sed -E $'s/\x1b\\[[0-9;]*[A-Za-z]//g')"
     line="${line#"${line%%[![:space:]]*}"}"
     line="${line%"${line##*[![:space:]]}"}"
     printf '%s' "${line:0:300}"
 }
 
 shell_health_record_failure() { # <result> <status>
-    local result="${1:-exit-code}" status="${2:-0}" now start_line start_epoch healthy_line healthy_epoch
-    local count first detail
-
-    # A clean stop (logout, `systemctl restart`) is not a failure.
-    if [ "$result" = "success" ]; then
-        return 0
-    fi
+    local result="${1:-exit-code}" status="${2:-0}" now start_line start_epoch healthy_line healthy_epoch dir
+    local count first detail healthy_run=0
 
     now="$(date +%s)"
     start_line="$(shell_health_read shell-start)"
@@ -159,6 +155,23 @@ shell_health_record_failure() { # <result> <status>
         '' | *[!0-9]*) healthy_epoch="" ;;
     esac
 
+    if [ -n "$healthy_epoch" ] && [ "$healthy_epoch" -ge "$start_epoch" ] && [ $((now - start_epoch)) -ge "$HEALTHY_RUN_SECONDS" ]; then
+        healthy_run=1
+    fi
+
+    # A clean stop, or a run that stayed healthy long enough to prove safe mode was not
+    # hiding a broken start: it has done its job, so the next start can load plugins again.
+    # The recovery record stays so the notice still explains what happened.
+    dir="$(shell_health_dir)"
+    if [ -e "$dir/safe-mode" ] && { [ "$result" = "success" ] || [ "$healthy_run" = 1 ]; }; then
+        rm -f "$dir/safe-mode" 2>/dev/null || true
+    fi
+
+    # A clean stop (logout, `systemctl restart`) is not a failure.
+    if [ "$result" = "success" ]; then
+        return 0
+    fi
+
     detail="$(shell_health_last_error "$start_epoch")"
     shell_health_write shell-crash "$now|$result|$status|$detail" || true
 
@@ -166,7 +179,7 @@ shell_health_record_failure() { # <result> <status>
     # is the whole fix. Nothing about its plugins or its update is suspect yet. A crash in
     # the first minute is not that: it is the same broken start, and the healthy mark five
     # seconds in is what the broken start still gets.
-    if [ -n "$healthy_epoch" ] && [ "$healthy_epoch" -ge "$start_epoch" ] && [ $((now - start_epoch)) -ge "$HEALTHY_RUN_SECONDS" ]; then
+    if [ "$healthy_run" = 1 ]; then
         return 0
     fi
 

@@ -2211,7 +2211,6 @@ QtObject {
         },
         {
             label: qsTr("Face unlock"),
-            description: qsTr("Allow face authentication on the lock screen"),
             section: qsTr("Lock Screen"),
             pageIdx: 0,
             subPage: "lockScreen"
@@ -2853,8 +2852,8 @@ QtObject {
             subPage: "session"
         },
         {
-            label: qsTr("Media speed"),
-            description: qsTr("Playback speed multiplier for animated session media"),
+            label: qsTr("Animation speed"),
+            description: qsTr("Playback speed multiplier for the session animation"),
             section: qsTr("Session"),
             pageIdx: 5,
             subPage: "session"

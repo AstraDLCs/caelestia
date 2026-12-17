@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Caelestia.Config
 import qs.components
 import qs.services
 import qs.utils
@@ -83,6 +84,9 @@ LazyLoader {
             const here = cwd[0] === "Home" ? Paths.home + (cwd.length > 1 ? `/${cwd.slice(1).join("/")}` : "") : cwd.join("/");
             accepted(here);
         }
+
+        contentItem.Config.screen: screen ? screen.name : (Screens.screens[0]?.name ?? Quickshell.screens[0]?.name ?? "")
+        contentItem.Tokens.screen: screen ? screen.name : (Screens.screens[0]?.name ?? Quickshell.screens[0]?.name ?? "")
 
         implicitWidth: 1000
         implicitHeight: 600

@@ -20,6 +20,20 @@ Item {
     readonly property color cOnSurface: Colours.palette.m3onSurface
     readonly property color cOnSurfaceVariant: Colours.palette.m3onSurfaceVariant
     readonly property color cError: Colours.palette.m3error
+    readonly property string newsTitle: {
+        switch (root._distroId) {
+        case "fedora":
+            return qsTr("Fedora News");
+        case "ubuntu":
+            return qsTr("Ubuntu News");
+        case "debian":
+            return qsTr("Debian News");
+        case "opensuse":
+            return qsTr("openSUSE News");
+        default:
+            return qsTr("Arch Linux News");
+        }
+    }
 
     Component.onCompleted: fetchNews()
 
@@ -141,7 +155,7 @@ Item {
 
             StyledText {
                 Layout.fillWidth: true
-                text: qsTr("Arch Linux News")
+                text: root.newsTitle
                 font: Tokens.font.title.medium
                 color: root.cOnSurface
             }

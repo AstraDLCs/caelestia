@@ -122,7 +122,7 @@ ColumnLayout {
             StyledSwitch {
                 id: toggle
 
-                checked: toggleRow.field ? (root.read(toggleRow.field.key) ?? toggleRow.field.default ?? false) === true : false
+                checked: toggleRow.field ? (root.read(toggleRow.field.key) ?? toggleRow.field.defaultValue ?? false) === true : false
                 onToggled: root.write(toggleRow.field.key, checked)
             }
         }

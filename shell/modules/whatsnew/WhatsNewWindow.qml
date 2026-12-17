@@ -25,7 +25,10 @@ FloatingWindow {
     readonly property var history: entriesModel.list.slice().sort((a, b) => b.revision - a.revision)
     readonly property int unreadCount: entriesModel.list.filter(entry => !root.acknowledged.includes(entry.revision)).length
     readonly property string latestRelease: root.history.length > 0 ? root.history[0].version : ""
-    readonly property string releaseNotesUrl: CUtils.version ? `https://github.com/caelestia-kde/caelestia/releases/tag/v${CUtils.version}` : ""
+    readonly property string releaseNotesUrl: {
+        const base = CUtils.version.split("-")[0];
+        return base ? `https://github.com/caelestia-kde/caelestia/releases/tag/v${base}` : "";
+    }
     readonly property bool partlyRead: root.unreadCount > 0 && root.unreadCount < root.entries.length
 
     property var acknowledged: []
@@ -144,6 +147,11 @@ FloatingWindow {
         else
             root.reveal(false);
     }
+
+    Config.screen: screen ? screen.name : (Screens.screens[0]?.name ?? Quickshell.screens[0]?.name ?? "")
+    Tokens.screen: screen ? screen.name : (Screens.screens[0]?.name ?? Quickshell.screens[0]?.name ?? "")
+    contentItem.Config.screen: screen ? screen.name : (Screens.screens[0]?.name ?? Quickshell.screens[0]?.name ?? "")
+    contentItem.Tokens.screen: screen ? screen.name : (Screens.screens[0]?.name ?? Quickshell.screens[0]?.name ?? "")
 
     // A window is visible unless it is told otherwise, so this has to be a binding: set from
     // the state file instead, the window maps for the moment it takes to read that file and

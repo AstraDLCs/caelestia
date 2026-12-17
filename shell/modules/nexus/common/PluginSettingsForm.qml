@@ -22,8 +22,8 @@ ColumnLayout {
     signal edited
 
     function defaultFor(field): var {
-        if (field.default !== undefined)
-            return field.default;
+        if (field.defaultValue !== undefined)
+            return field.defaultValue;
         if (field.type === "toggle")
             return false;
         if (field.type === "text")

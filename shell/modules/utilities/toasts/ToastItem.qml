@@ -63,6 +63,7 @@ StyledRect {
 
         StyledRect {
             radius: Tokens.rounding.large
+            clip: true
             color: {
                 if (root.modelData.type === Toast.Success)
                     return Colours.palette.m3success;
@@ -80,7 +81,7 @@ StyledRect {
                 id: icon
 
                 anchors.centerIn: parent
-                text: root.modelData.icon
+                text: /^[a-z0-9_]+$/.test(root.modelData.icon ?? "") ? root.modelData.icon : "notifications"
                 color: {
                     if (root.modelData.type === Toast.Success)
                         return Colours.palette.m3onSuccess;

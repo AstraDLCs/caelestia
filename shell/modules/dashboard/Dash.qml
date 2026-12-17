@@ -86,6 +86,8 @@ GridLayout {
 
         Resources {
             id: resources
+
+            active: root.visibilities.dashboard
         }
     }
 

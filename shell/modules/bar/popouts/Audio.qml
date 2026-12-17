@@ -374,7 +374,7 @@ ColumnLayout {
         minHeaderHeight: 40
         headerRightMargin: Tokens.padding.small * root.scaleOffset
         title: qsTr("Now playing")
-        expanded: root.hasStreams
+        expanded: true
 
         StyledText {
             Layout.fillWidth: true

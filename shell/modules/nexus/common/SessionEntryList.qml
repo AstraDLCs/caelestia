@@ -132,12 +132,12 @@ ColumnLayout {
         id: listEditor
 
         function labelFor(item: var): string {
-            return root.resolvedLabel(item) || (root.isMediaEntry(item) ? qsTr("Session media") : qsTr("Untitled entry"));
+            return root.resolvedLabel(item) || (root.isMediaEntry(item) ? qsTr("Session animation") : qsTr("Untitled entry"));
         }
 
         function subtextFor(item: var): string {
             if (root.isMediaEntry(item))
-                return `${qsTr("Media")} · ${root.mediaDisplayNameFor(item)}`;
+                return `${qsTr("Animation")} · ${root.mediaDisplayNameFor(item)}`;
             const cmd = root.commandString(root.resolvedCommand(item));
             if (root.isPredefinedEntry(item))
                 return `${qsTr("Predefined")} · ${cmd}`;
@@ -374,7 +374,7 @@ ColumnLayout {
 
                                 StyledText {
                                     Layout.fillWidth: true
-                                    text: editorHost.mediaSource ? Paths.shortenHome(editorHost.mediaSource) : qsTr("No media file selected")
+                                    text: editorHost.mediaSource ? Paths.shortenHome(editorHost.mediaSource) : qsTr("No file selected")
                                     color: Colours.palette.m3onSurfaceVariant
                                     font: NexusStyle.secondaryFont
                                     elide: Text.ElideMiddle
@@ -412,7 +412,7 @@ ColumnLayout {
                         FileDialog {
                             id: mediaDialog
 
-                            title: qsTr("Session media")
+                            title: qsTr("Session animation")
                             filterLabel: qsTr("Multimedia files (Images, GIFs, Videos)")
                             filters: Images.validImageExtensions.concat(Images.validVideoExtensions)
                             onAccepted: path => root?.entryMediaChanged(editorHost.itemIndex, path)

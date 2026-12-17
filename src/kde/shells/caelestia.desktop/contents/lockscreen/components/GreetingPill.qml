@@ -8,6 +8,10 @@ Rectangle {
 
     property var greetingInfo: ({ greeting: qsTr("Good day"), icon: "sunny", iconColor: "#9bd0cc" })
     property string userName: qsTr("User")
+    readonly property string displayName: {
+        const name = root.userName || qsTr("User");
+        return name.charAt(0).toUpperCase() + name.slice(1);
+    }
     property real centerScale: 1.0
     property real centerWidth: 600 * centerScale
 
@@ -43,7 +47,7 @@ Rectangle {
                 elide: Text.ElideRight
             }
             Text {
-                text: root.userName || qsTr("User")
+                text: root.displayName
                 color: root.clPrimary
                 font { pixelSize: Math.max(11, Math.round(13 * root.centerScale)); family: "Rubik"; weight: Font.Bold }
                 elide: Text.ElideRight

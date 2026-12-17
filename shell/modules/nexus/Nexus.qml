@@ -19,6 +19,9 @@ Item {
     property string initialSubPage: ""
     readonly property bool windowActive: Window.window ? Window.window.active : false
 
+    readonly property int minWindowWidth: Tokens.sizes.nexus.minWidth
+    readonly property int minWindowHeight: Tokens.sizes.nexus.minHeight
+
     readonly property NexusState nState: NexusState {
         id: nState
 

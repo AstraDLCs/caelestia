@@ -105,6 +105,8 @@ Item {
             Quickshell.execDetached(command);
     }
 
+    enabled: root.visibilities.launcher
+
     implicitWidth: listWrapper.width + padding * 2
     implicitHeight: listWrapper.height + sessionFooter.height + searchWrapper.height + (root.topAnchored ? listWrapper.anchors.topMargin : listWrapper.anchors.bottomMargin) + (root.topAnchored ? sessionFooter.anchors.topMargin : sessionFooter.anchors.bottomMargin) + (root.topAnchored ? searchWrapper.anchors.topMargin : searchWrapper.anchors.bottomMargin) + root.headerHeight
 
@@ -800,6 +802,8 @@ Item {
     Popup {
         id: clearClipboardConfirmPopup
 
+        Config.screen: root.Config.screen
+        Tokens.screen: root.Config.screen
         modal: true
         focus: true
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside

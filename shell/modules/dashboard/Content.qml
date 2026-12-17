@@ -193,8 +193,12 @@ Item {
                         active: (modelData.keepAlive && keepLoaded) || (root.visibilities.dashboard && (keepLoaded || index === view.currentIndex || preloadNeighbour))
 
                         onActiveChanged: {
-                            if (active)
-                                keepLoaded = true;
+                            if (active && !keepLoaded) {
+                                Qt.callLater(() => {
+                                    if (paneLoader.active)
+                                        paneLoader.keepLoaded = true;
+                                });
+                            }
                         }
                     }
                 }

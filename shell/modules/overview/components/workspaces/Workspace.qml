@@ -125,6 +125,9 @@ StyledRect {
             }
         }
     }
+    HoverHandler {
+        id: tileHover
+    }
     Item {
         anchors.top: parent.top
         anchors.right: parent.right
@@ -132,8 +135,8 @@ StyledRect {
         width: Math.floor(28 * root.scaleFactor)
         height: Math.floor(28 * root.scaleFactor)
         z: 99
-        opacity: 1.0
-        enabled: true
+        opacity: tileHover.hovered ? 1 : 0
+        enabled: tileHover.hovered
 
         Behavior on opacity {
             Anim {

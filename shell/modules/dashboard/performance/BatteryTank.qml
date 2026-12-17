@@ -100,7 +100,7 @@ StyledClippingRect {
         StyledText {
             Layout.fillWidth: true
             visible: contents.health > 0
-            text: qsTr("%1 health").arg(Strings.percentOne(contents.health / 100))
+            text: qsTr("%1 health").arg(Strings.percent(contents.health))
             color: contents.subTextColour
             font: Tokens.font.body.small
         }

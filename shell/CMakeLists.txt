@@ -49,7 +49,12 @@ execute_process(COMMAND git rev-parse --abbrev-ref HEAD
     OUTPUT_VARIABLE _GIT_BRANCH
     OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET
 )
-if("${_GIT_BRANCH}" STREQUAL "dev")
+# Main, release branches and tagged checkouts carry just the version; development
+# branches add the short commit so a build from dev cannot be mistaken for a release.
+if(NOT "${_GIT_BRANCH}" STREQUAL ""
+    AND NOT "${_GIT_BRANCH}" STREQUAL "HEAD"
+    AND NOT "${_GIT_BRANCH}" STREQUAL "main"
+    AND NOT "${_GIT_BRANCH}" MATCHES "^[Rr]elease/")
     execute_process(COMMAND git rev-parse --short HEAD
         WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
         OUTPUT_VARIABLE _SHORT_HASH

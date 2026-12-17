@@ -22,7 +22,14 @@ fresh_install_only() {
 }
 
 tweak_disable_kde_osd() {
-    fresh_install_only "the KDE OSD settings" || return 0
+    if [[ "${CAELESTIA_FRESH_INSTALL:-0}" != "1" ]]; then
+        local current
+        current="$(kreadconfig6 --file plasmarc --group "OSD" --key "Enabled" 2>/dev/null || true)"
+        if [[ -n "$current" ]]; then
+            skip "KDE OSD setting already configured - leaving it alone."
+            return 0
+        fi
+    fi
     info "Disabling KDE OSD popups (volume/brightness)..."
 
     kwriteconfig6 --file plasmarc --group "OSD" --key "Enabled" "false" 2>/dev/null || true

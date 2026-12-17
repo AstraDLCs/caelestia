@@ -60,7 +60,7 @@ Item {
     // formatted because a Qt pattern's `h` follows the locale, not the shell's 12/24-hour
     // switch, and the two would disagree.
     readonly property string clockHead: {
-        const h = Units.twelveHourClock ? (Time.hours % 12 === 0 ? 12 : Time.hours % 12) : Time.hours;
+        const h = Units.twelveHourClock ? (Time.hours % 12 === 0 ? 12 : Time.hours % 12) : String(Time.hours).padStart(2, "0");
         return h + ":" + String(Time.minutes).padStart(2, "0");
     }
 

@@ -100,6 +100,19 @@ test_the_last_error_line_of_the_run_is_kept() {
         "the most specific line of the error chain is the one kept"
 }
 
+test_the_last_error_line_drops_terminal_colour_codes() {
+    local fixture
+    fixture="$(new_fixture)"
+    stub_bin "$fixture/bin" journalctl "printf '\\033[31m ERROR\\033[0m: Failed to load configuration\\n'"
+    start_fails "$fixture"
+
+    assert_file_contains "$fixture/state/shell-crash" \
+        '|ERROR: Failed to load configuration' \
+        "the recorded error reads as plain text"
+    assert_file_not_contains "$fixture/state/shell-crash" $'\033' \
+        "terminal escape codes are not kept"
+}
+
 test_three_failed_starts_switch_to_safe_mode() {
     local fixture mode
     fixture="$(new_fixture)"

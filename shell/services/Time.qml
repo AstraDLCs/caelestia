@@ -27,6 +27,12 @@ Singleton {
     readonly property string hourStr: timeComponents[0] ?? ""
     readonly property string minuteStr: timeComponents[1] ?? ""
     readonly property string amPmStr: timeComponents[2] ?? ""
+    readonly property string hourShortStr: {
+        if (!Units.twelveHourClock)
+            return hourStr;
+        const h = hours % 12;
+        return String(h === 0 ? 12 : h);
+    }
 
     function format(fmt: string): string {
         return clock.date.toLocaleString(locale, fmt);

@@ -20,8 +20,8 @@ SettingsRow {
     signal edited(var value)
 
     function defaultFor(): var {
-        if (root.field.default !== undefined)
-            return root.field.default;
+        if (root.field.defaultValue !== undefined)
+            return root.field.defaultValue;
         if (root.kind === "toggle")
             return false;
         if (root.kind === "text")
