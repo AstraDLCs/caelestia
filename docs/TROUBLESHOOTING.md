@@ -8,6 +8,7 @@ Known failure modes, how to confirm the cause, and the command that repairs it.
 2. [Dependency & Package Issues](#2-dependency--package-issues)
 3. [Runtime Issues: Shell](#3-runtime-issues-shell)
    1. [The Desktop Wallpaper Goes Black](#323-the-desktop-wallpaper-goes-black)
+   2. [The NVIDIA GPU Stays Awake on a Hybrid Laptop](#324-the-nvidia-gpu-stays-awake-on-a-hybrid-laptop)
 4. [Runtime Issues: Lock Screen](#4-runtime-issues-lock-screen)
 5. [Configuration Issues](#5-configuration-issues)
 6. [Network & Proxy Issues](#6-network--proxy-issues)
@@ -294,6 +295,7 @@ soon as a `MediaPlayer` exists, and MangoHud crashes inside `vkCreateDevice`. Th
 backtrace ends in `libMangoHud.so` ← `vkCreateDevice` ← `libavutil` ←
 `libffmpegmediaplugin.so`, and the same crash happens outside the shell with
 `MANGOHUD=1 qml6 player.qml`.
+The shell no longer probes hardware decoders, so it does not create this Vulkan device. See [3.24](#324-the-nvidia-gpu-stays-awake-on-a-hybrid-laptop).
 
 **Fix:**
 The shell's unit opts out of MangoHud with `Environment=DISABLE_MANGOHUD=1`, so the layer
@@ -830,6 +832,42 @@ caelestia shell -l | grep '\[wallpapers\]'           # whether the shell tried
 If `wallpaperEnabled` is `true` in `~/.config/caelestia/shell.json`, the shell draws the
 wallpaper itself and this section does not apply. To hand the desktop back to Plasma instead,
 turn on *Nexus → Desktop → Desktop Settings → Disable Quickshell desktop*.
+
+### 3.24 The NVIDIA GPU Stays Awake on a Hybrid Laptop
+
+The discrete NVIDIA GPU stays in D0 instead of runtime-suspending. The fan runs or
+idle power sits around 3 to 8 W, and `fuser -v /dev/nvidia*` lists `quickshell`.
+
+**Cause:** when the shell creates its first media object, Qt's FFmpeg backend probes
+every GPU decoder type: CUDA, VA-API, VDPAU, and Vulkan. Each probe loads that stack's
+driver, `libcuda` included. The open handles on `/dev/nvidia*` keep the GPU out of
+runtime suspend until the shell exits. Any multimedia object triggers the probe, so
+the lazy wallpaper video player only delays it.
+
+**Fix:** `shell/shell.qml` sets `QT_FFMPEG_DECODING_HW_DEVICE_TYPES` and
+`QT_FFMPEG_ENCODING_HW_DEVICE_TYPES` to empty for the shell process, so the FFmpeg
+backend probes no hardware and the shell's own videos decode on the CPU. The variables
+apply to the shell only, not to apps it starts.
+
+**Check:**
+
+```bash
+cat /sys/bus/pci/devices/<dGPU>/power/runtime_status   # reads suspended, not active
+fuser -v /dev/nvidia*                                  # quickshell not listed
+```
+
+Find the GPU's address with `lspci -d 10de:`.
+
+**To opt back into GPU decoding,** set a device list in the shell unit's environment
+and restart it:
+
+```bash
+systemctl --user edit caelestia-shell    # Environment=QT_FFMPEG_DECODING_HW_DEVICE_TYPES=cuda
+systemctl --user restart caelestia-shell
+```
+
+`cuda` or `vaapi` both work, but on a hybrid machine `vaapi` can still load the
+NVIDIA VA-API driver and wake the GPU again.
 
 ## 4. Runtime Issues: Lock Screen
 
