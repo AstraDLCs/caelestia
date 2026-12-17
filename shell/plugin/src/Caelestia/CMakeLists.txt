@@ -29,7 +29,7 @@ endif()
 # the shell is launched from outside its install tree, and the shell version so
 # CUtils can expose it without spawning a process. Both live in a generated
 # header rather than a target-wide define: DISPLAY_VERSION carries the commit
-# hash on dev, and a define would invalidate every translation unit of this
+# hash on development branches, and a define would invalidate every translation unit of this
 # target (and its cache entries) on each commit for two values read by two files.
 configure_file(
     "${CMAKE_CURRENT_SOURCE_DIR}/build.h.in"
