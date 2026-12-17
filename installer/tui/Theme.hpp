@@ -78,7 +78,7 @@ class Theme {
     std::map<std::string, std::string> glyphs_;
     std::vector<std::string> splash_art_;
     std::vector<std::string> splash_art_ascii_;
-    std::string author_ = "ladybug";
+    std::string author_ = "ladybug-me";
     std::string co_author_ = "0xSolanaceae";
     std::vector<std::string> errors_;
 

@@ -44,7 +44,7 @@ bool plan_screen(AppContext& app, const Model::Plan& plan) {
         std::string footer;
         if (blocked)
             footer = details ? "Up/Down scroll   D hide details   Esc back"
-                             : "Esc back " + ui_dash(app) + " resolve blockers (or use --force)";
+                             : "Esc back " + ui_dash(app) + " fix blockers or relaunch with --force";
         else
             footer = details ? "Up/Down scroll   D hide details   Enter confirm   Esc back"
                              : "Enter confirm   D details   Esc back";
@@ -64,7 +64,7 @@ bool plan_screen(AppContext& app, const Model::Plan& plan) {
                                                                          : "Review before uninstall";
         canvas.put(col_x, y++, heading, Role::Primary, Role::Surface, AttrBold);
         if (app.opts.demo)
-            canvas.put(col_x, y++, "DEMO MODE " + ui_dash(app) + " nothing will be installed, updated, or removed.",
+            canvas.put(col_x, y++, "DEMO MODE " + ui_dash(app) + " this run changes nothing.",
                        Role::Warn, Role::Surface);
         std::string meta = plan.action == Model::Action::Install
                                ? std::to_string(plan.run_count) + " steps" +
@@ -72,10 +72,12 @@ bool plan_screen(AppContext& app, const Model::Plan& plan) {
                                                                 " skipped"
                                                           : "")
                                : "1 step";
-        if (!plan.changed_answers.empty())
-            meta += ui_dot(app) + std::to_string(plan.changed_answers.size()) + " changed from defaults";
+        if (!plan.changed_answers.empty()) {
+            size_t changes = plan.changed_answers.size();
+            meta += ui_dot(app) + std::to_string(changes) + (changes == 1 ? " change" : " changes");
+        }
         if (plan.requires_logout)
-            meta += ui_dot(app) + "sign out after";
+            meta += ui_dot(app) + "log out after";
         canvas.put(col_x, y++, CanvasUtil::fit_text(meta, col_w), Role::Muted, Role::Surface);
         y++;
 
@@ -150,16 +152,16 @@ bool plan_screen(AppContext& app, const Model::Plan& plan) {
                                                      : ""),
                                    Role::Foreground});
             summary.push_back({"Changes", plan.changed_answers.empty()
-                                              ? "None from defaults"
+                                              ? "Matches defaults"
                                               : std::to_string(plan.changed_answers.size()) +
-                                                    " changed from defaults",
+                                                    (plan.changed_answers.size() == 1 ? " change"
+                                                                                      : " changes"),
                                plan.changed_answers.empty() ? Role::Muted : Role::Foreground});
             if (plan.action == Model::Action::Install)
-                summary.push_back({"Backup", backup ? "KDE config backed up first"
-                                                    : "Not included",
+                summary.push_back({"Backup", backup ? "Save KDE config first" : "Skipped",
                                    backup ? Role::Foreground : Role::Warn});
             summary.push_back({"After", plan.requires_logout ? "Log out and back in"
-                                                             : "No sign-out needed",
+                                                             : "No log out needed",
                                plan.requires_logout ? Role::Foreground : Role::Muted});
 
             int card_h = static_cast<int>(summary.size()) + 2;
@@ -181,7 +183,7 @@ bool plan_screen(AppContext& app, const Model::Plan& plan) {
                         ? app.theme.glyph("caution") +
                               "  Removes Caelestia files, configs, and the lockscreen plugin."
                         : app.theme.glyph("caution") +
-                              "  An existing Caelestia installation will be overwritten.";
+                              "  This install overwrites the existing Caelestia setup.";
                 canvas.put(col_x, y++, CanvasUtil::fit_text(warning, col_w), Role::Warn,
                            Role::Surface);
             }
@@ -209,8 +211,8 @@ bool plan_screen(AppContext& app, const Model::Plan& plan) {
                 canvas.put(col_x, canvas.height() - 3, CanvasUtil::fit_text(notice, col_w),
                            Role::Warn, Role::Surface);
             else if (y < canvas.height() - 4)
-                canvas.put(col_x, canvas.height() - 3,
-                           "Press D to see answers and every step.", Role::Muted, Role::Surface);
+                canvas.put(col_x, canvas.height() - 3, "Press D for answers and all steps.",
+                           Role::Muted, Role::Surface);
         }
         if (details && !notice.empty())
             canvas.put(col_x, canvas.height() - 3, CanvasUtil::fit_text(notice, col_w), Role::Warn,
@@ -243,7 +245,7 @@ bool plan_screen(AppContext& app, const Model::Plan& plan) {
             return false;
         } else if (key == "enter") {
             if (blocked) {
-                notice = "Resolve blockers first, or relaunch with --force.";
+                notice = "Fix the blockers first, or relaunch with --force.";
                 continue;
             }
             if (plan.destructive) {
@@ -252,7 +254,7 @@ bool plan_screen(AppContext& app, const Model::Plan& plan) {
                 std::string prompt =
                     plan.action == Model::Action::Uninstall
                         ? "Type 'uninstall' to confirm removing Caelestia."
-                        : "Type 'overwrite' to confirm replacing the existing installation.";
+                        : "Type 'overwrite' to replace the existing installation.";
                 if (!UI::confirm_typed(app, "CONFIRM", prompt, expected))
                     continue;
             }
@@ -279,7 +281,7 @@ bool result_screen(AppContext& app, const Model::RunResult& result) {
                            : app.action == Model::Action::Uninstall ? "Uninstall"
                                                                     : "Installation";
         std::string title = has_problem ? noun + " stopped"
-                            : has_notes ? noun + " complete (notes)"
+                            : has_notes ? noun + " complete with notes"
                                         : noun + " complete";
         Role title_role = has_problem ? Role::Error : has_notes ? Role::Warn : Role::Ok;
         std::string glyph = has_problem ? app.theme.glyph("cross")
@@ -374,9 +376,9 @@ bool result_screen(AppContext& app, const Model::RunResult& result) {
         y++;
         std::string next_step;
         if (app.opts.demo)
-            next_step = "Demo mode: nothing on this system was changed.";
+            next_step = "Demo mode: this run changed nothing.";
         else if (app.action == Model::Action::Uninstall)
-            next_step = "Caelestia files were removed; backups remain where the uninstaller left them.";
+            next_step = "The uninstaller removed Caelestia files and left backups in place.";
         else
             next_step = "Log out and back in to activate your new session.";
         canvas.put(col_x, y++, CanvasUtil::fit_text(next_step, col_w), Role::Secondary,

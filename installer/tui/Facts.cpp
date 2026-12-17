@@ -196,11 +196,11 @@ Facts detect_facts(const std::string& bundle_dir) {
     if (facts.base_distro != "arch" && facts.base_distro != "fedora" &&
         facts.base_distro != "debian")
         facts.findings.push_back({Finding::Level::Blocker, "Unsupported distribution",
-                                  "Could not map this distribution to Arch, Fedora or Debian.",
+                                  "This distribution does not match Arch, Fedora, or Debian.",
                                   "Use a supported distribution or set BASE_DISTRO=arch|fedora|debian."});
     if (facts.package_manager.empty())
         facts.findings.push_back({Finding::Level::Blocker, "No supported package manager",
-                                  "pacman, dnf and apt-get were not found.",
+                                  "The installer found none of pacman, dnf, or apt-get.",
                                   "Install a supported distribution or package manager."});
     if (!facts.root && !facts.sudo)
         facts.findings.push_back({Finding::Level::Blocker, "Administrator access unavailable",
@@ -209,24 +209,24 @@ Facts detect_facts(const std::string& bundle_dir) {
                                   "Install sudo or run as root."});
     if (facts.arch != "x86_64" && facts.arch != "aarch64")
         facts.findings.push_back({Finding::Level::Warn, "Unusual architecture",
-                                  "Detected architecture: " + facts.arch,
-                                  "Prebuilt assets may not exist; local compilation may be needed."});
+                                  "Architecture: " + facts.arch,
+                                  "The installer may build from source when no prebuilt package exists."});
     if (facts.free_bytes > 0 && facts.free_bytes < 2LL * 1024 * 1024 * 1024)
         facts.findings.push_back({Finding::Level::Blocker, "Not enough free disk space",
-                                  "Less than 2 GiB is free in the home filesystem.",
+                                  "The home filesystem has less than 2 GiB free.",
                                   "Free disk space and re-run the installer."});
     else if (facts.free_bytes > 0 && facts.free_bytes < 5LL * 1024 * 1024 * 1024)
         facts.findings.push_back({Finding::Level::Warn, "Low disk space",
-                                  "Less than 5 GiB is free in the home filesystem.",
+                                  "The home filesystem has less than 5 GiB free.",
                                   "Free disk space if the package download fails."});
     if (!facts.network)
         facts.findings.push_back({Finding::Level::Warn, "Network lookup failed",
-                                  "github.com could not be resolved.",
-                                  "Check the network or proxy; package downloads may fail."});
+                                  "The installer could not resolve github.com.",
+                                  "Check the network or proxy; downloads may fail."});
     if (facts.installed)
         facts.findings.push_back({Finding::Level::Warn, "Caelestia is already installed",
-                                  "Installing again will update and overwrite the current setup.",
-                                  "Use Update to keep existing configuration where possible."});
+                                  "A new install overwrites the current setup.",
+                                  "Choose Update to keep your existing configuration."});
     if (!facts.session_type.empty() && facts.session_type != "tty")
         facts.findings.push_back({Finding::Level::Info, "Desktop session is running",
                                   "Session type: " + facts.session_type,
@@ -242,11 +242,10 @@ Facts detect_facts(const std::string& bundle_dir) {
                                       }
                                       return list;
                                   }(),
-                                  "Some steps may compile or download instead of using local "
-                                  "tooling."});
+                                  "Steps that need these tools will build or download them."});
     if (!bundle_dir.empty() && !file_exists(bundle_dir + "/scripts/00a-system-update.sh"))
         facts.findings.push_back({Finding::Level::Blocker, "Installer bundle is incomplete",
-                                  "Step scripts were not found under " + bundle_dir + "/scripts.",
+                                  "The bundle has no step scripts under " + bundle_dir + "/scripts.",
                                   "Re-run setup.sh to fetch the bundle."});
     return facts;
 }
@@ -266,19 +265,19 @@ void refresh_findings(Facts& facts) {
     }
     if (facts.installed)
         rebuilt.push_back({Finding::Level::Warn, "Caelestia is already installed",
-                           "Installing again will update and overwrite the current setup.",
-                           "Use Update to keep existing configuration where possible."});
+                           "A new install overwrites the current setup.",
+                           "Choose Update to keep your existing configuration."});
     if (!facts.network)
         rebuilt.push_back({Finding::Level::Warn, "Network lookup failed",
-                           "github.com could not be resolved.",
-                           "Check the network or proxy; package downloads may fail."});
+                           "The installer could not resolve github.com.",
+                           "Check the network or proxy; downloads may fail."});
     if (facts.free_bytes > 0 && facts.free_bytes < 2LL * 1024 * 1024 * 1024)
         rebuilt.push_back({Finding::Level::Blocker, "Not enough free disk space",
-                           "Less than 2 GiB is free in the home filesystem.",
+                           "The home filesystem has less than 2 GiB free.",
                            "Free disk space and re-run the installer."});
     else if (facts.free_bytes > 0 && facts.free_bytes < 5LL * 1024 * 1024 * 1024)
         rebuilt.push_back({Finding::Level::Warn, "Low disk space",
-                           "Less than 5 GiB is free in the home filesystem.",
+                           "The home filesystem has less than 5 GiB free.",
                            "Free disk space if the package download fails."});
     facts.findings = std::move(rebuilt);
 }

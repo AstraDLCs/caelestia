@@ -276,9 +276,11 @@ std::string faillock_warning() {
         if (!Model::trim_copy(line).empty())
             ++failures;
     int remaining = deny - failures;
-    if (remaining <= 1)
-        return "Warning: only " + std::to_string(std::max(0, remaining)) +
-               " password attempt(s) remain before faillock locks the account.";
+    if (remaining <= 1) {
+        int left = std::max(0, remaining);
+        return "Warning: faillock locks the account after " + std::to_string(left) +
+               (left == 1 ? " more failed attempt." : " more failed attempts.");
+    }
     return "";
 }
 

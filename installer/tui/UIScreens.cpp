@@ -35,10 +35,10 @@ std::string start_screen(AppContext& app) {
         std::string detail;
     };
     std::vector<ActionOption> actions;
-    actions.push_back({"install", "Install Caelestia", "Install the shell, packages, themes and configs."});
+    actions.push_back({"install", "Install Caelestia", "Install the shell, packages, themes, and config files."});
     if (app.facts.installed) {
-        actions.push_back({"update", "Update Caelestia", "Pull the latest code and rebuild the shell."});
-        actions.push_back({"uninstall", "Uninstall Caelestia", "Remove Caelestia and restore backups where possible."});
+        actions.push_back({"update", "Update Caelestia", "Fetch the latest code and rebuild the shell."});
+        actions.push_back({"uninstall", "Uninstall Caelestia", "Remove Caelestia and restore backups when possible."});
     }
     actions.push_back({"exit", "Exit", "Leave without changing anything."});
     int selected = app.facts.installed ? 1 : 0;
@@ -79,7 +79,7 @@ std::string start_screen(AppContext& app) {
             y += gap;
         }
         canvas.put_center(y++, "Caelestia", Role::Primary, Role::Surface, AttrBold);
-        canvas.put_center(y++, "A clean desktop shell for KDE Plasma", Role::Secondary, Role::Surface);
+        canvas.put_center(y++, "A desktop shell for KDE Plasma", Role::Secondary, Role::Surface);
         std::string credits;
         if (!app.theme.splash_author().empty() && !app.theme.splash_co_author().empty())
             credits = "by " + app.theme.splash_author() + " & " + app.theme.splash_co_author();
@@ -87,8 +87,7 @@ std::string start_screen(AppContext& app) {
             credits = app.theme.splash_author() + app.theme.splash_co_author();
         canvas.put_center(y++, credits, Role::Muted, Role::Surface);
         y += gap;
-        canvas.put_center(y++, "What would you like to do?", Role::Foreground, Role::Surface,
-                          AttrBold);
+        canvas.put_center(y++, "Choose an action", Role::Foreground, Role::Surface, AttrBold);
         y += gap;
 
         int card_w = std::min(layout.w, layout.wide ? 60 : 52);
@@ -140,7 +139,7 @@ bool preflight_screen(AppContext& app) {
         std::string footer;
         if (blocked)
             footer = details ? "Up/Down scroll   D hide details   Esc back"
-                             : "Esc back " + ui_dash(app) + " resolve blockers (or use --force)";
+                             : "Esc back " + ui_dash(app) + " fix blockers or relaunch with --force";
         else
             footer = details ? "Up/Down scroll   D hide details   Enter continue   Esc back"
                              : "Enter continue   D details   Esc back";
@@ -175,9 +174,12 @@ bool preflight_screen(AppContext& app) {
         std::string existing_glyph = app.theme.glyph("check");
         Role existing_role = Role::Ok;
         if (app.facts.installed) {
-            existing = app.action == Model::Action::Uninstall ? "Installed " + ui_dash(app) + " will be removed"
-                       : app.action == Model::Action::Update  ? "Installed " + ui_dash(app) + " will update"
-                                                               : "Installed " + ui_dash(app) + " will be replaced";
+            if (app.action == Model::Action::Uninstall)
+                existing = "Installed " + ui_dash(app) + " uninstall will remove it";
+            else if (app.action == Model::Action::Update)
+                existing = "Installed " + ui_dash(app) + " update will rebuild it";
+            else
+                existing = "Installed " + ui_dash(app) + " install will overwrite it";
             existing_glyph = app.theme.glyph("caution");
             existing_role = Role::Warn;
         }
@@ -290,7 +292,7 @@ bool preflight_screen(AppContext& app) {
                 append_wrapped(lines, "  Missing tools: " + missing, Role::Muted, col_w);
             }
             if (app.opts.force && has_blocker) {
-                append_wrapped(lines, "  --force is set: prerequisite blockers will be bypassed.",
+                append_wrapped(lines, "  --force bypasses prerequisite blockers.",
                                Role::Warn, col_w);
             }
             scroll = std::clamp(scroll, 0, max_scroll_for(lines, avail_rows));
@@ -348,7 +350,7 @@ bool preflight_screen(AppContext& app) {
                 scroll += avail_rows;
         } else if (key == "enter") {
             if (blocked) {
-                notice = "Resolve blockers first, or relaunch with --force.";
+                notice = "Fix the blockers first, or relaunch with --force.";
                 continue;
             }
             return true;
@@ -367,12 +369,12 @@ std::string preset_screen(AppContext& app) {
         std::string detail;
     };
     std::vector<Option> options = {
-        {"recommended", "Recommended", "Balanced defaults for most people",
+        {"recommended", "Recommended", "Balanced defaults",
          "Installs the shell, appearance, SDDM theme, and core packages."},
         {"minimal", "Minimal", "Core shell and config only",
          "Skips optional packages, theming extras, SDDM, and extra apps."},
-        {"edit", "Custom", "Choose every option yourself",
-         "Walk through each question and pick exactly what you want."},
+        {"edit", "Custom", "Pick each option yourself",
+         "Answer each question and choose what you want."},
     };
     int selected = 0;
     while (!g_quit) {
@@ -388,7 +390,7 @@ std::string preset_screen(AppContext& app) {
         int block_h = 2 + gap + static_cast<int>(options.size()) + gap + 2;
         int y = layout.y + std::max(0, (layout.h - block_h) / 2);
         canvas.put(col_x, y++, "Choose a setup preset", Role::Primary, Role::Surface, AttrBold);
-        canvas.put(col_x, y++, "You can review the plan before anything runs.", Role::Muted,
+        canvas.put(col_x, y++, "Review the plan before anything runs.", Role::Muted,
                    Role::Surface);
         y += gap;
         for (size_t i = 0; i < options.size(); ++i) {
@@ -594,9 +596,9 @@ bool questions_screen(AppContext& app) {
             help = state.enabled
                        ? selected_choice->help
                        : "Unavailable: " + state.reason +
-                             (selected_choice->help.empty() ? "" : " " + ui_dash(app) + " " + selected_choice->help);
+                             (selected_choice->help.empty() ? "" : ". " + selected_choice->help);
         } else {
-            help = "Turn theming on or off for every optional app at once.";
+            help = "Toggle theming for all optional apps.";
         }
         canvas.put_wrapped(col_x + 1, y, col_w - 2, 2, help, Role::Muted, Role::Surface);
 

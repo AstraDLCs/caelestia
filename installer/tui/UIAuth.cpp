@@ -32,8 +32,8 @@ bool auth_screen(AppContext& app) {
     if (Auth::prepare_without_password())
         return true;
     if (Auth::find_sudo().empty()) {
-        UI::error_screen(app, "Cannot elevate privileges",
-                         "sudo was not found. Run the installer as root or install sudo.", "");
+        UI::error_screen(app, "Cannot gain administrator access",
+                         "The installer could not find sudo. Run it as root or install sudo.", "");
         return false;
     }
     struct Route {
@@ -45,13 +45,13 @@ bool auth_screen(AppContext& app) {
     routes.push_back({"password", "Password", "Type your administrator password in this window."});
     if (Auth::pam_has_fprintd())
         routes.push_back({"fingerprint", "Fingerprint reader",
-                          "Touch the reader when prompted. Only offered because sudo uses pam_fprintd."});
+                          "Touch the reader when prompted. sudo uses pam_fprintd on this system."});
     std::string askpass = Auth::find_askpass();
     if (!askpass.empty())
         routes.push_back({"askpass", "Use askpass helper",
                           "Authorize with " + askpass + "."});
     routes.push_back({"terminal", "Authorize in this terminal",
-                      "Temporarily return to the terminal and run sudo -v, then come back."});
+                      "Leave the installer, run sudo -v in the terminal, then return."});
     routes.push_back({"back", "Back", "Return to the plan."});
     int selected = 0;
     std::string route_error;
@@ -68,8 +68,8 @@ bool auth_screen(AppContext& app) {
         int block_h = 2 + gap + static_cast<int>(routes.size()) + gap + 2;
         int row = layout.y + std::max(0, (layout.h - block_h) / 2);
         canvas.put(col_x, row++, "Administrator access", Role::Primary, Role::Surface, AttrBold);
-        canvas.put(col_x, row++, "Choose how to authorize. Nothing is stored on disk.", Role::Muted,
-                   Role::Surface);
+        canvas.put(col_x, row++, "Choose how to authorize. The installer stores nothing on disk.",
+                   Role::Muted, Role::Surface);
         row += gap;
         for (size_t i = 0; i < routes.size(); ++i) {
             bool active = static_cast<int>(i) == selected;
@@ -118,7 +118,7 @@ bool auth_screen(AppContext& app) {
                     card.box(bx, by, w, h, "Administrator password", Role::Rule, Role::Panel,
                              Role::Primary, app.theme.unicode());
                     card.put_wrapped(bx + 2, by + 2, w - 4, 2,
-                                     "Root privileges are needed to install packages and themes.",
+                                     "The installer needs root privileges to install packages and themes.",
                                      Role::Foreground, Role::Panel);
                     card.put(bx + 2, by + 5, "Password", Role::Muted, Role::Panel);
                     std::string masked(password.size(), '*');
@@ -177,13 +177,13 @@ bool auth_screen(AppContext& app) {
                             Auth::secure_wipe(password);
                             if (prepared)
                                 return true;
-                            error = "Password was accepted but the secure sudo helper could not start.";
+                            error = "The system accepted the password, but the sudo helper failed to start.";
                             continue;
                         }
                         Auth::secure_wipe(password);
                         ++attempts;
                         error = "Incorrect password (attempt " + std::to_string(attempts) +
-                                "). You can try again or press Esc for another route.";
+                                "). Try again or press Esc to choose another route.";
                         continue;
                     }
                     if (pkey.rfind("paste:", 0) == 0) {
@@ -221,7 +221,7 @@ bool auth_screen(AppContext& app) {
                 bool ok = Auth::run_sudo_askpass("", true);
                 if (ok && Sudo::prepare(""))
                     return true;
-                route_error = "Fingerprint authorization did not complete. Choose another route.";
+                route_error = "Fingerprint authorization failed. Choose another route.";
                 continue;
             }
             if (id == "askpass") {
@@ -253,7 +253,7 @@ bool auth_screen(AppContext& app) {
                 refresh_size(app);
                 if (ok && Sudo::prepare(""))
                     return true;
-                route_error = "Terminal authorization did not complete. Choose another route.";
+                route_error = "Terminal authorization failed. Choose another route.";
                 continue;
             }
         }

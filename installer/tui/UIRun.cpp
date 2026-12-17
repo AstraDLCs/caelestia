@@ -37,7 +37,7 @@ void draw_run(AppContext& app, const RunSnapshot& snapshot) {
     Canvas canvas(app.caps.width, app.caps.height);
     std::string footer = "L log   ? help   Ctrl+C cancel";
     if (snapshot.pending_cancel)
-        footer = "Finishing current step, then stopping...   L log";
+        footer = "Finishing this step, then stopping...   L log";
     draw_chrome(app, canvas, snapshot.paused ? "RUN PAUSED" : "RUNNING", footer);
 
     Layout layout = layout_for(app);
@@ -135,9 +135,11 @@ void draw_run(AppContext& app, const RunSnapshot& snapshot) {
     if (snapshot.paused) {
         int py = canvas.height() - 3;
         canvas.fill(col_x, py, col_w, 1, Role::OnAccent, Role::Warn);
-        canvas.put(col_x + 1, py, CanvasUtil::fit_text(
-                                       "Paused " + ui_dash(app) + " Enter resumes the failure card, L opens the log",
-                                       col_w - 2),
+        canvas.put(col_x + 1, py,
+                   CanvasUtil::fit_text("Paused " + ui_dash(app) +
+                                            " Enter reopens the failure card " + ui_dash(app) +
+                                            " L opens the log",
+                                        col_w - 2),
                    Role::OnAccent, Role::Warn, AttrBold);
     }
     blit(app, canvas);
@@ -149,7 +151,7 @@ std::string failure_card(AppContext& app, const FailureInfo& info) {
         "Run this step again from the beginning.",
         "Skip this step and continue with the remaining steps.",
         "Continue and record this step as ignored.",
-        "Stop here; completed work and this log are preserved.",
+        "Stop here and keep completed work and the log.",
     };
     int selected = 0;
     while (!g_quit) {
@@ -171,7 +173,7 @@ std::string failure_card(AppContext& app, const FailureInfo& info) {
                    Role::Panel, AttrBold);
         row++;
         canvas.put(bx + 2, row++, "Last output", Role::Muted, Role::Panel);
-        std::string detail = info.error_detail.empty() ? "(no output captured)" : info.error_detail;
+        std::string detail = info.error_detail.empty() ? "This step printed no output." : info.error_detail;
         row += canvas.put_wrapped(bx + 2, row, w - 4, 5, detail, Role::Foreground, Role::Panel);
         row++;
         canvas.put(bx + 2, row++, CanvasUtil::fit_text("Log: " + info.log_path, w - 4),
@@ -234,7 +236,7 @@ std::string paused_screen(AppContext& app, const FailureInfo& info) {
         int by = layout.y + std::max(0, (layout.h - h) / 2);
         canvas.box(bx, by, w, h, "Paused", Role::Rule, Role::Panel, Role::Warn,
                    app.theme.unicode());
-        canvas.put(bx + 2, by + 2, "The run is paused after a failed step:", Role::Muted,
+        canvas.put(bx + 2, by + 2, "The installer paused after this step failed:", Role::Muted,
                    Role::Panel);
         canvas.put(bx + 2, by + 3, CanvasUtil::fit_text(info.step_name, w - 4), Role::Error,
                    Role::Panel, AttrBold);
@@ -259,8 +261,8 @@ std::string cancel_card(AppContext& app) {
     std::vector<std::string> options = {"Keep running", "Stop after this step", "Stop now"};
     std::vector<std::string> helps = {
         "Return to the run.",
-        "Finish the current step, save progress, and stop before the next step.",
-        "Terminate the current step now; completed work and the log are preserved.",
+        "Finish this step, save progress, then stop.",
+        "Stop now and keep completed work and the log.",
     };
     int selected = 0;
     while (!g_quit) {
@@ -277,8 +279,8 @@ std::string cancel_card(AppContext& app) {
         canvas.box(bx, by, w, h, "Stop installation?", Role::Rule, Role::Panel, Role::Warn,
                    app.theme.unicode());
         canvas.put_wrapped(bx + 2, by + 2, w - 4, 2,
-                           "Completed steps stay in place and the log is kept.", Role::Muted,
-                           Role::Panel);
+                           "Completed steps stay in place and the installer keeps the log.",
+                           Role::Muted, Role::Panel);
         for (size_t i = 0; i < options.size(); ++i) {
             bool active = static_cast<int>(i) == selected;
             draw_choice_row(app, canvas, bx + 1, by + 4 + static_cast<int>(i), w - 2, active,

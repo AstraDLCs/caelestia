@@ -446,7 +446,7 @@ Plan build_plan(Action action, const Menu& menu, const Answers& answers, const F
         }
         std::string summary = group.title + ": ";
         if (on.empty()) {
-            summary += "(none)";
+            summary += "none";
         } else {
             for (size_t i = 0; i < on.size(); ++i) {
                 if (i)
@@ -459,15 +459,15 @@ Plan build_plan(Action action, const Menu& menu, const Answers& answers, const F
 
     plan.lines.push_back(std::string("Action: ") + action_name(action));
     if (action == Action::Install) {
-        plan.lines.push_back("Steps: " + std::to_string(plan.run_count) + " run, " +
+        plan.lines.push_back("Steps: " + std::to_string(plan.run_count) + " to run, " +
                              std::to_string(plan.skip_count) + " skipped");
     }
     if (plan.overwrites_install)
-        plan.lines.push_back("Existing Caelestia installation will be updated/overwritten.");
-    plan.lines.push_back("Changes from baseline: " +
+        plan.lines.push_back("This install overwrites the existing Caelestia setup.");
+    plan.lines.push_back("Changes from defaults: " +
                          (plan.changed_answers.empty()
                               ? std::string("none")
-                              : std::to_string(plan.changed_answers.size()) + " choice(s)"));
+                              : std::to_string(plan.changed_answers.size())));
     for (const auto& line : plan.changed_answers)
         plan.lines.push_back("  - " + line);
     for (const auto& line : plan.group_summaries)
@@ -477,12 +477,13 @@ Plan build_plan(Action action, const Menu& menu, const Answers& answers, const F
         for (const auto& item : plan.items)
             if (item.included && item.step.id == "backup")
                 backup = true;
-        plan.lines.push_back(backup ? "Existing KDE configuration will be backed up first."
-                                    : "KDE backup step is skipped; no configuration backup will be made.");
-        plan.lines.push_back("Logs will be kept in the installer cache directory.");
+        plan.lines.push_back(backup
+                                 ? "The installer backs up your KDE configuration first."
+                                 : "The backup step is off; the installer skips saving KDE configuration.");
+        plan.lines.push_back("The installer keeps logs in its cache directory.");
     }
     if (plan.requires_logout)
-        plan.lines.push_back("Log out and back in after completion to activate the new session.");
+        plan.lines.push_back("Log out and back in to activate the new session.");
 
     std::ostringstream hash_input;
     hash_input << action_name(action) << "|";

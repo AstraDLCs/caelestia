@@ -87,12 +87,12 @@ bool demo_matches(const char* env_name, const Model::Step& step) {
 [[noreturn]] void run_demo_step(const Model::Step& step) {
     if (step.id == "update") {
         dprintf(STDOUT_FILENO,
-                "  [INFO]  Demo mode: would update Caelestia from the bundle. No changes are made.\n");
+                "  [INFO]  Demo mode: would update Caelestia from the bundle, but changes nothing.\n");
     } else if (step.id == "uninstall") {
         dprintf(STDOUT_FILENO,
-                "  [INFO]  Demo mode: would remove Caelestia and restore backups. No changes are made.\n");
+                "  [INFO]  Demo mode: would remove Caelestia and restore backups, but changes nothing.\n");
     } else {
-        dprintf(STDOUT_FILENO, "  [INFO]  Demo mode: would run %s. No changes are made.\n",
+        dprintf(STDOUT_FILENO, "  [INFO]  Demo mode: would run %s, but changes nothing.\n",
                 step.script_path.c_str());
     }
     int delay = demo_step_delay(step);
@@ -225,16 +225,16 @@ bool ensure_private_dir(const std::string& path, std::string& error) {
     std::error_code ec;
     fs::create_directories(path, ec);
     if (ec) {
-        error = "could not create " + path + ": " + ec.message();
+        error = "The installer could not create " + path + ": " + ec.message();
         return false;
     }
     struct stat st {};
     if (lstat(path.c_str(), &st) != 0 || !S_ISDIR(st.st_mode) || st.st_uid != getuid()) {
-        error = "refusing directory not owned by this user: " + path;
+        error = "The installer will not use a directory owned by another user: " + path;
         return false;
     }
     if (chmod(path.c_str(), 0700) != 0) {
-        error = "could not restrict " + path + ": " + strerror(errno);
+        error = "The installer could not restrict permissions on " + path + ": " + strerror(errno);
         return false;
     }
     return true;
@@ -352,7 +352,8 @@ Model::RunResult execute(AppContext& app, const Model::Plan& plan, const RunOpti
     int log_fd = open(log_path.c_str(), log_flags, 0600);
     if (log_fd < 0) {
         result.exit_code = Model::ExitCode::Runtime;
-        result.failure_summary = "Could not open log at " + log_path + ": " + strerror(errno);
+        result.failure_summary =
+            "The installer could not open the log at " + log_path + ": " + strerror(errno);
         std::cerr << "[installer] " << result.failure_summary << std::endl;
         return result;
     }
@@ -459,7 +460,7 @@ Model::RunResult execute(AppContext& app, const Model::Plan& plan, const RunOpti
             emit_step_event(step, "finish");
             result.failed_steps.push_back(step.name);
             result.exit_code = Model::ExitCode::Runtime;
-            result.failure_summary = "Could not start step: " + step.name;
+            result.failure_summary = "The installer could not start " + step.name + ".";
             stop_all = true;
             break;
         }
@@ -557,7 +558,7 @@ Model::RunResult execute(AppContext& app, const Model::Plan& plan, const RunOpti
                     save_progress_now();
                     result.cancelled = true;
                     result.exit_code = Model::ExitCode::Cancelled;
-                    result.failure_summary = "Cancelled by user.";
+                    result.failure_summary = "You cancelled the run.";
                     child_done = true;
                     child_status = 130 << 8;
                     abort_signal = false;
@@ -613,14 +614,14 @@ Model::RunResult execute(AppContext& app, const Model::Plan& plan, const RunOpti
             info.log_path = log_path;
             info.backup_path = backup;
             if (options.demo)
-                info.repro_command = "Demo mode: simulated step; no script was executed.";
+                info.repro_command = "Demo mode ran a simulated step and executed no script.";
             else
                 info.repro_command = "BUNDLE_DIR=" + step_root + " bash " + script;
 
             if (!options.interactive) {
                 result.failed_steps.push_back(step.name);
-                result.failure_summary = "Step failed: " + step.name + " (exit " +
-                                         std::to_string(exit_code) + ")";
+                result.failure_summary =
+                    step.name + " failed with exit code " + std::to_string(exit_code) + ".";
                 if (options.json) {
                     nlohmann::json event;
                     event["event"] = "error";
@@ -665,7 +666,7 @@ Model::RunResult execute(AppContext& app, const Model::Plan& plan, const RunOpti
                 } else if (action == "stop") {
                     result.stopped = true;
                     result.failed_steps.push_back(step.name);
-                    result.failure_summary = "Stopped after failure in: " + step.name;
+                    result.failure_summary = "The run stopped after " + step.name + " failed.";
                     progress.complete = false;
                     save_progress_now();
                     stop_all = true;
@@ -675,7 +676,8 @@ Model::RunResult execute(AppContext& app, const Model::Plan& plan, const RunOpti
                     if (paused == "stop") {
                         result.stopped = true;
                         result.failed_steps.push_back(step.name);
-                        result.failure_summary = "Stopped after failure in: " + step.name;
+                        result.failure_summary =
+                            "The run stopped after " + step.name + " failed.";
                         progress.complete = false;
                         save_progress_now();
                         stop_all = true;
@@ -688,7 +690,7 @@ Model::RunResult execute(AppContext& app, const Model::Plan& plan, const RunOpti
         if (abort_signal) {
             result.cancelled = true;
             result.exit_code = signal_exit;
-            result.failure_summary = "Interrupted by signal.";
+            result.failure_summary = "A signal stopped the run.";
             stop_all = true;
         } else if (signal_exit == Model::ExitCode::Cancelled) {
             result.cancelled = true;
@@ -700,7 +702,7 @@ Model::RunResult execute(AppContext& app, const Model::Plan& plan, const RunOpti
         if (pending_cancel) {
             result.cancelled = true;
             result.exit_code = Model::ExitCode::Cancelled;
-            result.failure_summary = "Stopped after the current step.";
+            result.failure_summary = "The run stopped after the current step.";
             progress.complete = false;
             save_progress_now();
             break;

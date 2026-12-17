@@ -313,7 +313,7 @@ void test_canvas_and_theme(const std::string& root) {
     check(theme.glyph("ok").size() > 0, "theme provides glyphs");
     check(theme.spinner(0).size() > 0 && theme.spinner(1).size() > 0,
           "spinner frames present");
-    check(theme.splash_author() == "ladybug" && theme.splash_co_author() == "0xSolanaceae",
+    check(theme.splash_author() == "ladybug-me" && theme.splash_co_author() == "0xSolanaceae",
           "theme carries both credits");
     caps.unicode = false;
     theme.configure(caps, false, 1, 2);

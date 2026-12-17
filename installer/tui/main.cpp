@@ -299,7 +299,7 @@ int main(int argc, char** argv) {
             Sudo::cleanup();
             guard.active = false;
             if (result.exit_code == Model::ExitCode::Ok && !logout)
-                std::cout << "\nDemo run complete. No changes were made.\n";
+                std::cout << "\nDemo run complete. This run changed nothing.\n";
         }
         return result.exit_code;
     };
@@ -329,7 +329,7 @@ int main(int argc, char** argv) {
             }
             if (action != Model::Action::Install) {
                 if (!plan.blockers.empty() && !opts.force) {
-                    UI::error_screen(app, "Cannot run this action",
+                    UI::error_screen(app, "The installer cannot run this action",
                                      plan.blockers.front().title + ": " + plan.blockers.front().detail,
                                      plan.blockers.front().fix);
                     return Model::ExitCode::Prerequisite;
@@ -507,7 +507,7 @@ int main(int argc, char** argv) {
                     return Model::ExitCode::Cancelled;
                 }
                 if (!plan.blockers.empty() && !opts.force) {
-                    UI::error_screen(app, "Cannot run this action",
+                    UI::error_screen(app, "The installer cannot run this action",
                                      plan.blockers.front().title + ": " + plan.blockers.front().detail,
                                      plan.blockers.front().fix);
                     Term::restore();
@@ -544,7 +544,7 @@ int main(int argc, char** argv) {
             if (!opts.demo) {
                 std::string save_error;
                 if (!Model::write_install_env(paths.install_env, app.answers.values, save_error)) {
-                    UI::error_screen(app, "Could not save installer answers", save_error,
+                    UI::error_screen(app, "The installer cannot save your answers", save_error,
                                      "Check permissions on ~/.config/caelestia-kde and retry.");
                     continue;
                 }
@@ -592,7 +592,7 @@ int main(int argc, char** argv) {
                       << std::endl;
     } else if (exit_code == Model::ExitCode::Ok) {
         if (opts.demo)
-            std::cout << "\nDemo run complete. No changes were made.\n";
+            std::cout << "\nDemo run complete. This run changed nothing.\n";
         else
             std::cout << "\nCaelestia installation complete. Log out and back in to activate your "
                          "new session.\n";

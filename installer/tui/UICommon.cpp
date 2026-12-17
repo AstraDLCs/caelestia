@@ -93,7 +93,7 @@ std::string ui_dot(const AppContext& app) {
 }
 
 std::string ui_dash(const AppContext& app) {
-    return app.theme.unicode() ? "—" : "-";
+    return app.theme.unicode() ? "·" : "-";
 }
 
 void draw_rule(Canvas& canvas, int x, int y, int w, bool unicode, Role role) {
@@ -312,17 +312,17 @@ void help_overlay(AppContext& app) {
         };
         add("Up/Down j/k", "Move through lists");
         add("Enter / Space", "Select, toggle, or continue");
-        add("Left/Right", "Change a selected option");
+        add("Left/Right", "Change the selected option");
         add("Tab / Shift+Tab", "Next or previous question");
         add("D", "Show or hide details on review and system check");
         add("Esc", "Back or close an overlay");
         add("1-9", "Jump to an item in a list");
         add("? / F1", "Show this help");
-        add("L", "View the full log during a run or on the result");
+        add("L", "View the full log during or after a run");
         add("Ctrl+L / F3", "Redraw the screen");
         add("Ctrl+T / F4", "Toggle rich and basic rendering");
         add("Ctrl+Z", "Suspend the installer");
-        add("Ctrl+C", "Cancel a run; choose stop after step or stop now");
+        add("Ctrl+C", "Cancel a run and choose when to stop");
         add("", "");
         add("Modes", "--plain is linear text; --ascii/--no-color force basic mode.", Role::Muted);
         add("Credits", app.theme.splash_author() + ui_dot(app) + app.theme.splash_co_author(),
@@ -350,7 +350,7 @@ void error_screen(AppContext& app, const std::string& title, const std::string& 
         int h = 12;
         int x = centered_x(canvas.width(), w);
         int y = (canvas.height() - h) / 2;
-        canvas.box(x, y, w, h, "Something went wrong", Role::Rule, Role::Panel, Role::Error,
+        canvas.box(x, y, w, h, "Problem", Role::Rule, Role::Panel, Role::Error,
                    app.theme.unicode());
         int row = y + 2;
         row += canvas.put_wrapped(x + 2, row, w - 4, 2, title, Role::Error, Role::Panel, AttrBold);
