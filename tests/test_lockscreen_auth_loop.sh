@@ -31,8 +31,6 @@ PY
     return 0
 }
 
-# expect_harness <message> <scenario...>: the harness owns the verdict, so the shell only
-# reports it. Its output is quoted when a scenario fails.
 expect_harness() {
     local message="$1" out status
     shift
@@ -43,23 +41,16 @@ expect_harness() {
     [[ $status -eq 0 ]] || fail_with_output "$message" "$out"
 }
 
-# The greeter used to call startAuthenticating() again on a prompt that was already
-# waiting, which kscreenlocker answers with an immediate failure: the pill shakes, grace
-# locks and the loop starts. An untouched lock screen must stay quiet.
 test_an_idle_lock_screen_does_not_restart_the_prompt() {
     have_harness_runtime || return 0
     expect_harness "an idle lock screen must not restart a pending authentication" A
 }
 
-# LockScreenUi calls ensureAuthenticating() on every key press, so the act of typing
-# the password must not disturb the prompt that is waiting for it.
 test_typing_does_not_restart_the_prompt() {
     have_harness_runtime || return 0
     expect_harness "typing the password must not restart a pending authentication" F
 }
 
-# The happy paths the previous guard already handled: the first attempt, and a retry
-# after a mistyped password.
 test_the_correct_password_unlocks() {
     have_harness_runtime || return 0
     expect_harness "the correct password must unlock on the first attempt and after a typo" B C
@@ -70,47 +61,84 @@ test_success_does_not_show_a_late_failure() {
     expect_harness "a successful unlock must not show a cancellation failure" M
 }
 
-# A failed fingerprint scan runs beside the password prompt rather than ending it, so it
-# must leave the prompt -- and the password the user is typing -- alone.
 test_a_failed_scan_does_not_discard_the_prompt() {
     have_harness_runtime || return 0
     expect_harness "a failed scan must not discard a waiting password prompt" G
 }
 
-# kscreenlocker announces an authenticator reset by firing the prompt signals with no
-# prompt behind them; the greeter still has to start its first conversation afterwards.
 test_a_prompt_less_prompt_change_still_allows_authenticating() {
     have_harness_runtime || return 0
     expect_harness "an empty prompt change must not block authentication" H
 }
 
-# PAM can ask its question echo-on; the pill answers it with the same field, so that
-# prompt has to hold the guard as well.
 test_an_echo_on_prompt_holds_the_guard() {
     have_harness_runtime || return 0
     expect_harness "an echo-on prompt must not be restarted either" I
 }
 
-# Power-cycling a monitor destroys the old QQuickView and creates a new one on the same
-# shared PamAuthenticators while the password prompt is still open. The new AuthHandler
-# must adopt the open prompt instead of starting a second conversation.
 test_recreated_view_answers_an_already_open_prompt() {
     have_harness_runtime || return 0
     expect_harness "a recreated lock view must answer an already-open prompt" J
 }
 
-# After a failed attempt, promptForSecret stays sticky while state returns to Idle. A
-# recreated view must not mistake that sticky string for an open prompt.
 test_recreated_view_ignores_stale_prompt_after_failure() {
     have_harness_runtime || return 0
     expect_harness "a recreated lock view must start fresh after a failed attempt" K
 }
 
-# If state returns to Idle without a failed(0) signal while promptForSecret stays sticky,
-# promptPending must clear so the next submit does not call respond() with no pending prompt.
 test_idle_state_clears_stale_prompt_guard() {
     have_harness_runtime || return 0
     expect_harness "returning to Idle must clear promptPending before the next submit" L
+}
+
+test_face_authentication_unlocks() {
+    have_harness_runtime || return 0
+    expect_harness "a successful face scan must unlock" O
+}
+
+test_face_failure_falls_back_to_password() {
+    have_harness_runtime || return 0
+    expect_harness "a failed face scan must report the attempt and allow the password" P
+}
+
+test_face_attempt_limit_falls_back_to_password() {
+    have_harness_runtime || return 0
+    expect_harness "the configured face attempt limit must fall back to password" Q
+}
+
+test_password_typing_aborts_face_scan() {
+    have_harness_runtime || return 0
+    expect_harness "typing a password must abort a face scan" R
+}
+
+test_unavailable_face_provider_falls_back() {
+    have_harness_runtime || return 0
+    expect_harness "an unavailable face provider must fall back to password" S
+}
+
+test_resuming_triggers_face_authentication() {
+    have_harness_runtime || return 0
+    expect_harness "resuming from suspend must trigger face auth when configured" T
+}
+
+test_remembered_face_authenticator_is_normalized() {
+    have_harness_runtime || return 0
+    expect_harness "a remembered Face authenticator must be reset when unusable" U
+}
+
+test_face_failure_keeps_submitted_password() {
+    have_harness_runtime || return 0
+    expect_harness "a password submitted during a face scan must survive a failed scan" V
+}
+
+test_face_timeout_keeps_submitted_password() {
+    have_harness_runtime || return 0
+    expect_harness "a password submitted during a face scan must survive the watchdog fallback" X
+}
+
+test_recreated_face_scan_arms_watchdog() {
+    have_harness_runtime || return 0
+    expect_harness "a recreated lock view must arm the watchdog for an adopted face scan" W
 }
 
 run_tests

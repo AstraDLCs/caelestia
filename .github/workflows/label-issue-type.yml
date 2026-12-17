@@ -1,8 +1,5 @@
 name: Label issue type
 
-# Every issue carries exactly one type label: bug, feature, or help me. A type
-# label is never replaced, so re-running on edits is safe, and an issue a human
-# already typed is left alone.
 on:
   issues:
     types: [opened, edited]
@@ -34,21 +31,23 @@ jobs:
         run: |
           set -euo pipefail
 
-          # Read the payload with jq rather than through a workflow
-          # expression: issue bodies contain quotes, backticks and newlines,
-          # and the round-trip mangles them.
           title="$(jq -r '.issue.title' "$EVENT_PATH")"
           body_file="$(mktemp)"
           trap 'rm -f "$body_file"' EXIT
           jq -r '.issue.body // ""' "$EVENT_PATH" > "$body_file"
 
+          args=(--add-label "needs triage")
           if jq -e '.issue.labels[]
                    | select(.name == "bug" or .name == "feature" or .name == "help me")' \
                "$EVENT_PATH" > /dev/null; then
             echo "issue already carries a type label, leaving it alone"
+            if jq -e '.issue.labels[] | select(.name == "needs triage")' "$EVENT_PATH" > /dev/null; then
+              exit 0
+            fi
+            gh issue edit "$ISSUE_NUMBER" --repo "$REPO" "${args[@]}"
             exit 0
           fi
 
           label="$(bash .github/scripts/classify_issue_type.sh "$title" < "$body_file")"
           echo "applying type label: ${label}"
-          gh issue edit "$ISSUE_NUMBER" --repo "$REPO" --add-label "$label"
+          gh issue edit "$ISSUE_NUMBER" --repo "$REPO" --add-label "$label" "${args[@]}"

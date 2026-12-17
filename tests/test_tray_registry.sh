@@ -195,4 +195,25 @@ test_config_is_the_only_store() {
     assert_file_contains "$REGISTRY" "GlobalConfig.bar.tray.order" "the bar order is the saved order"
 }
 
+test_generic_chromium_ids_resolve_via_process_comm() {
+    check_tray_icons "generic Chromium ids match the process behind the notifier" '
+assert.strictEqual(Icons.isGenericId("chrome_status_icon_1"), true);
+assert.strictEqual(Icons.isGenericId("chrome_status_icon_12"), true);
+assert.strictEqual(Icons.isGenericId("2652-9"), false);
+assert.strictEqual(Icons.isGenericId("firefox"), false);
+assert.strictEqual(Icons.commOfLabel("Discord (3)", ["chrome", "discord", "slack"]), "discord", "a badge does not stop an exact comm match");
+assert.strictEqual(Icons.commOfLabel("Slack - Acme Corp", ["chrome", "discord", "slack"]), "slack", "a trailing workspace name still matches the app comm");
+assert.strictEqual(Icons.commOfLabel("Google Chrome", ["discord", "chrome"]), "chrome", "a two-word title matches the shortened comm");
+assert.strictEqual(Icons.commOfLabel("ChatGPT", ["discord", "chrome"]), "", "an unmatched label leaves the shared id in place");
+assert.strictEqual(Icons.commOfLabel("", ["chrome"]), "", "an empty label names nothing");
+assert.strictEqual(Icons.readableTitle("chrome_status_icon_1"), "", "a generic Chromium id is not a readable name");
+'
+    assert_file_contains "$REGISTRY" "function commOfItem(item: var): string" \
+        "the registry resolves a generic Chromium id to the process behind it"
+    assert_file_contains "$REGISTRY" "if (!TrayIcons.isGenericId(item.id) || resolved === item.id)" \
+        "a resolved generic Chromium item stops claiming the shared raw id"
+    assert_file_contains "$REGISTRY" "if (TrayIcons.isGenericId(item.id))" \
+        "legacy key migration skips shared generic ids so one app cannot claim another app'\''s saved key"
+}
+
 run_tests

@@ -290,6 +290,9 @@ Item {
 
                     StyledText {
                         anchors.horizontalCenter: parent.horizontalCenter
+                        width: parent.width
+                        wrapMode: Text.WordWrap
+                        horizontalAlignment: Text.AlignHCenter
 
                         text: root.perfDegradationToString(PowerProfiles.degradationReason)
                         color: Colours.palette.m3onError
@@ -452,6 +455,9 @@ Item {
             }
 
             StyledText {
+                Layout.maximumWidth: contents.width - Tokens.padding.large * 2 - Tokens.padding.extraSmall
+                wrapMode: Text.WordWrap
+                horizontalAlignment: Text.AlignRight
                 text: root.timeLabel
                 color: contents.accentColour
                 font: Tokens.font.body.builders.small.weight(Font.DemiBold).scale(root.fontScale).build()

@@ -19,26 +19,21 @@ BarIcon {
     accessibleName: qsTr("Caelestia updates: %1").arg(root.status.title)
     accessibleDescription: qsTr("Left-click to open the Updates page. Right-click for the icon's menu, where updates can be checked now")
 
-    glyphComponent: Component {
-        Item {
-            MaterialIcon {
-                anchors.centerIn: parent
-                text: root.status.icon
-                fontScale: root.iconScale
-                color: root.status.danger ? Colours.palette.m3error : root.status.highlight ? Colours.palette.m3primary : Colours.palette.m3secondary
-            }
+    glyphComponent: MaterialIcon {
+        text: root.status.icon
+        fontScale: root.iconScale
+        color: root.status.danger ? Colours.palette.m3error : root.status.highlight ? Colours.palette.m3primary : Colours.palette.m3secondary
 
-            StyledRect {
-                visible: root.status.attention === true
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.rightMargin: -Tokens.padding.extraSmall
-                anchors.topMargin: -Tokens.padding.extraSmall
-                implicitWidth: Tokens.padding.extraSmall * 2
-                implicitHeight: implicitWidth
-                radius: Tokens.rounding.full
-                color: root.status.danger ? Colours.palette.m3error : Colours.palette.m3primary
-            }
+        StyledRect {
+            visible: root.status.attention === true
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.rightMargin: -Tokens.padding.extraSmall
+            anchors.topMargin: -Tokens.padding.extraSmall
+            implicitWidth: Tokens.padding.extraSmall * 2
+            implicitHeight: implicitWidth
+            radius: Tokens.rounding.full
+            color: root.status.danger ? Colours.palette.m3error : Colours.palette.m3primary
         }
     }
 

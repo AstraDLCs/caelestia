@@ -537,6 +537,8 @@ test_a_tray_icon_is_a_bar_icon() {
         "and an app's bitmap is asked for at the size it is drawn at, so it is not upscaled"
     assert_file_contains "$STATUS_ICON" 'fontScale: root.iconScale' \
         "a glyph icon is asked for at that size too, rather than scaled up from its font size"
+    assert_file_contains "$UPDATE_INDICATOR" 'glyphComponent: MaterialIcon {' \
+        "the update icon supplies its own width and height so the bar reserves space beside the tray"
     for gone in 'StateLayer' 'QsMenuOpener' 'Tooltip' 'TrayDragGesture' 'ColouredIcon'; do
         if [[ "$gone" != 'QsMenuOpener' && "$gone" != 'ColouredIcon' ]]; then
             assert_file_not_contains "$TRAY_ITEM" "$gone {" \

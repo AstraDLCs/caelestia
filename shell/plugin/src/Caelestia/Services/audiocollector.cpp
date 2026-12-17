@@ -171,19 +171,17 @@ void PipeWireWorker::processStream() {
         return;
     }
 
-    pw_buffer* buffer = pw_stream_dequeue_buffer(m_stream);
+    pw_buffer* const buffer = pw_stream_dequeue_buffer(m_stream);
     if (buffer == nullptr) {
         return;
     }
 
     const spa_buffer* buf = buffer->buffer;
     const qint16* samples = reinterpret_cast<const qint16*>(buf->datas[0].data);
-    if (samples == nullptr) {
-        return;
+    if (samples != nullptr) {
+        const quint32 count = buf->datas[0].chunk->size / sizeof(qint16);
+        m_collector->loadChunk(samples, count);
     }
-
-    const quint32 count = buf->datas[0].chunk->size / 2;
-    m_collector->loadChunk(samples, count);
 
     pw_stream_queue_buffer(m_stream, buffer);
 }

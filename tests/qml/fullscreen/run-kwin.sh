@@ -215,6 +215,47 @@ outside_pid=$!
 expect outsideOpen true
 step outside 'workspace.sendClientToScreen(outside, second); workspace.activeWindow = outside;' Virtual-1
 
+# With three windows, holding Alt cycles onward but two separate taps toggle.
+step order_game 'workspace.activeWindow = game;' Virtual-0,Virtual-1
+expect activeTitle "Fullscreen test game"
+step order_app 'workspace.activeWindow = app;' Virtual-1
+expect activeTitle "Fullscreen test app"
+step order_outside 'workspace.activeWindow = outside;' Virtual-1
+expect activeTitle "Outside game"
+call pressTab
+expect selectedTitle "Fullscreen test app"
+call pressTab
+expect selectedTitle "Fullscreen test game"
+call cancelSwitcher
+for late in false true; do
+    pair=$(call twoTaps "$late")
+    [[ $pair == "Fullscreen test app,Outside game" ]] || { echo "Two taps (late=$late) selected $pair" >&2; exit 1; }
+    expect switcherClosed true
+    expect focusSettled true
+    expect activeTitle "Outside game"
+done
+
+# Press Alt again before the delayed release runs, then deliver Tab later.
+[[ $(call rePressAlt) == true ]] || { echo "Re-pressing Alt kept the released session open" >&2; exit 1; }
+expect activeTitle "Fullscreen test app"
+call pressTab
+expect selectedTitle "Outside game"
+call releaseAlt
+expect activeTitle "Outside game"
+
+# An intermediate activation during the switch must not displace its origin.
+call pressTab
+expect selectedTitle "Fullscreen test app"
+step intermediate 'workspace.activeWindow = game;' Virtual-0,Virtual-1
+expect activeTitle "Fullscreen test game"
+call releaseAlt
+expect activeTitle "Fullscreen test app"
+call pressTab
+expect selectedTitle "Outside game"
+call releaseAlt
+expect activeTitle "Outside game"
+expect outputs Virtual-1
+
 mode() { qs ipc --pid "$qs_pid" call gameMode "$@"; }
 # The user can turn off Game Mode until the game ends, even across a reload.
 marker="$XDG_RUNTIME_DIR/caelestia-game-output"

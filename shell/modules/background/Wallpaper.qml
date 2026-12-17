@@ -228,7 +228,7 @@ Item {
         readonly property bool shown: {
             if (root.source === "")
                 return false;
-            return img.isVideoImage ? wallpaperVideo.playing : wallpaperImage.status === Image.Ready;
+            return img.isVideoImage ? wallpaperVideo.ready : wallpaperImage.status === Image.Ready;
         }
         readonly property real maxRadius: Math.sqrt(width * width + height * height)
         property real maskRadius: root.skipTransition ? maxRadius : 0
@@ -370,12 +370,11 @@ Item {
                         root.current = img;
                 }
             }
-            // Only for a video: any multimedia object loads Qt's FFmpeg backend, whose hardware
-            // probe opens CUDA and keeps a hybrid laptop's NVIDIA GPU awake.
+            // Only for a video: any multimedia object loads Qt's FFmpeg backend.
             Loader {
                 id: wallpaperVideo
 
-                readonly property bool playing: item?.playing ?? false
+                readonly property bool ready: item?.ready ?? false
 
                 anchors.fill: parent
                 active: img.isVideoImage && img.videoPath !== ""
@@ -388,8 +387,8 @@ Item {
                 }
 
                 Connections {
-                    function onPlayingChanged(): void {
-                        if (wallpaperVideo.item?.playing && img.isVideoImage)
+                    function onReadyChanged(): void {
+                        if (wallpaperVideo.item?.ready && img.isVideoImage)
                             root.current = img;
                     }
 

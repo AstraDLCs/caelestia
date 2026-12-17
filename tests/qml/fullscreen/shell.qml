@@ -162,6 +162,40 @@ ShellRoot {
             return !drawer.contentItem.Window.active && Kwin.activeWindow?.title === "Fullscreen test game";
         }
         function appActive(): bool { return Kwin.activeWindow?.title === "Fullscreen test app"; }
+        function activeTitle(): string { return Kwin.activeWindow?.title ?? ""; }
+        function selectedTitle(): string { return Launcher.Windows.selected?.title ?? ""; }
+        function pressTab(): void {
+            GlobalConfig.tabSwitch.revealDelay = 750;
+            Launcher.Windows.start("default", 1, "Alt+Tab", false);
+        }
+        function releaseAlt(): void {
+            Launcher.Windows.modifierChanged("alt", false);
+            Launcher.Windows.release();
+        }
+        function focusSettled(): bool { return !Kwin.pendingFocusAddress; }
+        function rePressAlt(): bool {
+            Launcher.Windows.modifierChanged("alt", false);
+            pressTab();
+            const pending = Launcher.Windows.isSwitching;
+            Launcher.Windows.modifierChanged("alt", true);
+            return pending && !Launcher.Windows.isSwitching;
+        }
+        function twoTaps(late: bool): string {
+            // Deliver both shortcuts before KWin can confirm the first activation.
+            if (late)
+                Launcher.Windows.modifierChanged("alt", false);
+            pressTab();
+            const first = selectedTitle();
+            if (!late) {
+                releaseAlt();
+                Launcher.Windows.modifierChanged("alt", true);
+            }
+            // In the late case both shortcuts beat the second modifier update.
+            pressTab();
+            const second = selectedTitle();
+            releaseAlt();
+            return first + "," + second;
+        }
         function scaleSwitcher(): void {
             GlobalConfig.appearance.font.followSystemScale = false;
             GlobalConfig.appearance.font.scale = 2;

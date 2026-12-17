@@ -124,7 +124,7 @@ PageBase {
 
             SelectRow {
                 label: qsTr("Shell language")
-                subtext: GlobalConfig.general.language === "system" ? qsTr("Follows your system locale (%1)").arg(Qt.locale().name) : qsTr("Untranslated text falls back to English")
+                subtext: GlobalConfig.general.language === "system" ? qsTr("Follows your system locale (%1)").arg(Time.locale.name) : qsTr("Untranslated text falls back to English")
                 menuItems: languageVariants.instances
                 active: menuItems.find(i => i.code === GlobalConfig.general.language) ?? null
                 fallbackIcon: "translate"

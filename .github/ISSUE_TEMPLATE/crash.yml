@@ -1,5 +1,8 @@
 name: Crash report
 description: The shell crashed, restarted on its own, or came up without plugins
+title: "[Crash]: "
+labels: ["bug", "needs triage"]
+type: bug
 
 body:
   - type: markdown
@@ -12,7 +15,9 @@ body:
         field below - it has the build, the crash signal or exit code, the stack trace when there is
         one, and the end of the shell log.
 
-        Nothing was sent by itself: only what you paste here leaves your machine.
+        Nothing was sent by itself: only what you paste here leaves your machine. Remove secrets,
+        tokens and private information before posting, and report security vulnerabilities privately
+        through [SECURITY.md](https://github.com/caelestia-kde/caelestia/blob/dev/.github/SECURITY.md).
 
   - type: textarea
     attributes:

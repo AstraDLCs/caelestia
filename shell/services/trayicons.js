@@ -5,6 +5,35 @@ function pidOf(id) {
     return match ? match[1] : "";
 }
 
+function isGenericId(id) {
+    return /^chrome_status_icon_\d+$/.test(String(id ?? ""));
+}
+
+function commOfLabel(label, comms) {
+    const normalize = value => String(value ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    const needle = normalize(label);
+    if (needle.length < 2)
+        return "";
+    let best = "";
+    let bestScore = 0;
+    for (const comm of comms ?? []) {
+        const candidate = normalize(comm);
+        if (candidate.length < 2)
+            continue;
+        const exact = candidate === needle;
+        const words = needle.split(" ");
+        const token = words.includes(candidate) || words.join("") === candidate.replace(/ /g, "");
+        if (!exact && !token)
+            continue;
+        const score = exact ? 1000 : candidate.length;
+        if (score > bestScore) {
+            best = comm;
+            bestScore = score;
+        }
+    }
+    return best;
+}
+
 function themeIconName(icon) {
     if (!icon || !icon.startsWith("image://icon/"))
         return "";
@@ -38,7 +67,7 @@ function readableTitle(title) {
     const value = String(title ?? "").trim();
     if (value.length === 0)
         return "";
-    if (/^\d+-\d+$/.test(value) || value.startsWith("org.kde.StatusNotifierItem") || /^chrome_status_icon_\d+$/.test(value))
+    if (/^\d+-\d+$/.test(value) || value.startsWith("org.kde.StatusNotifierItem") || isGenericId(value))
         return "";
     return value;
 }

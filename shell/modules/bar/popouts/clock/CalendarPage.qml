@@ -41,7 +41,7 @@ ColumnLayout {
     readonly property bool onCurrentMonth: todayKey.startsWith(Qt.formatDate(shown, "yyyy-MM"))
 
 
-    readonly property int firstDay: Qt.locale().firstDayOfWeek
+    readonly property int firstDay: Time.locale.firstDayOfWeek
 
     readonly property int offset: (new Date(year, month, 1).getDay() - firstDay + 7) % 7
 
@@ -337,7 +337,7 @@ ColumnLayout {
                 anchors.centerIn: parent
                 anchors.horizontalCenterOffset: root.slide * 0.5
                 animate: true
-                text: `${Qt.locale().standaloneMonthName(root.month)} ${root.year}`
+                text: `${Time.locale.standaloneMonthName(root.month)} ${root.year}`
                 color: Colours.palette.m3primary
                 font: Tokens.font.title.builders.small.size(Tokens.font.title.small.pointSize * root.fontScale).capitalisation(Font.Capitalize).weight(Font.DemiBold).build()
             }
@@ -422,7 +422,7 @@ ColumnLayout {
                         height: root.cellSize * 0.7
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
-                        text: Qt.locale().dayName(day, Locale.NarrowFormat)
+                        text: Time.locale.dayName(day, Locale.NarrowFormat)
                         color: day === 6 || day === 7 ? Colours.palette.m3tertiary : Colours.palette.m3onSurface
                         font: Tokens.font.body.builders.small.size(Tokens.font.body.small.pointSize * root.fontScale).weight(Font.Bold).build()
                     }
@@ -791,7 +791,7 @@ ColumnLayout {
                         StyledText {
                             anchors.verticalCenter: parent.verticalCenter
                             visible: !nameInput.text
-                            text: qsTr("What's on %1?").arg(Qt.formatDate(root.composeDate, "ddd d MMM"))
+                            text: qsTr("What's on %1?").arg(Time.locale.toString(root.composeDate, "ddd d MMM"))
                             color: Qt.alpha(Colours.palette.m3onPrimaryContainer, 0.6)
                             font.pointSize: Tokens.font.body.medium.pointSize * root.fontScale
                         }
@@ -986,7 +986,7 @@ ColumnLayout {
 
             StyledText {
                 Layout.alignment: Qt.AlignHCenter
-                text: !badge.showDays ? Qt.formatDate(badge.day, "MMM") : badge.daysLeft >= 1000 ? qsTr("years") : badge.daysLeft === 1 ? qsTr("day") : qsTr("days")
+                text: !badge.showDays ? Time.locale.toString(badge.day, "MMM") : badge.daysLeft >= 1000 ? qsTr("years") : badge.daysLeft === 1 ? qsTr("day") : qsTr("days")
                 color: badge.ink
                 font.pointSize: Tokens.font.label.small.pointSize * root.fontScale
             }

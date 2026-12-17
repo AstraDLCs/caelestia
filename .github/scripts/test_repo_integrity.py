@@ -565,9 +565,9 @@ class ShellSurfaceTests(unittest.TestCase):
             "the wallpaper has to report being shown",
         )
         self.assertIn(
-            "? wallpaperVideo.playing : wallpaperImage.status === Image.Ready",
+            "? wallpaperVideo.ready : wallpaperImage.status === Image.Ready",
             wallpaper,
-            "an image is shown once it has decoded, a video once it plays",
+            "an image is shown once it has decoded, a video once it is ready",
         )
 
     def test_the_visualiser_does_not_spin_without_audio(self) -> None:

@@ -33,6 +33,7 @@ ENUM(DataUnit, Binary, Decimal)
 ENUM(ClockFormat, Auto, TwelveHour, TwentyFourHour)
 ENUM(VisualiserInput, Output, Input)
 ENUM(DashboardMediaVisual, None, Media, Shapes, Vinyl)
+ENUM(FaceAuthProvider, Howdy, Visage)
 
 #undef ENUM
 

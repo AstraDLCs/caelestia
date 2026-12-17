@@ -59,6 +59,12 @@ Singleton {
 
         command: ["nmcli", "-t", "-f", "CONNECTIVITY", "general"]
 
+        environment: ({
+                LANG: "C.UTF-8",
+                LC_ALL: "C.UTF-8",
+                LANGUAGE: "C.UTF-8"
+            })
+
         stdout: StdioCollector {
             onStreamFinished: root.state = text.trim()
         }

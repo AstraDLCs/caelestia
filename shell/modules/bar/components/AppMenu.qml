@@ -40,30 +40,9 @@ StyledRect {
     readonly property string appName: {
         if (!root.hasActiveWindow)
             return qsTr("Desktop");
-        if (root.desktopEntry?.name)
-            return root.desktopEntry.name;
-        if (root.appClass) {
-            const base = root.appClass.split('.').pop() || root.appClass;
-            return base.charAt(0).toUpperCase() + base.slice(1);
-        }
-        return qsTr("App Menu");
+        return DockManager.appDisplayName(root.appClass) || qsTr("App Menu");
     }
-
-    readonly property string iconSource: {
-        if (!root.hasActiveWindow)
-            return "";
-        if (root.desktopEntry) {
-            const src = WinIcons.sourceFor(root.desktopEntry, root.appClass, root.activeWindow?.iconName ?? "", root.activeWindow?.pid ?? 0);
-            if (src)
-                return src;
-        }
-        if (root.activeWindow) {
-            const src = WinIcons.sourceForClient(root.activeWindow);
-            if (src)
-                return src;
-        }
-        return Icons.getAppIcon(root.appClass, "application-x-executable");
-    }
+    readonly property string iconSource: root.hasActiveWindow ? DockManager.appIconSource(root.appClass, root.activeWindow) : ""
 
     readonly property bool isCompact: Config.bar.appmenu.compact || !root.isHorizontal
     readonly property bool showTitle: Config.bar.appmenu.showTitle && !root.isCompact

@@ -47,7 +47,7 @@ PageBase {
                 placeholderText: root.btEnabled ? qsTr("No saved devices") : qsTr("Bluetooth disabled")
 
                 model: ScriptModel {
-                    values: Bluetooth.devices.values.filter(d => d.paired || (d.connected && !d.pairing)).sort((a, b) => (b.connected - a.connected) || (Number(!a.deviceName) - Number(!b.deviceName)) || a.name.localeCompare(b.name)) // qmllint disable unresolved-type
+                    values: Bluetooth.devices.values.filter(d => d.paired || (d.connected && !d.pairing)).sort((a, b) => (b.connected - a.connected) || (Number(!a.deviceName) - Number(!b.deviceName)) || a.name.localeCompare(b.name) || a.address.localeCompare(b.address)) // qmllint disable unresolved-type
                 }
 
                 delegate: StyledRect {
@@ -124,7 +124,18 @@ PageBase {
 
                             StyledText {
                                 Layout.fillWidth: true
-                                text: device.connected ? qsTr("Connected%1").arg(device.modelData?.batteryAvailable ? " • " + Math.round(device.modelData.battery * 100) + "%" : "") : qsTr("Saved")
+                                text: {
+                                    const m = device.modelData;
+                                    if (!m)
+                                        return "";
+                                    if (m.state === BluetoothDeviceState.Connecting)
+                                        return qsTr("Connecting...");
+                                    if (m.state === BluetoothDeviceState.Disconnecting)
+                                        return qsTr("Disconnecting...");
+                                    if (!device.connected)
+                                        return qsTr("Saved");
+                                    return qsTr("Connected%1").arg(m.batteryAvailable ? " • " + Math.round(m.battery * 100) + "%" : "");
+                                }
                                 color: device.connected ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
                                 font: NexusStyle.secondaryFont
                                 elide: Text.ElideRight

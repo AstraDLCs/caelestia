@@ -8,6 +8,7 @@ import Caelestia
 import Caelestia.Config
 import qs.services
 import qs.utils
+import "notifapp.js" as NotifApp
 import "notifquery.js" as NotifQuery
 
 QtObject {
@@ -36,6 +37,7 @@ QtObject {
     property string materialIcon
     property string appName
     property string image
+    property string desktopEntry
     // Chromium-based browsers lead a site's notification body with its origin
     // (`<a href="https://web.whatsapp.com/">web.whatsapp.com</a>` and a blank line),
     // which pushes the message itself down. Drop that line for display only.
@@ -136,6 +138,10 @@ QtObject {
 
         function onAppNameChanged(): void {
             notif.appName = notif.notification.appName;
+        }
+
+        function onDesktopEntryChanged(): void {
+            notif.desktopEntry = notif.notification.desktopEntry ?? "";
         }
 
         function onImageChanged(): void {
@@ -245,35 +251,50 @@ QtObject {
 
     /// Returns false if there was nothing to do.
     function activate(): bool {
-        const action = actions.find(a => a.identifier === "default")
-            ?? actions.find(a => a.identifier === "open")
-            ?? actions.find(a => a.identifier === "run")
-            ?? (actions.length === 1 ? actions[0] : null);
+        const action = NotifApp.primaryAction(actions);
         if (action) {
-            action.invoke();
+            notif.invokeAction(action);
             return true;
         }
+        return notif.activateApp();
+    }
 
+    function activateApp(): bool {
         if (shellRaised)
             return false;
 
-        const lowerApp = (appName ?? "").toLowerCase();
-        if (lowerApp === "notify-send"
-                || lowerApp.startsWith("caelestia")
-                || lowerApp === "screenshot"
-                || lowerApp === "color picker")
+        const desktopHint = desktopEntry || hints?.["desktop-entry"];
+        if (NotifApp.isBlockedSender(appName, desktopHint))
             return false;
 
-        const desktopHint = hints?.["desktop-entry"];
-        if (desktopHint && desktopHint.toLowerCase().startsWith("caelestia"))
+        const classNamesApp = (cls, ids) => Kwin.classNamesApp(cls, ids);
+        const names = NotifApp.candidates(desktopEntry, hints?.["desktop-entry"], appIcon, appName);
+        const entry = NotifApp.findEntry(names, name => DesktopEntries.heuristicLookup(name), DesktopEntries.applications.values, classNamesApp);
+        if (NotifApp.isBlockedEntry(entry))
             return false;
 
-        const entry = DesktopEntries.heuristicLookup(desktopHint || appName);
-        if (!entry || entry.id.includes("caelestia-shell"))
-            return false;
+        const wins = NotifApp.matchingWindows(Kwin.windowList || [], names, entry, classNamesApp);
+        const activeAddr = Kwin.activeWindow && Kwin.activeWindow.address ? String(Kwin.activeWindow.address) : "";
+        const target = NotifApp.chooseWindow(wins, activeAddr);
+        const address = target?.address ? String(target.address) : "";
+        if (address.length > 0) {
+            Kwin.focusWindow(address);
+            return true;
+        }
 
         Launch.launchEntry(entry);
         return true;
+    }
+
+    function invokeAction(action: var): void {
+        if (!action)
+            return;
+
+        action.invoke();
+        // The primary action means "open this", so the same window handling as a
+        // card click applies. Other actions (mark as read, reply, ...) only act.
+        if (NotifApp.opensApp(action))
+            notif.activateApp();
     }
 
     function sendReply(text: string): void {
@@ -318,6 +339,7 @@ QtObject {
         appIcon = notification.appIcon;
         appName = notification.appName;
         image = notification.image;
+        desktopEntry = notification.desktopEntry ?? "";
         maybeTriggerDummyImageLoader();
         expireTimeout = notification.expireTimeout;
         hints = notification.hints;
