@@ -23,7 +23,8 @@ QtObject {
 
     readonly property var widgets: ({
             keepawake: { name: qsTr("Keep awake"), icon: "coffee" },
-            updateIndicator: { name: qsTr("Updates"), icon: "update" }
+            updateIndicator: { name: qsTr("Updates"), icon: "update" },
+            shellHealth: { name: qsTr("Shell health"), icon: "health_and_safety" }
         })
 
     function nameOf(id: string): string {

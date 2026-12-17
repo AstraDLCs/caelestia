@@ -244,6 +244,12 @@ Singleton {
             changed = true;
         }
 
+        if (!entries.some(entry => entry.id === "shellHealth")) {
+            const updateAt = next.findIndex(entry => entry.id === "updateIndicator");
+            next.splice(updateAt >= 0 ? updateAt + 1 : next.length, 0, { id: "shellHealth", enabled: false, zone: "right" });
+            changed = true;
+        }
+
         if (changed)
             bar.entries = next;
     }

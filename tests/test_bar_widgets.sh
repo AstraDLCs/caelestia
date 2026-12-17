@@ -286,6 +286,8 @@ test_the_tray_arrow_opens_a_hidden_icons_panel() {
 
 test_shell_health_is_available_as_a_bar_widget() {
     local widget="$REPO_ROOT/shell/modules/bar/components/ShellHealthWidget.qml"
+    local icon_meta="$REPO_ROOT/shell/services/BarIconMeta.qml"
+    local migrations="$REPO_ROOT/shell/services/ConfigMigrations.qml"
 
     assert_file_contains "$REGISTRY" '{ id: "shellHealth", zone: "right" }' \
         "Shell health is a registered taskbar widget"
@@ -297,6 +299,12 @@ test_shell_health_is_available_as_a_bar_widget() {
         "clicking the taskbar icon opens Shell health"
     assert_file_contains "$widget" 'entryId: "shellHealth"' \
         "and it is draggable like the other bar widgets"
+    assert_file_contains "$REGISTRY" 'kind === "shellHealth"' \
+        "it is listed in the right-click tray icon picker"
+    assert_file_contains "$icon_meta" 'shellHealth: { name: qsTr("Shell health"), icon: "health_and_safety" }' \
+        "the picker names and draws it"
+    assert_file_contains "$migrations" 'id: "shellHealth", enabled: false, zone: "right"' \
+        "existing bar layouts get an off row so the picker can turn it on"
 }
 
 test_the_scroll_halves_step_volume_and_brightness_and_can_be_swapped() {
