@@ -80,7 +80,7 @@ def check_services_cliphist(ctx: Context) -> Outcome:
     )
 
 
-@doctor_check("services.ydotoold", fix_kinds=("manual",))
+@doctor_check("services.ydotoold")
 def check_services_ydotoold(ctx: Context) -> Outcome:
     if ctx.which("systemctl") is None:
         return Outcome("skipped", "systemctl is not available")
@@ -93,21 +93,19 @@ def check_services_ydotoold(ctx: Context) -> Outcome:
         return Outcome("ok", "ydotool is not installed")
     if not installed:
         return Outcome(
-            "warning",
+            "info",
             "ydotoold service is not installed",
             "ydotool is installed for the on-screen keyboard, but its daemon unit is missing.",
             ["ydotoold.service: not found"],
-            manual_fix("Reinstall the shell services", "caelestia install"),
         )
     active = properties.get("ActiveState", "")
     if active == "active":
         return Outcome("ok", "ydotoold is running")
     return Outcome(
-        "warning",
+        "info",
         "ydotoold is not running",
-        f"ydotoold.service is {active or 'inactive'}; the on-screen keyboard cannot type.",
+        f"ydotoold.service is {active or 'inactive'}; the optional on-screen keyboard cannot type.",
         [f"ActiveState: {active or 'unknown'}", f"UnitFileState: {properties.get('UnitFileState', 'unknown')}"],
-        manual_fix("Enable the ydotool daemon", "systemctl --user enable --now ydotoold.service"),
         docs="docs/TROUBLESHOOTING.md#73-ydotoold-on-screen-keyboard",
     )
 

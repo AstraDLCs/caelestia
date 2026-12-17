@@ -557,6 +557,25 @@ test_unreadable_service_state_is_skipped() {
     rm -f "$out"
 }
 
+test_ydotoold_is_informational() {
+    local fixture out
+    fixture="$(new_fixture)"
+    stub_bin "$fixture/bin" systemctl '
+if [[ "$*" == *"show ydotoold.service"* ]]; then
+    printf "LoadState=loaded\nUnitFileState=enabled\nActiveState=inactive\nSubState=dead\nResult=success\nFragmentPath=/tmp/ydotoold.service\n"
+    exit 0
+fi
+exit 1
+'
+    out="$(mktemp)"
+
+    run_doctor "$fixture" services.ydotoold --json >"$out" 2>/dev/null
+    assert_eq "info" "$(check_status "$out" services.ydotoold)" \
+        "an inactive ydotoold is informational, not a problem"
+    assert_json "the informational check offers no fix" "$out" 'd["checks"][0]["fix"] is None'
+    rm -f "$out"
+}
+
 test_workspace_tracker_read_failure_is_skipped() {
     local fixture out
     fixture="$(new_fixture)"
