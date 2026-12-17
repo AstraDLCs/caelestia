@@ -81,7 +81,7 @@ test_a_widget_can_declare_a_sliding_popout() {
         "the services module is aliased so it cannot shadow the popout components"
     assert_file_contains "$CONTENT" 'QsServices.BarWidgetRegistry.widgets.filter(widget => widget.popoutUrl)' \
         "the popout container builds one popout per widget that declares one"
-    assert_file_contains "$CONTENT" 'source: modelData.popoutUrl' \
+    assert_file_contains "$CONTENT" 'popoutSource: modelData.popoutUrl' \
         "a plugin popout is loaded from the path its manifest declares"
     assert_file_contains "$DOCS" '`popout`' \
         "the popout field is documented"

@@ -40,7 +40,7 @@ jobs:
           current="$(jq -r '.pull_request.labels[]?.name' "$EVENT_PATH")"
           edit_args=()
           for label in bug feature docs; do
-            if printf '%s\n' "$current" | grep -Fxq -- "$label"; then
+            if grep -Fxq -- "$label" <<< "$current"; then
               if [[ "$label" != "$desired" ]]; then
                 edit_args+=(--remove-label "$label")
               fi

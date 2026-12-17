@@ -112,10 +112,10 @@ test_the_widget_opens_the_menu_rather_than_the_settings_card() {
     assert_file_contains "$WIDGET" 'openPopout("keepawakemenu")' \
         "the right click has to open the new menu"
     assert_file_contains "$POBOUTS" 'name: "keepawakemenu"' "the menu is a registered popout"
-    assert_file_contains "$POBOUTS" 'sourceComponent: KeepAwakeMenu' "and is drawn by the menu itself"
+    assert_file_contains "$POBOUTS" 'source: "KeepAwakeMenu.qml"' "and is drawn by the menu itself"
     assert_file_contains "$POBOUTS" 'name: "keepawakeexpiry"' "the expiry picker is a popout too"
-    assert_file_contains "$POBOUTS" 'sourceComponent: KeepAwakeExpiry' "drawn by the picker"
-    assert_file_contains "$POBOUTS" 'name: "keepawakecontext"' "the settings card stays reachable from the menu"
+    assert_file_contains "$POBOUTS" 'source: "KeepAwakeExpiry.qml"' "drawn by the picker"
+    assert_file_contains "$POBOUTS" 'settingsRow("keepawakecontext"' "the settings card stays reachable from the menu"
 }
 
 test_the_menu_offers_every_mode_and_the_expiry() {
