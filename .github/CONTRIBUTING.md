@@ -23,6 +23,7 @@ Make your changes in the cloned repo, test them (see below), then open a PR. Tha
 - **Big ideas? Open an issue first.** It saves you from writing code we might not be able to accept.
 - **Use a conventional PR title.** Start with `major`, `feat`, `fix`, `perf`, `docs`, `refactor`, `test`, `build`, `ci`, `chore`, `style` or `revert`, optionally with a lowercase scope - for example `fix(launcher): stop duplicate results`. Release notes group `major`, `feat`, `perf` and `fix` commits by these prefixes.
 - **Link the related issue.** Write a `Refs` reference (for example `Refs #123`) in the PR body, or tick **No issue applies** for a small fix or maintenance change. GitHub closing keywords only take effect on the default branch, so `dev` PRs use `Refs` and the issue is closed separately.
+- **Mark dependent PRs.** If another PR needs to merge first, add a line such as `Depends on: #123` (or `Blocked by: #123`) in the PR body. While #123 is open the PR carries `blocked: dependency`, which the `blocked-label` check rejects; the label is removed automatically when #123 closes or merges.
 - **Show your testing.** Fill in `What does this change?` and `How did you test it?`, and select the matching `Type`.
 
 ## Issues and triage
@@ -39,6 +40,7 @@ Issue labels:
 | `needs triage` | Not yet reviewed by a maintainer; removed once triaged |
 | `priority: high`, `priority: normal`, `priority: low` | Maintainer-assigned priority |
 | `need more info`, `blocked` | Waiting on the reporter or another change |
+| `blocked: dependency` | Applied automatically while a PR named by `Depends on:` / `Blocked by:` in the PR body is open; removed when it merges or closes |
 | `fix before release`, `merge before release` | Release-blocking work |
 | `duplicate`, `invalid`, `wontfix` | Resolved without a code change |
 | `good first issue`, `help wanted` | Open for community contribution |

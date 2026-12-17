@@ -23,8 +23,9 @@ jobs:
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
         run: |
           set -euo pipefail
-          if printf '%s' "$LABELS" | jq -e 'any(. == "blocked")' > /dev/null; then
-            echo "::error::This pull request has the 'blocked' label. Remove the label before merging."
+          blocking="$(printf '%s' "$LABELS" | jq -r '[.[] | select(. == "blocked" or . == "blocked: dependency")] | join(", ")')"
+          if [[ -n "$blocking" ]]; then
+            echo "::error::This pull request has a blocking label: ${blocking}. Remove 'blocked' when ready, or merge/close the dependency PR to clear 'blocked: dependency' automatically."
             exit 1
           fi
-          echo "No 'blocked' label."
+          echo "No blocking label."

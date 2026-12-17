@@ -1,0 +1,64 @@
+name: PR dependencies
+
+# Runs from the base branch and never checks out the pull request, so it is
+# safe to give it write access for pull requests from forks. Label edits use an
+# app token so the resulting labeled/unlabeled events rerun the required
+# blocked-label check.
+on:
+  pull_request_target:
+    types: [opened, edited, reopened, synchronize, labeled, unlabeled, closed]
+    branches: ["dev", "main"]
+
+permissions: {}
+
+concurrency:
+  group: pr-dependencies-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  dependencies:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Create GitHub App Token
+        id: app-token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3
+        with:
+          client-id: ${{ vars.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-pull-requests: write
+
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Ensure the dependency label exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh label create "blocked: dependency" --repo "$REPO" \
+            --color "d93f0b" \
+            --description "Automatically applied while a referenced pull request is open" \
+            --force
+
+      - name: Sync the PR's dependency label
+        if: github.event.action != 'closed'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          REPO: ${{ github.repository }}
+          EVENT_PATH: ${{ github.event_path }}
+        run: python3 .github/scripts/pr_dependencies.py sync --event "$EVENT_PATH" --repo "$REPO"
+
+      - name: Refresh PRs that depend on this one
+        if: github.event.action == 'opened' || github.event.action == 'closed' || github.event.action == 'reopened'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          REPO: ${{ github.repository }}
+          EVENT_PATH: ${{ github.event_path }}
+        run: python3 .github/scripts/pr_dependencies.py refresh --event "$EVENT_PATH" --repo "$REPO"
