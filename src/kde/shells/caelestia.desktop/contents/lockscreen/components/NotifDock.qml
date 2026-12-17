@@ -371,22 +371,34 @@ Rectangle {
                             model: groupCard.expanded ? modelData.notifs : modelData.notifs.slice(0, 3)
 
                             delegate: Item {
+                                id: notifLine
+
                                 Layout.fillWidth: true
-                                implicitHeight: lineText.implicitHeight
+                                implicitHeight: lineSummary.implicitHeight
+
+                                readonly property string summary: (modelData.summary || "").replace(/\n/g, " ")
+                                readonly property string body: (modelData.body || "").replace(/\n/g, " ")
 
                                 Text {
-                                    id: lineText
-                                    anchors.left: parent.left
-                                    anchors.right: parent.right
+                                    id: lineSummary
+
+                                    width: Math.min(implicitWidth, notifLine.width)
                                     textFormat: Text.PlainText
                                     elide: Text.ElideRight
                                     color: root.clSurfaceFg
                                     font { pixelSize: LockScreenConfig.sizeSmall; family: LockScreenConfig.fontBody }
-                                    text: {
-                                        var sum = (modelData.summary || "").replace(/\n/g, " ");
-                                        var body = (modelData.body || "").replace(/\n/g, " ");
-                                        return body.length > 0 ? sum + "  " + body : sum;
-                                    }
+                                    text: notifLine.summary
+                                }
+
+                                Text {
+                                    x: lineSummary.width
+                                    width: Math.max(0, notifLine.width - x)
+                                    visible: notifLine.body.length > 0 && width > 0
+                                    textFormat: Text.PlainText
+                                    elide: Text.ElideRight
+                                    color: root.clOutline
+                                    font { pixelSize: LockScreenConfig.sizeSmall; family: LockScreenConfig.fontBody }
+                                    text: (notifLine.summary.length > 0 ? "  " : "") + notifLine.body
                                 }
                             }
                         }

@@ -34,7 +34,7 @@ DialogRowButton {
         customLabel = "";
         customIcon = "terminal";
         customCommand = "";
-        customMediaLabel = qsTr("Session media");
+        customMediaLabel = qsTr("Session animation");
         customMediaPath = "";
     }
 
@@ -64,7 +64,7 @@ DialogRowButton {
         else if (mode === "custom")
             addCustom(customLabel.trim(), customIcon.trim() || "terminal", customCommand.trim());
         else if (mode === "media")
-            addMedia(customMediaLabel.trim() || qsTr("Session media"), customMediaPath);
+            addMedia(customMediaLabel.trim() || qsTr("Session animation"), customMediaPath);
     }
 
     content: Component {
@@ -91,7 +91,7 @@ DialogRowButton {
                 ModeTab {
                     tabMode: "media"
                     tabIcon: "perm_media"
-                    tabLabel: qsTr("Media")
+                    tabLabel: qsTr("Animation")
                 }
             }
 
@@ -312,7 +312,7 @@ DialogRowButton {
 
                     StyledText {
                         Layout.fillWidth: true
-                        text: qsTr("Add an image, SVG, GIF, WebP, or video slot to the session menu.")
+                        text: qsTr("Add an animated image or video shown between the session buttons.")
                         color: Colours.palette.m3onSurfaceVariant
                         font: NexusStyle.secondaryFont
                         wrapMode: Text.WordWrap
@@ -361,7 +361,7 @@ DialogRowButton {
                     FileDialog {
                         id: addMediaDialog
 
-                        title: qsTr("Session media")
+                        title: qsTr("Session animation")
                         filterLabel: qsTr("Multimedia files (Images, GIFs, Videos)")
                         filters: Images.validImageExtensions.concat(Images.validVideoExtensions)
                         onAccepted: path => root.customMediaPath = path

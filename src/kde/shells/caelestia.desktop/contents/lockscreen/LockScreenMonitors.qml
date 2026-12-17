@@ -8,7 +8,7 @@ import org.kde.plasma.plasma5support as Plasma5Support
 QtObject {
     id: root
 
-    property string configuredOutput: "all"
+    property string configuredOutput: "primary"
     property var outputs: []
     property bool configLoaded: false
     property bool layoutLoaded: false

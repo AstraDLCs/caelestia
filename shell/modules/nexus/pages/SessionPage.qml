@@ -67,8 +67,8 @@ PageBase {
 
             StepperRow {
                 visible: root.hasMediaEntry
-                label: qsTr("Media speed")
-                subtext: qsTr("Playback speed multiplier for animated session media")
+                label: qsTr("Animation speed")
+                subtext: qsTr("Playback speed multiplier for the session animation")
                 reset: ({ node: GlobalConfig.general, setting: "sessionGifSpeed" })
                 value: Config.general.sessionGifSpeed
                 from: 0.2
