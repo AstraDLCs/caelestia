@@ -31,23 +31,28 @@ jobs:
         run: |
           set -euo pipefail
 
+          action="$(jq -r '.action' "$EVENT_PATH")"
           title="$(jq -r '.issue.title' "$EVENT_PATH")"
           body_file="$(mktemp)"
           trap 'rm -f "$body_file"' EXIT
           jq -r '.issue.body // ""' "$EVENT_PATH" > "$body_file"
 
-          args=(--add-label "needs triage")
+          triage_args=()
+          if [[ "$action" == "opened" ]]; then
+            triage_args=(--add-label "needs triage")
+          fi
+
           if jq -e '.issue.labels[]
                    | select(.name == "bug" or .name == "feature" or .name == "help me")' \
                "$EVENT_PATH" > /dev/null; then
             echo "issue already carries a type label, leaving it alone"
-            if jq -e '.issue.labels[] | select(.name == "needs triage")' "$EVENT_PATH" > /dev/null; then
-              exit 0
+            if [[ "$action" == "opened" ]] &&
+               ! jq -e '.issue.labels[] | select(.name == "needs triage")' "$EVENT_PATH" > /dev/null; then
+              gh issue edit "$ISSUE_NUMBER" --repo "$REPO" "${triage_args[@]}"
             fi
-            gh issue edit "$ISSUE_NUMBER" --repo "$REPO" "${args[@]}"
             exit 0
           fi
 
           label="$(bash .github/scripts/classify_issue_type.sh "$title" < "$body_file")"
           echo "applying type label: ${label}"
-          gh issue edit "$ISSUE_NUMBER" --repo "$REPO" --add-label "$label" "${args[@]}"
+          gh issue edit "$ISSUE_NUMBER" --repo "$REPO" --add-label "$label" "${triage_args[@]}"
