@@ -176,15 +176,17 @@ itself. Because it relaunches in place, neither the unit nor the launcher sees t
 two crash folders in a quarter of an hour are read as a crash loop, and the shell turns plugins
 off for itself.
 
-**Where to look.** Open **Nexus → System → Shell health** (or run `caelestia crash show`). It
-shows the last crash, why the shell recovered, which plugins failed to load, and any options the
-config could not read - the issues the "Config loaded with N issues" toast only counts. **Run
-checks** runs the same diagnostics `caelestia doctor` prints in a terminal; it looks across
-startup, install, environment, config, plugins, KDE integration, dependencies and services,
-fixes the problems the shell owns, and prints a copyable command for the rest. **Copy
-crash report** builds a markdown report (build, distro, kernel, crash signal, stack trace, end of
-the shell log) that you can paste into the crash issue template; **Open an issue** opens it.
-Nothing is sent anywhere unless you paste it yourself.
+**Where to look.** Open **Nexus → System → Shell health** (or run `caelestia crash show`). The
+dashboard leads with the overall health state and a ring showing how many checks passed, then
+lists issues as cards with one primary action each. The shell fixes what it owns (including
+removing invalid config options, with a timestamped `shell.json.bak-*` backup first) and the
+rest open the relevant config file, folder, shell log or Nexus page instead of making you copy a
+command; technical evidence and raw commands stay under **Details**. **Fix all** runs only the
+safe, non-disruptive fixes. **Run checks** runs the same diagnostics `caelestia doctor` prints in
+a terminal across startup, install, environment, config, plugins, KDE integration, dependencies
+and services. **Copy crash report** builds a markdown report (build, distro, kernel, crash
+signal, stack trace, end of the shell log) that you can paste into the crash issue template;
+**Open an issue** opens it. Nothing is sent anywhere unless you paste it yourself.
 
 **By hand.** To restart Caelestia without loading plugins, or to go back to loading them:
 
@@ -1768,9 +1770,11 @@ caelestia doctor --auto-fix --dry-run  # show what auto-fix would change
 Scans are read-only and never use the network. Exit codes: `0` healthy (or every requested fix
 resolved), `1` errors remain (or warnings with `--strict`), `2` usage or engine failure. Fixes
 are limited to shell-owned state: restart the shell, read or clear its flags, toggle a plugin,
-reset or reload a shell service. Packages, config edits and everything else are printed as
-copyable commands instead. The shell runs the safe auto-fixes once after a start becomes
-healthy; set `CAELESTIA_DOCTOR_AUTOFIX=0` to opt out, and auto-fix is skipped in safe mode.
+reset or reload a shell service, and remove invalid options from `shell.json` after writing a
+timestamped backup beside it. Packages, sudo-required operations and other external fixes are
+reported with a UI destination (config, folder, log or Nexus page) and a copyable command under
+the issue details. The shell runs the safe auto-fixes once after a start becomes healthy; set
+`CAELESTIA_DOCTOR_AUTOFIX=0` to opt out, and auto-fix is skipped in safe mode.
 
 ### System State Checks
 

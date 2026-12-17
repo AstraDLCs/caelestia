@@ -764,4 +764,111 @@ test_the_crash_report_includes_a_doctor_summary() {
     rm -f "$out"
 }
 
+test_config_option_removal_backs_up_and_rechecks() {
+    local fixture config live out status watcher backup
+    fixture="$(new_fixture)"
+    mkdir -p "$fixture/home/.config/caelestia"
+    config="$fixture/home/.config/caelestia/shell.json"
+    live="$fixture/state/doctor-live.json"
+    cat > "$config" <<'JSON'
+{
+    "border": {
+        "screenRounding": 2,
+        "rounding": 8
+    },
+    "general": {
+        "compact": true
+    }
+}
+JSON
+    printf '{"schema":1,"configDiagnostics":[{"option":"border.screenRounding","message":"unknown option"}]}\n' > "$live"
+
+    # The shell republishes live facts after its config watcher reloads. Stand in for it so
+    # the doctor's recheck sees the changed config instead of the snapshot from before.
+    (
+        for _ in {1..30}; do
+            if ! grep -q "screenRounding" "$config" 2>/dev/null; then
+                printf '{"schema":1,"configDiagnostics":[]}\n' > "$live"
+                break
+            fi
+            sleep 0.05
+        done
+    ) &
+    watcher=$!
+    out="$(mktemp)"
+
+    run_doctor "$fixture" config.live-diagnostics --live "$live" --fix config.live-diagnostics --json >"$out" 2>/dev/null
+    status=$?
+    wait "$watcher" 2>/dev/null || true
+
+    assert_eq "0" "$status" "the config fix exits 0"
+    assert_eq "ok" "$(check_status "$out" config.live-diagnostics)" "the recheck passes after the option is removed"
+    assert_eq "true" "$(check_field "$out" config.live-diagnostics fixed)" "the fix is recorded"
+    assert_file_not_contains "$config" "screenRounding" "the invalid option is gone"
+    "$PYTHON" -c '
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as handle:
+    data = json.load(handle)
+assert data["border"]["rounding"] == 8
+assert data["general"]["compact"] is True
+' "$config" || fail_with_output "other config values are preserved" "config no longer matches"
+
+    backup="$(find "$fixture/home/.config/caelestia" -maxdepth 1 -name 'shell.json.bak-*' -print -quit)"
+    assert_file_exists "$backup" "a timestamped backup is written"
+    assert_file_contains "$backup" "screenRounding" "the backup keeps the original option"
+    assert_json "the report names the backup" "$out" \
+        'any("backup" in action["message"] for action in d.get("actions", []))'
+    rm -f "$out"
+}
+
+test_config_removal_refuses_to_touch_invalid_or_missing_options() {
+    local fixture config live out
+    fixture="$(new_fixture)"
+    mkdir -p "$fixture/home/.config/caelestia"
+    config="$fixture/home/.config/caelestia/shell.json"
+    live="$fixture/state/doctor-live.json"
+    out="$(mktemp)"
+
+    printf '{"border": {"rounding": 8}}\n' > "$config"
+    printf '{"schema":1,"configDiagnostics":[{"option":"border.missing","message":"unknown option"}]}\n' > "$live"
+    run_doctor "$fixture" config.live-diagnostics --live "$live" --fix config.live-diagnostics --json >"$out" 2>/dev/null
+    assert_eq "1" "$?" "a missing option is not a successful fix"
+    assert_eq "false" "$(check_field "$out" config.live-diagnostics fixed)" "nothing is marked fixed"
+    assert_eq '{"border": {"rounding": 8}}' "$(tr -d '\n' < "$config")" "the config is untouched"
+    assert_eq "" "$(find "$fixture/home/.config/caelestia" -maxdepth 1 -name 'shell.json.bak-*' -print -quit)" \
+        "no backup is made when nothing changes"
+
+    printf '{bad json\n' > "$config"
+    printf '{"schema":1,"configDiagnostics":[{"option":"border.screenRounding","message":"unknown option"}]}\n' > "$live"
+    run_doctor "$fixture" config.live-diagnostics --live "$live" --fix config.live-diagnostics --json >"$out" 2>/dev/null
+    assert_eq "1" "$?" "invalid JSON is refused"
+    assert_file_contains "$config" "{bad json" "the unreadable config is untouched"
+    assert_eq "" "$(find "$fixture/home/.config/caelestia" -maxdepth 1 -name 'shell.json.bak-*' -print -quit)" \
+        "invalid JSON gets no backup"
+    rm -f "$out"
+}
+
+test_fix_metadata_carries_ui_destinations() {
+    local fixture config live out
+    fixture="$(new_fixture)"
+    mkdir -p "$fixture/home/.config/caelestia" "$fixture/plugins/broken"
+    config="$fixture/home/.config/caelestia/shell.json"
+    live="$fixture/state/doctor-live.json"
+    printf '{"border": {"screenRounding": 2}}\n' > "$config"
+    printf '{broken\n' > "$fixture/plugins/broken/metadata.json"
+    printf '{"schema":1,"configDiagnostics":[{"option":"border.screenRounding","message":"unknown option"}]}\n' > "$live"
+    out="$(mktemp)"
+
+    run_doctor "$fixture" config.live-diagnostics plugins.manifests --live "$live" --json >"$out" 2>/dev/null
+    assert_json "the config fix is explicit and removable" "$out" \
+        'next(c for c in d["checks"] if c["id"] == "config.live-diagnostics")["fix"]["kind"] == "explicit" and next(c for c in d["checks"] if c["id"] == "config.live-diagnostics")["fix"]["action"] == "remove_config_options"'
+    assert_json "the config fix carries its open-config destination" "$out" \
+        'next(c for c in d["checks"] if c["id"] == "config.live-diagnostics")["fix"]["ui"] == "open_config" and next(c for c in d["checks"] if c["id"] == "config.live-diagnostics")["fix"]["uiTarget"].endswith("shell.json")'
+    assert_json "the manifest fix carries its folder destination" "$out" \
+        'next(c for c in d["checks"] if c["id"] == "plugins.manifests")["fix"]["ui"] == "open_folder" and next(c for c in d["checks"] if c["id"] == "plugins.manifests")["fix"]["route"] == "manual"'
+    rm -f "$out"
+}
+
 run_tests

@@ -21,7 +21,7 @@ from ..model import (
 )
 
 
-@doctor_check("startup.unit", fix_kinds=("auto", "manual"))
+@doctor_check("startup.unit", fix_kinds=("auto", "explicit", "manual"))
 def check_startup_unit(ctx: Context) -> Outcome:
     props = ctx.unit_properties(ctx.unit)
     evidence = [f"unit: {ctx.unit}"]
@@ -39,7 +39,12 @@ def check_startup_unit(ctx: Context) -> Outcome:
             "Shell user unit is missing",
             "No systemd user unit manages the shell.",
             [f"searched: {unit_file}"],
-            manual_fix("Reinstall the shell service", "caelestia install"),
+            manual_fix(
+                "Reinstall the shell service",
+                "caelestia install",
+                ui="open_page",
+                ui_target="updates",
+            ),
             docs="docs/TROUBLESHOOTING.md#31-shell-doesnt-start-after-login",
         )
     for key in ("LoadState", "UnitFileState", "ActiveState", "Result", "FragmentPath"):
@@ -55,7 +60,12 @@ def check_startup_unit(ctx: Context) -> Outcome:
             "Shell user unit is missing",
             "The caelestia-shell.service unit is not installed.",
             evidence,
-            manual_fix("Reinstall the shell service", "caelestia install"),
+            manual_fix(
+                "Reinstall the shell service",
+                "caelestia install",
+                ui="open_page",
+                ui_target="updates",
+            ),
             docs="docs/TROUBLESHOOTING.md#31-shell-doesnt-start-after-login",
         )
     if unit_state == "masked":
@@ -64,7 +74,12 @@ def check_startup_unit(ctx: Context) -> Outcome:
             "Shell user unit is masked",
             "A masked unit cannot start until it is unmasked.",
             evidence,
-            manual_fix("Unmask the shell unit", "systemctl --user unmask caelestia-shell.service && caelestia install"),
+            explicit_fix(
+                "Unmask and enable the shell unit",
+                "enable_unit",
+                "systemctl --user unmask caelestia-shell.service && systemctl --user enable caelestia-shell.service",
+                target=ctx.unit,
+            ),
             docs="docs/TROUBLESHOOTING.md#31-shell-doesnt-start-after-login",
         )
     if active == "failed":
@@ -87,7 +102,12 @@ def check_startup_unit(ctx: Context) -> Outcome:
             "Shell user unit is not enabled",
             "The shell will not start at login unless the unit is enabled.",
             evidence,
-            manual_fix("Enable the shell unit", "systemctl --user enable caelestia-shell.service"),
+            explicit_fix(
+                "Enable the shell unit",
+                "enable_unit",
+                "systemctl --user enable caelestia-shell.service",
+                target=ctx.unit,
+            ),
             docs="docs/TROUBLESHOOTING.md#31-shell-doesnt-start-after-login",
         )
     if active in ("active", "activating", "reloading"):

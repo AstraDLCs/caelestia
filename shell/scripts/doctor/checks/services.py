@@ -58,7 +58,12 @@ def check_services_cliphist(ctx: Context) -> Outcome:
                 "Clipboard history service is not installed",
                 "Clipboard history tools are present, but cliphist.service is missing.",
                 ["cliphist.service: not found"],
-                manual_fix("Reinstall the shell services", "caelestia install"),
+                manual_fix(
+                    "Reinstall the shell services",
+                    "caelestia install",
+                    ui="open_page",
+                    ui_target="updates",
+                ),
                 docs="docs/TROUBLESHOOTING.md#39-copypaste-crashes-krita-or-inkscape-cliphistservice",
             )
         return Outcome("ok", "Clipboard history service is not installed")
@@ -110,7 +115,7 @@ def check_services_ydotoold(ctx: Context) -> Outcome:
     )
 
 
-@doctor_check("services.update-checker", fix_kinds=("manual",))
+@doctor_check("services.update-checker", fix_kinds=("explicit",))
 def check_services_update_checker(ctx: Context) -> Outcome:
     if ctx.which("systemctl") is None:
         return Outcome("skipped", "systemctl is not available")
@@ -127,5 +132,10 @@ def check_services_update_checker(ctx: Context) -> Outcome:
         "Update checker timer is not active",
         f"caelestia-update-checker.timer is {active or 'inactive'}.",
         [f"ActiveState: {active or 'unknown'}", f"UnitFileState: {properties.get('UnitFileState', 'unknown')}"],
-        manual_fix("Enable the update checker", "systemctl --user enable --now caelestia-update-checker.timer"),
+        explicit_fix(
+            "Enable the update checker",
+            "enable_unit",
+            "caelestia doctor --fix services.update-checker",
+            target="caelestia-update-checker.timer",
+        ),
     )

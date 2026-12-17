@@ -102,7 +102,12 @@ def check_resources_disk(ctx: Context) -> Outcome:
             "Disk space is critically low",
             f"Less than {DISK_ERROR_BYTES // (1024 ** 2)} MiB is free.",
             evidence,
-            manual_fix("Find large directories", "du -xh --max-depth=1 ~ 2>/dev/null | sort -h | tail -n 10"),
+            manual_fix(
+                "Open Storage",
+                "du -xh --max-depth=1 ~ 2>/dev/null | sort -h | tail -n 10",
+                ui="open_page",
+                ui_target="storage",
+            ),
         )
     if worst_free < DISK_WARNING_BYTES:
         return Outcome(
@@ -110,7 +115,12 @@ def check_resources_disk(ctx: Context) -> Outcome:
             "Disk space is low",
             f"Less than {DISK_WARNING_BYTES // (1024 ** 3)} GiB is free.",
             evidence,
-            manual_fix("Find large directories", "du -xh --max-depth=1 ~ 2>/dev/null | sort -h | tail -n 10"),
+            manual_fix(
+                "Open Storage",
+                "du -xh --max-depth=1 ~ 2>/dev/null | sort -h | tail -n 10",
+                ui="open_page",
+                ui_target="storage",
+            ),
         )
     return Outcome("ok", "Enough free disk space", evidence=evidence)
 
@@ -163,5 +173,10 @@ def check_resources_journal_errors(ctx: Context) -> Outcome:
         plural(len(matches), "error line") + " in the recent shell log",
         matches[-1],
         matches[-5:],
-        manual_fix("Open the shell log", f"journalctl --user -u {ctx.unit} -n 200 --no-pager"),
+        manual_fix(
+            "Open the shell log",
+            f"journalctl --user -u {ctx.unit} -n 200 --no-pager",
+            ui="open_log",
+            ui_target=ctx.unit,
+        ),
     )

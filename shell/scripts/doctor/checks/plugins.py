@@ -54,7 +54,12 @@ def check_plugins_manifests(ctx: Context) -> Outcome:
             plural(len(problems), "plugin manifest") + " need attention",
             problems[0],
             problems[:20],
-            manual_fix("Inspect the plugin folder", f"ls -l {shlex.quote(folder_hint)}"),
+            manual_fix(
+                "Inspect the plugin folder",
+                f"ls -l {shlex.quote(folder_hint)}",
+                ui="open_folder",
+                ui_target=folder_hint,
+            ),
         )
     return Outcome("ok", "Every plugin manifest is valid", f"Checked {plural(seen, 'plugin')}.")
 
@@ -96,11 +101,19 @@ def check_plugins_load_errors(ctx: Context) -> Outcome:
                 route="shell",
             )
         else:
-            fix = manual_fix("Inspect the plugin folder", f"ls -l {shlex.quote(next(iter(errors)))}")
+            folder = next(iter(errors))
+            fix = manual_fix(
+                "Inspect the plugin folder",
+                f"ls -l {shlex.quote(folder)}",
+                ui="open_folder",
+                ui_target=folder if "/" in folder else str(ctx.plugins_user_dir),
+            )
     else:
         fix = manual_fix(
             "Inspect the shell log",
             f"journalctl --user -u {ctx.unit} -n 200 --no-pager",
+            ui="open_log",
+            ui_target=ctx.unit,
         )
     return Outcome(
         "error",

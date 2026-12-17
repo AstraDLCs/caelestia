@@ -8,7 +8,7 @@ import shlex
 from pathlib import Path
 
 from ..context import Context
-from ..model import Outcome, doctor_check, manual_fix, plural
+from ..model import Outcome, doctor_check, explicit_fix, manual_fix, plural
 
 
 @doctor_check("config.parse", fix_kinds=("manual",))
@@ -50,6 +50,8 @@ def check_config_parse(ctx: Context) -> Outcome:
             manual_fix(
                 "Find the JSON error",
                 f"python3 -m json.tool {shlex.quote(str(first_bad or ctx.shell_json))}",
+                ui="open_config",
+                ui_target=str(first_bad or ctx.shell_json),
             ),
         )
     if present == 0:
@@ -68,7 +70,8 @@ def check_config_writable(ctx: Context) -> Outcome:
                 "The config path is not a directory",
                 str(directory),
                 [f"path: {directory}"],
-                manual_fix("Inspect the config path", f"ls -ld {shlex.quote(str(directory))}"),
+                manual_fix("Inspect the config path", f"ls -ld {shlex.quote(str(directory))}",
+                           ui="open_folder", ui_target=str(directory)),
             )
         if not os.access(directory, os.W_OK | os.X_OK):
             return Outcome(
@@ -76,7 +79,8 @@ def check_config_writable(ctx: Context) -> Outcome:
                 "The config directory is not writable",
                 "The shell cannot save settings until the directory is writable.",
                 [f"path: {directory}", f"owner: {directory.stat().st_uid}"],
-                manual_fix("Fix config ownership", f'sudo chown -R "$USER" {shlex.quote(str(directory))}'),
+                manual_fix("Fix config ownership", f'sudo chown -R "$USER" {shlex.quote(str(directory))}',
+                           ui="open_folder", ui_target=str(directory)),
             )
         evidence.append(f"directory: {directory}")
     else:
@@ -87,7 +91,8 @@ def check_config_writable(ctx: Context) -> Outcome:
                 "The config directory cannot be created",
                 f"{parent} is not writable.",
                 [f"path: {parent}"],
-                manual_fix("Fix config ownership", f'sudo chown -R "$USER" {shlex.quote(str(parent))}'),
+                manual_fix("Fix config ownership", f'sudo chown -R "$USER" {shlex.quote(str(parent))}',
+                           ui="open_folder", ui_target=str(parent)),
             )
         evidence.append(f"directory: {directory} (will be created)")
     for path in (ctx.shell_json, ctx.tokens_json):
@@ -97,12 +102,13 @@ def check_config_writable(ctx: Context) -> Outcome:
                 f"{path.name} is not writable",
                 "The shell cannot save changes to this config file.",
                 evidence + [f"file: {path}"],
-                manual_fix("Fix config ownership", f'sudo chown "$USER" {shlex.quote(str(path))}'),
+                manual_fix("Fix config ownership", f'sudo chown "$USER" {shlex.quote(str(path))}',
+                           ui="open_folder", ui_target=str(path.parent)),
             )
     return Outcome("ok", "The config directory is writable", evidence=evidence)
 
 
-@doctor_check("config.live-diagnostics", requires=("config.parse",), fix_kinds=("manual",))
+@doctor_check("config.live-diagnostics", requires=("config.parse",), fix_kinds=("explicit", "manual"))
 def check_config_live_diagnostics(ctx: Context) -> Outcome:
     live = ctx.live_facts()
     if live is None:
@@ -113,18 +119,38 @@ def check_config_live_diagnostics(ctx: Context) -> Outcome:
     if not diagnostics:
         return Outcome("ok", "The shell read every config option")
     entries: list[str] = []
+    options: list[str] = []
     for item in diagnostics:
         if not isinstance(item, dict):
             continue
         option = str(item.get("option") or "")
         message = str(item.get("message") or "")
         entries.append(f"{option}: {message}" if option else message)
+        if option and option not in options:
+            options.append(option)
     if not entries:
         return Outcome("info", "The shell reported a config diagnostic", str(diagnostics)[:300])
+    config_path = str(ctx.shell_json)
+    if options:
+        fix = explicit_fix(
+            "Remove invalid option" if len(options) == 1 else "Remove invalid options",
+            "remove_config_options",
+            "caelestia doctor --fix config.live-diagnostics",
+            target="\n".join(options),
+            ui="open_config",
+            ui_target=config_path,
+        )
+    else:
+        fix = manual_fix(
+            "Open the config file",
+            f"xdg-open {shlex.quote(config_path)}",
+            ui="open_config",
+            ui_target=config_path,
+        )
     return Outcome(
         "warning",
         plural(len(entries), "config option") + " could not be read",
         entries[0],
         entries[:20],
-        manual_fix("Open the config file", f"xdg-open {shlex.quote(str(ctx.shell_json))}"),
+        fix,
     )

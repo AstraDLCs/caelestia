@@ -111,11 +111,12 @@ def apply_fix(ctx: Context, spec: CheckSpec, outcome: Outcome, dry_run: bool = F
         changed, message = False, f"{type(exc).__name__}: {exc}"
     if not changed:
         return False, message, outcome
-    rechecked = _recheck(ctx, spec, fix.route == "shell")
-    if fix.route == "shell" and rechecked.status in ("error", "warning"):
+    waits_for_shell = fix.route == "shell" or fix.action == "remove_config_options"
+    rechecked = _recheck(ctx, spec, waits_for_shell)
+    if waits_for_shell and rechecked.status in ("error", "warning"):
         # The shell writes its live facts on its own event loop; give that write a moment
         # to land before deciding the fix did not take.
-        for _ in range(5):
+        for _ in range(10):
             time.sleep(0.1)
             rechecked = _recheck(ctx, spec, True)
             if rechecked.status not in ("error", "warning"):

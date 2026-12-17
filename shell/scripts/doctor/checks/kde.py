@@ -71,7 +71,12 @@ def check_kde_workspace_tracker(ctx: Context) -> Outcome:
         "Workspace tracker effect is not loaded",
         detail,
         evidence,
-        manual_fix("Update or rebuild Caelestia", "caelestia update"),
+        manual_fix(
+            "Update or rebuild Caelestia",
+            "caelestia update",
+            ui="open_page",
+            ui_target="updates",
+        ),
         docs="docs/TROUBLESHOOTING.md#38-workspace-tracker-effect-stops-loading-after-a-kde-update",
     )
 
@@ -133,7 +138,12 @@ def check_kde_wayland_desktop(ctx: Context) -> Outcome:
             "Quickshell's Wayland interface declaration is missing",
             "Window previews and screencasting need the desktop entry that requests them.",
             [f"missing: {candidates[0]}"],
-            manual_fix("Recreate the desktop entry", "caelestia install"),
+            manual_fix(
+                "Recreate the desktop entry",
+                "caelestia install",
+                ui="open_page",
+                ui_target="updates",
+            ),
             docs="docs/TROUBLESHOOTING.md#33-window-thumbnails--screencast-not-working",
         )
     content = ctx.read(desktop_file)
@@ -149,7 +159,12 @@ def check_kde_wayland_desktop(ctx: Context) -> Outcome:
             "Quickshell's Wayland interface declaration is incomplete",
             f"Missing: {', '.join(missing)}.",
             [f"file: {desktop_file}", f"interfaces: {line or '(none)'}"],
-            manual_fix("Recreate the desktop entry", "caelestia install"),
+            manual_fix(
+                "Recreate the desktop entry",
+                "caelestia install",
+                ui="open_page",
+                ui_target="updates",
+            ),
             docs="docs/TROUBLESHOOTING.md#33-window-thumbnails--screencast-not-working",
         )
     return Outcome("ok", "Quickshell's Wayland interface declaration is in place", evidence=[f"file: {desktop_file}"])

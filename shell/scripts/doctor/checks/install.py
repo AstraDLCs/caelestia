@@ -84,7 +84,12 @@ def check_install_verify(ctx: Context) -> Outcome:
             "Install verification failed",
             problems[0] + (f" (+{len(problems) - 1} more)" if len(problems) > 1 else ""),
             evidence + [f"problem: {item}" for item in problems],
-            manual_fix("Reinstall or update Caelestia", "caelestia install"),
+            manual_fix(
+                "Reinstall or update Caelestia",
+                "caelestia install",
+                ui="open_page",
+                ui_target="updates",
+            ),
         )
     return Outcome("ok", "Install matches its build", "Version, provenance and QML plugins agree.", evidence)
 
@@ -139,7 +144,12 @@ def check_install_qml_libraries(ctx: Context) -> Outcome:
             "Installed QML libraries have missing shared libraries",
             missing[0],
             missing[:10],
-            manual_fix("Update or rebuild Caelestia", "caelestia update"),
+            manual_fix(
+                "Update or rebuild Caelestia",
+                "caelestia update",
+                ui="open_page",
+                ui_target="updates",
+            ),
         )
     return Outcome("ok", "Every QML library resolves", f"Checked {plural(len(libraries), 'library')}.")
 
@@ -154,7 +164,12 @@ def check_install_config_path(ctx: Context) -> Outcome:
             "Shell config is missing",
             f"{ctx.shell_config} does not exist.",
             [f"config: {ctx.shell_config}"],
-            manual_fix("Deploy the shell config", "caelestia install"),
+            manual_fix(
+                "Deploy the shell config",
+                "caelestia install",
+                ui="open_folder",
+                ui_target=str(ctx.shell_config.parent),
+            ),
         )
     if package_config.is_file() and user_config.is_file() and package_config != user_config:
         return Outcome(
@@ -165,6 +180,8 @@ def check_install_config_path(ctx: Context) -> Outcome:
             manual_fix(
                 "Inspect both config paths",
                 f"ls -l {shlex.quote(str(package_config))} {shlex.quote(str(user_config))}",
+                ui="open_folder",
+                ui_target=str(user_config.parent),
             ),
         )
     return Outcome("ok", "Shell config is in place", f"Using {ctx.shell_config}.", [f"config: {ctx.shell_config}"])

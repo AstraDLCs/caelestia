@@ -2,18 +2,24 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
+import shutil
 import stat
+import tempfile
+import time
 from pathlib import Path
-from typing import Callable
+from typing import Any, Callable
 
 from .context import Context
 from .model import RunResult
 
 SERVICE_RE = re.compile(r"^[A-Za-z0-9_.@-]+\.service$")
+UNIT_RE = re.compile(r"^[A-Za-z0-9_.@-]+\.(service|timer)$")
 ALLOWED_RESTART_SERVICES = {"cliphist.service"}
 ALLOWED_ENABLE_SERVICES = {"cliphist.service"}
+ALLOWED_UNITS = {"caelestia-shell.service", "caelestia-update-checker.timer"}
 ALLOWED_LEGACY_SERVICES = {"qs-kwin-bridge.service", "kde-material-you-colors.service"}
 
 
@@ -142,11 +148,122 @@ def _doctor_restart_service(ctx: Context, target: str) -> tuple[bool, str]:
     return _systemctl(ctx, "restart", target, success=f"Restarted {target}")
 
 
+def _config_path_tokens(option: str) -> list[str | int]:
+    tokens: list[str | int] = []
+    for match in re.finditer(r"([^.[\]]+)|\[([0-9]+)\]", option):
+        if match.group(1) is not None:
+            tokens.append(match.group(1))
+        else:
+            tokens.append(int(match.group(2)))
+    return tokens
+
+
+def _remove_json_path(data: Any, tokens: list[str | int]) -> bool:
+    if not tokens:
+        return False
+    current = data
+    for token in tokens[:-1]:
+        if isinstance(token, int):
+            if not isinstance(current, list) or token >= len(current):
+                return False
+            current = current[token]
+        else:
+            if not isinstance(current, dict) or token not in current:
+                return False
+            current = current[token]
+    last = tokens[-1]
+    if isinstance(last, int):
+        if not isinstance(current, list) or last >= len(current):
+            return False
+        del current[last]
+        return True
+    if not isinstance(current, dict) or last not in current:
+        return False
+    del current[last]
+    return True
+
+
+def _backup_path(path: Path) -> Path:
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    candidate = path.with_name(f"{path.name}.bak-{stamp}")
+    index = 1
+    while candidate.exists():
+        candidate = path.with_name(f"{path.name}.bak-{stamp}-{index}")
+        index += 1
+    return candidate
+
+
+def _doctor_remove_config_options(ctx: Context, target: str) -> tuple[bool, str]:
+    options = [line.strip() for line in target.splitlines() if line.strip()]
+    if not options:
+        return False, "No config option was named for removal"
+    path = ctx.shell_json
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        return False, f"Could not read {path}: {exc}"
+    try:
+        data = json.loads(text)
+    except ValueError as exc:
+        return False, f"{path} is not valid JSON: {exc}"
+    if not isinstance(data, dict):
+        return False, f"{path} does not contain a JSON object"
+    removed: list[str] = []
+    missing: list[str] = []
+    for option in options:
+        if _remove_json_path(data, _config_path_tokens(option)):
+            removed.append(option)
+        else:
+            missing.append(option)
+    if not removed:
+        return False, f"None of the reported options were found in {path}"
+    try:
+        info = path.stat()
+        backup = _backup_path(path)
+        shutil.copy2(path, backup)
+        content = json.dumps(data, indent=4, ensure_ascii=False) + "\n"
+        with tempfile.NamedTemporaryFile(
+            "w",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            encoding="utf-8",
+            newline="\n",
+            delete=False,
+        ) as handle:
+            temporary = Path(handle.name)
+            handle.write(content)
+        try:
+            os.chmod(temporary, stat.S_IMODE(info.st_mode))
+            os.replace(temporary, path)
+        except OSError:
+            temporary.unlink(missing_ok=True)
+            raise
+    except OSError as exc:
+        return False, f"Could not update {path}: {exc}"
+    message = f"Removed {', '.join(removed)} from {path.name} (backup: {backup.name})"
+    if missing:
+        message += f"; not found: {', '.join(missing)}"
+    return True, message
+
+
 def _doctor_enable_start_service(ctx: Context, target: str) -> tuple[bool, str]:
     if target not in ALLOWED_ENABLE_SERVICES:
         return False, f"Refusing to enable an unexpected service: {target}"
     ctx.systemctl("reset-failed", target)
     return _systemctl(ctx, "enable", "--now", target, success=f"Enabled and started {target}")
+
+
+def _doctor_enable_unit(ctx: Context, target: str) -> tuple[bool, str]:
+    unit = target or ctx.unit
+    if unit != ctx.unit and unit not in ALLOWED_UNITS:
+        return False, f"Refusing to enable an unexpected unit: {unit}"
+    if not UNIT_RE.match(unit):
+        return False, f"Refusing to enable an unexpected unit: {unit}"
+    if not ctx.which("systemctl"):
+        return False, "systemctl is not available"
+    ctx.systemctl("unmask", unit)
+    return _systemctl(ctx, "enable", "--now", unit, success=f"Enabled {unit}")
 
 
 def _doctor_disable_legacy_service(ctx: Context, target: str) -> tuple[bool, str]:
@@ -199,6 +316,8 @@ DOCTOR_ACTIONS: dict[str, Callable[[Context, str], tuple[bool, str]]] = {
     "start_shell": _doctor_start_shell,
     "restart_service": _doctor_restart_service,
     "enable_start_service": _doctor_enable_start_service,
+    "enable_unit": _doctor_enable_unit,
+    "remove_config_options": _doctor_remove_config_options,
     "disable_legacy_service": _doctor_disable_legacy_service,
 }
 

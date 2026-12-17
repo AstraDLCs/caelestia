@@ -78,7 +78,12 @@ def check_env_runtime_dir(ctx: Context) -> Outcome:
                 "The runtime fallback is not usable",
                 f"{fallback} is not a private directory owned by the current user.",
                 evidence,
-                manual_fix("Inspect the runtime fallback", f"ls -ld {shlex.quote(str(fallback))}"),
+                manual_fix(
+                    "Inspect the runtime fallback",
+                    f"ls -ld {shlex.quote(str(fallback))}",
+                    ui="open_folder",
+                    ui_target=str(fallback.parent),
+                ),
             )
         if info.st_mode & 0o077:
             return Outcome(
@@ -119,7 +124,12 @@ def check_env_runtime_dir(ctx: Context) -> Outcome:
             "XDG_RUNTIME_DIR is owned by another user",
             f"{runtime} is not a private directory owned by uid {uid}.",
             evidence,
-            manual_fix("Inspect the runtime directory", f"ls -ld {shlex.quote(str(runtime))}"),
+            manual_fix(
+                "Inspect the runtime directory",
+                f"ls -ld {shlex.quote(str(runtime))}",
+                ui="open_folder",
+                ui_target=str(runtime.parent),
+            ),
         )
     if info.st_mode & 0o077:
         return Outcome(
@@ -245,7 +255,12 @@ def check_env_mangohud(ctx: Context) -> Outcome:
             "MangoHud is a known cause of shell crash loops on KDE. Start the shell with "
             "DISABLE_MANGOHUD=1.",
             evidence,
-            manual_fix("Disable MangoHud for the shell", MANGOHUD_FIX),
+            manual_fix(
+                "Disable MangoHud for the shell",
+                MANGOHUD_FIX,
+                ui="open_folder",
+                ui_target=str(ctx.config_home / "systemd/user"),
+            ),
             docs=MANGOHUD_DOCS,
         )
     if unit_content and not guard_in_unit:
@@ -254,7 +269,12 @@ def check_env_mangohud(ctx: Context) -> Outcome:
             "The shell unit is missing the MangoHud guard",
             "A session-wide MangoHud setup can inject itself into the shell and crash-loop it.",
             evidence,
-            manual_fix("Add the MangoHud guard", MANGOHUD_FIX),
+            manual_fix(
+                "Add the MangoHud guard",
+                MANGOHUD_FIX,
+                ui="open_folder",
+                ui_target=str(ctx.config_home / "systemd/user"),
+            ),
             docs=MANGOHUD_DOCS,
         )
     return Outcome("ok", "MangoHud is not injected into the shell", evidence=evidence)

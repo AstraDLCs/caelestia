@@ -114,6 +114,8 @@ class Fix:
     action: str = ""
     target: str = ""
     command: str = ""
+    ui: str = ""
+    ui_target: str = ""
 
     def as_dict(self) -> dict:
         data = {
@@ -124,6 +126,12 @@ class Fix:
         }
         if self.action:
             data["action"] = self.action
+        if self.target:
+            data["target"] = self.target
+        if self.ui:
+            data["ui"] = self.ui
+        if self.ui_target:
+            data["uiTarget"] = self.ui_target
         return data
 
 
@@ -173,14 +181,17 @@ def doctor_check(check_id: str, *, requires: tuple[str, ...] = (), timeout: floa
     return decorate
 
 
-def auto_fix(label: str, action: str, command: str = "", target: str = "") -> Fix:
+def auto_fix(label: str, action: str, command: str = "", target: str = "",
+             ui: str = "", ui_target: str = "") -> Fix:
     return Fix(kind="auto", label=label, route="doctor", action=action, target=target,
-               command=command or "caelestia doctor --fix")
+               command=command or "caelestia doctor --fix", ui=ui, ui_target=ui_target)
 
 
-def explicit_fix(label: str, action: str, command: str = "", target: str = "", route: str = "doctor") -> Fix:
-    return Fix(kind="explicit", label=label, route=route, action=action, target=target, command=command)
+def explicit_fix(label: str, action: str, command: str = "", target: str = "", route: str = "doctor",
+                 ui: str = "", ui_target: str = "") -> Fix:
+    return Fix(kind="explicit", label=label, route=route, action=action, target=target, command=command,
+               ui=ui, ui_target=ui_target)
 
 
-def manual_fix(label: str, command: str = "") -> Fix:
-    return Fix(kind="manual", label=label, route="manual", command=command)
+def manual_fix(label: str, command: str = "", ui: str = "", ui_target: str = "") -> Fix:
+    return Fix(kind="manual", label=label, route="manual", command=command, ui=ui, ui_target=ui_target)
