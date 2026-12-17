@@ -90,6 +90,7 @@ Usage: caelestia <command> [args...]
 Commands
   shell [OPTS] [MESSAGE...]    start the shell, or message the running one
   safe-mode <on|off>           restart with plugins disabled, or restore them
+  doctor [OPTS] [CHECK...]     diagnose the shell and fix the problems it owns
   crash <show|copy|clear>      show, copy, or clear the shell's crash record
   install                      set up this user's half of the shell
   update [REF]                 update the shell and re-apply the configuration
@@ -418,6 +419,21 @@ cmd_safe_mode() {
     fi
 }
 
+cmd_doctor() {
+    local helper
+    helper="$(dirname -- "$CAELESTIA_SHELL_CONFIG")/scripts/shell-doctor.py"
+    if [[ ! -f "$helper" ]]; then
+        printf '[ERR] doctor helper is missing: %s\n' "$helper" >&2
+        printf '      Run caelestia install to deploy the shell scripts.\n' >&2
+        return 1
+    fi
+    if ! command -v python3 >/dev/null 2>&1; then
+        printf '[ERR] python3 is required for caelestia doctor\n' >&2
+        return 1
+    fi
+    exec python3 "$helper" "$@"
+}
+
 cmd_crash() {
     local dir helper report
     dir="$(dirname -- "$CAELESTIA_SHELL_CONFIG")"
@@ -459,6 +475,9 @@ main() {
             ;;
         safe-mode)
             cmd_safe_mode "$@"
+            ;;
+        doctor)
+            cmd_doctor "$@"
             ;;
         crash)
             cmd_crash "$@"

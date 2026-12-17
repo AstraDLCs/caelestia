@@ -52,6 +52,52 @@ crash_report_folder() {
     shell_health_crashes 1 | cut -d'|' -f2-
 }
 
+# The short version of caelestia doctor: counts plus every warning or error. The full JSON
+# stays in the report tool; this is what fits in an issue.
+crash_report_doctor() {
+    local script
+    script="$(shell_health_config_dir)/scripts/shell-doctor.py"
+    if [ ! -r "$script" ]; then
+        printf 'not available\n'
+        return 0
+    fi
+    if ! command -v python3 >/dev/null 2>&1; then
+        printf 'python3 is not available\n'
+        return 0
+    fi
+    python3 - "$script" <<'PY'
+import json
+import subprocess
+import sys
+
+try:
+    result = subprocess.run(
+        [sys.executable, sys.argv[1], "--json"],
+        capture_output=True,
+        text=True,
+        timeout=20,
+    )
+    document = json.loads(result.stdout)
+except Exception as exc:
+    print(f"could not run the doctor: {exc}")
+    raise SystemExit(0)
+
+summary = document.get("summary", {})
+print(
+    f"{summary.get('error', 0)} errors, {summary.get('warning', 0)} warnings, "
+    f"{summary.get('ok', 0)} ok, {summary.get('skipped', 0)} skipped"
+)
+for check in document.get("checks", []):
+    if check.get("status") not in ("error", "warning"):
+        continue
+    detail = check.get("detail") or ""
+    line = f"- {check.get('id')} [{check.get('status')}]: {check.get('title')}"
+    if detail:
+        line += f" ({detail})"
+    print(line[:300])
+PY
+}
+
 crash_report_distro() {
     if [ -r /etc/os-release ]; then
         # shellcheck source=/dev/null
@@ -77,6 +123,11 @@ crash_report() {
     printf '%s\n' "- Plugins: $(crash_report_plugins)"
     printf '%s\n' "- Plugin load failures: ${CAELESTIA_REPORT_PLUGIN_FAILURES:-none}"
     printf '%s\n' "- Config issues: ${CAELESTIA_REPORT_CONFIG_ISSUES:-not checked}"
+
+    printf '\n%s\n' '#### Doctor summary'
+    printf '%s\n' '```'
+    crash_report_doctor
+    printf '%s\n' '```'
 
     if [ -n "$folder" ] && [ -r "$folder/report.txt" ]; then
         printf '\n%s\n' '#### Native crash report'
