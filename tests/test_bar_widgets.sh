@@ -48,6 +48,8 @@ test_peripheral_battery_joins_the_sidebar_at_its_live_width() {
 test_every_popout_source_resolves_inside_the_shell() {
     local dir="$REPO_ROOT/shell/modules/bar/popouts"
     local sources src resolved
+    assert_file_not_contains "$POPOUTS" 'sourceComponent:' \
+        "built-in popouts are loaded by URL rather than compiled into the shell"
     sources="$(grep -oE '(popoutSource|source): "[^"]+"' "$POPOUTS" | sed -E 's/.*: "([^"]+)"/\1/')"
     assert_matched_something "the popout entries name the files they load" "$sources"
     while read -r src; do

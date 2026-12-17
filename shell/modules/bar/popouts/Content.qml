@@ -33,7 +33,7 @@ Item {
     readonly property real availableWidth: Math.max(0, ((QsWindow.window as QsWindow)?.screen?.width ?? 0) - contentMargin * 2 - root.framePadding)
     readonly property real availableHeight: Math.max(0, ((QsWindow.window as QsWindow)?.screen?.height ?? 0) - contentMargin * 2 - root.framePadding)
 
-    readonly property var entries: [
+    readonly property var rows: [
         { name: "greeter", source: "Greeter.qml" },
         settingsRow("greetercontext", qsTr("Greeter settings"), "barGreeter", "greeter"),
         { name: "activewindow", source: "Greeter.qml", previewKey: "greeter" },
@@ -78,17 +78,18 @@ Item {
         { name: "keepawakeexpiry", source: "KeepAwakeExpiry.qml", previewKey: "keepawake", isContext: true },
         settingsRow("keepawakecontext", qsTr("Keep Awake settings"), "barKeepAwake", "keepawake"),
         settingsRow("dockbgcontext", qsTr("Dock settings"), "dockPanel", ""),
-        {
-            name: "elementscontext",
-            source: "BarComponentContext.qml",
-            isContext: true,
-            props: ({
-                popouts: root.popouts,
-                label: qsTr("Elements & Modules"),
-                subPage: "taskbarElements"
-            })
-        }
+        contextRow("elementscontext", qsTr("Elements & Modules"), "taskbarElements", "", false)
     ]
+
+    readonly property list<var> entries: rows.map(row => Object.assign({
+        previewKey: row.name,
+        isContext: false,
+        minScale: 0.1,
+        contentMargin: NaN,
+        fadeType: Anim.SlowEffects,
+        fillsSidebar: false,
+        props: ({ popouts: root.popouts })
+    }, row))
 
     function applyPopoutContext(popout: var): void {
         if (!popout)
@@ -105,26 +106,26 @@ Item {
     }
 
     // The settings cards are the same shape: a context popout over
-    // BarComponentContext.qml, labelled for one bar component, with a second
-    // link to the elements page. The label is passed in at the call site so
-    // lupdate still sees a qsTr literal; a row whose preview key is the name
-    // passes an empty previewKey, since the component defaults it to the name.
-    function settingsRow(name: string, label: string, subPage: string, previewKey: string): var {
-        const row = {
+    // BarComponentContext.qml, labelled for one bar component. The label is passed
+    // in at the call site so lupdate still sees a qsTr literal.
+    function contextRow(name: string, label: string, subPage: string, previewKey: string, elementsLink: bool): var {
+        return {
             name: name,
             source: "BarComponentContext.qml",
             isContext: true,
+            previewKey: previewKey !== "" ? previewKey : name,
             props: ({
                 popouts: root.popouts,
                 label: label,
                 subPage: subPage,
-                secondLabel: qsTr("Elements & Modules"),
-                secondSubPage: "taskbarElements"
+                secondLabel: elementsLink ? qsTr("Elements & Modules") : "",
+                secondSubPage: elementsLink ? "taskbarElements" : ""
             })
         };
-        if (previewKey !== "")
-            row.previewKey = previewKey;
-        return row;
+    }
+
+    function settingsRow(name: string, label: string, subPage: string, previewKey: string): var {
+        return contextRow(name, label, subPage, previewKey, true);
     }
 
     implicitWidth: Math.min(((currentPopout?.item?.width || currentPopout?.implicitWidth) ?? 0) + root.framePadding, availableWidth)
@@ -159,13 +160,13 @@ Item {
 
                 name: modelData.name
                 popoutSource: modelData.source
-                previewKey: modelData.previewKey ?? modelData.name
-                isContext: modelData.isContext ?? false
-                minScale: modelData.minScale ?? 0.1
-                contentMargin: modelData.contentMargin ?? NaN
-                fadeType: modelData.fadeType ?? Anim.SlowEffects
-                fillsSidebar: modelData.fillsSidebar ?? false
-                popoutProps: modelData.props ?? ({ popouts: root.popouts })
+                previewKey: modelData.previewKey
+                isContext: modelData.isContext
+                minScale: modelData.minScale
+                contentMargin: modelData.contentMargin
+                fadeType: modelData.fadeType
+                fillsSidebar: modelData.fillsSidebar
+                popoutProps: modelData.props
             }
         }
 
@@ -179,9 +180,7 @@ Item {
 
                 name: modelData.id
                 previewKey: modelData.id
-                source: modelData.popoutUrl
-
-                onItemChanged: root.applyPopoutContext(item)
+                popoutSource: modelData.popoutUrl
             }
         }
 
@@ -205,10 +204,8 @@ Item {
 
                 Connections {
                     function onHasCurrentChanged(): void {
-                        if (root.popouts.hasCurrent && trayMenu.shouldBeActive) {
-                            trayMenu.source = "";
-                            trayMenu.setSource(trayMenu.popoutSource, trayMenu.popoutProps);
-                        }
+                        if (root.popouts.hasCurrent && trayMenu.shouldBeActive)
+                            trayMenu.reloadPopout();
                     }
 
                     target: root.popouts
@@ -245,6 +242,30 @@ Item {
 
         property url popoutSource
         property var popoutProps: ({})
+        property bool _completed: false
+        property bool _propsDirty: false
+
+        readonly property bool hasPopoutSource: popout.popoutSource.toString() !== ""
+
+        function applyProps(props: var): void {
+            if (!popout.item || !props)
+                return;
+
+            for (const name in props)
+                if (popout.item.hasOwnProperty(name))
+                    popout.item[name] = props[name];
+        }
+
+        function loadPopout(): void {
+            if (popout.hasPopoutSource)
+                popout.setSource(popout.popoutSource, popout.popoutProps);
+        }
+
+        function reloadPopout(): void {
+            popout._propsDirty = false;
+            popout.source = "";
+            popout.loadPopout();
+        }
 
         anchors.centerIn: parent
 
@@ -253,8 +274,35 @@ Item {
         layer.enabled: popout.opacity > 0 && popout.opacity < 1
 
         Component.onCompleted: {
-            if (popout.popoutSource.toString() !== "")
-                popout.setSource(popout.popoutSource, popout.popoutProps);
+            popout._completed = true;
+            popout.loadPopout();
+        }
+
+        onItemChanged: {
+            if (popout.item) {
+                root.applyPopoutContext(popout.item);
+                popout._propsDirty = false;
+            } else if (popout._propsDirty) {
+                popout._propsDirty = false;
+                popout.loadPopout();
+            }
+        }
+
+        onPopoutPropsChanged: {
+            if (!popout._completed || !popout.hasPopoutSource)
+                return;
+
+            if (popout.item) {
+                popout.applyProps(popout.popoutProps);
+                popout._propsDirty = true;
+            } else {
+                popout.loadPopout();
+            }
+        }
+
+        onPopoutSourceChanged: {
+            if (popout._completed && popout.hasPopoutSource)
+                popout.loadPopout();
         }
 
         onStatusChanged: {
