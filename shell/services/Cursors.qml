@@ -13,12 +13,18 @@ import qs.services
 Singleton {
     id: root
 
+    readonly property var appearance: GlobalConfig.appearance
     readonly property var themes: CursorThemeBridge.themes
-    readonly property string lightTheme: GlobalConfig.appearance.cursorThemeLight
-    readonly property string darkTheme: GlobalConfig.appearance.cursorThemeDark
-    readonly property int size: GlobalConfig.appearance.cursorSize
+    readonly property string lightTheme: root.appearance.cursorThemeLight
+    readonly property string darkTheme: root.appearance.cursorThemeDark
+    readonly property int size: root.appearance.cursorSize
     readonly property string theme: Colours.currentLight ? root.lightTheme : root.darkTheme
     readonly property bool ready: Colours.schemeLoaded
+    // Without a cursor setting picked through the shell, the desktop keeps the pointer
+    // it was configured with elsewhere instead of being reset to the schema default.
+    readonly property bool configured: root.appearance.overrides.includes("cursorThemeLight")
+        || root.appearance.overrides.includes("cursorThemeDark")
+        || root.appearance.overrides.includes("cursorSize")
 
     // What the desktop was last told to use, so a change that does not alter the
     // pointer (for example a palette edit in the same mode) does not reapply it.
@@ -27,6 +33,8 @@ Singleton {
 
     function apply(force: bool): void {
         if (!root.ready)
+            return;
+        if (!root.configured && root.appliedTheme.length === 0)
             return;
 
         const theme = root.theme;
