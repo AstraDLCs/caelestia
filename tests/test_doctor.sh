@@ -516,6 +516,74 @@ test_install_verify_reports_matching_and_missing_provenance() {
     rm -f "$out"
 }
 
+test_mangohud_when_the_shell_is_not_running_uses_the_unit_guard() {
+    local fixture out
+    fixture="$(new_fixture)"
+    mkdir -p "$fixture/home/.config/systemd/user"
+    printf '[Service]\nEnvironment=DISABLE_MANGOHUD=1\nExecStart=/bin/true\n' \
+        > "$fixture/home/.config/systemd/user/caelestia-shell.service"
+    out="$(mktemp)"
+
+    MANGOHUD=1 run_doctor "$fixture" env.mangohud --json >"$out" 2>/dev/null
+    assert_eq "ok" "$(check_status "$out" env.mangohud)" \
+        "a guarded unit is safe even when the terminal has MangoHud set"
+    rm -f "$out"
+}
+
+test_wayland_without_a_display_socket_is_flagged() {
+    local fixture out
+    fixture="$(new_fixture)"
+    mkdir -p "$fixture/proc/777"
+    printf '%s\0' 'XDG_SESSION_TYPE=wayland' 'XDG_CURRENT_DESKTOP=KDE' > "$fixture/proc/777/environ"
+    out="$(mktemp)"
+
+    CAELESTIA_DOCTOR_SHELL_PID=777 \
+        run_doctor "$fixture" env.session --json >"$out" 2>/dev/null
+    assert_eq "warning" "$(check_status "$out" env.session)" \
+        "a Wayland session with no WAYLAND_DISPLAY is flagged"
+    rm -f "$out"
+}
+
+test_unreadable_service_state_is_skipped() {
+    local fixture out
+    fixture="$(new_fixture)"
+    stub_bin "$fixture/bin" systemctl "exit 1"
+    stub_bin "$fixture/bin" cliphist "exit 0"
+    out="$(mktemp)"
+
+    run_doctor "$fixture" services.cliphist --json >"$out" 2>/dev/null
+    assert_eq "skipped" "$(check_status "$out" services.cliphist)" \
+        "a failed systemctl query is not mistaken for a missing service"
+    rm -f "$out"
+}
+
+test_workspace_tracker_read_failure_is_skipped() {
+    local fixture out
+    fixture="$(new_fixture)"
+    stub_bin "$fixture/bin" kreadconfig6 "exit 1"
+    stub_bin "$fixture/bin" qdbus6 "exit 0"
+    out="$(mktemp)"
+
+    run_doctor "$fixture" kde.workspace-tracker --json >"$out" 2>/dev/null
+    assert_eq "skipped" "$(check_status "$out" kde.workspace-tracker)" \
+        "a failed kreadconfig6 query is not reported as the effect being disabled"
+    rm -f "$out"
+}
+
+test_plugin_errors_prefer_a_disableable_plugin() {
+    local fixture live out
+    fixture="$(new_fixture)"
+    live="$fixture/live.json"
+    printf '{"schema":1,"pluginLoadErrors":{"/tmp/bad":"invalid manifest","good":"compile error"}}\n' > "$live"
+    out="$(mktemp)"
+
+    run_doctor "$fixture" plugins.load-errors --live "$live" --json >"$out" 2>/dev/null
+    assert_eq "error" "$(check_status "$out" plugins.load-errors)" "the failures are still an error"
+    assert_json "a disableable plugin is offered for the fix" "$out" \
+        'd["checks"][0]["fix"]["kind"] == "explicit" and d["checks"][0]["fix"]["label"] == "Turn off good"'
+    rm -f "$out"
+}
+
 test_shell_process_environment_is_checked() {
     local fixture out envfile
     fixture="$(new_fixture)"
@@ -538,6 +606,41 @@ test_shell_process_environment_is_checked() {
     CAELESTIA_DOCTOR_SHELL_PID=5151 \
         run_doctor "$fixture" env.shell-process --json >"$out" 2>/dev/null
     assert_eq "warning" "$(check_status "$out" env.shell-process)" "a mismatched config warns"
+    rm -f "$out"
+}
+
+test_an_unreadable_plugin_manifest_is_reported_not_crashed() {
+    if [[ "${EUID:-$(id -u)}" -eq 0 ]]; then
+        skip_test "permission test needs a non-root user"
+        return 0
+    fi
+    local fixture out
+    fixture="$(new_fixture)"
+    mkdir -p "$fixture/plugins/bad"
+    printf '{"id":"bad","name":"Bad"}\n' > "$fixture/plugins/bad/metadata.json"
+    chmod 000 "$fixture/plugins/bad/metadata.json"
+    out="$(mktemp)"
+
+    run_doctor "$fixture" plugins.manifests --json >"$out" 2>/dev/null
+    assert_eq "warning" "$(check_status "$out" plugins.manifests)" \
+        "an unreadable manifest is a warning, not a failed check"
+    chmod 600 "$fixture/plugins/bad/metadata.json"
+    rm -f "$out"
+}
+
+test_runtime_fallback_with_open_permissions_is_restricted() {
+    local fixture out
+    fixture="$(new_fixture)"
+    mkdir -p "$fixture/state/run"
+    chmod 755 "$fixture/state/run"
+    out="$(mktemp)"
+
+    XDG_RUNTIME_DIR='' \
+        run_doctor "$fixture" env.runtime-dir --auto-fix --json >"$out" 2>/dev/null
+    assert_eq "0" "$?" "the auto-fix succeeds"
+    assert_eq "ok" "$(check_status "$out" env.runtime-dir)" "the fallback is ready again"
+    assert_eq "true" "$(check_field "$out" env.runtime-dir fixed)" "the fix is recorded"
+    assert_eq "700" "$(stat -c %a "$fixture/state/run")" "the fallback is restricted to the user"
     rm -f "$out"
 }
 
@@ -581,6 +684,7 @@ test_the_crash_report_includes_a_doctor_summary() {
     fixture="$(new_fixture)"
     mkdir -p "$fixture/config/scripts"
     cp "$DOCTOR" "$fixture/config/scripts/shell-doctor.py"
+    cp -R "$REPO_ROOT/shell/scripts/doctor" "$fixture/config/scripts/doctor"
     ln -s "$PYTHON" "$fixture/bin/python3"
     : > "$fixture/state/safe-mode"
     printf 'safe-mode||1700000000|0\n' > "$fixture/state/shell-recovery"

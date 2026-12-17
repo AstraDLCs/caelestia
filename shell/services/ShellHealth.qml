@@ -372,7 +372,6 @@ Singleton {
 
         scanProcess.running = true;
         healthyTimer.start();
-        doctorLiveFile.setText(root._liveFactsJson());
 
         if (root.restartedAfterCrash)
             crashToast.start();
@@ -527,7 +526,7 @@ Singleton {
                     parsed = null;
                 }
             }
-            if (parsed !== null && typeof parsed === "object") {
+            if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
                 root.doctor = parsed;
                 root.doctorAt = Date.now();
                 root.doctorError = "";
