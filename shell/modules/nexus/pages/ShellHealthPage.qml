@@ -368,6 +368,7 @@ PageBase {
                         required property var modelData
 
                         Layout.fillWidth: true
+                        Layout.fillHeight: true
                         implicitHeight: metric.implicitHeight + Tokens.padding.medium * 2
                         radius: Tokens.rounding.large
                         color: Colours.tPalette.m3surfaceContainer
@@ -397,6 +398,8 @@ PageBase {
                                     text: modelData.label
                                     color: Colours.palette.m3onSurfaceVariant
                                     font: Tokens.font.label.small
+                                    wrapMode: Text.Wrap
+                                    maximumLineCount: 2
                                     elide: Text.ElideRight
                                 }
 
