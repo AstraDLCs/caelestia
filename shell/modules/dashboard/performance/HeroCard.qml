@@ -25,10 +25,6 @@ StyledRect {
 
     property int usageBand: 0
 
-    Behavior on smoothMax {
-        Anim {}
-    }
-
     readonly property bool hasTemp: !isNaN(temperature) && temperature > 0
     readonly property color tempColour: temperature > 90 ? Colours.palette.m3error : accent
 
@@ -55,6 +51,10 @@ StyledRect {
 
     implicitWidth: root.cardWidth
     implicitHeight: Math.max(tempProg.implicitHeight + detailsRow.implicitHeight + Tokens.spacing.large, usageShape.implicitHeight + usageLabel.implicitHeight) + Tokens.padding.large * 2
+
+    Behavior on smoothMax {
+        Anim {}
+    }
 
     Timer {
         id: usageBandTimer

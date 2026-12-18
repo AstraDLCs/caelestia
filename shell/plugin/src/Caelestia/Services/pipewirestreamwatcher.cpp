@@ -32,14 +32,14 @@ constexpr qint64 kSharingGraceMs = 5000;
 }
 
 [[nodiscard]] bool isWhitelistedCaptureName(const QString& name) {
-    static const QStringList whitelist = {
+    static const QStringList s_whitelist = {
         u"quickshell"_s,
         u"caelestia-shell"_s,
         u"com.dec05eba.gpu_screen_recorder"_s,
         u"gpu-screen-recorder"_s,
         u"gpu_screen_recorder"_s,
     };
-    return whitelist.contains(name);
+    return s_whitelist.contains(name);
 }
 
 } // namespace
