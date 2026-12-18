@@ -345,7 +345,7 @@ Item {
 
             StyledRect {
                 anchors.fill: parent
-                color: Qt.alpha(Colours.tPalette.m3surfaceContainer, Config.bar.widgetBackgroundOpacity)
+                color: Colours.tPalette.m3surfaceContainer
                 radius: Config.bar.roundedWidgets ? Tokens.rounding.small : Tokens.rounding.full
                 opacity: arrowContainer.hovered ? 0.9 : (root.hasBackground ? Config.bar.widgetBackgroundOpacity : 0)
 
