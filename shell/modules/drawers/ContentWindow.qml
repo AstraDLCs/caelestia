@@ -4,7 +4,6 @@ import "blur"
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Effects
-import QtCore
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
@@ -204,13 +203,6 @@ StyledWindow {
 
     Overview.Anim {
         id: animConfig
-    }
-    Settings {
-        id: borderBlurSettings
-
-        property int blurQuality: 20
-
-        category: "Blur"
     }
     Behavior on dynamicBorderThickness { NumberAnimation { duration: animConfig.blobDuration; easing.type: animConfig.easingType } }
     Behavior on overviewVerticalOffset { NumberAnimation { duration: animConfig.blobDuration; easing.type: animConfig.easingType } }
@@ -976,11 +968,9 @@ StyledWindow {
         // Cut 2px into the border at each corner so the arc's anti-aliased edge
         // blends against the unblurred backdrop instead of tracing the blur
         // region's whole-pixel steps. The bands follow so the cut cannot notch them.
-        BlurCorners {
+        RoundedRegion {
             intersection: Intersection.Subtract
-            vAnchor: "none"
-            hAnchor: "none"
-            blurQuality: borderBlurSettings.blurQuality
+            active: GlobalConfig.appearance.blurMask
             inLeft: root.edgeThicknessLeft + root.borderRounding
             inRight: root.width - root.edgeThicknessRight - root.borderRounding
             inTop: root.edgeThicknessTop + root.borderRounding

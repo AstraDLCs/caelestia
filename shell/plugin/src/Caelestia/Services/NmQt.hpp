@@ -3,12 +3,14 @@
 
 #include <qqmlintegration.h>
 
+#include <NetworkManagerQt/AccessPoint>
 #include <NetworkManagerQt/Connection>
 #include <NetworkManagerQt/Device>
 #include <NetworkManagerQt/WirelessDevice>
 #include <QDateTime>
 #include <QJSValue>
 #include <QObject>
+#include <QPointer>
 #include <QStringList>
 #include <QTimer>
 #include <QVariantList>
@@ -167,6 +169,7 @@ private slots:
     void onScanFinished(const QDateTime& dateTime);
     void onAccessPointAppeared(const QString& apPath);
     void onAccessPointDisappeared(const QString& apPath);
+    void onActiveAccessPointStrengthChanged(int strength);
 
     void onEthernetDeviceStateChanged();
 
@@ -174,6 +177,10 @@ private slots:
 
 private:
     void refreshNetworks();
+    void clearNetworks();
+    void syncActiveAccessPointStrength(const NetworkManager::WirelessDevice::Ptr& wifiDev);
+    [[nodiscard]] static QVariantList buildNetworkList(
+        const NetworkManager::WirelessDevice::Ptr& wifiDev, QVariantMap& activeAp);
     void refreshDevices();
     void refreshEthernetDevices();
     void refreshSavedConnections();
@@ -210,6 +217,7 @@ private:
     bool m_scanning = false;
     bool m_initialised = false;
 
+    QPointer<NetworkManager::AccessPoint> m_strengthAp;
     HotspotController* m_hotspot = nullptr;
     QTimer* m_scanWatchdog = nullptr;
     QString m_wirelessDeviceUni;

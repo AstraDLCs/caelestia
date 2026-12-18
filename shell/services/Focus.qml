@@ -26,7 +26,7 @@ Singleton {
     }
 
     readonly property var activeMeeting: {
-        if (!root.followCalendar || !CalendarEvents.configured)
+        if (!root.enabled || !root.followCalendar || !CalendarEvents.configured)
             return null;
 
         return CalendarEvents.eventsOn(root.now).find(event => !event.allDay && event.start <= root.now && root.now < event.end) ?? null;
@@ -121,14 +121,14 @@ Singleton {
 
     Timer {
         interval: 60 * 1000
-        running: root.followCalendar && CalendarEvents.configured
+        running: root.enabled && root.followCalendar && CalendarEvents.configured
         repeat: true
         onTriggered: CalendarEvents.refresh()
     }
 
     Timer {
         interval: 30 * 1000
-        running: true
+        running: root.enabled
         repeat: true
         onTriggered: root.sync()
     }

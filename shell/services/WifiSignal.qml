@@ -13,7 +13,6 @@ Singleton {
     property int reading: -1
 
     readonly property int strength: root.reading >= 0 ? root.reading : (Nmcli.active?.strength ?? 0)
-
     readonly property string interfaceName: Nmcli.wirelessDeviceDetails?.interface ?? ""
     readonly property bool watchable: Nmcli.isConnected && root.interfaceName !== ""
 
@@ -27,15 +26,16 @@ Singleton {
         repeat: true
         triggeredOnStart: true
         running: root.watchable
-        onTriggered: probe.running = true
+        onTriggered: {
+            wirelessFile.reload();
+            root.reading = Wifi.qualityFromProc(wirelessFile.text(), root.interfaceName);
+        }
     }
 
-    Process {
-        id: probe
+    FileView {
+        id: wirelessFile
 
-        command: ["iw", "dev", root.interfaceName, "link"]
-        stdout: StdioCollector {
-            onStreamFinished: root.reading = Wifi.qualityFromLink(text)
-        }
+        path: "/proc/net/wireless"
+        printErrors: false
     }
 }

@@ -43,6 +43,8 @@ qml_module(caelestia-services
         networkusage.cpp
         networkusage.hpp
         cpu.cpp
+        processreader.cpp
+        processreader.hpp
         gpu.cpp
         memory.cpp
         diskinfo.cpp

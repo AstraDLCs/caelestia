@@ -609,7 +609,7 @@ class ShellSurfaceTests(unittest.TestCase):
         frame_at = visualiser.find("FrameAnimation")
         self.assertNotEqual(frame_at, -1, "the visualiser should still drive the bars by frame")
         self.assertIn(
-            "Audio.cava?.values?.length",
+            "bars.values.length > 0",
             visualiser[frame_at:frame_at + 600],
             "the frame loop must not run without values to advance",
         )

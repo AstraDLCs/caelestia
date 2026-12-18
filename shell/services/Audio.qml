@@ -31,6 +31,14 @@ Singleton {
 
     readonly property var captureStreams: root.streams.filter(stream => stream.properties?.["media.class"] === "Stream/Input/Audio")
 
+    readonly property bool visualiserInputMode: GlobalConfig.services.visualiserInput === VisualiserInput.Input
+    /// Whether the visualiser's configured capture source currently has audio to read.
+    /// Output mode watches real streams (including Plasma's transient volume feedback);
+    /// input mode only needs a usable microphone/source.
+    readonly property bool visualiserSourceActive: root.visualiserInputMode
+        ? (root.source?.ready === true && !root.sourceMuted)
+        : (root.appStreams.length > 0 || root.streams.some(stream => root.getStreamName(stream) === "libcanberra"))
+
     readonly property string selfAppName: "caelestia-shell"
 
     readonly property PwNode sink: Pipewire.defaultAudioSink

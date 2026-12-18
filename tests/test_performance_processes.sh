@@ -15,7 +15,8 @@ PROCESS_CARD_SRC="$(cat "$PERF/ProcessCard.qml")"
 NETWORK_SRC="$(cat "$PERF/NetworkCard.qml")"
 MEMORY_SRC="$(cat "$PERF/MemoryCard.qml")"
 BATTERY_SRC="$(cat "$PERF/BatteryTank.qml")"
-PROCESS_LIST_SRC="$(cat "$SERVICES/ProcessList.qml")"
+PROCESS_READER_HPP="$(cat "$REPO_ROOT/shell/plugin/src/Caelestia/Services/processreader.hpp")"
+PROCESS_READER_CPP="$(cat "$REPO_ROOT/shell/plugin/src/Caelestia/Services/processreader.cpp")"
 SWAP_SRC="$(cat "$SERVICES/SwapUsage.qml")"
 HISTORY_SRC="$(cat "$SERVICES/UsageHistory.qml")"
 
@@ -29,20 +30,46 @@ assert.strictEqual(Names.clean(""), "");'
 }
 
 test_only_the_users_own_processes_can_be_ended() {
-    assert_contains "$PROCESS_CARD_SRC" 'disabled: !row.modelData.own' "a process the user does not own must not offer the button"
-    assert_contains "$PROCESS_CARD_SRC" 'opacity: row.modelData.own ? 1 : 0' "the button is hidden for a process the user does not own"
-    assert_contains "$PROCESS_LIST_SRC" 'own: isOwn(parts[1])' "ownership comes from the process owner top reports"
-    assert_contains "$PROCESS_CARD_SRC" 'ProcessList.kill(row.modelData.pid)' "the confirmed click sends the kill"
+    assert_contains "$PROCESS_CARD_SRC" 'disabled: !row.own' "a process the user does not own must not offer the button"
+    assert_contains "$PROCESS_CARD_SRC" 'opacity: row.own ? 1 : 0' "the button is hidden for a process the user does not own"
+    assert_contains "$PROCESS_READER_CPP" 'procStat.st_uid == uid' "ownership is the process uid against the shell user"
+    assert_contains "$PROCESS_CARD_SRC" 'ProcessReader.kill(row.pid)' "the confirmed click sends the kill"
 }
 
 test_the_confirming_click_is_the_one_that_kills() {
     assert_contains "$PROCESS_CARD_SRC" 'icon: row.confirming ? "check" : "close"' "the first click only arms the kill"
-    assert_contains "$PROCESS_CARD_SRC" 'root.confirmPid = row.modelData.pid;' "arming remembers which process it was"
+    assert_contains "$PROCESS_CARD_SRC" 'root.confirmPid = row.pid;' "arming remembers which process it was"
+}
+
+test_processes_use_the_ticking_service_and_typed_model() {
+    assert_contains "$PROCESS_READER_HPP" 'class ProcessReader : public TickingService' "the reader follows the canonical polling service pattern"
+    assert_contains "$PROCESS_READER_HPP" 'Q_PROPERTY(QAbstractListModel* model READ model CONSTANT)' "the reader exposes a typed list model"
+    assert_contains "$PROCESS_READER_CPP" '{ MemoryRole, "mem" }' "the model declares its row roles explicitly"
+    assert_contains "$PROCESS_CARD_SRC" 'model: ProcessReader.model' "the card binds directly to the model"
+    assert_contains "$PROCESS_CARD_SRC" 'ServiceRef {' "the card owns the service lifetime through a ServiceRef"
+    if [[ -e "$SERVICES/ProcessList.qml" ]]; then
+        fail "the old QML singleton timer duplicate must be removed"
+    fi
 }
 
 test_the_process_share_is_scaled_to_the_whole_cpu() {
-    assert_contains "$PROCESS_LIST_SRC" 'cpu: (parseFloat(parts[8]) || 0) / 100 / cores' "top reports per-core load, the card shows the whole CPU"
-    assert_contains "$PROCESS_LIST_SRC" 'command: ["nproc"]' "the core count comes from the machine"
+    assert_contains "$PROCESS_READER_HPP" 'Q_PROPERTY(int cores READ cores CONSTANT)' "the core count comes from the machine"
+    assert_contains "$PROCESS_READER_CPP" 'const auto deltaTicks = static_cast<double>(ticks - prev->total);' "the share uses tick deltas"
+    assert_contains "$PROCESS_READER_CPP" '/ elapsedSec / static_cast<double>(m_cores)' "the share is scaled to the whole CPU"
+    assert_contains "$PROCESS_READER_CPP" 'prev->startTime == startTime' "pid reuse does not create bogus deltas"
+}
+
+test_processes_wait_for_a_baseline_and_do_not_hide_top() {
+    assert_contains "$PROCESS_READER_CPP" 'resetBaseline();' "a fresh or resumed reader captures a baseline before measuring"
+    assert_contains "$PROCESS_READER_CPP" 'm_sampleTimer.elapsed() > resetAfter' "an idle gap does not become a CPU measurement window"
+    assert_not_contains "$PROCESS_READER_CPP" 'name == QStringLiteral("top")' "a user's top process must not be filtered out"
+}
+
+test_the_network_graph_rests_with_the_newest_point_on_the_edge() {
+    assert_contains "$NETWORK_SRC" 'readonly property real restingSlideProgress: 1.0' "the graph has one explicit rest position"
+    assert_contains "$NETWORK_SRC" 'slideAnim.to = sparkline.restingSlideProgress' "each slide lands at the rest position"
+    assert_not_contains "$NETWORK_SRC" 'shifted + 1.0' "the slide must not preserve the old broken offset"
+    assert_not_contains "$NETWORK_SRC" '0.25' "no leftover phase target offsets the newest sample"
 }
 
 test_history_is_recorded_before_the_tab_is_opened() {

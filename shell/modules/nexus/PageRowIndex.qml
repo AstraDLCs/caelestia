@@ -273,13 +273,6 @@ QtObject {
             subPage: "appearance"
         },
         {
-            label: qsTr("Blur corner quality"),
-            description: qsTr("Higher values cost frames"),
-            section: qsTr("Theme & Effects"),
-            pageIdx: 0,
-            subPage: "appearance"
-        },
-        {
             label: qsTr("Animations"),
             description: qsTr("Animate the shell's surfaces as they open, move and close"),
             section: qsTr("Theme & Effects"),

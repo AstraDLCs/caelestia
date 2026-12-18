@@ -157,6 +157,43 @@ NetworkManager::WirelessDevice::Ptr findWirelessDevice() {
     return {};
 }
 
+QString securityLabelForAccessPoint(const NetworkManager::AccessPoint::Ptr& ap) {
+    const auto wpaFlags = ap->wpaFlags();
+    const auto rsnFlags = ap->rsnFlags();
+    if (wpaFlags || rsnFlags) {
+        if (rsnFlags.testFlag(NetworkManager::AccessPoint::KeyMgmtSAE) &&
+            rsnFlags.testFlag(NetworkManager::AccessPoint::KeyMgmtPsk))
+            return QStringLiteral("WPA2/WPA3");
+        if (rsnFlags.testFlag(NetworkManager::AccessPoint::KeyMgmtSAE))
+            return QStringLiteral("WPA3");
+        if (rsnFlags)
+            return QStringLiteral("WPA2");
+        if (wpaFlags)
+            return QStringLiteral("WPA");
+        return QStringLiteral("encrypted");
+    }
+    if (ap->capabilities().testFlag(NetworkManager::AccessPoint::Privacy))
+        return QStringLiteral("WEP");
+    return {};
+}
+
+bool shouldReplaceAccessPoint(const QVariant& existingEntry, bool isActive, int strength) {
+    const auto existing = existingEntry.toMap();
+    if (existing.value(QStringLiteral("active")).toBool())
+        return false;
+    return isActive || strength > existing.value(QStringLiteral("strength")).toInt();
+}
+
+bool networkEntryBefore(const QVariant& a, const QVariant& b) {
+    const auto ma = a.toMap();
+    const auto mb = b.toMap();
+    const bool aActive = ma.value(QStringLiteral("active")).toBool();
+    const bool bActive = mb.value(QStringLiteral("active")).toBool();
+    if (aActive != bActive)
+        return aActive;
+    return ma.value(QStringLiteral("strength")).toInt() > mb.value(QStringLiteral("strength")).toInt();
+}
+
 } // namespace
 
 NmQt::NmQt(QObject* parent)
@@ -1171,6 +1208,41 @@ void NmQt::onAccessPointDisappeared(const QString& /*apPath*/) {
     refreshNetworks();
 }
 
+void NmQt::onActiveAccessPointStrengthChanged(int strength) {
+    const auto* ap = m_strengthAp.data();
+    if (!ap)
+        return;
+
+    const QString ssid = ap->ssid();
+    if (ssid.isEmpty())
+        return;
+
+    bool networksUpdated = false;
+    for (auto& networkEntry : m_networks) {
+        auto network = networkEntry.toMap();
+        if (network.value(QStringLiteral("ssid")).toString() != ssid)
+            continue;
+        if (network.value(QStringLiteral("strength")).toInt() != strength) {
+            network[QStringLiteral("strength")] = strength;
+            networkEntry = network;
+            networksUpdated = true;
+        }
+        break;
+    }
+
+    bool activeUpdated = false;
+    if (m_active.value(QStringLiteral("ssid")).toString() == ssid &&
+        m_active.value(QStringLiteral("strength")).toInt() != strength) {
+        m_active[QStringLiteral("strength")] = strength;
+        activeUpdated = true;
+    }
+
+    if (networksUpdated)
+        emit networksChanged();
+    if (activeUpdated)
+        emit activeChanged();
+}
+
 void NmQt::onNetworkManagerReady() {
     refreshDevices();
     refreshSavedConnections();
@@ -1192,10 +1264,7 @@ void NmQt::refreshNetworks() {
     }
 
     if (!wifiDev) {
-        if (!m_networks.isEmpty()) {
-            m_networks.clear();
-            emit networksChanged();
-        }
+        clearNetworks();
         return;
     }
 
@@ -1206,68 +1275,12 @@ void NmQt::refreshNetworks() {
     connect(wifiDev.data(), &NetworkManager::WirelessDevice::accessPointDisappeared, this,
         &NmQt::onAccessPointDisappeared, Qt::UniqueConnection);
 
-    QVariantList newList;
+    syncActiveAccessPointStrength(wifiDev);
+
     QVariantMap activeAp;
-    const auto aps = wifiDev->accessPoints();
-    QHash<QString, int> networkIndexes;
+    const QVariantList newList = buildNetworkList(wifiDev, activeAp);
 
-    for (const auto& apPath : aps) {
-        NetworkManager::AccessPoint::Ptr ap = wifiDev->findAccessPoint(apPath);
-        if (!ap || ap->ssid().isEmpty())
-            continue;
-
-        int strength = ap->signalStrength();
-        int frequency = static_cast<int>(ap->frequency());
-        const auto activeAccessPoint = wifiDev->activeAccessPoint();
-        bool isActive = activeAccessPoint && activeAccessPoint->uni() == apPath;
-
-        QString security;
-        auto wpaFlags = ap->wpaFlags();
-        auto rsnFlags = ap->rsnFlags();
-        if (wpaFlags || rsnFlags) {
-            if (rsnFlags.testFlag(NetworkManager::AccessPoint::KeyMgmtSAE) &&
-                rsnFlags.testFlag(NetworkManager::AccessPoint::KeyMgmtPsk))
-                security = QStringLiteral("WPA2/WPA3");
-            else if (rsnFlags.testFlag(NetworkManager::AccessPoint::KeyMgmtSAE))
-                security = QStringLiteral("WPA3");
-            else if (rsnFlags)
-                security = QStringLiteral("WPA2");
-            else if (wpaFlags)
-                security = QStringLiteral("WPA");
-            else
-                security = QStringLiteral("encrypted");
-        } else if (ap->capabilities().testFlag(NetworkManager::AccessPoint::Privacy)) {
-            security = QStringLiteral("WEP");
-        }
-
-        auto map = buildApMap(ap->ssid(), ap->hardwareAddress(), strength, frequency, isActive, security);
-        const int existingIndex = networkIndexes.value(ap->ssid(), -1);
-        if (existingIndex < 0) {
-            networkIndexes.insert(ap->ssid(), newList.size());
-            newList.append(map);
-        } else {
-            const auto existing = newList.at(existingIndex).toMap();
-            const bool replace = (isActive && !existing.value(QStringLiteral("active")).toBool()) ||
-                                 (!isActive && !existing.value(QStringLiteral("active")).toBool() &&
-                                     strength > existing.value(QStringLiteral("strength")).toInt());
-            if (replace)
-                newList[existingIndex] = map;
-        }
-
-        if (isActive)
-            activeAp = map;
-    }
-
-    std::sort(newList.begin(), newList.end(), [](const QVariant& a, const QVariant& b) {
-        auto ma = a.toMap();
-        auto mb = b.toMap();
-        if (ma.value(QStringLiteral("active")).toBool() != mb.value(QStringLiteral("active")).toBool())
-            return ma.value(QStringLiteral("active")).toBool();
-        return ma.value(QStringLiteral("strength")).toInt() > mb.value(QStringLiteral("strength")).toInt();
-    });
-
-    bool changed = (m_networks != newList);
-    if (changed) {
+    if (m_networks != newList) {
         m_networks = newList;
         emit networksChanged();
     }
@@ -1281,6 +1294,64 @@ void NmQt::refreshNetworks() {
         m_connectingSsid.clear();
         emit connectingSsidChanged();
     }
+}
+
+void NmQt::clearNetworks() {
+    if (m_strengthAp) {
+        disconnect(m_strengthAp.data(), nullptr, this, nullptr);
+        m_strengthAp = nullptr;
+    }
+    if (!m_networks.isEmpty()) {
+        m_networks.clear();
+        emit networksChanged();
+    }
+    if (!m_active.isEmpty()) {
+        m_active.clear();
+        emit activeChanged();
+    }
+}
+
+void NmQt::syncActiveAccessPointStrength(const NetworkManager::WirelessDevice::Ptr& wifiDev) {
+    const auto strengthAp = wifiDev->activeAccessPoint();
+    if (m_strengthAp.data() == strengthAp.data())
+        return;
+    if (m_strengthAp)
+        disconnect(m_strengthAp.data(), nullptr, this, nullptr);
+    m_strengthAp = strengthAp.data();
+    if (strengthAp)
+        connect(strengthAp.data(), &NetworkManager::AccessPoint::signalStrengthChanged, this,
+            &NmQt::onActiveAccessPointStrengthChanged);
+}
+
+QVariantList NmQt::buildNetworkList(const NetworkManager::WirelessDevice::Ptr& wifiDev, QVariantMap& activeAp) {
+    QVariantList newList;
+    QHash<QString, int> networkIndexes;
+    const auto activeAccessPoint = wifiDev->activeAccessPoint();
+    const QString activeUni = activeAccessPoint ? activeAccessPoint->uni() : QString();
+
+    for (const auto& apPath : wifiDev->accessPoints()) {
+        const NetworkManager::AccessPoint::Ptr ap = wifiDev->findAccessPoint(apPath);
+        if (!ap || ap->ssid().isEmpty())
+            continue;
+
+        const int strength = ap->signalStrength();
+        const bool isActive = !activeUni.isEmpty() && activeUni == apPath;
+        const auto map = buildApMap(ap->ssid(), ap->hardwareAddress(), strength, static_cast<int>(ap->frequency()),
+            isActive, securityLabelForAccessPoint(ap));
+        const int existingIndex = networkIndexes.value(ap->ssid(), -1);
+        if (existingIndex < 0) {
+            networkIndexes.insert(ap->ssid(), newList.size());
+            newList.append(map);
+        } else if (shouldReplaceAccessPoint(newList.at(existingIndex), isActive, strength)) {
+            newList[existingIndex] = map;
+        }
+
+        if (isActive)
+            activeAp = map;
+    }
+
+    std::ranges::sort(newList, networkEntryBefore);
+    return newList;
 }
 
 void NmQt::onEthernetDeviceStateChanged() {

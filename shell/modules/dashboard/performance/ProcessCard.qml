@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
+import Caelestia.Services
 import qs.components
 import qs.components.controls
 import qs.services
@@ -13,20 +14,16 @@ StyledRect {
 
     property int confirmPid: -1
 
-    readonly property bool byMemory: ProcessList.sortBy === "memory"
+    readonly property bool byMemory: ProcessReader.sortBy === "memory"
     readonly property color accent: byMemory ? Colours.palette.m3tertiary : Colours.palette.m3primary
-    readonly property real maxValue: {
-        const top = ProcessList.processes[0];
-        if (!top)
-            return 1;
-        return Math.max(byMemory ? top.mem : top.cpu, 1e-6);
-    }
+    readonly property real maxValue: Math.max(byMemory ? ProcessReader.maxMemory : ProcessReader.maxCpu, 1e-6)
 
     color: Colours.tPalette.m3surfaceContainer
     radius: Tokens.rounding.extraLarge
 
-    Component.onCompleted: ProcessList.refCount++
-    Component.onDestruction: ProcessList.refCount--
+    ServiceRef {
+        service: ProcessReader
+    }
 
     Timer {
         id: confirmTimer
@@ -52,7 +49,7 @@ StyledRect {
 
     StyledText {
         anchors.centerIn: parent
-        visible: !ProcessList.processes.length
+        visible: ProcessReader.empty
         text: qsTr("Collecting data...")
         font: Tokens.font.body.small
         color: Colours.palette.m3outline
@@ -67,14 +64,18 @@ StyledRect {
         spacing: 0
 
         Repeater {
-            model: ProcessList.processes
+            model: ProcessReader.model
 
             RowLayout {
                 id: row
 
-                required property var modelData
+                required property int pid
+                required property string name
+                required property real cpu
+                required property real mem
+                required property bool own
 
-                readonly property bool confirming: root.confirmPid === modelData.pid
+                readonly property bool confirming: root.confirmPid === pid
 
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -82,7 +83,7 @@ StyledRect {
 
                 StyledText {
                     Layout.fillWidth: true
-                    text: row.modelData.name
+                    text: row.name
                     elide: Text.ElideRight
                     font: Tokens.font.body.medium
                 }
@@ -99,7 +100,7 @@ StyledRect {
                         anchors.left: parent.left
                         anchors.top: parent.top
                         anchors.bottom: parent.bottom
-                        implicitWidth: Math.max(parent.height, parent.width * (root.byMemory ? row.modelData.mem : row.modelData.cpu) / root.maxValue)
+                        implicitWidth: Math.max(parent.height, parent.width * (root.byMemory ? row.mem : row.cpu) / root.maxValue)
                         radius: parent.radius
                         color: root.accent
 
@@ -112,7 +113,7 @@ StyledRect {
                 StyledText {
                     Layout.preferredWidth: cpuMetrics.width
                     horizontalAlignment: Text.AlignRight
-                    text: Strings.percentOne(row.modelData.cpu)
+                    text: Strings.percentOne(row.cpu)
                     font: Tokens.font.body.small
                     color: root.byMemory ? Colours.palette.m3onSurfaceVariant : root.accent
                 }
@@ -120,7 +121,7 @@ StyledRect {
                 StyledText {
                     Layout.preferredWidth: memMetrics.width
                     horizontalAlignment: Text.AlignRight
-                    text: Units.formatBytes(row.modelData.mem * 1024)
+                    text: Units.formatBytes(row.mem * 1024)
                     font: Tokens.font.body.small
                     color: root.byMemory ? root.accent : Colours.palette.m3onSurfaceVariant
                 }
@@ -129,16 +130,16 @@ StyledRect {
                     type: IconButton.Text
                     icon: row.confirming ? "check" : "close"
                     font: Tokens.font.icon.small
-                    opacity: row.modelData.own ? 1 : 0
-                    disabled: !row.modelData.own
+                    opacity: row.own ? 1 : 0
+                    disabled: !row.own
                     inactiveOnColour: row.confirming ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant
 
                     onClicked: {
                         if (row.confirming) {
-                            ProcessList.kill(row.modelData.pid);
+                            ProcessReader.kill(row.pid);
                             root.confirmPid = -1;
                         } else {
-                            root.confirmPid = row.modelData.pid;
+                            root.confirmPid = row.pid;
                             confirmTimer.restart();
                         }
                     }

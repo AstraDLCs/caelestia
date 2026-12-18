@@ -165,6 +165,22 @@ Item {
         root.osLogoPos = item.mapToItem(root, item.implicitWidth / 2, item.implicitHeight / 2);
     }
 
+    function launcherHorizontalAnchor(panelX: real, panelWidth: real, areaWidth: real, barPos: string, atOsLogo: bool): string {
+        if (!atOsLogo)
+            return "center";
+        if (barPos === "left" || barPos === "right")
+            return barPos;
+        const atLeft = panelX <= 0.5;
+        const atRight = panelX + panelWidth >= areaWidth - 0.5;
+        if (atLeft && atRight)
+            return "both";
+        if (atLeft)
+            return "left";
+        if (atRight)
+            return "right";
+        return "none";
+    }
+
     anchors.fill: parent
     anchors.leftMargin: barLeftOffset + dockLeftOffset
     anchors.rightMargin: barRightOffset + dockRightOffset
@@ -312,11 +328,7 @@ Item {
                 return (bar.position === "top" || bar.position === "bottom") ? bar.position : "none";
             return "bottom";
         }
-        property string hAnchor: {
-            if (root.launcherAtOsLogo)
-                return (bar.position === "left" || bar.position === "right") ? bar.position : "none";
-            return "center";
-        }
+        property string hAnchor: root.launcherHorizontalAnchor(launcher.x, launcher.width, root.width, bar.position, root.launcherAtOsLogo)
 
         screen: root.screen
         visibilities: root.visibilities

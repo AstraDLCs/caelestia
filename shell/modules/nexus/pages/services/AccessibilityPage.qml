@@ -42,6 +42,8 @@ PageBase {
 
     title: qsTr("Accessibility")
 
+    Component.onCompleted: Accessibility.refresh()
+
     ColumnLayout {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top

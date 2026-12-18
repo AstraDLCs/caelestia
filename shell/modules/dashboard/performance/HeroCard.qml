@@ -20,6 +20,7 @@ StyledRect {
     required property real temperature
     required property var history
     property real cardWidth: Tokens.sizes.dashboard.perfHeroCardWidth
+    property bool active: true
 
     property real smoothMax: Math.max(root.history?.maximum ?? 0, 0.1)
 
@@ -51,6 +52,20 @@ StyledRect {
 
     implicitWidth: root.cardWidth
     implicitHeight: Math.max(tempProg.implicitHeight + detailsRow.implicitHeight + Tokens.spacing.large, usageShape.implicitHeight + usageLabel.implicitHeight) + Tokens.padding.large * 2
+
+    onActiveChanged: {
+        if (!root.active)
+            slideAnim.stop();
+    }
+
+    Connections {
+        function onValuesChanged(): void {
+            if (root.active)
+                slideAnim.restart();
+        }
+
+        target: root.history
+    }
 
     Behavior on smoothMax {
         Anim {}
@@ -162,18 +177,10 @@ StyledRect {
                 property: "slideProgress"
                 from: 0
                 to: 1
-                easing.type: Easing.Linear
-                duration: GlobalConfig.dashboard.resourceUpdateInterval
+                easing.type: Easing.OutCubic
+                duration: Math.max(120, Math.min(GlobalConfig.dashboard.resourceUpdateInterval, 350))
             }
         }
-    }
-
-    Connections {
-        function onValuesChanged(): void {
-            slideAnim.restart();
-        }
-
-        target: root.history
     }
 
     MaterialShape {

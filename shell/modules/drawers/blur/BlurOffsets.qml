@@ -1,5 +1,4 @@
 import QtQuick
-import QtCore
 import Caelestia.Config
 import qs.utils
 
@@ -17,11 +16,6 @@ Item {
     property real blurOffsetRight: 0
     property bool live: true
     property bool isActive: live && target && target.visible && target.opacity > 0 && GlobalConfig.appearance.transparency.enabled && GlobalConfig.appearance.blur
-    property Settings blurSettings: Settings {
-        property int blurQuality: 20
-
-        category: "Blur"
-    }
     property matrix4x4 deformMatrix
     property real radius: (target && target["radius"] !== undefined) ? target["radius"] : Surface.panelRounding
     property real invertedRadius: 0
