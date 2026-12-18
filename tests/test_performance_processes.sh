@@ -57,6 +57,8 @@ test_the_cpu_ring_shows_temperature_and_the_bar_shows_history() {
     assert_contains "$HERO_SRC" 'value: root.hasTemp ? root.temperature / 100 : 0' "the ring shows temperature, and empties when the sensor is missing"
     assert_contains "$HERO_SRC" 'line1: root.history' "the old temperature bar is a usage sparkline"
     assert_contains "$HERO_SRC" 'smooth: true' "the CPU and GPU graphs must stay smooth instead of falling back to straight segments"
+    assert_contains "$HERO_SRC" 'property real smoothMax: Math.max(root.history?.maximum ?? 0, 0.1)' "the CPU and GPU graphs scale to their own peak so normal usage is not a flat line"
+    assert_contains "$HERO_SRC" 'maxValue: root.smoothMax' "the sparkline uses the scaled maximum"
     assert_contains "$HERO_SRC" 'visible: root.hasTemp' "the thermometer hides when there is no sensor"
     assert_contains "$PERF_SRC" 'subLabel: Names.clean(Cpu.name)' "the CPU label drops the marketing noise"
 }

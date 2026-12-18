@@ -6,6 +6,7 @@
 #include <qregularexpression.h>
 
 #include <QTimer>
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <functional>
@@ -36,6 +37,39 @@ QStringList gpuBusyFiles() {
     return files;
 }
 
+QStringList xeFrequencyDirs() {
+    static const QStringList dirs = [] {
+        static const QRegularExpression cardRe(QStringLiteral("^card\\d+$"));
+        QStringList out;
+        QDirIterator cards(QStringLiteral("/sys/class/drm"), QDir::Dirs | QDir::NoDotAndDotDot);
+        while (cards.hasNext()) {
+            const QString card = cards.next();
+            if (!cardRe.match(cards.fileName()).hasMatch()) {
+                continue;
+            }
+            const QDir device(card + QStringLiteral("/device"));
+            const QStringList tiles = device.entryList({ QStringLiteral("tile*") }, QDir::Dirs | QDir::NoDotAndDotDot);
+            for (const QString& tile : tiles) {
+                const QDir tileDir(device.filePath(tile));
+                const QStringList gts = tileDir.entryList({ QStringLiteral("gt*") }, QDir::Dirs | QDir::NoDotAndDotDot);
+                for (const QString& gt : gts) {
+                    const QDir gtDir(tileDir.filePath(gt));
+                    const QStringList freqs = gtDir.entryList({ QStringLiteral("freq*") }, QDir::Dirs | QDir::NoDotAndDotDot);
+                    for (const QString& freq : freqs) {
+                        const QString freqDir = gtDir.filePath(freq);
+                        if (QFile::exists(freqDir + QStringLiteral("/cur_freq"))
+                            && QFile::exists(freqDir + QStringLiteral("/max_freq"))) {
+                            out << freqDir;
+                        }
+                    }
+                }
+            }
+        }
+        return out;
+    }();
+    return dirs;
+}
+
 bool hasIntelGpu() {
     static const QRegularExpression cardRe(QStringLiteral("^card\\d+$"));
 
@@ -49,7 +83,26 @@ bool hasIntelGpu() {
             return true;
         }
     }
-    return false;
+    return !xeFrequencyDirs().isEmpty();
+}
+
+qreal xeUsagePercent() {
+    qreal best = -1.0;
+    for (const QString& dir : xeFrequencyDirs()) {
+        QFile cur(dir + QStringLiteral("/cur_freq"));
+        QFile max(dir + QStringLiteral("/max_freq"));
+        if (!cur.open(QIODevice::ReadOnly | QIODevice::Text) || !max.open(QIODevice::ReadOnly | QIODevice::Text)) {
+            continue;
+        }
+        bool curOk = false;
+        bool maxOk = false;
+        const qreal curV = cur.readAll().trimmed().toDouble(&curOk);
+        const qreal maxV = max.readAll().trimmed().toDouble(&maxOk);
+        if (curOk && maxOk && maxV > 0.0) {
+            best = std::max(best, std::clamp(curV / maxV, 0.0, 1.0) * 100.0);
+        }
+    }
+    return best;
 }
 
 enum class PciPower {
@@ -475,30 +528,26 @@ void Gpu::readGenericUsage() {
 
         if (cardPerc < 0.0) {
             QFile cur(QStringLiteral("/sys/class/drm/%1/gt/gt0/rps_cur_freq_mhz").arg(card));
-            if (!cur.open(QIODevice::ReadOnly | QIODevice::Text)) {
-                continue;
-            }
-            QFile max(QStringLiteral("/sys/class/drm/%1/gt/gt0/rps_max_freq_mhz").arg(card));
-            if (!max.open(QIODevice::ReadOnly | QIODevice::Text)) {
+            if (cur.open(QIODevice::ReadOnly | QIODevice::Text)) {
+                QFile max(QStringLiteral("/sys/class/drm/%1/gt/gt0/rps_max_freq_mhz").arg(card));
+                if (!max.open(QIODevice::ReadOnly | QIODevice::Text)) {
+                    cur.close();
+                    continue;
+                }
+                bool curOk = false;
+                bool maxOk = false;
+                const qreal curV = cur.readAll().trimmed().toDouble(&curOk);
+                const qreal maxV = max.readAll().trimmed().toDouble(&maxOk);
                 cur.close();
-                continue;
-            }
-            bool curOk = false;
-            bool maxOk = false;
-            const qreal curV = cur.readAll().trimmed().toDouble(&curOk);
-            const qreal maxV = max.readAll().trimmed().toDouble(&maxOk);
-            cur.close();
-            max.close();
-            if (curOk && maxOk && maxV > 0.0) {
-                qreal ratio = curV / maxV;
-                if (ratio < 0.0) {
-                    ratio = 0.0;
+                max.close();
+                if (curOk && maxOk && maxV > 0.0) {
+                    cardPerc = std::clamp(curV / maxV, 0.0, 1.0) * 100.0;
                 }
-                if (ratio > 1.0) {
-                    ratio = 1.0;
-                }
-                cardPerc = ratio * 100.0;
             }
+        }
+
+        if (cardPerc < 0.0) {
+            cardPerc = xeUsagePercent();
         }
 
         if (cardPerc > maxPerc) {

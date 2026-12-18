@@ -21,7 +21,13 @@ StyledRect {
     required property var history
     property real cardWidth: Tokens.sizes.dashboard.perfHeroCardWidth
 
+    property real smoothMax: Math.max(root.history?.maximum ?? 0, 0.1)
+
     property int usageBand: 0
+
+    Behavior on smoothMax {
+        Anim {}
+    }
 
     readonly property bool hasTemp: !isNaN(temperature) && temperature > 0
     readonly property color tempColour: temperature > 90 ? Colours.palette.m3error : accent
@@ -145,7 +151,7 @@ StyledRect {
             line1: root.history // qmllint disable missing-type
             line1Color: root.accent
             line1FillAlpha: 0.2
-            maxValue: 1
+            maxValue: root.smoothMax
             historyLength: UsageHistory.historyLength
             smooth: true
 
