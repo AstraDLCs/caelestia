@@ -74,6 +74,19 @@ performance ok" "$output" \
         "a preset that leaves a setting out would mix the old value into the new look"
 }
 
+test_the_widget_pause_setting_is_controlled_by_the_presets() {
+    assert_file_contains "$PAGE" 'qsTr("Only run widgets when the desktop is visible")' \
+        "the performance page should offer the desktop widget pause setting"
+    assert_file_contains "$PAGE" 'GlobalConfig.background.onlyRunWidgetsWhenVisible = checked' \
+        "toggling the setting should write the background option"
+    assert_file_contains "$SERVICE" 'id: "onlyRunWidgetsWhenVisible"' \
+        "the preset snapshot should include the widget pause setting"
+    assert_file_contains "$SERVICE" 'onlyRunWidgetsWhenVisible: true' \
+        "the performance preset should pause hidden desktop widgets"
+    assert_file_contains "$SERVICE" 'onlyRunWidgetsWhenVisible: false' \
+        "the quality preset should keep desktop widgets running"
+}
+
 test_applying_saves_the_previous_values_before_replacing_them() {
     assert_file_contains "$SERVICE" "if (!root.hasSnapshot)
             root.capture();" \

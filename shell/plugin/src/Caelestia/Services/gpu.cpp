@@ -6,9 +6,11 @@
 #include <qregularexpression.h>
 
 #include <QTimer>
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <functional>
+#include <optional>
 
 #include "../Config/rootnodes.hpp"
 #include "../Config/serviceconfig.hpp"
@@ -36,6 +38,40 @@ QStringList gpuBusyFiles() {
     return files;
 }
 
+QStringList xeFrequencyDirs() {
+    static const QStringList s_dirs = [] {
+        static const QRegularExpression s_cardRe(QStringLiteral("^card\\d+$"));
+        QStringList out;
+        QDirIterator cards(QStringLiteral("/sys/class/drm"), QDir::Dirs | QDir::NoDotAndDotDot);
+        while (cards.hasNext()) {
+            const QString card = cards.next();
+            if (!s_cardRe.match(cards.fileName()).hasMatch()) {
+                continue;
+            }
+            const QDir device(card + QStringLiteral("/device"));
+            const QStringList tiles = device.entryList({ QStringLiteral("tile*") }, QDir::Dirs | QDir::NoDotAndDotDot);
+            for (const QString& tile : tiles) {
+                const QDir tileDir(device.filePath(tile));
+                const QStringList gts = tileDir.entryList({ QStringLiteral("gt*") }, QDir::Dirs | QDir::NoDotAndDotDot);
+                for (const QString& gt : gts) {
+                    const QDir gtDir(tileDir.filePath(gt));
+                    const QStringList freqs =
+                        gtDir.entryList({ QStringLiteral("freq*") }, QDir::Dirs | QDir::NoDotAndDotDot);
+                    for (const QString& freq : freqs) {
+                        const QString freqDir = gtDir.filePath(freq);
+                        if (QFile::exists(freqDir + QStringLiteral("/cur_freq")) &&
+                            QFile::exists(freqDir + QStringLiteral("/max_freq"))) {
+                            out << freqDir;
+                        }
+                    }
+                }
+            }
+        }
+        return out;
+    }();
+    return s_dirs;
+}
+
 bool hasIntelGpu() {
     static const QRegularExpression cardRe(QStringLiteral("^card\\d+$"));
 
@@ -49,7 +85,63 @@ bool hasIntelGpu() {
             return true;
         }
     }
-    return false;
+    return !xeFrequencyDirs().isEmpty();
+}
+
+std::optional<qreal> readNumberFile(const QString& path) {
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        return std::nullopt;
+    }
+    bool ok = false;
+    const qreal value = file.readAll().trimmed().toDouble(&ok);
+    if (!ok) {
+        return std::nullopt;
+    }
+    return value;
+}
+
+std::optional<qreal> readRatioPercent(const QString& currentPath, const QString& maxPath) {
+    const auto current = readNumberFile(currentPath);
+    const auto max = readNumberFile(maxPath);
+    if (!current || !max || *max <= 0.0) {
+        return std::nullopt;
+    }
+    return std::clamp(*current / *max, 0.0, 1.0) * 100.0;
+}
+
+std::optional<qreal> xeUsagePercent() {
+    std::optional<qreal> best;
+    for (const QString& dir : xeFrequencyDirs()) {
+        const auto percent = readRatioPercent(dir + QStringLiteral("/cur_freq"), dir + QStringLiteral("/max_freq"));
+        if (percent && (!best || *percent > *best)) {
+            best = percent;
+        }
+    }
+    return best;
+}
+
+std::optional<qreal> maxEngineBusyPercent(const QString& card) {
+    std::optional<qreal> best;
+    QDirIterator engines(QStringLiteral("/sys/class/drm/%1/engines").arg(card), QDir::Dirs | QDir::NoDotAndDotDot);
+    while (engines.hasNext()) {
+        const auto value = readNumberFile(engines.next() + QStringLiteral("/busy_percent"));
+        if (value && (!best || *value > *best)) {
+            best = value;
+        }
+    }
+    return best;
+}
+
+std::optional<qreal> cardUsagePercent(const QString& card) {
+    if (const auto busy = readNumberFile(QStringLiteral("/sys/class/drm/%1/device/gpu_busy_percent").arg(card))) {
+        return busy;
+    }
+    if (const auto engines = maxEngineBusyPercent(card)) {
+        return engines;
+    }
+    return readRatioPercent(QStringLiteral("/sys/class/drm/%1/gt/gt0/rps_cur_freq_mhz").arg(card),
+        QStringLiteral("/sys/class/drm/%1/gt/gt0/rps_max_freq_mhz").arg(card));
 }
 
 enum class PciPower {
@@ -438,75 +530,18 @@ void Gpu::readGenericUsage() {
         QDir(QStringLiteral("/sys/class/drm"))
             .entryList(QStringList() << QStringLiteral("card*"), QDir::Dirs | QDir::NoDotAndDotDot);
 
-    qreal maxPerc = -1.0;
-
+    std::optional<qreal> maxPerc;
     for (const QString& card : cards) {
-        QFile f(QStringLiteral("/sys/class/drm/%1/device/gpu_busy_percent").arg(card));
-        if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) {
-            continue;
-        }
-        bool ok = false;
-        const qreal v = f.readAll().trimmed().toDouble(&ok);
-        f.close();
-        if (ok && v > maxPerc) {
-            maxPerc = v;
+        const auto percent = cardUsagePercent(card);
+        if (percent && (!maxPerc || *percent > *maxPerc)) {
+            maxPerc = percent;
         }
     }
-
-    for (const QString& card : cards) {
-        if (QFile::exists(QStringLiteral("/sys/class/drm/%1/device/gpu_busy_percent").arg(card)))
-            continue;
-
-        qreal cardPerc = -1.0;
-
-        QDirIterator engines(QStringLiteral("/sys/class/drm/%1/engines").arg(card), QDir::Dirs | QDir::NoDotAndDotDot);
-        while (engines.hasNext()) {
-            QFile busy(engines.next() + QStringLiteral("/busy_percent"));
-            if (!busy.open(QIODevice::ReadOnly | QIODevice::Text)) {
-                continue;
-            }
-            bool ok = false;
-            const qreal v = busy.readAll().trimmed().toDouble(&ok);
-            busy.close();
-            if (ok && v > cardPerc) {
-                cardPerc = v;
-            }
-        }
-
-        if (cardPerc < 0.0) {
-            QFile cur(QStringLiteral("/sys/class/drm/%1/gt/gt0/rps_cur_freq_mhz").arg(card));
-            if (!cur.open(QIODevice::ReadOnly | QIODevice::Text)) {
-                continue;
-            }
-            QFile max(QStringLiteral("/sys/class/drm/%1/gt/gt0/rps_max_freq_mhz").arg(card));
-            if (!max.open(QIODevice::ReadOnly | QIODevice::Text)) {
-                cur.close();
-                continue;
-            }
-            bool curOk = false;
-            bool maxOk = false;
-            const qreal curV = cur.readAll().trimmed().toDouble(&curOk);
-            const qreal maxV = max.readAll().trimmed().toDouble(&maxOk);
-            cur.close();
-            max.close();
-            if (curOk && maxOk && maxV > 0.0) {
-                qreal ratio = curV / maxV;
-                if (ratio < 0.0) {
-                    ratio = 0.0;
-                }
-                if (ratio > 1.0) {
-                    ratio = 1.0;
-                }
-                cardPerc = ratio * 100.0;
-            }
-        }
-
-        if (cardPerc > maxPerc) {
-            maxPerc = cardPerc;
-        }
+    if (!maxPerc) {
+        maxPerc = xeUsagePercent();
     }
 
-    const qreal newPerc = maxPerc >= 0.0 ? maxPerc / 100.0 : 0.0;
+    const qreal newPerc = maxPerc ? *maxPerc / 100.0 : 0.0;
     QMetaObject::invokeMethod(
         this,
         [this, newPerc] {

@@ -149,4 +149,12 @@ test_desktop_grid_and_overlay_use_exclusive_zone_to_prevent_hover_shift() {
         "edit mode overlay must not read visualThickness which changes on mouse hover"
 }
 
+test_toggling_desktop_icons_rebuilds_the_entries() {
+    local desktop_icons="$REPO_ROOT/shell/modules/background/DesktopIcons.qml"
+    assert_file_contains "$desktop_icons" 'onIconsEnabledChanged:' \
+        "the icon visibility toggle must react to the setting"
+    assert_contains "$(sed -n '/onIconsEnabledChanged:/,/^    }/p' "$desktop_icons")" 'Qt.callLater(root.syncEntries);' \
+        "re-enabling desktop icons must repopulate the entries without a shell restart"
+}
+
 run_tests

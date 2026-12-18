@@ -57,6 +57,7 @@ ShellRoot {
     property var _quickShareInit: null
     property var _calendarInit: null
     property var _focusInit: null
+    property var _usageHistoryInit: null
     property var _accessibilityInit: null
     property var _pluginStoreInit: null
     property var _shellHealthInit: null
@@ -164,6 +165,7 @@ ShellRoot {
             // minute, and the shell text has to follow KDE's before anything is drawn.
             root._calendarInit = CalendarEvents;
             root._focusInit = Focus;
+            root._usageHistoryInit = UsageHistory;
             root._accessibilityInit = Accessibility;
             root._pluginStoreInit = PluginStore;
         }

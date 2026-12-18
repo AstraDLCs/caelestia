@@ -22,4 +22,16 @@ test_upowers_own_on_battery_flag_is_not_trusted() {
     assert_eq "" "$hits" "upower reports onBattery false while the battery is draining, so nothing should read that flag"
 }
 
+test_power_notifications_ignore_transient_state_changes() {
+    local monitor="$REPO_ROOT/shell/modules/BatteryMonitor.qml"
+    assert_file_contains "$monitor" 'property bool pendingOnBattery' \
+        "a power change waits for the battery state to settle"
+    assert_file_contains "$monitor" 'property bool notifiedOnBattery' \
+        "only the settled state is announced"
+    assert_file_contains "$monitor" 'powerChangeTimer.restart()' \
+        "each transient state change restarts the debounce"
+    assert_file_contains "$monitor" 'if (root.pendingOnBattery === root.notifiedOnBattery)' \
+        "a flicker that returns to the previous state stays silent"
+}
+
 run_tests

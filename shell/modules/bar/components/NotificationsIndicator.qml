@@ -42,7 +42,7 @@ StyledRect {
 
         onClicked: mouse => {
             if (mouse.button === Qt.RightButton) {
-                Notifs.dnd = !Notifs.dnd;
+                Notifs.toggleQuiet();
             } else {
                 const vis = Visibilities.getForActive();
                 vis.sidebar = !vis.sidebar;

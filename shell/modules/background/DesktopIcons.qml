@@ -18,6 +18,7 @@ Item {
     id: root
 
     required property ShellScreen screenData
+    required property bool widgetsActive
     property Item wallpaper: null
     readonly property point gridOrigin: Qt.point(gridItem.x, gridItem.y)
     // The same origin in window coordinates: the layer that draws the cards' edges sits
@@ -1700,6 +1701,7 @@ Item {
                 renamingDelegate.cancelRename();
             clearSelection();
         }
+        Qt.callLater(root.syncEntries);
     }
 
     // The mode is a property, not a command aimed at this screen, so the settling
@@ -1961,7 +1963,7 @@ wl-paste --no-newline --type text/uri-list`]
 
         anchors.fill: parent
         visible: false
-        active: !!root.wallpaper && !GameMode.enabled && bigModel.count > 0
+        active: !!root.wallpaper && !GameMode.enabled && root.widgetsActive && bigModel.count > 0
 
         sourceComponent: MultiEffect {
             source: ShaderEffectSource {

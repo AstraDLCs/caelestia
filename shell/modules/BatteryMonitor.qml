@@ -14,6 +14,32 @@ Scope {
     readonly property list<var> warnLevels: [...GlobalConfig.general.battery.warnLevels.values].sort((a, b) => b.level - a.level)
 
     property bool settled: false
+    property bool pendingOnBattery: false
+    property bool notifiedOnBattery: false
+
+    function commitPowerState(): void {
+        if (root.pendingOnBattery === root.notifiedOnBattery)
+            return;
+
+        root.notifiedOnBattery = root.pendingOnBattery;
+        if (!root.notifiedOnBattery) {
+            for (const level of root.warnLevels)
+                level.warned = false;
+        }
+
+        if (!root.settled || !GlobalConfig.utilities.toasts.chargingChanged)
+            return;
+
+        if (root.notifiedOnBattery)
+            Toaster.toast(qsTr("Charger unplugged"), qsTr("Battery is discharging"), "power_off");
+        else
+            Toaster.toast(qsTr("Charger plugged in"), qsTr("Battery is charging"), "power");
+    }
+
+    Component.onCompleted: {
+        root.pendingOnBattery = PowerState.onBattery;
+        root.notifiedOnBattery = PowerState.onBattery;
+    }
 
     Timer {
         interval: 5000
@@ -21,18 +47,17 @@ Scope {
         onTriggered: root.settled = true
     }
 
+    Timer {
+        id: powerChangeTimer
+
+        interval: 1500
+        onTriggered: root.commitPowerState()
+    }
+
     Connections {
         function onOnBatteryChanged(): void {
-            const notify = root.settled && GlobalConfig.utilities.toasts.chargingChanged;
-            if (PowerState.onBattery) {
-                if (notify)
-                    Toaster.toast(qsTr("Charger unplugged"), qsTr("Battery is discharging"), "power_off");
-            } else {
-                if (notify)
-                    Toaster.toast(qsTr("Charger plugged in"), qsTr("Battery is charging"), "power");
-                for (const level of root.warnLevels)
-                    level.warned = false;
-            }
+            root.pendingOnBattery = PowerState.onBattery;
+            powerChangeTimer.restart();
         }
 
         target: PowerState

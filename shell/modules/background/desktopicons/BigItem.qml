@@ -245,6 +245,7 @@ Item {
             anchors.fill: parent
             anchors.margins: root.frameless ? 0 : (root.isGroup ? Tokens.padding.small : Tokens.padding.large)
             asynchronous: true
+            active: root.controller.widgetsActive
             // Edit mode owns the card: the widget's controls must not keep hover,
             // focus or a text cursor while it is being moved.
             enabled: !root.widgetEditMode

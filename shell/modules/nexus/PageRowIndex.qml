@@ -2699,6 +2699,13 @@ QtObject {
             subPage: "overview"
         },
         {
+            label: qsTr("Only run widgets when the desktop is visible"),
+            description: qsTr("Pause desktop widgets and background effects while a maximized or fullscreen window covers the desktop"),
+            section: qsTr("Performance"),
+            pageIdx: 0,
+            subPage: "performance"
+        },
+        {
             label: qsTr("Quick Share"),
             section: qsTr("Quick Share"),
             pageIdx: 3,

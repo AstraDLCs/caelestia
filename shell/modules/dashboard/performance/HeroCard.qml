@@ -21,6 +21,8 @@ StyledRect {
     required property var history
     property real cardWidth: Tokens.sizes.dashboard.perfHeroCardWidth
 
+    property real smoothMax: Math.max(root.history?.maximum ?? 0, 0.1)
+
     property int usageBand: 0
 
     readonly property bool hasTemp: !isNaN(temperature) && temperature > 0
@@ -49,6 +51,10 @@ StyledRect {
 
     implicitWidth: root.cardWidth
     implicitHeight: Math.max(tempProg.implicitHeight + detailsRow.implicitHeight + Tokens.spacing.large, usageShape.implicitHeight + usageLabel.implicitHeight) + Tokens.padding.large * 2
+
+    Behavior on smoothMax {
+        Anim {}
+    }
 
     Timer {
         id: usageBandTimer
@@ -145,8 +151,9 @@ StyledRect {
             line1: root.history // qmllint disable missing-type
             line1Color: root.accent
             line1FillAlpha: 0.2
-            maxValue: 1
+            maxValue: Math.max(root.smoothMax, root.history?.maximum ?? 0)
             historyLength: UsageHistory.historyLength
+            smooth: true
 
             NumberAnimation {
                 id: slideAnim

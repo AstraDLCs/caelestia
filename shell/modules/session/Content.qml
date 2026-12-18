@@ -188,6 +188,7 @@ Column {
 
                     StyledText {
                         anchors.horizontalCenter: parent.horizontalCenter
+                        visible: !mediaItem.useDino
                         text: root.resolvedLabel(entryDelegate.modelData)
                         color: Colours.palette.m3onSurface
                         font: Tokens.font.body.small

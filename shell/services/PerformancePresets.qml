@@ -123,6 +123,11 @@ qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
             id: "ambientColor",
             get: () => Config.dashboard.ambientColor,
             set: v => GlobalConfig.dashboard.ambientColor = v
+        },
+        {
+            id: "onlyRunWidgetsWhenVisible",
+            get: () => Config.background.onlyRunWidgetsWhenVisible,
+            set: v => GlobalConfig.background.onlyRunWidgetsWhenVisible = v
         }
     ]
 
@@ -149,6 +154,7 @@ qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
                 dockMagnification: true,
                 panelTransparency: true,
                 ambientColor: true,
+                onlyRunWidgetsWhenVisible: false,
                 system: true
             }
         },
@@ -156,8 +162,8 @@ qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
             id: "performance",
             name: qsTr("Performance"),
             icon: "speed",
-            description: qsTr("Transparency, blur, animations, visualizer and overlay effects off"),
-            warning: qsTr("This turns off transparency, blur, animations, the visualizer and the compositor's effects."),
+            description: qsTr("Transparency, blur, animations, visualizer and overlay effects off, widgets pause when hidden"),
+            warning: qsTr("This turns off transparency, blur, animations, the visualizer and the compositor's effects, and pauses desktop widgets while the desktop is covered."),
             values: {
                 transparency: false,
                 transparencyBase: 1,
@@ -172,6 +178,7 @@ qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
                 dockMagnification: false,
                 panelTransparency: false,
                 ambientColor: false,
+                onlyRunWidgetsWhenVisible: true,
                 system: false
             }
         }

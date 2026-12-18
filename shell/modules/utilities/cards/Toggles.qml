@@ -522,7 +522,7 @@ StyledRect {
                     roleValue: "dnd"
                     delegate: Toggle {
                         checked: Notifs.quiet
-                        onClicked: Notifs.dnd = !Notifs.dnd
+                        onClicked: Notifs.toggleQuiet()
                     }
                 }
                 DelegateChoice {
