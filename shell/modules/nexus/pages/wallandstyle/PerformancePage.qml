@@ -73,6 +73,23 @@ PageBase {
         }
 
         SettingsSection {
+            title: qsTr("Desktop widgets")
+            Layout.fillWidth: true
+            enabled: !Config.background.disableQuickshellDesktop
+            disabledReason: qsTr("Turn off Disable Quickshell desktop to use desktop widgets.")
+            spacing: 0
+
+            ToggleRow {
+                Layout.fillWidth: true
+                text: qsTr("Only run widgets when the desktop is visible")
+                subtext: qsTr("Pause desktop widgets and background effects while a maximized or fullscreen window covers the desktop")
+                reset: ({ node: GlobalConfig.background, setting: "onlyRunWidgetsWhenVisible" })
+                checked: Config.background.onlyRunWidgetsWhenVisible
+                onToggled: GlobalConfig.background.onlyRunWidgetsWhenVisible = checked
+            }
+        }
+
+        SettingsSection {
             title: qsTr("Your settings")
             visible: PerformancePresets.hasSnapshot
 

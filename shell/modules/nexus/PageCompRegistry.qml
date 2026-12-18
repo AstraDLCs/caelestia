@@ -132,8 +132,8 @@ QtObject {
                 label: qsTr("Performance")
                 icon: "speed"
                 status: PerformancePresets.hasSnapshot ? qsTr("Preset active, restore available") : qsTr("Visual presets")
-                description: qsTr("Quality and performance presets for transparency, blur, animations and the compositor's effects")
-                keywords: ["performance", "preset", "graphics", "quality", "blur", "transparency", "animations", "fps"]
+                description: qsTr("Quality and performance presets for transparency, blur, animations, desktop widgets and the compositor's effects")
+                keywords: ["performance", "preset", "graphics", "quality", "blur", "transparency", "animations", "fps", "widgets", "desktop"]
                 component: Component { PerformancePage {} }
             }
 

@@ -6,6 +6,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/helpers.sh"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DESKTOP="$REPO_ROOT/shell/modules/background"
+BG_SRC="$(cat "$DESKTOP/Background.qml")"
+BG_CONFIG="$(cat "$REPO_ROOT/shell/plugin/src/Caelestia/Config/backgroundconfig.hpp")"
 ICONS_SRC="$(cat "$DESKTOP/DesktopIcons.qml")"
 BIG_SRC="$(cat "$DESKTOP/desktopicons/BigItem.qml")"
 SYSTEM_SRC="$(cat "$DESKTOP/desktopicons/widgets/SystemWidget.qml")"
@@ -32,6 +34,27 @@ test_the_frosted_cards_share_one_blurred_wallpaper() {
     assert_contains "$ICONS_SRC" 'readonly property Item glass: glassLoader.item' "the blurred wallpaper is exposed to the cards"
     assert_contains "$BIG_SRC" 'sourceItem: glassSource.Window.window ? root.controller.glass : null' "cards sample the shared blur"
     assert_not_contains "$BIG_SRC" 'blurEnabled: true' "cards must not blur the wallpaper themselves"
+}
+
+test_hidden_desktop_widgets_can_be_paused() {
+    assert_contains "$BG_CONFIG" 'CONFIG_PROPERTY(bool, onlyRunWidgetsWhenVisible, false)' \
+        "the performance toggle must default to keeping widgets running"
+    assert_contains "$BG_SRC" 'readonly property bool widgetsActive: !Config.background.onlyRunWidgetsWhenVisible || drawsOverFullscreen || !Kwin.windowHidesDesktopWidgets(modelData.name, false)' \
+        "presets can pause widgets when the desktop is covered, while overlays keep them alive"
+    assert_contains "$BG_SRC" 'widgetsActive: win.widgetsActive' \
+        "desktop icons and their widgets receive the activity gate"
+    assert_contains "$BG_SRC" '!ContextMenuStore.editMode && win.widgetsActive && Config.background.visualiser.enabled' \
+        "the visualizer pauses while hidden"
+    assert_contains "$BG_SRC" '!ContextMenuStore.editMode && win.widgetsActive && Config.background.musicSnowfall.enabled' \
+        "music snowfall pauses while hidden"
+    assert_contains "$BG_SRC" 'active: win.widgetsActive && !reloading' \
+        "plugin background widgets pause while hidden"
+    assert_contains "$ICONS_SRC" 'property bool widgetsActive: true' \
+        "desktop widgets default to active when no gate is supplied"
+    assert_contains "$ICONS_SRC" 'active: !!root.wallpaper && !GameMode.enabled && root.widgetsActive && bigModel.count > 0' \
+        "the shared card blur pauses while hidden"
+    assert_contains "$BIG_SRC" 'active: root.controller.widgetsActive !== false' \
+        "each desktop widget unloads while hidden and comes back when the desktop is visible"
 }
 
 run_tests

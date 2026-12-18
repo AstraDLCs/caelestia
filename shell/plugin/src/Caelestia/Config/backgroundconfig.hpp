@@ -103,6 +103,7 @@ class BackgroundConfig : public settings::ObjectNode {
     CONFIG_PROPERTY(bool, videoWallpaperPauseOnAllDisplays, false)
     CONFIG_PROPERTY(bool, videoWallpaperMuteOnMedia, false)
     CONFIG_PROPERTY(bool, desktopIconsEnabled, true)
+    CONFIG_PROPERTY(bool, onlyRunWidgetsWhenVisible, false)
     CONFIG_PROPERTY(bool, materialYouIconsEnabled, true)
     CONFIG_PROPERTY(bool, materialYouIconsVibrant, true)
     CONFIG_PROPERTY(qreal, materialYouIconsVibrancy, 1.0)

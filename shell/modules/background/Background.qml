@@ -22,6 +22,7 @@ Variants {
         readonly property bool isOverviewOpen: drawerVisibilities ? drawerVisibilities.overview : false
         // The desktop stays mapped while the shell still draws on it above a fullscreen window.
         readonly property bool drawsOverFullscreen: isOverviewOpen || ContextMenuStore.editMode || desktopIcons.renameActive
+        readonly property bool widgetsActive: !Config.background.onlyRunWidgetsWhenVisible || drawsOverFullscreen || !Kwin.windowHidesDesktopWidgets(modelData.name, false)
         readonly property bool wallpaperUp: wallpaper.item?.shown ?? false
         property bool wallpaperHasBeenUp: false
         property int widgetUpdateTrigger: 0
@@ -144,7 +145,7 @@ Variants {
         Loader {
             anchors.fill: parent
             z: 2
-            active: !Config.background.disableQuickshellDesktop && !ContextMenuStore.editMode && Config.background.visualiser.enabled && (Config.background.visualiser.engine === "quickshell" || (Config.background.visualiser.engine !== "plasma" && (Config.background.wallpaperEnabled || !PlasmaWidgets.hasVisualizer)))
+            active: !Config.background.disableQuickshellDesktop && !ContextMenuStore.editMode && win.widgetsActive && Config.background.visualiser.enabled && (Config.background.visualiser.engine === "quickshell" || (Config.background.visualiser.engine !== "plasma" && (Config.background.wallpaperEnabled || !PlasmaWidgets.hasVisualizer)))
 
             sourceComponent: Visualiser {
                 screen: win.modelData
@@ -153,7 +154,7 @@ Variants {
         Loader {
             anchors.fill: parent
             z: 2.5
-            active: !Config.background.disableQuickshellDesktop && !ContextMenuStore.editMode && Config.background.musicSnowfall.enabled
+            active: !Config.background.disableQuickshellDesktop && !ContextMenuStore.editMode && win.widgetsActive && Config.background.musicSnowfall.enabled
 
             sourceComponent: MusicSnowfall {
                 screen: win.modelData
@@ -164,6 +165,7 @@ Variants {
 
             screenData: win.modelData
             wallpaper: behindClock
+            widgetsActive: win.widgetsActive
             z: 3
         }
         Repeater {
@@ -178,8 +180,11 @@ Variants {
 
                 readonly property int revision: BackgroundWidgetRegistry.revision
 
+                property bool reloading: false
+
                 anchors.fill: parent
                 z: modelData.z ?? 4
+                active: win.widgetsActive && !reloading
                 source: modelData.componentUrl ?? ""
 
                 onItemChanged: {
@@ -187,9 +192,9 @@ Variants {
                     win.widgetUpdateTrigger++;
                 }
                 onRevisionChanged: {
-                    active = false;
+                    reloading = true;
                     Qt.callLater(() => {
-                        active = true;
+                        reloading = false;
                     });
                 }
             }
