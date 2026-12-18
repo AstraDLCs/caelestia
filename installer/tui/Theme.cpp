@@ -232,7 +232,7 @@ int Theme::rgb_to_256(const Rgb& c) {
     if (c.r == c.g && c.g == c.b) {
         if (c.r < 8)
             return 16;
-        if (c.r > 248)
+        if (c.r >= 248)
             return 231;
         return 232 + (static_cast<int>(c.r) - 8) / 10;
     }

@@ -283,6 +283,14 @@ void configure_step_environment(const std::string& cache_dir, const std::string&
 bool is_final_status(const std::string& status) {
     return status == "OK" || status == "WARN" || status == "SKIPPED" || status == "IGNORED";
 }
+
+int signal_exit_code() {
+    if (g_sigterm_received)
+        return 128 + static_cast<int>(g_sigterm_received);
+    if (g_sigint_received)
+        return 128 + static_cast<int>(g_sigint_received);
+    return 130;
+}
 } // namespace
 
 namespace Runner {
@@ -431,7 +439,7 @@ Model::RunResult execute(AppContext& app, const Model::Plan& plan, const RunOpti
             retry_step = false;
             if (g_quit || g_sigint_received || g_sigterm_received) {
                 abort_signal = true;
-                signal_exit = g_sigterm_received ? 143 : 130;
+                signal_exit = signal_exit_code();
                 stop_all = true;
                 break;
             }
@@ -482,7 +490,7 @@ Model::RunResult execute(AppContext& app, const Model::Plan& plan, const RunOpti
             if (g_quit || g_sigint_received || g_sigterm_received) {
                 kill_step(child);
                 abort_signal = true;
-                signal_exit = g_sigterm_received ? 143 : 130;
+                signal_exit = signal_exit_code();
                 progress.steps[step.id] = {"PENDING", epoch_seconds(), epoch_seconds()};
                 save_progress_now();
                 break;
@@ -737,8 +745,7 @@ Model::RunResult execute(AppContext& app, const Model::Plan& plan, const RunOpti
     }
     result.run_count = static_cast<int>(steps.size());
 
-    if (result.exit_code == Model::ExitCode::Cancelled || result.exit_code == 130 ||
-        result.exit_code == 143) {
+    if (result.exit_code == Model::ExitCode::Cancelled || result.exit_code >= 128) {
         result.cancelled = true;
     } else if (result.failed_count > 0) {
         result.exit_code = Model::ExitCode::Runtime;

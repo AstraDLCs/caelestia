@@ -275,8 +275,10 @@ bool result_screen(AppContext& app, const Model::RunResult& result) {
         Layout layout = layout_for(app);
         int col_w = std::min(layout.w, layout.wide ? 84 : 78);
         int col_x = centered_x(canvas.width(), col_w);
-        bool has_problem = result.exit_code != 0 || result.failed_count > 0 || result.cancelled;
-        bool has_notes = result.warn_count > 0 || result.ignored_count > 0;
+        bool partial = result.exit_code == Model::ExitCode::Partial;
+        bool has_problem =
+            (!partial && result.exit_code != 0) || result.failed_count > 0 || result.cancelled;
+        bool has_notes = partial || result.warn_count > 0 || result.ignored_count > 0;
         std::string noun = app.action == Model::Action::Update      ? "Update"
                            : app.action == Model::Action::Uninstall ? "Uninstall"
                                                                     : "Installation";
@@ -308,7 +310,8 @@ bool result_screen(AppContext& app, const Model::RunResult& result) {
             counts += ui_dot(app) + std::to_string(result.ignored_count) + " ignored";
         if (result.failed_count > 0)
             counts += ui_dot(app) + std::to_string(result.failed_count) + " failed";
-        summary.push_back({"Steps", counts, has_problem ? Role::Error : Role::Foreground});
+        summary.push_back(
+            {"Steps", counts, has_problem ? Role::Error : has_notes ? Role::Warn : Role::Foreground});
         summary.push_back({"Log", result.log_path, Role::Muted});
         if (!result.backup_dir.empty())
             summary.push_back({"Backup", result.backup_dir, Role::Muted});

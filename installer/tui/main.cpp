@@ -25,12 +25,20 @@ void handle_sigwinch(int) {
     g_resized = true;
 }
 
-void handle_sigint(int) {
-    g_sigint_received = 1;
+void handle_sigint(int sig) {
+    g_sigint_received = sig > 0 ? sig : SIGINT;
 }
 
-void handle_sigterm(int) {
-    g_sigterm_received = 1;
+void handle_sigterm(int sig) {
+    g_sigterm_received = sig > 0 ? sig : SIGTERM;
+}
+
+int signal_exit_code() {
+    if (g_sigterm_received)
+        return 128 + static_cast<int>(g_sigterm_received);
+    if (g_sigint_received)
+        return 128 + static_cast<int>(g_sigint_received);
+    return 130;
 }
 
 std::string executable_dir() {
@@ -254,7 +262,7 @@ int main(int argc, char** argv) {
         std::string chosen = UI::start_screen(app);
         if (chosen == "exit" || g_quit) {
             Term::restore();
-            return g_quit ? 130 : Model::ExitCode::Ok;
+            return g_quit ? signal_exit_code() : Model::ExitCode::Ok;
         }
         if (!Model::parse_action(chosen, action))
             action = Model::Action::Install;
@@ -313,7 +321,7 @@ int main(int argc, char** argv) {
                         std::string chosen = UI::start_screen(app);
                         if (chosen == "exit" || g_quit) {
                             Term::restore();
-                            return g_quit ? 130 : Model::ExitCode::Ok;
+                            return g_quit ? signal_exit_code() : Model::ExitCode::Ok;
                         }
                         if (!Model::parse_action(chosen, action) || action == Model::Action::Exit)
                             return Model::ExitCode::Ok;
@@ -342,7 +350,7 @@ int main(int argc, char** argv) {
                 return run_external_script(script);
             }
         } else {
-            if (!opts.yes && !opts.no_input && !opts.dry_run) {
+            if (!opts.yes && !opts.dry_run) {
                 return fail_usage("non-interactive update/uninstall requires --yes", opts.json);
             }
             if (!plan.blockers.empty() && !opts.force) {
@@ -494,7 +502,7 @@ int main(int argc, char** argv) {
                 continue;
             if (!Model::parse_action(chosen, action) || action == Model::Action::Exit) {
                 Term::restore();
-                return g_quit ? 130 : Model::ExitCode::Ok;
+                return g_quit ? signal_exit_code() : Model::ExitCode::Ok;
             }
             app.action = action;
             if (action != Model::Action::Install) {
@@ -578,7 +586,7 @@ int main(int argc, char** argv) {
         }
     }
     if (!completed && (g_quit || g_sigint_received || g_sigterm_received))
-        exit_code = 130;
+        exit_code = signal_exit_code();
     if (app.answers.is_true("REMOVE_CACHE") && exit_code == Model::ExitCode::Ok)
         Model::clear_build_cache(paths.cache_dir);
     Term::restore();

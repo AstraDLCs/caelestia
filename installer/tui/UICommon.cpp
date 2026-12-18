@@ -174,16 +174,16 @@ std::string normalize_key(AppContext& app, const std::string& key) {
         UI::refresh_size(app);
         return "";
     }
-    if (key == "ctrl_l") {
+    if (key == "ctrl_l" || key == "F3") {
         UI::refresh_size(app);
         return "";
     }
-    if (key == "ctrl_t") {
+    if (key == "ctrl_t" || key == "F4") {
         app.opts.style_pref = app.theme.rich() ? 1 : 2;
         configure_theme(app);
         return "";
     }
-    if (key == "?") {
+    if (key == "?" || key == "F1") {
         UI::help_overlay(app);
         return "";
     }
@@ -333,7 +333,8 @@ void help_overlay(AppContext& app) {
                        Role::Panel);
         blit(app, canvas);
         std::string key = Input::wait_key();
-        if (key == "escape" || key == "enter" || key == "?" || key == "signal_interrupt")
+        if (key == "escape" || key == "enter" || key == "?" || key == "F1" ||
+            key == "signal_interrupt")
             return;
     }
 }

@@ -360,6 +360,25 @@ void test_canvas_and_theme(const std::string& root) {
     tiny.clear();
     tiny.put(0, 0, "small");
     check(tiny.render(color_theme).find("small") != std::string::npos, "40x12 canvas renders");
+
+    std::string gray_dir = temp_dir();
+    std::string gray_path = gray_dir + "/theme-256.json";
+    {
+        std::ofstream gray_file(gray_path, std::ios::trunc);
+        gray_file << R"({"palette":{"surface":"#000000","on_surface":"#ffffff","accent":"#f8f8f8"}})";
+    }
+    Theme gray_theme;
+    check(gray_theme.load(gray_path, error), "grayscale theme loads: " + error);
+    Term::Caps gray_caps;
+    gray_caps.tty = true;
+    gray_caps.color = true;
+    gray_caps.unicode = true;
+    gray_caps.depth = 2;
+    gray_theme.configure(gray_caps, false, 2, 2);
+    check(gray_theme.sgr(Role::Accent).find(";5;256m") == std::string::npos,
+          "256-color grayscale mapping stays in range");
+    std::error_code gray_ec;
+    std::filesystem::remove_all(gray_dir, gray_ec);
 }
 
 void test_input() {

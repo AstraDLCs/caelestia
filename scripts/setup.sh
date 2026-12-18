@@ -36,7 +36,7 @@ Common options (forwarded):
   --no-color | --ascii    Basic rendering options
   --debug                 Write debug diagnostics to stderr
 
-Interactive options: --help is forwarded to the installer after preparation.
+Run 'caelestia-install --help' after preparation for every installer option.
 EOF
             tput cnorm 2>/dev/null || true
             exit 0
@@ -52,6 +52,7 @@ done
 
 is_noninteractive() {
     [[ "$ASSUME_YES" -eq 1 ]] && return 0
+    [[ "$NO_INPUT" -eq 1 ]] && return 0
     [[ ! -t 0 ]] && return 0
     return 1
 }
