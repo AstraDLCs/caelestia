@@ -8,9 +8,9 @@
 #include <NetworkManagerQt/Device>
 #include <NetworkManagerQt/WirelessDevice>
 #include <QDateTime>
-#include <QPointer>
 #include <QJSValue>
 #include <QObject>
+#include <QPointer>
 #include <QStringList>
 #include <QTimer>
 #include <QVariantList>
@@ -169,6 +169,7 @@ private slots:
     void onScanFinished(const QDateTime& dateTime);
     void onAccessPointAppeared(const QString& apPath);
     void onAccessPointDisappeared(const QString& apPath);
+    void onActiveAccessPointStrengthChanged(int strength);
 
     void onEthernetDeviceStateChanged();
 

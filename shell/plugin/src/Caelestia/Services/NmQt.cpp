@@ -1171,6 +1171,41 @@ void NmQt::onAccessPointDisappeared(const QString& /*apPath*/) {
     refreshNetworks();
 }
 
+void NmQt::onActiveAccessPointStrengthChanged(int strength) {
+    const auto* ap = m_strengthAp.data();
+    if (!ap)
+        return;
+
+    const QString ssid = ap->ssid();
+    if (ssid.isEmpty())
+        return;
+
+    bool networksUpdated = false;
+    for (auto& networkEntry : m_networks) {
+        auto network = networkEntry.toMap();
+        if (network.value(QStringLiteral("ssid")).toString() != ssid)
+            continue;
+        if (network.value(QStringLiteral("strength")).toInt() != strength) {
+            network[QStringLiteral("strength")] = strength;
+            networkEntry = network;
+            networksUpdated = true;
+        }
+        break;
+    }
+
+    bool activeUpdated = false;
+    if (m_active.value(QStringLiteral("ssid")).toString() == ssid &&
+        m_active.value(QStringLiteral("strength")).toInt() != strength) {
+        m_active[QStringLiteral("strength")] = strength;
+        activeUpdated = true;
+    }
+
+    if (networksUpdated)
+        emit networksChanged();
+    if (activeUpdated)
+        emit activeChanged();
+}
+
 void NmQt::onNetworkManagerReady() {
     refreshDevices();
     refreshSavedConnections();
@@ -1192,9 +1227,17 @@ void NmQt::refreshNetworks() {
     }
 
     if (!wifiDev) {
+        if (m_strengthAp) {
+            disconnect(m_strengthAp.data(), nullptr, this, nullptr);
+            m_strengthAp = nullptr;
+        }
         if (!m_networks.isEmpty()) {
             m_networks.clear();
             emit networksChanged();
+        }
+        if (!m_active.isEmpty()) {
+            m_active.clear();
+            emit activeChanged();
         }
         return;
     }
@@ -1212,9 +1255,8 @@ void NmQt::refreshNetworks() {
             disconnect(m_strengthAp.data(), nullptr, this, nullptr);
         m_strengthAp = strengthAp.data();
         if (strengthAp)
-            connect(strengthAp.data(), &NetworkManager::AccessPoint::signalStrengthChanged, this, [this](int) {
-                refreshNetworks();
-            });
+            connect(strengthAp.data(), &NetworkManager::AccessPoint::signalStrengthChanged, this,
+                &NmQt::onActiveAccessPointStrengthChanged);
     }
 
     QVariantList newList;
