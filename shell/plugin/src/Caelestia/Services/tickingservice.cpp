@@ -33,6 +33,7 @@ void TickingService::start() {
 
 void TickingService::stop() {
     m_pollTimer.stop();
+    onStopped();
 }
 
 void TickingService::applyInterval(int ms) {

@@ -686,6 +686,21 @@ for helper in quickshare_setup.sh ollama_setup.sh face_auth_setup.sh; do
     fi
 done
 
+XE_HELPER_SRC="$(install_bin_dir)/caelestia-xe-helper"
+if [[ -x "$XE_HELPER_SRC" ]]; then
+    installed_xe_helper=""
+    if installed_xe_helper="$(install_privileged_helper "$XE_HELPER_SRC")" \
+        && command -v setcap >/dev/null 2>&1 \
+        && caelestia_sudo setcap cap_perfmon=ep "$installed_xe_helper" 2>/dev/null; then
+        ok "Intel Xe GPU helper installed to $installed_xe_helper with CAP_PERFMON."
+    else
+        if [[ -n "$installed_xe_helper" ]]; then
+            caelestia_sudo rm -f "$installed_xe_helper" 2>/dev/null || true
+        fi
+        warn "Could not install caelestia-xe-helper with CAP_PERFMON; Intel GPU usage will stay unavailable."
+    fi
+fi
+
 write_shell_environment
 
 mkdir -p ~/.local/bin ~/.config/systemd/user

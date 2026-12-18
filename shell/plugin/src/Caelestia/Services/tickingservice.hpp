@@ -23,6 +23,8 @@ protected:
     void start() final;
     void stop() final;
 
+    virtual void onStopped() {}
+
     virtual void tick() = 0;
 
 private:

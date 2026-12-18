@@ -19,6 +19,13 @@ PROCESS_READER_HPP="$(cat "$REPO_ROOT/shell/plugin/src/Caelestia/Services/proces
 PROCESS_READER_CPP="$(cat "$REPO_ROOT/shell/plugin/src/Caelestia/Services/processreader.cpp")"
 SWAP_SRC="$(cat "$SERVICES/SwapUsage.qml")"
 HISTORY_SRC="$(cat "$SERVICES/UsageHistory.qml")"
+GPU_CPP="$(cat "$REPO_ROOT/shell/plugin/src/Caelestia/Services/gpu.cpp")"
+GPU_PROBE_CPP="$(cat "$REPO_ROOT/shell/plugin/src/Caelestia/Services/gpuprobe.cpp")"
+GPU_SOURCES_CPP="$(cat "$REPO_ROOT/shell/plugin/src/Caelestia/Services/gpusources.cpp")"
+GPU_PROCESS_CPP="$(cat "$REPO_ROOT/shell/plugin/src/Caelestia/Services/gpuprocess.cpp")"
+GPU_CODE="$GPU_CPP$GPU_PROBE_CPP$GPU_SOURCES_CPP$GPU_PROCESS_CPP"
+XE_HELPER_SRC="$(cat "$REPO_ROOT/shell/plugin/helpers/caelestia-xe-helper.cpp")"
+BUILD_SHELL_SRC="$(cat "$REPO_ROOT/scripts/08-build-shell.sh")"
 
 test_hardware_names_drop_the_marketing_noise() {
     check_js "an AMD APU name keeps the model and drops the Radeon graphics" "$NAMES_JS" Names '
@@ -92,6 +99,41 @@ test_the_cpu_ring_shows_temperature_and_the_bar_shows_history() {
 
 test_the_graph_reports_its_own_scale() {
     assert_contains "$NETWORK_SRC" 'text: Units.formatBytes(sparkline.smoothMax, true)' "the network card shows the graph's current max"
+}
+
+test_gpu_usage_never_falls_back_to_frequency() {
+    assert_not_contains "$GPU_CODE" 'xeUsagePercent' "Intel Xe frequency is not utilisation"
+    assert_not_contains "$GPU_CODE" 'readRatioPercent' "frequency ratios must not be shown as GPU usage"
+    assert_not_contains "$GPU_CODE" 'rps_max_freq_mhz' "Intel i915 frequency is not utilisation either"
+    assert_contains "$GPU_CPP" 'std::numeric_limits<qreal>::quiet_NaN()' "a GPU with no busy counter reports unknown usage"
+    assert_contains "$HISTORY_SRC" 'if (!isNaN(Gpu.percentage))' "unknown GPU usage is left out of the history graph"
+}
+
+test_gpu_usage_comes_from_the_named_gpu() {
+    assert_contains "$GPU_CPP" 'm_generic = gpu::resolveGenericTarget(other ? other->slot : QString())' "the generic GPU is tied to the controller it names"
+    assert_contains "$GPU_CPP" 'if (!m_generic.card.isEmpty())' "usage is read from the selected card only"
+    assert_not_contains "$GPU_CPP" 'for (const QString& card : cards)' "a known primary must not fall back to a sibling GPU"
+    assert_contains "$GPU_PROBE_CPP" 'cardForPciSlot' "the primary controller resolves to its own DRM card"
+    assert_contains "$GPU_PROBE_CPP" 'else if (!target.xePmu)' "only an unresolvable generic target scans available cards"
+    assert_contains "$GPU_SOURCES_CPP" 'QStringLiteral("dmon")' "NVIDIA usage uses the averaged dmon sample"
+    assert_contains "$GPU_PROBE_CPP" 'NvidiaDmonParser::feed' "the averaged NVIDIA sample is parsed rather than the duty-cycle query"
+}
+
+test_intel_xe_usage_uses_the_perf_helper() {
+    assert_contains "$GPU_PROBE_CPP" 'caelestia-xe-helper' "Intel Xe usage comes from the perf helper"
+    assert_contains "$GPU_CPP" 'if (m_generic.xePmu)' "only an Intel Xe primary GPU uses the xe helper"
+    assert_not_contains "$GPU_CODE" 'm_xeHelperUnavailable' "a failed helper is retried instead of latched off"
+    assert_contains "$GPU_SOURCES_CPP" 'scheduleRetry()' "the xe helper retries after failure"
+    assert_contains "$GPU_SOURCES_CPP" 'm_retryTimer.start(delay)' "retries back off instead of spinning"
+    assert_contains "$GPU_SOURCES_CPP" 'm_emptyDmonStarts >= 2' "NVIDIA falls back only after repeated dmon start failures"
+    assert_contains "$GPU_SOURCES_CPP" 'm_invalidSamples >= 3' "a single malformed dmon line does not switch modes"
+    assert_contains "$GPU_PROBE_CPP" 'if (!parseInt(m_smIndex, sm))' "dmon samples reject missing numeric utilisation"
+    assert_contains "$GPU_PROCESS_CPP" 'void ManagedProcess::stop()' "child processes have one shutdown path"
+    assert_contains "$XE_HELPER_SRC" 'SYS_perf_event_open' "the helper reads the xe PMU through perf_event_open"
+    assert_contains "$XE_HELPER_SRC" 'kEngineActiveTicks = 0x02' "the helper uses the xe engine-active-ticks event"
+    assert_contains "$XE_HELPER_SRC" 'kEngineTotalTicks = 0x03' "the helper uses the xe engine-total-ticks event"
+    assert_contains "$BUILD_SHELL_SRC" 'install_privileged_helper "$XE_HELPER_SRC"' "the xe helper is installed root-owned"
+    assert_contains "$BUILD_SHELL_SRC" 'setcap cap_perfmon=ep' "the installer grants CAP_PERFMON to the xe helper"
 }
 
 test_swap_is_hidden_when_there_is_none() {
