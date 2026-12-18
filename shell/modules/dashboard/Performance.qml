@@ -159,6 +159,7 @@ Item {
                             temperature: Cpu.temperature
                             accent: Colours.palette.m3primary
                             history: UsageHistory.cpu
+                            active: !root.showProcesses
 
                             ServiceRef {
                                 service: Cpu
@@ -180,6 +181,7 @@ Item {
                             temperature: Gpu.temperature
                             accent: Colours.palette.m3secondary
                             history: UsageHistory.gpu
+                            active: !root.showProcesses
 
                             ServiceRef {
                                 service: Gpu

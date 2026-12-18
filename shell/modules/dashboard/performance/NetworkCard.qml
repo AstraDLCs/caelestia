@@ -57,10 +57,9 @@ StyledRect {
 
                 property real targetMax: Math.max(NetworkUsage.downloadBuffer.maximum, NetworkUsage.uploadBuffer.maximum, 1024)
                 property real smoothMax: targetMax
-                property real phaseError: 0
 
                 function resetScrollState(): void {
-                    phaseError = 0;
+                    slideAnim.stop();
                     slideProgress = Tokens.anim.enabled ? (NetworkUsage.downloadBuffer.count >= 4 ? 0.25 : 0.0) : 1.0;
                 }
 
@@ -93,37 +92,31 @@ StyledRect {
                         }
 
                         if (count === 2) {
-                            sparkline.phaseError = 0;
+                            slideAnim.stop();
                             sparkline.slideProgress = 0.0;
                             return;
                         }
 
                         const shifted = sparkline.slideProgress - 1.0;
-                        const targetPostTick = count >= 4 ? -0.25 : 0.0;
                         sparkline.slideProgress = shifted;
-                        sparkline.phaseError = Math.max(-1.0, Math.min(1.0, targetPostTick - shifted));
+                        slideAnim.from = shifted;
+                        slideAnim.to = shifted + 1.0;
+                        slideAnim.restart();
                     }
 
                     target: NetworkUsage
                 }
 
-                FrameAnimation {
-                    running: Tokens.anim.enabled && sparkline.visible && NetworkUsage.downloadBuffer.count >= 2
-                    onRunningChanged: {
-                        if (!running) {
-                            sparkline.resetScrollState();
-                        }
-                    }
-                    onTriggered: {
-                        const dt = Math.min(frameTime, 0.1);
-                        const intervalSec = Math.max(GlobalConfig.dashboard.resourceUpdateInterval, 100) / 1000.0;
-                        const correction = Math.max(0.75, Math.min(1.35, 1.0 + sparkline.phaseError * 0.6));
-                        const step = (dt / intervalSec) * correction;
+                // Slide to the new sample over a short window instead of scrolling for the
+                // whole interval: a continuously running FrameAnimation repaints the whole
+                // dashboard window every frame while the card is open.
+                NumberAnimation {
+                    id: slideAnim
 
-                        sparkline.phaseError *= Math.exp(-dt / intervalSec);
-                        const next = sparkline.slideProgress + step;
-                        sparkline.slideProgress = next > 0.85 ? 0.85 + 0.15 * (1.0 - Math.exp(-(next - 0.85) / 0.15)) : next;
-                    }
+                    target: sparkline
+                    property: "slideProgress"
+                    duration: Math.max(120, Math.min(GlobalConfig.dashboard.resourceUpdateInterval, 350))
+                    easing.type: Easing.OutCubic
                 }
 
                 Behavior on smoothMax {
