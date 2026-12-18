@@ -144,6 +144,11 @@ jobs:
           cmake -B installer/build -DCMAKE_BUILD_TYPE=Release installer/tui
           cmake --build installer/build -- -j"$(nproc)"
 
+      - name: Run installer unit tests
+        run: |
+          set -euo pipefail
+          ctest --test-dir installer/build --output-on-failure
+
       - name: Stage prebuilt installer
         run: |
           set -euo pipefail
