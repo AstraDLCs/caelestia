@@ -53,6 +53,20 @@ StyledRect {
     implicitWidth: root.cardWidth
     implicitHeight: Math.max(tempProg.implicitHeight + detailsRow.implicitHeight + Tokens.spacing.large, usageShape.implicitHeight + usageLabel.implicitHeight) + Tokens.padding.large * 2
 
+    onActiveChanged: {
+        if (!root.active)
+            slideAnim.stop();
+    }
+
+    Connections {
+        function onValuesChanged(): void {
+            if (root.active)
+                slideAnim.restart();
+        }
+
+        target: root.history
+    }
+
     Behavior on smoothMax {
         Anim {}
     }
@@ -167,20 +181,6 @@ StyledRect {
                 duration: Math.max(120, Math.min(GlobalConfig.dashboard.resourceUpdateInterval, 350))
             }
         }
-    }
-
-    onActiveChanged: {
-        if (!root.active)
-            slideAnim.stop();
-    }
-
-    Connections {
-        function onValuesChanged(): void {
-            if (root.active)
-                slideAnim.restart();
-        }
-
-        target: root.history
     }
 
     MaterialShape {

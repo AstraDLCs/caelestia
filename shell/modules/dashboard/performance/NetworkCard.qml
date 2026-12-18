@@ -55,12 +55,15 @@ StyledRect {
             SparklineItem {
                 id: sparkline
 
+                // The newest point sits one step beyond the right edge before the slide, so
+                // resting at 1 places it on the edge with a full history behind it.
+                readonly property real restingSlideProgress: 1.0
                 property real targetMax: Math.max(NetworkUsage.downloadBuffer.maximum, NetworkUsage.uploadBuffer.maximum, 1024)
                 property real smoothMax: targetMax
 
                 function resetScrollState(): void {
                     slideAnim.stop();
-                    slideProgress = Tokens.anim.enabled ? (NetworkUsage.downloadBuffer.count >= 4 ? 0.25 : 0.0) : 1.0;
+                    slideProgress = restingSlideProgress;
                 }
 
                 anchors.fill: parent
@@ -72,13 +75,17 @@ StyledRect {
                 line2FillAlpha: 0.2
                 maxValue: smoothMax
                 historyLength: NetworkUsage.historyLength
-                slideProgress: Tokens.anim.enabled ? (NetworkUsage.downloadBuffer.count >= 4 ? 0.25 : 0.0) : 1.0
+                slideProgress: restingSlideProgress
 
                 onVisibleChanged: {
-                    if (visible) {
+                    if (visible)
                         targetMax = Math.max(NetworkUsage.downloadBuffer.maximum, NetworkUsage.uploadBuffer.maximum, 1024);
-                        resetScrollState();
-                    }
+
+                    resetScrollState();
+                }
+
+                Behavior on smoothMax {
+                    Anim {}
                 }
 
                 Connections {
@@ -91,16 +98,10 @@ StyledRect {
                             return;
                         }
 
-                        if (count === 2) {
-                            slideAnim.stop();
-                            sparkline.slideProgress = 0.0;
-                            return;
-                        }
-
-                        const shifted = sparkline.slideProgress - 1.0;
-                        sparkline.slideProgress = shifted;
-                        slideAnim.from = shifted;
-                        slideAnim.to = shifted + 1.0;
+                        const from = sparkline.restingSlideProgress - 1.0;
+                        sparkline.slideProgress = from;
+                        slideAnim.from = from;
+                        slideAnim.to = sparkline.restingSlideProgress;
                         slideAnim.restart();
                     }
 
@@ -117,10 +118,6 @@ StyledRect {
                     property: "slideProgress"
                     duration: Math.max(120, Math.min(GlobalConfig.dashboard.resourceUpdateInterval, 350))
                     easing.type: Easing.OutCubic
-                }
-
-                Behavior on smoothMax {
-                    Anim {}
                 }
             }
 

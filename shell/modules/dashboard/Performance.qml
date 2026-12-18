@@ -73,7 +73,7 @@ Item {
             spacing: Tokens.spacing.medium
 
             RowLayout {
-                visible: ProcessList.enabled && (cpuCard.active || gpuCard.active)
+                visible: cpuCard.active || gpuCard.active
                 spacing: Tokens.spacing.medium
 
                 ButtonRow {
@@ -112,17 +112,17 @@ Item {
                     TextButton {
                         type: TextButton.Tonal
                         text: qsTr("CPU")
-                        checked: ProcessList.sortBy === "cpu"
+                        checked: ProcessReader.sortBy === "cpu"
 
-                        onClicked: ProcessList.sortBy = "cpu"
+                        onClicked: ProcessReader.sortBy = "cpu"
                     }
 
                     TextButton {
                         type: TextButton.Tonal
                         text: qsTr("Memory")
-                        checked: ProcessList.sortBy === "memory"
+                        checked: ProcessReader.sortBy === "memory"
 
-                        onClicked: ProcessList.sortBy = "memory"
+                        onClicked: ProcessReader.sortBy = "memory"
                     }
                 }
             }
@@ -192,7 +192,7 @@ Item {
 
                 Loader {
                     anchors.fill: parent
-                    active: root.showProcesses && ProcessList.enabled
+                    active: root.showProcesses
 
                     sourceComponent: ProcessCard {}
                 }
