@@ -18,12 +18,14 @@
   <a href="https://discord.gg/qTkpHrHp5H">Discord</a>
 </p>
 
-<p align="center">
-  <a href="https://github.com/caelestia-kde/caelestia/releases/latest"><img src="https://img.shields.io/github/v/release/caelestia-kde/caelestia?label=release&style=flat-square" alt="Latest release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue?style=flat-square" alt="License: GPL-3.0-or-later"></a>
-  <a href="https://github.com/caelestia-kde/caelestia/actions/workflows/validate.yml"><img src="https://github.com/caelestia-kde/caelestia/actions/workflows/validate.yml/badge.svg" alt="Validate workflow status"></a>
-  <a href="https://caelestiakde.com"><img src="https://img.shields.io/badge/website-caelestiakde.com-9bd0cc?style=flat-square" alt="Website"></a>
-</p>
+<div align="center">
+
+[![Release](https://img.shields.io/github/v/release/caelestia-kde/caelestia?style=for-the-badge&labelColor=101418)](https://github.com/caelestia-kde/caelestia/releases)
+[![Build](https://img.shields.io/github/actions/workflow/status/caelestia-kde/caelestia/validate.yml?branch=dev&style=for-the-badge&label=build&labelColor=101418)](https://github.com/caelestia-kde/caelestia/actions/workflows/validate.yml)
+[![License](https://img.shields.io/badge/license-GPL--3.0--or--later-9bd0cc?style=for-the-badge&labelColor=101418)](LICENSE)
+[![Discord](https://img.shields.io/badge/Discord-5865F2?logo=discord&logoColor=white&style=for-the-badge&labelColor=101418)](https://discord.gg/qTkpHrHp5H)
+
+</div>
 
 <!-- markdownlint-disable-next-line MD034 -- a bare URL is what GitHub turns into an inline video player -->
 https://github.com/user-attachments/assets/38b24e7f-fdd9-43db-872b-8c0ac23a44fd
