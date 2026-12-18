@@ -113,6 +113,8 @@ test_the_desktop_pointer_is_left_alone_until_configured() {
         "with nothing configured and nothing applied yet, the desktop pointer is not touched"
     assert_contains "$service" ': CursorThemeBridge.currentTheme' \
         "an unconfigured theme keeps the pointer the desktop already has, even when only the size changed"
+    assert_contains "$service" ': CursorThemeBridge.currentSize' \
+        "and an unconfigured size keeps the desktop's size when only the theme changed"
 }
 
 test_the_bridge_sets_kde_and_gtk() {

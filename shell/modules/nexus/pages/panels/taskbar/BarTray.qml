@@ -17,9 +17,12 @@ PageBase {
     readonly property var placementRows: BarPlacements.iconRows
     readonly property var statusRows: root.placementRows.filter(row => row.kind === "statusIcon")
     readonly property var barIconRows: root.placementRows.filter(row => row.kind !== "trayItem" && row.kind !== "statusIcon")
-    readonly property int onBarCount: TrayRegistry.entries.filter(entry => entry.state === "visible" || (!Config.bar.tray.compact && entry.state === "collapsed")).length + root.placementRows.filter(row => row.kind !== "trayItem" && (row.state === "visible" || (!Config.bar.tray.compact && row.state === "collapsed"))).length
-    readonly property int boxCount: Config.bar.tray.compact ? TrayRegistry.entries.filter(entry => entry.state === "collapsed").length + root.placementRows.filter(row => row.kind !== "trayItem" && row.state === "collapsed").length : 0
-    readonly property int hiddenCount: TrayRegistry.entries.filter(entry => entry.state === "hidden").length + root.placementRows.filter(row => row.kind !== "trayItem" && row.state === "hidden").length
+    readonly property var countedRows: TrayRegistry.entries.map(entry => ({
+            state: entry.state
+        })).concat(root.placementRows.filter(row => row.kind !== "trayItem"))
+    readonly property int onBarCount: root.countedRows.filter(row => row.state === "visible" || (!Config.bar.tray.compact && row.state === "collapsed")).length
+    readonly property int boxCount: Config.bar.tray.compact ? root.countedRows.filter(row => row.state === "collapsed").length : 0
+    readonly property int hiddenCount: root.countedRows.filter(row => row.state === "hidden").length
 
     property Component placementIcon: Component {
         MaterialIcon {
@@ -136,7 +139,7 @@ PageBase {
                 Layout.fillWidth: true
                 Layout.leftMargin: Tokens.padding.small
                 Layout.bottomMargin: Tokens.spacing.small
-                visible: icons.count > 0 || statusIcons.count > 0
+                visible: icons.count > 0 || barIcons.count > 0 || statusIcons.count > 0
                 text: qsTr("%1 on bar · %2 in box · %3 hidden").arg(root.onBarCount).arg(root.boxCount).arg(root.hiddenCount)
                 color: Colours.palette.m3onSurfaceVariant
                 font: Tokens.font.label.small

@@ -252,6 +252,13 @@ test_status_icons_share_the_placement_list() {
         "the shared list can opt out of dragging when its order belongs to another editor"
 }
 
+test_every_icon_switch_uses_the_placement_writer() {
+    assert_file_contains "$PLACEMENTS" 'root.setIconState(id, shown ? "visible" : "hidden")' \
+        "the bar picker's switch uses the same placement writer as the settings control"
+    assert_file_contains "$PLACEMENTS" '(row.zone ?? "") !== Placement.TRAY_ZONE ? row.zone : root.declaredZone(id)' \
+        "showing an icon keeps a zone it was already given on the bar"
+}
+
 test_config_is_the_only_store() {
     assert_file_not_contains "$REGISTRY" "FileView" "tray settings live in config, not in a second file"
     assert_file_not_contains "$REGISTRY" "unseenTtl" "there is nothing to expire"

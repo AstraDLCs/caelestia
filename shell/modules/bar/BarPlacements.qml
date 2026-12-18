@@ -126,13 +126,9 @@ QtObject {
     // switch that puts an icon somewhere nobody can see it is not a switch anyone can
     // read: the box is where a drag puts things, not where a switch does.
     function setShown(id: string, shown: bool): void {
-        if (root.kindOf(id) === "trayItem") {
-            root.setTrayState(TrayRegistry.keyOfRow(id), shown ? "visible" : "hidden");
-            return;
-        }
         if ((root.placementOf(id) !== Placement.OFF) === shown)
             return;
-        root.setPlacement(id, shown ? Placement.BAR : Placement.OFF, undefined);
+        root.setIconState(id, shown ? "visible" : "hidden");
     }
 
     function setTrayState(key: string, state: string): void {
@@ -156,8 +152,14 @@ QtObject {
             root.setPlacement(id, Placement.OFF, undefined);
         else if (state === "collapsed")
             root.setPlacement(id, Placement.TRAY, undefined);
-        else
-            root.setPlacement(id, Placement.BAR, { zone: root.declaredZone(id) });
+        else {
+            const row = Placement.rowOf(GlobalConfig.bar.entries ?? [], id);
+            const zone = row && (row.zone ?? "") !== Placement.TRAY_ZONE ? row.zone : root.declaredZone(id);
+            const options = { zone: zone };
+            if (row && row.inStatusPill !== undefined)
+                options.inStatusPill = row.inStatusPill;
+            root.setPlacement(id, Placement.BAR, options);
+        }
     }
 
     function moveTray(from: int, to: int): void {

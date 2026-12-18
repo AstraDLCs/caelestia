@@ -17,12 +17,13 @@ Singleton {
     readonly property var themes: CursorThemeBridge.themes
     readonly property string lightTheme: root.appearance.cursorThemeLight
     readonly property string darkTheme: root.appearance.cursorThemeDark
-    readonly property int size: root.appearance.cursorSize
     readonly property bool lightManaged: root.appearance.overrides.includes("cursorThemeLight")
     readonly property bool darkManaged: root.appearance.overrides.includes("cursorThemeDark")
+    readonly property bool sizeManaged: root.appearance.overrides.includes("cursorSize")
+    readonly property int size: root.sizeManaged ? root.appearance.cursorSize : CursorThemeBridge.currentSize
     // Without a cursor setting picked through the shell, the desktop keeps the pointer
     // it was configured with elsewhere instead of being reset to the schema default.
-    readonly property bool configured: root.lightManaged || root.darkManaged || root.appearance.overrides.includes("cursorSize")
+    readonly property bool configured: root.lightManaged || root.darkManaged || root.sizeManaged
     readonly property string modeTheme: Colours.currentLight ? root.lightTheme : root.darkTheme
     readonly property string theme: (Colours.currentLight ? root.lightManaged : root.darkManaged) ? root.modeTheme : CursorThemeBridge.currentTheme
     readonly property bool ready: Colours.schemeLoaded

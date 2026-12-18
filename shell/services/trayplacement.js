@@ -254,15 +254,19 @@ function plan(request) {
     }
 
     if (request.kind === "statusIcon") {
-        if (place === OFF)
+        if (place === OFF) {
+            var offRow = {
+                id: id,
+                enabled: false,
+                zone: row ? (row.zone || declaredZone) : declaredZone
+            };
+            if (row && row.inStatusPill !== undefined)
+                offRow.inStatusPill = row.inStatusPill;
             return {
-                rows: row ? withRow(rows, id, {
-                    id: id,
-                    enabled: false,
-                    zone: row.zone || declaredZone
-                }, widgets, anchorOf(id)) : rows,
+                rows: row ? withRow(rows, id, offRow, widgets, anchorOf(id)) : rows,
                 iconEnabled: false
             };
+        }
         var switchedOn = row ? withRow(rows, id, {
             id: id,
             enabled: true,

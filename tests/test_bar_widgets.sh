@@ -275,8 +275,8 @@ test_the_tray_arrow_opens_a_hidden_icons_panel() {
         "the wrapper stays out of the way of an icon that lifts itself"
     assert_file_not_contains "$UPDATE_INDICATOR" 'TrayDrag' \
         "the update indicator drags through its own icon, not on its own again"
-    assert_file_contains "$PLACEMENT" 'root.setPlacement(id, shown ? Placement.BAR : Placement.OFF, undefined);' \
-        "a switch turns an icon on or off without moving it, so the row keeps the zone the user gave it"
+    assert_file_contains "$PLACEMENT" 'root.setIconState(id, shown ? "visible" : "hidden")' \
+        "a switch turns an icon on or off through the same placement writer, keeping any bar zone it already holds"
     local writers
     writers="$(grep -rlE '\.entries = ' "$REPO_ROOT/shell" --include='*.qml' 2>/dev/null \
         | grep -v -E 'BarPlacements\.qml|Autostart\.qml|ContextMenuStore\.qml|ConfigMigrations\.qml' || true)"
@@ -446,6 +446,25 @@ const on = Placement.plan({
 });
 assert.equal(on.iconEnabled, true);
 assert.deepEqual(on.rows, [{ id: "statusIcon:battery", enabled: true, zone: "right" }], "and it holds the place it had");
+const detached = [{ id: "statusIcon:battery", enabled: true, zone: "right", inStatusPill: false }];
+const detachedOff = Placement.plan({
+    rows: detached,
+    id: "statusIcon:battery",
+    place: "off",
+    kind: "statusIcon",
+    declaredZone: "right"
+});
+assert.equal(detachedOff.rows[0].inStatusPill, false, "hiding an icon keeps whether it belonged to the pill");
+const detachedOn = Placement.plan({
+    rows: detachedOff.rows,
+    id: "statusIcon:battery",
+    place: "bar",
+    zone: "right",
+    inStatusPill: false,
+    kind: "statusIcon",
+    declaredZone: "right"
+});
+assert.deepEqual(detachedOn.rows, detached, "and showing it again leaves it where the user put it");
 '
 
     check_js "a status icon dropped in the box gets a row that says so" "$PLACEMENT_JS" Placement '
@@ -1023,8 +1042,12 @@ test_tray_background_reaches_the_box_and_its_icons() {
 }
 
 test_tray_hover_popout_needs_the_modern_style_and_its_preview_scale_is_wired() {
-    assert_file_contains "$TRAY" 'if (hovered && Config.bar.popouts.tray && !root.inlineMode && root.hasOverflow)' \
+    assert_file_contains "$TRAY" 'function canOpenOnHover(): bool' \
         "hovering the tray box opens its popout only where the box is the popout"
+    assert_file_contains "$TRAY" 'if (hovered && root.canOpenOnHover())' \
+        "the arrow asks that guard before opening"
+    assert_file_contains "$TRAY" 'p.hoverSuppressed || p.isContextPopout || p.sidebarOpen || (p.staysOpen && p.hasCurrent)' \
+        "hovering never replaces a context menu, sidebar, or a box the user pinned open"
     assert_file_contains "$REPO_ROOT/shell/modules/nexus/pages/panels/taskbar/BarTray.qml" 'enabled: Config.bar.tray.compact && Config.bar.tray.style === "box"' \
         "the setting is greyed out when the tray expands inline instead"
     assert_file_contains "$POPOUTS" 'previewKey: "wirelessPassword"' \

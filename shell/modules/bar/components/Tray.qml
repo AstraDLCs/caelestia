@@ -158,6 +158,15 @@ Item {
         root.popouts.hasCurrent = true;
     }
 
+    function canOpenOnHover(): bool {
+        if (!Config.bar.popouts.tray || root.inlineMode || !root.hasOverflow || TrayDrag.active)
+            return false;
+        const p = root.popouts;
+        if (!p || p.hoverSuppressed || p.isContextPopout || p.sidebarOpen || (p.staysOpen && p.hasCurrent))
+            return false;
+        return true;
+    }
+
     function openIcons(): void {
         if (!root.popouts)
             return;
@@ -342,7 +351,7 @@ Item {
 
                 onHoveredChanged: {
                     arrowContainer.hovered = hovered;
-                    if (hovered && Config.bar.popouts.tray && !root.inlineMode && root.hasOverflow)
+                    if (hovered && root.canOpenOnHover())
                         root.openOverflow();
                 }
             }
