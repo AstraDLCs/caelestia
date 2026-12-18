@@ -1,6 +1,11 @@
 import unittest
+from pathlib import Path
+
+import yaml
 
 import check_pr_template
+
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def body(description="Description that is long enough to pass.", testing="Ran the relevant tests locally.", issue="Refs #123"):
@@ -77,6 +82,23 @@ class CheckPrTemplateTests(unittest.TestCase):
     def test_release_pr_still_needs_a_description(self) -> None:
         errors = check_pr_template.check_pr("Release/2.8.0", "", "main")
         self.assertEqual(1, len(errors))
+
+
+class CrowdinWorkflowMetadataTests(unittest.TestCase):
+    def test_crowdin_generated_pr_passes_template_checks(self) -> None:
+        workflow = yaml.safe_load(
+            (ROOT / ".github" / "workflows" / "crowdin.yml").read_text(encoding="utf-8")
+        )
+        steps = workflow["jobs"]["synchronize"]["steps"]
+        sync = next(
+            step for step in steps
+            if str(step.get("uses", "")).startswith("crowdin/github-action@")
+        )
+        inputs = sync["with"]
+        errors = check_pr_template.check_pr(
+            inputs["pull_request_title"], inputs["pull_request_body"], "dev"
+        )
+        self.assertEqual([], errors)
 
 
 if __name__ == "__main__":

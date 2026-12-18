@@ -83,19 +83,8 @@ jobs:
       - name: Run Python and QML checks
         run: make check-ci-python
 
-      # The full-tree check has a known translation-catalogue backlog, so only
-      # pull requests and merge groups block on it; push/dispatch runs report it.
       - name: Check file hygiene
-        env:
-          FULL_HYGIENE: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' }}
-        continue-on-error: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' }}
-        run: |
-          set -euo pipefail
-          if [[ "$FULL_HYGIENE" == "true" ]]; then
-            make hygiene
-          else
-            make hygiene-changed
-          fi
+        run: make hygiene
 
   lint-shell-workflows:
     name: Shell and workflow lint

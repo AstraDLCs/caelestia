@@ -2,7 +2,8 @@
 """Check repository file hygiene for files changed in this PR only.
 
 Checks:
-  1. No files > 500 KB (prevents accidental large binary commits)
+  1. No files > 500 KB (prevents accidental large binary commits; generated
+     translation catalogues are reported as warnings instead)
   2. No unresolved merge conflict markers (<<<<<<<, =======, >>>>>>>)
   3. No trailing whitespace in code files
   4. No tab indentation in QML / Python / CMake / C++ files
@@ -124,8 +125,11 @@ def check_large_files(changed_files: list[str]) -> None:
             continue
 
         if size_kb > MAX_FILE_SIZE_KB:
-            if any(skip in rel_path for skip in ("wallpapers", "sounds", "assets", "fonts")):
+            normalized = rel_path.replace("\\", "/")
+            if any(skip in normalized for skip in ("wallpapers", "sounds", "assets", "fonts")):
                 warn(f"Large asset file: {rel_path} ({size_kb:.0f} KB)")
+            elif normalized.startswith("shell/translations/"):
+                warn(f"Large translation catalogue: {rel_path} ({size_kb:.0f} KB)")
             else:
                 error(f"File too large ({size_kb:.0f} KB): {rel_path} - max allowed is {MAX_FILE_SIZE_KB} KB")
 
