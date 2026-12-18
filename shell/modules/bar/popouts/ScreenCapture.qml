@@ -14,7 +14,7 @@ ColumnLayout {
     required property var popouts
     required property DrawerVisibilities visibilities
 
-    width: Math.max(360, captureView.implicitWidth)
+    width: Math.max(Recorder.running ? 420 : 360, captureView.implicitWidth)
     spacing: Tokens.spacing.small
 
     CaptureCard {
