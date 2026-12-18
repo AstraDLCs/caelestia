@@ -177,6 +177,10 @@ private slots:
 
 private:
     void refreshNetworks();
+    void clearNetworks();
+    void syncActiveAccessPointStrength(const NetworkManager::WirelessDevice::Ptr& wifiDev);
+    [[nodiscard]] QVariantList buildNetworkList(
+        const NetworkManager::WirelessDevice::Ptr& wifiDev, QVariantMap& activeAp) const;
     void refreshDevices();
     void refreshEthernetDevices();
     void refreshSavedConnections();
