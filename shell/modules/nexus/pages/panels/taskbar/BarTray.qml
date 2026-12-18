@@ -80,7 +80,8 @@ PageBase {
 
             ToggleRow {
                 text: qsTr("Popout on hover")
-                subtext: qsTr("Show the tray menu popout when hovering")
+                subtext: enabled ? qsTr("Show the tray overflow popout when hovering the arrow") : qsTr("Only available with the Modern tray style")
+                enabled: Config.bar.tray.compact && Config.bar.tray.style === "box"
                 reset: ({ node: GlobalConfig.bar.popouts, setting: "tray" })
                 checked: Config.bar.popouts.tray
                 onToggled: GlobalConfig.bar.popouts.tray = checked

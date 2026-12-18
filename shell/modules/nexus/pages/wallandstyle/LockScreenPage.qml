@@ -245,6 +245,7 @@ PageBase {
 
             SelectRow {
                 Layout.fillWidth: true
+                enabled: GlobalConfig.lock.enableFprint
                 label: qsTr("Fingerprint attempts")
                 subtext: qsTr("Tries before falling back to password")
                 active: {
@@ -381,18 +382,6 @@ PageBase {
                 checked: GlobalConfig.lock.rotateProfilePic
                 onToggled: {
                     GlobalConfig.lock.rotateProfilePic = checked;
-                    GlobalConfig.save();
-                }
-            }
-
-            ToggleRow {
-                Layout.fillWidth: true
-                text: qsTr("Lock on startup")
-                subtext: qsTr("Lock the session shortly after logging in")
-                reset: ({ node: GlobalConfig.lock, setting: "lockOnStartup" })
-                checked: GlobalConfig.lock.lockOnStartup
-                onToggled: {
-                    GlobalConfig.lock.lockOnStartup = checked;
                     GlobalConfig.save();
                 }
             }

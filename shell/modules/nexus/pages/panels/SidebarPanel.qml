@@ -42,6 +42,7 @@ PageBase {
 
             ToggleRow {
                 Layout.fillWidth: true
+                enabled: Config.sidebar.enabled
                 text: qsTr("Show on hover")
                 subtext: qsTr("Reveal when the pointer reaches the screen edge")
                 reset: ({ node: GlobalConfig.sidebar, setting: "showOnHover" })
@@ -51,7 +52,7 @@ PageBase {
 
             StepperRow {
                 Layout.fillWidth: true
-                enabled: Config.sidebar.showOnHover
+                enabled: Config.sidebar.enabled && Config.sidebar.showOnHover
                 opacity: enabled ? 1 : 0.5
                 label: qsTr("Hover threshold")
                 subtext: qsTr("Span of the screen edge that opens the sidebar")
@@ -65,6 +66,8 @@ PageBase {
 
             StepperRow {
                 Layout.fillWidth: true
+                enabled: Config.sidebar.enabled
+                opacity: enabled ? 1 : 0.5
                 label: qsTr("Drag threshold")
                 subtext: qsTr("Pixels dragged before the sidebar opens")
                 reset: ({ node: GlobalConfig.sidebar, setting: "dragThreshold" })
@@ -77,6 +80,8 @@ PageBase {
 
             StepperRow {
                 Layout.fillWidth: true
+                enabled: Config.sidebar.enabled
+                opacity: enabled ? 1 : 0.5
                 label: qsTr("Grab width")
                 subtext: qsTr("Pixels of screen edge reserved for grabbing the sidebar")
                 reset: ({ node: GlobalConfig.sidebar, setting: "grabWidth" })
@@ -90,6 +95,8 @@ PageBase {
 
         SettingsSection {
             title: qsTr("Sidebar Tabs")
+            enabled: Config.sidebar.enabled
+            disabledReason: qsTr("Turn on Enabled above to change these.")
 
             SelectRow {
                 label: qsTr("Open on")

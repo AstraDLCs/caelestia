@@ -40,6 +40,7 @@ PageBase {
 
             NavRow {
                 icon: "ads_click"
+                enabled: GlobalConfig.utilities.gameMode.autoEnable
                 label: qsTr("Target windows")
                 status: qsTr("Add or remove auto-enable targets")
                 onClicked: root.nState.openSubPage("gameModeTargets")
@@ -114,12 +115,16 @@ PageBase {
 
             ToggleRow {
                 text: qsTr("Disable shell transparency")
+                enabled: Config.appearance.transparency.enabled
+                opacity: enabled ? 1 : 0.5
                 reset: ({ node: GlobalConfig.utilities.gameMode, setting: "disableShellTransparency" })
                 checked: GlobalConfig.utilities.gameMode.disableShellTransparency
                 onToggled: GlobalConfig.utilities.gameMode.disableShellTransparency = checked
             }
             ToggleRow {
                 text: qsTr("Disable toast notifications transparency")
+                enabled: Config.utilities.toasts.transparency
+                opacity: enabled ? 1 : 0.5
                 reset: ({ node: GlobalConfig.utilities.gameMode, setting: "disableToastTransparency" })
                 checked: GlobalConfig.utilities.gameMode.disableToastTransparency
                 onToggled: GlobalConfig.utilities.gameMode.disableToastTransparency = checked
@@ -132,6 +137,8 @@ PageBase {
             }
             ToggleRow {
                 text: qsTr("Disable visualizer")
+                enabled: Config.background.visualiser.enabled
+                opacity: enabled ? 1 : 0.5
                 reset: ({ node: GlobalConfig.utilities.gameMode, setting: "disableVisualizer" })
                 checked: GlobalConfig.utilities.gameMode.disableVisualizer
                 onToggled: GlobalConfig.utilities.gameMode.disableVisualizer = checked

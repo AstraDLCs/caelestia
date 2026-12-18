@@ -115,6 +115,7 @@ PageBase {
 
             ToggleRow {
                 text: qsTr("Follow the calendar")
+                enabled: GlobalConfig.notifs.focusEnabled
                 subtext: qsTr("Start a session while a calendar event is running")
                 checked: GlobalConfig.notifs.focusCalendar
                 onToggled: {
@@ -134,6 +135,8 @@ PageBase {
 
         SettingsSection {
             title: qsTr("Schedules")
+            enabled: GlobalConfig.notifs.focusEnabled
+            disabledReason: qsTr("Turn on Focus sessions above to change these.")
 
             Repeater {
                 model: root.schedules
@@ -303,6 +306,8 @@ PageBase {
 
         SettingsSection {
             title: qsTr("Allowed through")
+            enabled: GlobalConfig.notifs.focusEnabled
+            disabledReason: qsTr("Turn on Focus sessions above to change these.")
 
             SettingsRow {
                 icon: "info"

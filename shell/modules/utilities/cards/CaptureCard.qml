@@ -18,7 +18,9 @@ StyledRect {
     required property DrawerVisibilities visibilities
     property bool expanded: false
     readonly property bool isExpanded: root.expanded || Recorder.running
-    readonly property bool shotMode: root.props.captureMode !== "record"
+    readonly property bool shotsAllowed: Config.bar.screencapture.showShots
+    readonly property bool recordAllowed: Config.bar.screencapture.showRecord
+    readonly property bool shotMode: root.shotsAllowed && (root.props.captureMode !== "record" || !root.recordAllowed)
     readonly property real collapsedHeight: btnLayout.implicitHeight + layout.anchors.margins * 2
     readonly property real expandedHeight: btnLayout.implicitHeight + layout.spacing + bodyLayout.implicitHeight + layout.anchors.margins * 2
     readonly property real nonAnimHeight: root.isExpanded ? expandedHeight : collapsedHeight
@@ -110,12 +112,14 @@ StyledRect {
                         spacing: Tokens.spacing.extraSmall
 
                         ModeButton {
+                            visible: root.shotsAllowed
                             active: root.shotMode
                             icon: "photo_camera"
                             mode: "shot"
                         }
 
                         ModeButton {
+                            visible: root.recordAllowed
                             active: !root.shotMode
                             icon: "videocam"
                             mode: "record"
@@ -135,7 +139,7 @@ StyledRect {
             SplitButton {
                 id: recordSplitBtn
 
-                visible: !root.shotMode
+                visible: !root.shotMode && root.recordAllowed
                 disabled: Recorder.running
 
                 active: menuItems.find(m => root.props.recordingMode === m.icon + m.text) ?? menuItems[0]
@@ -203,7 +207,7 @@ StyledRect {
             SplitButton {
                 id: shotSplitBtn
 
-                visible: root.shotMode
+                visible: root.shotMode && root.shotsAllowed
                 disabled: Recorder.running
 
                 active: captureShotItem
@@ -306,6 +310,7 @@ StyledRect {
 
                 Layout.fillWidth: true
                 spacing: Tokens.spacing.small
+                visible: root.shotsAllowed && root.recordAllowed
 
                 WheelHandler {
                     acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad

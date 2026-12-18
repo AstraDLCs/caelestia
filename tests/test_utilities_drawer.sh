@@ -139,4 +139,25 @@ test_quick_toggles_have_one_catalog_and_no_custom_order_mode() {
         "and no longer toggle a separate mode"
 }
 
+test_capture_and_lyrics_settings_reach_their_features() {
+    local capture="$REPO_ROOT/shell/modules/utilities/cards/CaptureCard.qml"
+    local shots="$REPO_ROOT/shell/modules/utilities/cards/ScreenshotList.qml"
+    local recordings="$REPO_ROOT/shell/modules/utilities/cards/RecordingList.qml"
+    local lyrics="$REPO_ROOT/shell/modules/background/DesktopLyrics.qml"
+    local lock="$REPO_ROOT/shell/modules/nexus/pages/wallandstyle/LockScreenPage.qml"
+
+    assert_file_contains "$capture" 'readonly property bool shotsAllowed: Config.bar.screencapture.showShots' \
+        "screen capture button visibility is read where the capture buttons are drawn"
+    assert_file_contains "$capture" 'readonly property bool recordAllowed: Config.bar.screencapture.showRecord' \
+        "recording button visibility is read where the recording buttons are drawn"
+    assert_file_contains "$shots" 'visible: !shot.confirming && Config.bar.screencapture.showFolders' \
+        "screenshot folder shortcuts honour their setting"
+    assert_file_contains "$recordings" 'visible: Config.bar.screencapture.showFolders' \
+        "recording folder shortcuts honour their setting"
+    assert_file_contains "$lyrics" 'readonly property bool gameModeHidden: GameMode.enabled && GlobalConfig.utilities.gameMode.disableDesktopLyrics' \
+        "game mode can hide desktop lyrics"
+    assert_file_not_contains "$lock" 'text: qsTr("Lock on startup")' \
+        "the dead lock-on-startup toggle is removed"
+}
+
 run_tests

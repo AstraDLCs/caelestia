@@ -121,7 +121,7 @@ ColumnLayout {
             }
 
             IconButton {
-                visible: !shot.confirming
+                visible: !shot.confirming && Config.bar.screencapture.showFolders
                 icon: "folder"
                 type: IconButton.Text
                 onClicked: {

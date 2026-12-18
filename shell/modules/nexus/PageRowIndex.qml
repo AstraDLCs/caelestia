@@ -904,6 +904,7 @@ QtObject {
         },
         {
             label: qsTr("Background"),
+            description: qsTr("Draw a pill behind the tray box and its icons"),
             section: qsTr("Tray"),
             pageIdx: 2,
             subPage: "barTray"
@@ -916,7 +917,6 @@ QtObject {
         },
         {
             label: qsTr("Popout on hover"),
-            description: qsTr("Show the tray menu popout when hovering"),
             section: qsTr("Tray"),
             pageIdx: 2,
             subPage: "barTray"
@@ -2259,13 +2259,6 @@ QtObject {
             subPage: "lockScreen"
         },
         {
-            label: qsTr("Lock on startup"),
-            description: qsTr("Lock the session shortly after logging in"),
-            section: qsTr("Lock Screen"),
-            pageIdx: 0,
-            subPage: "lockScreen"
-        },
-        {
             label: qsTr("Hide notifications"),
             description: qsTr("Hide notification previews until you unlock"),
             section: qsTr("Lock Screen"),
@@ -3302,7 +3295,6 @@ QtObject {
         },
         {
             label: qsTr("Show on hover"),
-            description: qsTr("Reveal the bar when the cursor reaches the screen edge"),
             section: qsTr("Taskbar"),
             pageIdx: 2,
             subPage: "taskbar"

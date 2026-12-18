@@ -37,6 +37,7 @@ PageBase {
 
             ToggleRow {
                 Layout.fillWidth: true
+                enabled: root.drawerEnabled
                 text: qsTr("Show on hover")
                 subtext: qsTr("Reveal when the cursor reaches the screen edge")
                 reset: ({ node: GlobalConfig.utilities, setting: "showOnHover" })
@@ -48,7 +49,7 @@ PageBase {
                 Layout.fillWidth: true
                 label: qsTr("Hover trigger depth")
                 subtext: qsTr("Distance in from the screen edge that opens the quick toggles")
-                enabled: Config.utilities.showOnHover
+                enabled: root.drawerEnabled && Config.utilities.showOnHover
                 opacity: enabled ? 1 : 0.5
                 reset: ({ node: GlobalConfig.utilities, setting: "hoverThickness" })
                 value: Config.utilities.hoverThickness
@@ -62,7 +63,7 @@ PageBase {
                 Layout.fillWidth: true
                 label: qsTr("Hover trigger width")
                 subtext: qsTr("How much of that edge opens the quick toggles, as a percentage of their width")
-                enabled: Config.utilities.showOnHover
+                enabled: root.drawerEnabled && Config.utilities.showOnHover
                 opacity: enabled ? 1 : 0.5
                 reset: ({ node: GlobalConfig.utilities, setting: "hoverWidth" })
                 value: Config.utilities.hoverWidth
@@ -76,6 +77,8 @@ PageBase {
                 Layout.fillWidth: true
                 label: qsTr("Drag threshold")
                 subtext: qsTr("Pixels dragged before the quick toggle opens")
+                enabled: root.drawerEnabled
+                opacity: enabled ? 1 : 0.5
                 reset: ({ node: GlobalConfig.utilities, setting: "dragThreshold" })
                 value: Config.utilities.dragThreshold
                 from: 0
@@ -87,10 +90,10 @@ PageBase {
 
         SettingsSection {
             title: qsTr("Panel content")
-            visible: root.drawerEnabled
+            enabled: root.drawerEnabled
+            disabledReason: qsTr("Turn on Enabled above to change these.")
 
             ToggleRow {
-                visible: root.drawerEnabled
                 text: qsTr("Screen Capture")
                 subtext: qsTr("Show the screen capture card")
                 reset: ({ node: GlobalConfig.utilities, setting: "showScreenRecorder" })
@@ -99,7 +102,6 @@ PageBase {
             }
 
             ToggleRow {
-                visible: root.drawerEnabled
                 text: qsTr("GIF Recorder")
                 subtext: qsTr("Show the Record GIF option in the recorder menu")
                 reset: ({ node: GlobalConfig.utilities, setting: "showGifRecorder" })
@@ -108,7 +110,6 @@ PageBase {
             }
 
             ToggleRow {
-                visible: root.drawerEnabled
                 text: qsTr("Quick Share")
                 subtext: qsTr("Show the Quick Share card while it is enabled")
                 reset: ({ node: GlobalConfig.utilities, setting: "showQuickShare" })
@@ -117,7 +118,6 @@ PageBase {
             }
 
             ToggleRow {
-                visible: root.drawerEnabled
                 text: qsTr("Quick Toggles")
                 subtext: qsTr("Show the Quick Toggles card")
                 reset: ({ node: GlobalConfig.utilities, setting: "showQuickToggles" })
@@ -128,17 +128,17 @@ PageBase {
 
         SettingsSection {
             title: qsTr("Quick toggles")
-            visible: root.quickTogglesEnabled
+            enabled: root.quickTogglesEnabled
+            disabledReason: root.drawerEnabled ? qsTr("Turn on Quick Toggles above to change these.") : qsTr("Turn on Enabled above to change these.")
             description: qsTr("Drag a row to change its order. Use the switch to show or hide a toggle in the panel.")
 
             action: SectionAction {
-                visible: !QuickToggleRegistry.isDefault
+                visible: root.quickTogglesEnabled && !QuickToggleRegistry.isDefault
                 text: qsTr("Reset to defaults")
                 onClicked: QuickToggleRegistry.resetToDefaults()
             }
 
             StepperRow {
-                visible: root.quickTogglesEnabled
                 label: qsTr("Toggles per page")
                 subtext: qsTr("Entries shown on each page of the drawer")
                 reset: ({ node: GlobalConfig.utilities, setting: "quickTogglesPerPage" })
@@ -170,7 +170,6 @@ PageBase {
                     return item.group;
                 }
 
-                visible: root.quickTogglesEnabled
                 allowRemove: false
                 allowToggle: true
                 values: QuickToggleRegistry.entries

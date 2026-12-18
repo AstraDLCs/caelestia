@@ -130,6 +130,8 @@ PageBase {
 
             StepperRow {
                 label: qsTr("Default timeout")
+                enabled: GlobalConfig.notifs.expire
+                opacity: enabled ? 1 : 0.5
                 subtext: qsTr("Seconds before a notification dismisses")
                 reset: ({ node: GlobalConfig.notifs, setting: "defaultExpireTimeout" })
                 value: GlobalConfig.notifs.defaultExpireTimeout / 1000
@@ -197,6 +199,8 @@ PageBase {
 
             StepperRow {
                 label: qsTr("Fullscreen timeout")
+                enabled: GlobalConfig.notifs.fullscreen !== "off"
+                opacity: enabled ? 1 : 0.5
                 subtext: qsTr("Milliseconds a notification stays over a fullscreen app")
                 reset: ({ node: GlobalConfig.notifs, setting: "fullscreenExpireTimeout" })
                 value: GlobalConfig.notifs.fullscreenExpireTimeout / 1000

@@ -29,6 +29,7 @@ PageBase {
         SettingsSection {
             ToggleRow {
                 last: !root.checkingOff
+                enabled: !root.checkingOff
                 text: qsTr("Show update indicator")
                 subtext: root.checkingOff
                 ? qsTr("Nothing to report while update checking is off")

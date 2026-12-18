@@ -85,6 +85,7 @@ PageBase {
 
             ToggleRow {
                 text: qsTr("Open at OS logo")
+                enabled: Config.launcher.enabled
                 subtext: qsTr("Open the launcher anchored to the OS logo button position")
                 reset: ({ node: GlobalConfig.launcher, setting: "openAtOsLogo" })
                 checked: Config.launcher.openAtOsLogo
@@ -92,6 +93,7 @@ PageBase {
             }
 
             SelectRow {
+                enabled: Config.launcher.enabled
                 label: qsTr("Launcher style")
                 subtext: qsTr("Modern adds an avatar header, sort controls and a power menu at the top")
                 active: root.styleItems.find(item => item.value === Style.launcherStyle) ?? root.styleItems[0]
@@ -102,7 +104,7 @@ PageBase {
             NavRow {
                 icon: "account_circle"
                 label: qsTr("Custom avatar")
-                enabled: Style.launcherStyle === "modern"
+                enabled: Config.launcher.enabled && Style.launcherStyle === "modern"
                 opacity: enabled ? 1 : 0.4
                 status: Style.avatarPath !== "" ? Style.avatarPath : (enabled ? qsTr("Using your profile picture") : qsTr("Only used by the modern launcher style"))
                 onClicked: customAvatarDialog.open()
@@ -121,6 +123,7 @@ PageBase {
 
             NavRow {
                 visible: Style.avatarPath !== ""
+                enabled: Config.launcher.enabled
                 icon: "restart_alt"
                 label: qsTr("Reset custom avatar")
                 status: qsTr("Go back to your profile picture")
@@ -220,6 +223,7 @@ PageBase {
 
             ToggleRow {
                 text: qsTr("Show on hover")
+                enabled: Config.launcher.enabled
                 subtext: qsTr("Reveal when the cursor reaches the screen edge")
                 reset: ({ node: GlobalConfig.launcher, setting: "showOnHover" })
                 checked: Config.launcher.showOnHover
@@ -229,6 +233,8 @@ PageBase {
 
         SettingsSection {
             title: qsTr("Display")
+            enabled: Config.launcher.enabled
+            disabledReason: qsTr("Turn on Enabled above to change these.")
 
             ToggleRow {
                 text: qsTr("Browse apps when search is empty")
@@ -293,6 +299,8 @@ PageBase {
             StepperRow {
                 label: qsTr("Hover trigger depth")
                 subtext: qsTr("Distance in from the screen edge that opens the launcher")
+                enabled: Config.launcher.showOnHover
+                opacity: enabled ? 1 : 0.5
                 reset: ({ node: GlobalConfig.launcher, setting: "hoverThickness" })
                 value: Config.launcher.hoverThickness
                 from: 1
@@ -304,6 +312,8 @@ PageBase {
             StepperRow {
                 label: qsTr("Hover trigger width")
                 subtext: qsTr("How much of the bottom edge opens the launcher, as a percentage of its width")
+                enabled: Config.launcher.showOnHover
+                opacity: enabled ? 1 : 0.5
                 reset: ({ node: GlobalConfig.launcher, setting: "hoverWidth" })
                 value: Config.launcher.hoverWidth
                 from: 10
@@ -326,6 +336,8 @@ PageBase {
 
         SettingsSection {
             title: qsTr("Behavior")
+            enabled: Config.launcher.enabled
+            disabledReason: qsTr("Turn on Enabled above to change these.")
 
             ToggleRow {
                 text: qsTr("Vim keybinds")
@@ -346,6 +358,8 @@ PageBase {
 
         SettingsSection {
             title: qsTr("Fuzzy search")
+            enabled: Config.launcher.enabled
+            disabledReason: qsTr("Turn on Enabled above to change these.")
 
             ToggleRow {
                 text: qsTr("Apps")

@@ -237,6 +237,8 @@ PageBase {
 
         SettingsSection {
             title: qsTr("Selection")
+            enabled: Config.tabSwitch.enabled
+            disabledReason: qsTr("Turn on Window switcher above to change these.")
 
             ToggleRow {
                 text: qsTr("Switch when the shortcut is released")
@@ -288,7 +290,8 @@ PageBase {
             }
 
             ToggleRow {
-                visible: Config.tabSwitch.searchEnabled
+                enabled: Config.tabSwitch.searchEnabled
+                opacity: enabled ? 1 : 0.5
                 text: qsTr("Show search when opening")
                 reset: ({ node: GlobalConfig.tabSwitch, setting: "searchOnOpen" })
                 checked: Config.tabSwitch.searchOnOpen
@@ -313,6 +316,8 @@ PageBase {
 
         SettingsSection {
             title: qsTr("Windows")
+            enabled: Config.tabSwitch.enabled
+            disabledReason: qsTr("Turn on Window switcher above to change these.")
 
             SelectRow {
                 label: qsTr("Window order")
@@ -375,7 +380,8 @@ PageBase {
             }
 
             ToggleRow {
-                visible: Config.tabSwitch.showMinimized
+                enabled: Config.tabSwitch.showMinimized
+                opacity: enabled ? 1 : 0.5
                 text: qsTr("Place minimized windows last")
                 reset: ({ node: GlobalConfig.tabSwitch, setting: "minimizedLast" })
                 checked: Config.tabSwitch.minimizedLast
@@ -416,6 +422,8 @@ PageBase {
 
         SettingsSection {
             title: qsTr("Appearance")
+            enabled: Config.tabSwitch.enabled
+            disabledReason: qsTr("Turn on Window switcher above to change these.")
 
             SelectRow {
                 label: qsTr("Layout")
@@ -481,6 +489,8 @@ PageBase {
 
         SettingsSection {
             title: qsTr("Placement")
+            enabled: Config.tabSwitch.enabled
+            disabledReason: qsTr("Turn on Window switcher above to change these.")
 
             SelectRow {
                 label: qsTr("Show on")

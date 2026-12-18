@@ -39,7 +39,7 @@ Item {
         { name: "activewindow", source: "Greeter.qml", previewKey: "greeter" },
         { name: "network", source: "Network.qml", props: ({ popouts: root.popouts, view: "wireless" }) },
         { name: "ethernet", source: "Network.qml", previewKey: "network", props: ({ popouts: root.popouts, view: "ethernet" }) },
-        { name: "wirelesspassword", source: "WirelessPassword.qml", previewKey: "network" },
+        { name: "wirelesspassword", source: "WirelessPassword.qml", previewKey: "wirelessPassword" },
         { name: "bluetooth", source: "Bluetooth.qml" },
         { name: "clock", source: "clock/ClockPopout.qml", props: ({}) },
         settingsRow("clockcontext", qsTr("Clock settings"), "barClock", "clock"),

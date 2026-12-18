@@ -58,6 +58,7 @@ PageBase {
 
             ToggleRow {
                 Layout.fillWidth: true
+                enabled: Config.session.enabled
                 text: qsTr("Vim keybinds")
                 subtext: qsTr("Navigate the session menu with hjkl")
                 reset: ({ node: GlobalConfig.session, setting: "vimKeybinds" })
@@ -67,6 +68,8 @@ PageBase {
 
             StepperRow {
                 visible: root.hasMediaEntry
+                enabled: Config.session.enabled
+                opacity: enabled ? 1 : 0.5
                 label: qsTr("Animation speed")
                 subtext: qsTr("Playback speed multiplier for the session animation")
                 reset: ({ node: GlobalConfig.general, setting: "sessionGifSpeed" })
@@ -80,6 +83,8 @@ PageBase {
 
         SettingsSection {
             title: qsTr("Menu entries")
+            enabled: Config.session.enabled
+            disabledReason: qsTr("Turn on Enabled above to change these.")
             description: qsTr("Drag entries to rearrange the session menu. Predefined actions keep their shared Launcher commands; custom entries and media are fully configurable.")
 
             action: SectionAction {

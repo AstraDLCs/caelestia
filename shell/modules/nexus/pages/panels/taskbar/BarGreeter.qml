@@ -81,6 +81,7 @@ PageBase {
 
             ToggleRow {
                 text: qsTr("Inverted")
+                enabled: BarPlacements.placementOf("greeter") !== "off"
                 reset: ({ node: GlobalConfig.bar.greeter, setting: "inverted" })
                 checked: Config.bar.greeter?.inverted ?? false
                 onToggled: {
@@ -92,6 +93,7 @@ PageBase {
             ToggleRow {
                 last: !(Config.bar.popouts?.greeter ?? true)
                 text: qsTr("Enable popout")
+                enabled: BarPlacements.placementOf("greeter") !== "off"
                 subtext: qsTr("Show a popout panel for the greeter")
                 reset: ({ node: GlobalConfig.bar.popouts, setting: "greeter" })
                 checked: Config.bar.popouts?.greeter ?? true
@@ -102,7 +104,8 @@ PageBase {
             }
 
             ToggleRow {
-                visible: Config.bar.popouts?.greeter ?? true
+                enabled: BarPlacements.placementOf("greeter") !== "off" && (Config.bar.popouts?.greeter ?? true)
+                opacity: enabled ? 1 : 0.5
                 text: qsTr("Open on hover")
                 subtext: qsTr("Open popout on hover instead of on click")
                 reset: ({ node: GlobalConfig.bar.greeter, setting: "showOnHover" })
@@ -116,6 +119,8 @@ PageBase {
 
         SettingsSection {
             title: qsTr("Animation Mechanism")
+            enabled: BarPlacements.placementOf("greeter") !== "off"
+            disabledReason: qsTr("Turn on Enable component above to change these.")
 
             SelectRow {
                 label: qsTr("Mode")
@@ -132,6 +137,7 @@ PageBase {
         SettingsSection {
             title: qsTr("Time of Day Periods & Media")
             visible: (Config.bar.greeter?.mode ?? "timeOfDay") !== "slideshow"
+            enabled: BarPlacements.placementOf("greeter") !== "off"
 
             NavRow {
                 visible: (Config.bar.greeter?.mode ?? "timeOfDay") !== "slideshow"
@@ -321,6 +327,7 @@ PageBase {
         SettingsSection {
             title: qsTr("Slideshow timing & order")
             visible: (Config.bar.greeter?.mode ?? "timeOfDay") === "slideshow"
+            enabled: BarPlacements.placementOf("greeter") !== "off"
 
             StepperRow {
                 visible: (Config.bar.greeter?.mode ?? "timeOfDay") === "slideshow"
@@ -377,6 +384,7 @@ PageBase {
         SettingsSection {
             title: qsTr("Slideshow Folders")
             visible: (Config.bar.greeter?.mode ?? "timeOfDay") === "slideshow"
+            enabled: BarPlacements.placementOf("greeter") !== "off"
 
             NavRow {
                 visible: (Config.bar.greeter?.mode ?? "timeOfDay") === "slideshow"
@@ -454,6 +462,7 @@ PageBase {
         SettingsSection {
             title: qsTr("Slideshow media")
             visible: (Config.bar.greeter?.mode ?? "timeOfDay") === "slideshow"
+            enabled: BarPlacements.placementOf("greeter") !== "off"
 
             NavRow {
                 visible: (Config.bar.greeter?.mode ?? "timeOfDay") === "slideshow"

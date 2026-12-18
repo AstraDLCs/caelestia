@@ -1022,6 +1022,15 @@ test_tray_background_reaches_the_box_and_its_icons() {
         "tray icons standing on the bar take the tray background setting too"
 }
 
+test_tray_hover_popout_needs_the_modern_style_and_its_preview_scale_is_wired() {
+    assert_file_contains "$TRAY" 'if (hovered && Config.bar.popouts.tray && !root.inlineMode && root.hasOverflow)' \
+        "hovering the tray box opens its popout only where the box is the popout"
+    assert_file_contains "$REPO_ROOT/shell/modules/nexus/pages/panels/taskbar/BarTray.qml" 'enabled: Config.bar.tray.compact && Config.bar.tray.style === "box"' \
+        "the setting is greyed out when the tray expands inline instead"
+    assert_file_contains "$POPOUTS" 'previewKey: "wirelessPassword"' \
+        "the wireless password popout reads its own preview scale instead of the network one"
+}
+
 test_a_row_is_written_to_its_place_so_it_can_be_taken_there() {
     assert_file_not_contains "$BAR" 'GridLayout {' \
         "no zone hands its rows to a layout, which would rebuild them where they land"

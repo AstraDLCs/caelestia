@@ -340,7 +340,11 @@ Item {
             HoverHandler {
                 cursorShape: Qt.PointingHandCursor
 
-                onHoveredChanged: arrowContainer.hovered = hovered
+                onHoveredChanged: {
+                    arrowContainer.hovered = hovered;
+                    if (hovered && Config.bar.popouts.tray && !root.inlineMode && root.hasOverflow)
+                        root.openOverflow();
+                }
             }
 
             StyledRect {

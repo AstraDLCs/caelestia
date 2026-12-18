@@ -41,6 +41,7 @@ PageBase {
 
             ToggleRow {
                 text: qsTr("Show application icon")
+                enabled: BarPlacements.placementOf("appmenu") !== "off"
                 subtext: qsTr("Display the active app's icon in the bar component")
                 reset: ({ node: GlobalConfig.bar.appmenu, setting: "showIcon" })
                 checked: Config.bar.appmenu.showIcon
@@ -52,6 +53,7 @@ PageBase {
 
             ToggleRow {
                 text: qsTr("Show application name")
+                enabled: BarPlacements.placementOf("appmenu") !== "off" && !Config.bar.appmenu.compact
                 subtext: qsTr("Display the name of the currently focused application")
                 reset: ({ node: GlobalConfig.bar.appmenu, setting: "showTitle" })
                 checked: Config.bar.appmenu.showTitle
@@ -63,6 +65,7 @@ PageBase {
 
             ToggleRow {
                 text: qsTr("Show dropdown indicator")
+                enabled: BarPlacements.placementOf("appmenu") !== "off" && !Config.bar.appmenu.compact
                 subtext: qsTr("Show an arrow chevron indicating a menu dropdown")
                 reset: ({ node: GlobalConfig.bar.appmenu, setting: "showChevron" })
                 checked: Config.bar.appmenu.showChevron
@@ -74,6 +77,7 @@ PageBase {
 
             ToggleRow {
                 text: qsTr("Compact mode")
+                enabled: BarPlacements.placementOf("appmenu") !== "off"
                 subtext: qsTr("Show only the app icon for a minimal footprint")
                 reset: ({ node: GlobalConfig.bar.appmenu, setting: "compact" })
                 checked: Config.bar.appmenu.compact
@@ -85,6 +89,7 @@ PageBase {
 
             ToggleRow {
                 text: qsTr("Auto-hide")
+                enabled: BarPlacements.placementOf("appmenu") !== "off"
                 subtext: qsTr("Hide the widget when no application window is active")
                 reset: ({ node: GlobalConfig.bar.appmenu, setting: "autoHide" })
                 checked: Config.bar.appmenu.autoHide
@@ -96,6 +101,7 @@ PageBase {
 
             ToggleRow {
                 text: qsTr("Enable popout")
+                enabled: BarPlacements.placementOf("appmenu") !== "off"
                 subtext: qsTr("Show the application menu panel on click")
                 reset: ({ node: GlobalConfig.bar.popouts, setting: "appmenu" })
                 checked: Config.bar.popouts.appmenu
@@ -111,6 +117,8 @@ PageBase {
 
             StepperRow {
                 label: qsTr("Max title length")
+                enabled: BarPlacements.placementOf("appmenu") !== "off" && !Config.bar.appmenu.compact
+                opacity: enabled ? 1 : 0.5
                 subtext: qsTr("Maximum characters to display for the application name")
                 reset: ({ node: GlobalConfig.bar.appmenu, setting: "maxTitleLength" })
                 value: Config.bar.appmenu.maxTitleLength
