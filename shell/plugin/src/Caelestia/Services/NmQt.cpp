@@ -1323,7 +1323,7 @@ void NmQt::syncActiveAccessPointStrength(const NetworkManager::WirelessDevice::P
             &NmQt::onActiveAccessPointStrengthChanged);
 }
 
-QVariantList NmQt::buildNetworkList(const NetworkManager::WirelessDevice::Ptr& wifiDev, QVariantMap& activeAp) const {
+QVariantList NmQt::buildNetworkList(const NetworkManager::WirelessDevice::Ptr& wifiDev, QVariantMap& activeAp) {
     QVariantList newList;
     QHash<QString, int> networkIndexes;
     const auto activeAccessPoint = wifiDev->activeAccessPoint();
@@ -1350,7 +1350,7 @@ QVariantList NmQt::buildNetworkList(const NetworkManager::WirelessDevice::Ptr& w
             activeAp = map;
     }
 
-    std::sort(newList.begin(), newList.end(), networkEntryBefore);
+    std::ranges::sort(newList, networkEntryBefore);
     return newList;
 }
 

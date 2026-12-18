@@ -179,8 +179,8 @@ private:
     void refreshNetworks();
     void clearNetworks();
     void syncActiveAccessPointStrength(const NetworkManager::WirelessDevice::Ptr& wifiDev);
-    [[nodiscard]] QVariantList buildNetworkList(
-        const NetworkManager::WirelessDevice::Ptr& wifiDev, QVariantMap& activeAp) const;
+    [[nodiscard]] static QVariantList buildNetworkList(
+        const NetworkManager::WirelessDevice::Ptr& wifiDev, QVariantMap& activeAp);
     void refreshDevices();
     void refreshEthernetDevices();
     void refreshSavedConnections();
