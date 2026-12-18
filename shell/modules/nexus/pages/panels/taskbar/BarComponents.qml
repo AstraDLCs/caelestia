@@ -33,6 +33,7 @@ PageBase {
             "media": { icon: "graphic_eq", name: qsTr("Now playing"), category: "utilities" },
             "greeter": { icon: "waving_hand", name: qsTr("Greeter"), category: "navigation" },
             "tray": { icon: "expand_more", name: qsTr("System tray"), category: "system" },
+            "pinnedTray": { icon: "push_pin", name: qsTr("Pinned tray icons"), category: "system" },
             "updateIndicator": { icon: "update", name: qsTr("Updates"), category: "system" },
             "clock": { icon: "schedule", name: qsTr("Clock"), category: "system" },
             "statusIcons": { icon: "wifi", name: qsTr("Status icons"), category: "system" },
@@ -299,7 +300,18 @@ PageBase {
 
         for (const id of BarWidgets.ids) {
             if (!activeCounts[id]) {
-                libraryModel.append({ "compId": id, "isPlaceholder": false });
+                if (id === "pinnedTray") {
+                    const trayEntry = entries.find(entry => entry.id === "tray");
+                    const targetZone = trayEntry && trayEntry.enabled !== false ? (trayEntry.zone || "left") : "right";
+                    const targetModel = getModel(targetZone);
+                    const trayIdx = findItemIndex(targetModel, "tray");
+                    if (trayIdx >= 0)
+                        targetModel.insert(trayIdx + 1, { "compId": id, "isPlaceholder": false });
+                    else
+                        targetModel.append({ "compId": id, "isPlaceholder": false });
+                } else {
+                    libraryModel.append({ "compId": id, "isPlaceholder": false });
+                }
             }
         }
     }

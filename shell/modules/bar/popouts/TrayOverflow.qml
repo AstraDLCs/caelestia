@@ -44,23 +44,19 @@ Item {
                 key: "",
                 id: widget.id
             });
-        // Tray apps are ordered by the tray's own order; only the bar widgets keep the
-        // bar's entry order, so a drop inside the box and the tray agree on the place.
-        const entryIds = (GlobalConfig.bar.entries ?? []).map(entry => entry.id).filter(id => TrayRegistry.keyOfRow(id).length === 0);
-        return Rows.ordered(list, entryIds, cell => cell.id);
+        return Rows.ordered(list, (GlobalConfig.bar.entries ?? []).map(entry => entry.id), cell => cell.id);
     }
 
-    readonly property int maxColumns: Math.max(3, Math.min(10, Config.bar.tray.columns))
+    readonly property int maxRows: 4
     readonly property int minColumns: 1
     readonly property int minRows: 1
     readonly property int filled: root.items.length + root.widgets.length
-    readonly property int columns: Math.max(root.minColumns, Math.min(root.maxColumns, root.filled))
+    readonly property int columns: Math.max(root.minColumns, Math.ceil(Math.sqrt(root.filled)), Math.ceil(root.filled / root.maxRows))
     readonly property int rows: Math.max(root.minRows, Math.ceil(root.filled / root.columns))
 
-    readonly property real buttonSize: Math.max(22, BarWidgets.barThickness - Tokens.padding.extraSmall * 2)
-    readonly property real cell: Math.max(44 * root.scaleOffset * root.fontScale, root.buttonSize + Tokens.padding.extraSmall * 2)
+    readonly property real cell: 44 * root.scaleOffset * root.fontScale
     readonly property real gap: Tokens.spacing.small * root.scaleOffset
-    readonly property real innerPadding: Tokens.padding.medium * root.scaleOffset / 2
+    readonly property real innerPadding: Tokens.padding.medium * root.scaleOffset
     readonly property real gridWidth: root.columns * root.cell + (root.columns - 1) * root.gap + root.innerPadding * 2
     readonly property real gridHeight: root.rows * root.cell + (root.rows - 1) * root.gap + root.innerPadding * 2
     readonly property bool targeted: TrayDrag.active && root.trayDropAt(TrayDrag.window, TrayDrag.pos.x, TrayDrag.pos.y)
@@ -240,46 +236,33 @@ Item {
                 readonly property bool isIcon: !cell.isTrayItem && cell.modelData.item.kind === "statusIcon"
                 readonly property string trayKey: cell.isTrayItem ? cell.modelData.key : ""
                 readonly property string widgetId: cell.isTrayItem ? "" : cell.modelData.id
-                readonly property bool hovered: cellHover.hovered || (trayIcon.item ? trayIcon.item.hovered : false) || (icon.item ? icon.item.hovered : false)
+                readonly property bool hovered: trayIcon.item ? trayIcon.item.hovered : icon.item ? icon.item.hovered : false
 
                 implicitWidth: root.cell
                 implicitHeight: root.cell
 
                 StyledRect {
-                    anchors.centerIn: parent
-                    width: root.buttonSize
-                    height: root.buttonSize
-                    radius: Tokens.rounding.full
-                    color: Colours.palette.m3onSurface
-                    opacity: cell.hovered ? 0.12 : 0
+                    anchors.fill: parent
+                    radius: Tokens.rounding.medium * root.scaleOffset
+                    color: Colours.palette.m3surfaceContainerHighest
+                    opacity: cell.hovered ? 0.65 : 0
 
                     Behavior on opacity {
-                        Anim {
-                            type: Anim.DefaultEffects
-                        }
+                        Anim {}
                     }
-                }
-
-                HoverHandler {
-                    id: cellHover
                 }
 
                 Loader {
                     id: trayIcon
 
                     anchors.centerIn: parent
-                    width: root.buttonSize
-                    height: root.buttonSize
                     active: cell.isTrayItem
 
                     sourceComponent: Component {
                         BarComponents.TrayItem {
-                            implicitWidth: root.buttonSize
-                            implicitHeight: root.buttonSize
                             modelData: cell.modelData.item
                             popouts: root.popouts
                             insidePopout: true
-                            ownHover: false
 
                             onHoveredChanged: root.setHoveredIcon(this, hovered)
                         }
@@ -290,19 +273,14 @@ Item {
                     id: icon
 
                     anchors.centerIn: parent
-                    width: root.buttonSize
-                    height: root.buttonSize
                     active: cell.isIcon
 
                     sourceComponent: Component {
                         BarComponents.StatusIcon {
-                            implicitWidth: root.buttonSize
-                            implicitHeight: root.buttonSize
                             entryId: cell.widgetId
                             popouts: root.popouts
                             draggable: true
                             insidePopout: true
-                            ownHover: false
 
                             onHoveredChanged: root.setHoveredIcon(this, hovered)
                         }
@@ -321,7 +299,6 @@ Item {
 
                             entry: cell.modelData.item
                             popouts: root.popouts
-                            ownHover: false
                             scale: fit
                             smooth: true
                         }

@@ -3868,16 +3868,6 @@
         <source>Drag a row to change the order</source>
         <translation>拖动行以更改顺序</translation>
     </message>
-    <message>
-        <location filename="../modules/nexus/pages/panels/taskbar/BarTray.qml" line="51"/>
-        <source>Items per row</source>
-        <translation>每行项目数</translation>
-    </message>
-    <message>
-        <location filename="../modules/nexus/pages/panels/taskbar/BarTray.qml" line="52"/>
-        <source>How many icons fit in a row of the open tray</source>
-        <translation>打开的系统托盘中每行可容纳的图标数量</translation>
-    </message>
 </context>
 <context>
     <name>BarUpdates</name>
@@ -17926,16 +17916,6 @@ Click to continue</source>
         <location line="+6"/>
         <source>Random order</source>
         <translation>随机顺序</translation>
-    </message>
-    <message>
-        <location filename="../modules/nexus/PageRowIndex.qml" line="899"/>
-        <source>Items per row</source>
-        <translation>每行项目数</translation>
-    </message>
-    <message>
-        <location filename="../modules/nexus/PageRowIndex.qml" line="900"/>
-        <source>How many icons fit in a row of the open tray</source>
-        <translation>打开的系统托盘中每行可容纳的图标数量</translation>
     </message>
 </context>
 <context>

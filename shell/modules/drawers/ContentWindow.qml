@@ -545,6 +545,10 @@ StyledWindow {
 
             readonly property var activePanel: panels.popoutsWrapper.activePanel
             readonly property bool ownsSurface: panels.popouts.currentOwnsSurface
+            readonly property bool isFloatingTray: panels.popouts.currentName === "trayOverflow"
+            readonly property real trayMargin: isFloatingTray ? (panels.popouts.currentMargin * (panels.popouts.current?.scaleOffset ?? 1)) : 0
+            readonly property real trayHInset: isFloatingTray ? (panels.popoutsWrapper.isHorizontal ? trayMargin : trayMargin * (1 - panels.popoutsWrapper.offsetScale)) : 0
+            readonly property real trayVInset: isFloatingTray ? (panels.popoutsWrapper.isHorizontal ? trayMargin * (1 - panels.popoutsWrapper.offsetScale) : trayMargin) : 0
             property real extraShift: (panels.popouts.isDetached || activePanel.isIsland) ? 0 : 0.2
             property bool connectedToSidebar: activePanel === bar && (activePanel.position === "top" || activePanel.position === "bottom") && panels.popouts.sidebarOpen && panels.popouts.implicitWidth <= Visibilities.sidebarWidthFor(Tokens.sizes.sidebar.width) + 1 && !panels.popouts.isDockPopout
 
@@ -555,17 +559,17 @@ StyledWindow {
 
             panel: panels.popoutsWrapper
             deformAmount: connectedToSidebar ? 0.03 : (panels.popouts.isDetached ? 0.05 : panels.popouts.hasCurrent ? 0.15 : 0.1)
-            exclude: connectedToSidebar ? [sidebarBg] : []
+            exclude: connectedToSidebar ? [sidebarBg] : (isFloatingTray && bar.isIsland && panels.popoutsWrapper.offsetScale <= 0.08 ? [islandBarBg] : [])
             x: {
-                const shift = activePanel.isIsland ? 0 : extraShift;
-                const baseX = panels.popoutsWrapper.x + panels.leftMargin;
+                const shift = activePanel.isIsland ? 0 : (isFloatingTray ? extraShift * panels.popoutsWrapper.offsetScale : extraShift);
+                const baseX = panels.popoutsWrapper.x + panels.leftMargin + trayHInset;
                 if (activePanel.position === "left")
                     return baseX - panels.popoutsWrapper.width * shift;
                 return baseX;
             }
             implicitWidth: {
-                const shift = activePanel.isIsland ? 0 : extraShift;
-                const baseW = panels.popoutsWrapper.width;
+                const shift = activePanel.isIsland ? 0 : (isFloatingTray ? extraShift * panels.popoutsWrapper.offsetScale : extraShift);
+                const baseW = Math.max(0, panels.popoutsWrapper.width - trayHInset * 2);
                 if (activePanel.position === "left" || activePanel.position === "right")
                     return baseW * (1 + shift);
                 return baseW;
@@ -575,8 +579,8 @@ StyledWindow {
             topLeftRadius: activePanel.isIsland ? radius : ((activePanel.position === "bottom" && connectedToSidebar) ? 0 : radius)
             topRightRadius: activePanel.isIsland ? radius : ((activePanel.position === "bottom" && connectedToSidebar) ? 0 : radius)
             y: {
-                const shift = activePanel.isIsland ? 0 : extraShift;
-                const baseY = panels.popoutsWrapper.y + panels.topMargin;
+                const shift = activePanel.isIsland ? 0 : (isFloatingTray ? extraShift * panels.popoutsWrapper.offsetScale : extraShift);
+                const baseY = panels.popoutsWrapper.y + panels.topMargin + trayVInset;
                 if (activePanel.position === "top")
                     return baseY - panels.popoutsWrapper.height * shift;
                 if (activePanel.position === "bottom" && connectedToSidebar)
@@ -584,8 +588,8 @@ StyledWindow {
                 return baseY;
             }
             implicitHeight: {
-                const shift = activePanel.isIsland ? 0 : extraShift;
-                const baseH = panels.popoutsWrapper.height;
+                const shift = activePanel.isIsland ? 0 : (isFloatingTray ? extraShift * panels.popoutsWrapper.offsetScale : extraShift);
+                const baseH = Math.max(0, panels.popoutsWrapper.height - trayVInset * 2);
                 if (activePanel.position === "top" || activePanel.position === "bottom") {
                     let h = baseH * (1 + shift);
                     if (connectedToSidebar) h += Tokens.spacing.extraLarge + 10;
@@ -1077,15 +1081,20 @@ StyledWindow {
             deformMatrix: dashBg.deformMatrix
         }
         BlurMask {
+            readonly property real trayInset: popoutBg.isFloatingTray ? (panels.popouts.currentMargin * (panels.popouts.current?.scaleOffset ?? 1)) : 0
+            readonly property real trayAnimScale: Math.max(0.01, 1 - panels.popoutsWrapper.offsetScale)
+            readonly property real trayHInset: popoutBg.isFloatingTray ? (panels.popoutsWrapper.isHorizontal ? trayInset / trayAnimScale : trayInset) : 0
+            readonly property real trayVInset: popoutBg.isFloatingTray ? (panels.popoutsWrapper.isHorizontal ? trayInset : trayInset / trayAnimScale) : 0
+
             target: panels.popoutsWrapper
             live: popoutBg.shown
             contentItem: root.contentItem
-            blurOffsetTop: root.blurOffsetTop - (popoutBg.connectedToSidebar ? Tokens.spacing.extraLarge + 10 + Tokens.rounding.extraLarge : 0)
-            blurOffsetBottom: root.blurOffsetBottom
-            blurOffsetLeft: root.blurOffsetLeft
-            blurOffsetRight: root.blurOffsetRight
-            vAnchor: panels.popoutsWrapper.vAnchor
-            hAnchor: panels.popoutsWrapper.hAnchor
+            blurOffsetTop: root.blurOffsetTop + trayVInset - (popoutBg.connectedToSidebar ? Tokens.spacing.extraLarge + 10 + Tokens.rounding.extraLarge : 0)
+            blurOffsetBottom: root.blurOffsetBottom + trayVInset
+            blurOffsetLeft: root.blurOffsetLeft + trayHInset
+            blurOffsetRight: root.blurOffsetRight + trayHInset
+            vAnchor: popoutBg.isFloatingTray ? "none" : panels.popoutsWrapper.vAnchor
+            hAnchor: popoutBg.isFloatingTray ? "none" : panels.popoutsWrapper.hAnchor
             offsetScale: panels.popoutsWrapper.offsetScale
             radius: Surface.panelRounding
             invertedRadius: bar.isIsland ? 0 : Config.border.smoothing

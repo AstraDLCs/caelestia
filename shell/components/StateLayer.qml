@@ -9,7 +9,6 @@ MouseArea {
 
     property bool disabled
     property bool showHoverBackground: true
-    property bool showPressRipple: true
     property bool manualPressOverride
     property bool manualHoverOverride
     readonly property alias rect: base
@@ -50,9 +49,6 @@ MouseArea {
     }
 
     function press(x: real, y: real): void {
-        if (!root.showPressRipple)
-            return;
-
         pressX = x;
         pressY = y;
         fadeAnim.complete();

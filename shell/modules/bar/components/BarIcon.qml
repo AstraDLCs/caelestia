@@ -18,12 +18,6 @@ Item {
     property string tooltip: ""
     property string accessibleName: ""
     property string accessibleDescription: ""
-    // A tray capsule draws its hover the way the dock capsule does: a quiet wash
-    // under a button that fills the capsule's inset button tile.
-    property bool capsuleHover: false
-    property real hoverSize: 0
-    property bool ownHover: true
-    property bool showPressRipple: true
     // The release that ends a drag lands on the icon the drag started from, which Qt
     // reports as a click. It is not one: it is the end of the gesture.
     property bool suppressClick: false
@@ -37,10 +31,7 @@ Item {
     readonly property bool dragging: dragGesture.active
     readonly property bool hovered: area.containsMouse && (root.insidePopout || !(root.popouts?.blocksHoverNames ?? false))
     readonly property Item glyph: glyphLoader.item
-    readonly property real glyphWidth: glyphLoader.implicitWidth
-    readonly property real glyphHeight: glyphLoader.implicitHeight
     readonly property real glyphSize: Math.max(glyphLoader.implicitWidth, glyphLoader.implicitHeight)
-    readonly property real hoverExtent: root.hoverSize > 0 ? root.hoverSize : root.glyphSize
 
     signal activated()
     signal middleActivated()
@@ -85,16 +76,14 @@ Item {
 
     StyledRect {
         anchors.centerIn: parent
-        width: root.hoverExtent
-        height: root.hoverExtent
-        radius: root.capsuleHover ? Tokens.rounding.full : (Config.bar.roundedWidgets ? Tokens.rounding.small : Tokens.rounding.full)
-        color: root.capsuleHover ? Colours.palette.m3onSurface : Colours.tPalette.m3surfaceContainer
-        opacity: root.capsuleHover ? (area.containsMouse ? 0.12 : 0) : (root.ownHover && area.containsMouse ? 0.9 : 0)
+        width: root.glyphSize
+        height: root.glyphSize
+        radius: Config.bar.roundedWidgets ? Tokens.rounding.small : Tokens.rounding.full
+        color: Colours.tPalette.m3surfaceContainer
+        opacity: area.containsMouse ? 0.9 : 0
 
         Behavior on opacity {
-            Anim {
-                type: root.capsuleHover ? Anim.DefaultEffects : Anim.DefaultSpatial
-            }
+            Anim {}
         }
     }
 
@@ -105,18 +94,18 @@ Item {
         sourceComponent: root.glyphComponent
     }
 
-    StateLayer {
+    MouseArea {
         id: area
 
         anchors.fill: parent
-        radius: Config.bar.roundedWidgets ? Tokens.rounding.small : Tokens.rounding.full
-        showHoverBackground: false
-        showPressRipple: root.showPressRipple
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+        hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         Accessible.role: Accessible.Button
         Accessible.name: root.accessibleName.length > 0 ? root.accessibleName : root.tooltip
         Accessible.description: root.accessibleDescription
+
+        onPressed: root.suppressClick = false
 
         onClicked: mouse => {
             if (root.suppressClick) {
@@ -130,15 +119,6 @@ Item {
             else
                 root.activated();
         }
-    }
-
-    Connections {
-        function onPressedChanged(): void {
-            if (area.pressed)
-                root.suppressClick = false;
-        }
-
-        target: area
     }
 
     Loader {

@@ -3758,16 +3758,6 @@
       <source>Drag a row to change the order</source>
       <translation>Arraste uma linha para mudar a ordem</translation>
     </message>
-    <message>
-        <location filename="../modules/nexus/pages/panels/taskbar/BarTray.qml" line="51"/>
-        <source>Items per row</source>
-        <translation>Itens por linha</translation>
-    </message>
-    <message>
-        <location filename="../modules/nexus/pages/panels/taskbar/BarTray.qml" line="52"/>
-        <source>How many icons fit in a row of the open tray</source>
-        <translation>Quantos ícones cabem em uma linha da bandeja do sistema aberta</translation>
-    </message>
   </context>
   <context>
     <name>BarUpdates</name>
@@ -18301,16 +18291,6 @@ Clique para continuar</translation>
       <location line="+1"/>
       <source>Launch Caelestia wallpaper changer</source>
       <translation type="unfinished"/>
-    </message>
-    <message>
-        <location filename="../modules/nexus/PageRowIndex.qml" line="899"/>
-        <source>Items per row</source>
-        <translation>Itens por linha</translation>
-    </message>
-    <message>
-        <location filename="../modules/nexus/PageRowIndex.qml" line="900"/>
-        <source>How many icons fit in a row of the open tray</source>
-        <translation>Quantos ícones cabem em uma linha da bandeja do sistema aberta</translation>
     </message>
   </context>
   <context>

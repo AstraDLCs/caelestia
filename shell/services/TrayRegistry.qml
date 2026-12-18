@@ -78,8 +78,6 @@ Singleton {
     }
 
     function waitsInBox(item: var): bool {
-        if (root.stateOfItem(item) === "visible")
-            return false;
         const key = root.keyOfItem(item);
         const row = (GlobalConfig.bar.entries ?? []).find(entry => (entry.id ?? "") === root.rowOf(key));
         if (row)
@@ -195,20 +193,15 @@ Singleton {
         GlobalConfig.bar.tray.order = keys;
     }
 
-    function moveKey(key: string, targetKey: string, after: bool): void {
-        if (!key || key === targetKey)
+    function moveBefore(key: string, beforeKey: string): void {
+        if (key === beforeKey)
             return;
+
         const tray = GlobalConfig.bar.tray;
         const order = [...new Set([...(tray.order ?? []), ...root.configuredKeys])].filter(entry => entry !== key);
-        const at = order.indexOf(targetKey);
-        order.splice(at < 0 ? order.length : at + (after ? 1 : 0), 0, key);
-        if (TrayIcons.sameList(order, tray.order ?? []))
-            return;
+        const at = order.indexOf(beforeKey);
+        order.splice(at < 0 ? order.length : at, 0, key);
         tray.order = order;
-    }
-
-    function moveBefore(key: string, beforeKey: string): void {
-        root.moveKey(key, beforeKey, false);
     }
 
     function rowOf(key: string): string {

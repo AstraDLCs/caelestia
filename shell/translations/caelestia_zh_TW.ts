@@ -3758,16 +3758,6 @@
       <source>Drag a row to change the order</source>
       <translation type="unfinished"/>
     </message>
-    <message>
-        <location filename="../modules/nexus/pages/panels/taskbar/BarTray.qml" line="51"/>
-        <source>Items per row</source>
-        <translation>每行項目數</translation>
-    </message>
-    <message>
-        <location filename="../modules/nexus/pages/panels/taskbar/BarTray.qml" line="52"/>
-        <source>How many icons fit in a row of the open tray</source>
-        <translation>開啟的系統托盤中每行可容納的圖示數量</translation>
-    </message>
   </context>
   <context>
     <name>BarUpdates</name>
@@ -18298,16 +18288,6 @@ Click to continue</source>
       <location line="+1"/>
       <source>Launch Caelestia wallpaper changer</source>
       <translation type="unfinished"/>
-    </message>
-    <message>
-        <location filename="../modules/nexus/PageRowIndex.qml" line="899"/>
-        <source>Items per row</source>
-        <translation>每行項目數</translation>
-    </message>
-    <message>
-        <location filename="../modules/nexus/PageRowIndex.qml" line="900"/>
-        <source>How many icons fit in a row of the open tray</source>
-        <translation>開啟的系統托盤中每行可容納的圖示數量</translation>
     </message>
   </context>
   <context>

@@ -46,17 +46,6 @@ PageBase {
                 }
             }
 
-            SliderRow {
-                icon: "grid_view"
-                label: qsTr("Items per row")
-                subtext: qsTr("How many icons fit in a row of the open tray")
-                visible: Config.bar.tray.compact && Config.bar.tray.style === "box"
-                valueLabel: String(Math.round(3 + value * 7))
-                value: (Math.max(3, Math.min(10, Config.bar.tray.columns)) - 3) / 7
-                reset: ({ node: GlobalConfig.bar.tray, setting: "columns" })
-                onMoved: value => GlobalConfig.bar.tray.columns = Math.round(3 + value * 7)
-            }
-
             ToggleRow {
                 text: qsTr("Background")
                 reset: ({ node: GlobalConfig.bar.tray, setting: "background" })

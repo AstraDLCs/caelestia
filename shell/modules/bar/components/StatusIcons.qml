@@ -10,18 +10,18 @@ import qs.modules.bar
 StyledRect {
     id: root
 
-    property var bar: null
-    property var popouts: bar ? bar.popouts : null
     property var entries: []
     property var widgetDelegate: null
     property string zone: "right"
 
     readonly property bool isHorizontal: Config.bar.position === "top" || Config.bar.position === "bottom"
     readonly property int barThickness: BarWidgets.barThickness
+    // The icons are drawn bare unless the tray asks for a background: the surface around
+    // them is what the retired status pill looked like, and the bar's own widgets are
+    // plain icons now.
     readonly property bool showPill: Config.bar.tray.background
-    readonly property real buttonSize: Math.max(22, root.barThickness - Tokens.padding.extraSmall * 2)
-    readonly property int padding: root.showPill ? Tokens.padding.extraSmall : 0
-    readonly property int spacing: Tokens.spacing.extraSmall
+    readonly property int padding: root.showPill ? Tokens.padding.large : 0
+    readonly property int spacing: root.showPill ? Tokens.spacing.small : Tokens.spacing.extraSmall
 
     function widgetAt(barItem: var, x: real, y: real): var {
         const p = layout.mapFromItem(barItem, x, y);
@@ -123,27 +123,8 @@ StyledRect {
             id: widgetItems
 
             model: root.entries
-
-            TrayInlineButton {
-                Layout.preferredWidth: root.buttonSize
-                Layout.preferredHeight: root.buttonSize
-                Layout.minimumWidth: root.buttonSize
-                Layout.minimumHeight: root.buttonSize
-                Layout.maximumWidth: root.buttonSize
-                Layout.maximumHeight: root.buttonSize
-                buttonSize: root.buttonSize
-                delegateComponent: root.widgetDelegate
-                bar: root.bar
-                popouts: root.popouts
-            }
+            delegate: root.widgetDelegate
         }
-    }
-
-    Binding {
-        target: root.widgetDelegate
-        property: "ownHover"
-        value: false
-        when: root.widgetDelegate !== null
     }
 
     StyledRect {

@@ -34,32 +34,12 @@ Singleton {
     }
 
     function shortLabel(label: string, token: string): string {
-        const code = (label || "").trim().toLowerCase();
-        // Windows names a language with its three-letter code rather than the two-letter
-        // XKB layout name. Keep the common XKB layout names here as well as the language
-        // codes, since xkb layout names are often the country ("us", "ua", "cz").
-        const windowsCodes = {
-            us: "ENG", gb: "ENG", au: "ENG", ca: "ENG", ie: "ENG", nz: "ENG", in: "ENG", ng: "ENG", za: "ENG", sg: "ENG",
-            ru: "RUS", ua: "UKR", by: "BEL",
-            de: "DEU", at: "DEU", ch: "DEU", fr: "FRA", es: "ESP", mx: "ESP", ar: "ESP", cl: "ESP", co: "ESP", pe: "ESP", ve: "ESP", latam: "ESP",
-            it: "ITA", pl: "POL", cz: "CES", cs: "CES", sk: "SLK", hu: "HUN", ro: "RON", bg: "BUL", el: "ELL", gr: "ELL", tr: "TUR", nl: "NLD",
-            se: "SWE", sv: "SWE", no: "NOR", nb: "NOR", nn: "NNO", da: "DAN", dk: "DAN", fi: "FIN", is: "ISL", et: "EST", lv: "LAV", lt: "LIT",
-            pt: "POR", br: "PTB", he: "HEB", il: "HEB", fa: "FAS", ir: "FAS", ja: "JPN", jp: "JPN", ko: "KOR", kr: "KOR", zh: "CHS", cn: "CHS", tw: "CHT", hk: "CHT",
-            af: "AFR", sq: "SQI", am: "AMH", hy: "ARM", as: "ASM", az: "AZE", eu: "EUS", be: "FRA", bn: "BEN", bs: "BOS", my: "MYA", cat: "CAT",
-            hr: "HRV", en: "ENG", eo: "EPO", ka: "KAT", gl: "GLG", gu: "GUJ", hi: "HIN", id: "IND", ga: "IRI", kn: "KAN", kk: "KAZ", km: "KHM",
-            ky: "KIR", lo: "LAO", mk: "MKD", ms: "MSA", ml: "MAL", mt: "MLT", mr: "MAR", mn: "MON", ne: "NEP", pa: "PAN", sr: "SRP", sl: "SLV",
-            sw: "SWA", ta: "TAM", te: "TEL", th: "THA", ur: "URD", uz: "UZB", vi: "VIE", cy: "CYM", zu: "ZUL"
-        };
-        const mapped = windowsCodes[code];
-        if (mapped)
-            return mapped;
+        const normalizedToken = (token || "").trim();
+        if (/^[a-z]{2,3}$/i.test(normalizedToken))
+            return normalizedToken.toLowerCase();
 
-        const source = (token || label || code).replace(/\s*\([^)]*\)/, "").replace(/[^a-z]/gi, "");
-        if (source.length >= 3)
-            return source.slice(0, 3).toUpperCase();
-
-        const fallback = code.replace(/[^a-z]/g, "");
-        return (fallback + source).slice(0, 3).toUpperCase();
+        const source = (label || normalizedToken).replace(/\s*\([^)]*\)/, "").replace(/[^a-z]/gi, "");
+        return source.slice(0, 3).toLowerCase();
     }
 
     function parseLayouts(output: string): void {

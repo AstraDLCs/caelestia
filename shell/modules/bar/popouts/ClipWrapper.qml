@@ -32,6 +32,7 @@ Item {
     readonly property bool isHorizontal: activePanel.isHorizontal
     readonly property bool hovered: popoutsHover.hovered
     property real offsetScale: content.isDetached || content.hasCurrent ? 0 : 1
+    readonly property real floatingGap: content.currentName === "trayOverflow" ? Math.max(0, Config.border.smoothing - Tokens.padding.small) * (1 - offsetScale) : 0
 
     readonly property real panelLeft: activePanel ? Math.round(activePanel.x - parent.leftMargin) : 0
     readonly property real panelRight: activePanel ? Math.round(activePanel.x + activePanel.width - parent.leftMargin) : parent.width
@@ -76,8 +77,8 @@ Item {
             return Math.max(0, Math.min(parent.width - content.nonAnimWidth, effectivePanelCenterX - content.nonAnimWidth / 2));
         }
         if (activePanel.position === "right")
-            return parent.width - implicitWidth;
-        return 0;
+            return parent.width - implicitWidth - floatingGap;
+        return floatingGap;
     }
 
     readonly property real targetY: {
@@ -85,8 +86,8 @@ Item {
             return (parent.height - content.nonAnimHeight) / 2;
         if (isHorizontal) {
             if (activePanel.position === "bottom")
-                return parent.height - implicitHeight;
-            return 0;
+                return parent.height - implicitHeight - floatingGap;
+            return floatingGap;
         }
 
         const idealY = content.currentCenter - parent.topMargin - content.nonAnimHeight / 2;

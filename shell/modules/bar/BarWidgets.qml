@@ -19,6 +19,7 @@ QtObject {
         { id: "greeter", zone: "left" },
         { id: "dock", zone: "middle" },
         { id: "tray", zone: "right" },
+        { id: "pinnedTray", zone: "right" },
         { id: "updateIndicator", zone: "right" },
         { id: "github", zone: "right" },
         { id: "media", zone: "right" },
@@ -103,18 +104,6 @@ QtObject {
         }
     }
 
-    function trayAbsorbsKbLayout(): bool {
-        const raw = GlobalConfig.bar.entries ?? [];
-        const tray = raw.find(entry => entry.id === "tray");
-        if (tray && tray.enabled === false)
-            return false;
-        const status = raw.find(entry => entry.id === "statusIcons");
-        if (status && status.enabled === false)
-            return false;
-        const icon = (Config.bar.statusIcons.values ?? []).find(icon => icon.id === "kbLayout");
-        return icon ? icon.enabled !== false : false;
-    }
-
     function statusIconEntries(node: var, placed: var): var {
         const raw = root.entriesOf(node);
         const overrides = {};
@@ -130,8 +119,6 @@ QtObject {
         const entries = [];
         for (const icon of Config.bar.statusIcons.values ?? []) {
             if (!icon.enabled || !root.statusIconActive(icon.id))
-                continue;
-            if (icon.id === "kbLayout" && root.trayAbsorbsKbLayout())
                 continue;
             if (placed && placed[icon.id])
                 continue;
@@ -161,8 +148,8 @@ QtObject {
         };
     }
 
-    function trayEntries(placed: var, zone: string): var {
-        const items = TrayRegistry.barItems.filter(item => TrayRegistry.stateOfItem(item) !== "visible");
+    function trayEntries(placed: var, zone: string, excludeVisible: bool): var {
+        const items = excludeVisible ? TrayRegistry.barItems.filter(item => TrayRegistry.stateOfItem(item) !== "visible") : TrayRegistry.barItems;
         const entries = [];
         for (const item of items) {
             const key = TrayRegistry.keyOfItem(item);
@@ -188,8 +175,10 @@ QtObject {
 
         const trayGroup = raw.find(entry => entry.id === "tray");
         const statusGroup = raw.find(entry => entry.id === "statusIcons");
+        const pinnedGroup = raw.find(entry => entry.id === "pinnedTray");
         const trayEnabled = !trayGroup || trayGroup.enabled !== false;
         const statusEnabled = !statusGroup || statusGroup.enabled !== false;
+        const pinnedEnabled = !pinnedGroup || pinnedGroup.enabled !== false;
 
         let anchored = false;
         const entries = [];
@@ -197,8 +186,6 @@ QtObject {
             const iconId = root.statusIconId(entry.id);
             const trayKey = TrayRegistry.keyOfRow(entry.id);
             if (iconId.length > 0) {
-                if (iconId === "kbLayout" && root.trayAbsorbsKbLayout())
-                    continue;
                 const icon = icons.find(icon => icon.id === iconId);
                 if (icon && icon.enabled && root.statusIconActive(iconId)) {
                     const statusZone = statusGroup?.zone ?? "right";
@@ -220,14 +207,17 @@ QtObject {
                 if (!trayEnabled)
                     continue;
                 const item = TrayRegistry.itemOf(trayKey);
-                if (item && !TrayRegistry.isHidden(item) && TrayRegistry.stateOfItem(item) !== "visible")
+                if (item && !TrayRegistry.isHidden(item) && !(pinnedEnabled && TrayRegistry.stateOfItem(item) === "visible"))
                     entries.push(root.trayEntry(trayKey, entry, entry.zone ?? (trayGroup?.zone ?? "right")));
                 continue;
             }
             if (entry.id === "tray") {
                 entries.push(entry);
-                if (entry.enabled !== false)
-                    entries.push(...root.trayEntries(ownRows, entry.zone ?? "left"));
+                if (entry.enabled !== false) {
+                    if (!pinnedGroup)
+                        entries.push({ id: "pinnedTray", enabled: true, zone: entry.zone ?? "left", inStatusPill: false });
+                    entries.push(...root.trayEntries(ownRows, entry.zone ?? "left", pinnedEnabled));
+                }
                 continue;
             }
             if (entry.id === "statusIcons") {
@@ -311,36 +301,12 @@ QtObject {
         return root.statusIconId(id).length > 0
             || TrayRegistry.keyOfRow(id).length > 0
             || id === "keepawake"
-            || id === "updateIndicator";
+            || id === "updateIndicator"
+            || id === "pinnedTray";
     }
 
     function isInStatusPill(entry: var, hasStatusIcons: bool): bool {
         return hasStatusIcons && root.isContainerAllowed(entry.id) && entry.kind !== "trayItem" && entry.inStatusPill === true;
-    }
-
-    // A bar capsule sits inside the bar's fixed thickness. The cross-axis room the
-    // content leaves is the inset the along-axis padding has to match, otherwise a
-    // capsule with the same content looks wider than it is tall.
-    function capsulePadding(thickness: real, contentThickness: real): int {
-        if (thickness <= 0 || contentThickness <= 0)
-            return 0;
-        return Math.max(0, Math.round((thickness - contentThickness) / 2));
-    }
-
-    // A BarIcon fills the bar's thickness for hit testing, so its own implicit size
-    // is not the space its glyph needs. A capsule asks the glyphs directly.
-    function glyphThickness(repeater: var, horizontal: bool): real {
-        let max = 0;
-        const count = repeater?.count ?? 0;
-        for (let i = 0; i < count; i++) {
-            const loader = repeater.itemAt(i);
-            const item = loader?.item ?? loader;
-            if (!loader || !loader.visible || !item || item.visible === false)
-                continue;
-            const extent = horizontal ? (item.glyphHeight ?? item.implicitHeight ?? 0) : (item.glyphWidth ?? item.implicitWidth ?? 0);
-            max = Math.max(max, extent);
-        }
-        return max;
     }
 
     function normalizedZoneEntries(node: var, zone: string): var {
@@ -379,7 +345,7 @@ QtObject {
                 if (key.length > 0)
                     placed[key] = true;
             }
-            model.push(...root.trayEntries(placed, zone));
+            model.push(...root.trayEntries(placed, zone, false));
         }
         return model;
     }

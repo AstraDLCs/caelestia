@@ -188,14 +188,6 @@ Singleton {
         let next = entries.slice();
         let changed = false;
 
-        // Pinned tray icons are part of the tray capsule now; a saved row for the old
-        // separate capsule has nothing left to hold.
-        const withoutPinned = next.filter(entry => entry.id !== "pinnedTray");
-        if (withoutPinned.length !== next.length) {
-            next = withoutPinned;
-            changed = true;
-        }
-
         if (!entries.some(entry => entry.id === "tray")) {
             const after = ["updateIndicator", "github", "media", "clock", "statusIcons", "power"];
             let at = next.length;

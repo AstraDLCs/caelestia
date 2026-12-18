@@ -100,7 +100,7 @@ Item {
     }
 
     function trayDropAt(window: var, x: real, y: real): bool {
-        if (!root.onDragScreen(window) || TrayDrag.kind === "icon" || TrayDrag.claimedByAnother(root, x, y))
+        if (!root.onDragScreen(window) || TrayDrag.claimedByAnother(root, x, y))
             return false;
         const p = root.barPoint(x, y);
         return p.x >= -2 && p.y >= -2 && p.x <= root.width + 2 && p.y <= root.height + 2;
@@ -109,8 +109,6 @@ Item {
 
     function trayDrop(source: var, x: real, y: real): void {
         if (!source)
-            return;
-        if (source.kind === "icon")
             return;
 
         const zone = root.zoneAt(x, y);
@@ -140,7 +138,7 @@ Item {
             const ch = zone.childAt(localPos.x, localPos.y);
             if (!ch || !ch.hasOwnProperty("id"))
                 continue;
-            if ((ch.id === "tray" || ch.id === "statusIcons") && ch.item && typeof ch.item.widgetAt === "function") {
+            if ((ch.id === "tray" || ch.id === "statusIcons" || ch.id === "pinnedTray") && ch.item && typeof ch.item.widgetAt === "function") {
                 const inner = ch.item.widgetAt(root, x, y);
                 if (inner) {
                     if (ch.id === "tray")

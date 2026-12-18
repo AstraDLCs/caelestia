@@ -17,7 +17,6 @@ DelegateChooser {
 
     property var bar: null
     property var popouts: bar ? bar.popouts : null
-    property bool ownHover: true
 
     function applyBoxContext(widget: var): void {
         if (!widget)
@@ -25,8 +24,7 @@ DelegateChooser {
 
         const context = {
             popouts: root.popouts,
-            visibilities: Visibilities.getForActive(),
-            ownHover: root.ownHover
+            visibilities: Visibilities.getForActive()
         };
         for (const name in context)
             if (widget.hasOwnProperty(name))
@@ -83,10 +81,20 @@ DelegateChooser {
             id: trayLoader
 
             sourceComponent: Tray {
-                bar: root.bar
                 popouts: root.popouts
                 zone: trayLoader.zone
                 widgetDelegate: trayLoader.systemTray ? root : null
+            }
+        }
+    }
+    DelegateChoice {
+        roleValue: "pinnedTray"
+        delegate: WrappedLoader {
+            id: pinnedLoader
+
+            sourceComponent: PinnedTray {
+                popouts: root.popouts
+                inStatusPill: pinnedLoader.zone === BarPlacements.trayZone || (root.bar ? root.bar.statusEntriesFor(pinnedLoader.zone).some(entry => entry.id === "pinnedTray") : false)
             }
         }
     }
@@ -117,7 +125,6 @@ DelegateChooser {
             id: statusGroupLoader
 
             sourceComponent: StatusIcons {
-                bar: root.bar
                 zone: statusGroupLoader.zone
                 entries: root.bar ? root.bar.statusEntriesFor(statusGroupLoader.zone) : []
                 widgetDelegate: root
@@ -291,17 +298,6 @@ DelegateChooser {
                     root.bar.applyWidgetContext(item);
                 else
                     root.applyBoxContext(item);
-                if (item && item.hasOwnProperty("ownHover"))
-                    item.ownHover = root.ownHover;
-            }
-
-            Connections {
-                function onOwnHoverChanged(): void {
-                    if (wrapper.item && wrapper.item.hasOwnProperty("ownHover"))
-                        wrapper.item.ownHover = root.ownHover;
-                }
-
-                target: root
             }
         }
     }

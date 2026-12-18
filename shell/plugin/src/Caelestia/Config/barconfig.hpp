@@ -111,7 +111,6 @@ class BarTray : public settings::ObjectNode {
     CONFIG_PROPERTY(bool, recolour, false)
     CONFIG_PROPERTY(bool, compact, true)
     CONFIG_PROPERTY(QString, style, u"box"_s)
-    CONFIG_PROPERTY(int, columns, 6)
     CONFIG_GLOBAL_LIST(BarTrayIconSubList, iconSubs, {})
     CONFIG_GLOBAL_PROPERTY(QStringList, hiddenIcons, QStringList())
     CONFIG_GLOBAL_PROPERTY(QStringList, alwaysVisible, QStringList())
@@ -355,6 +354,7 @@ class BarConfig : public settings::ObjectNode {
                 { u"inStatusPill"_s, false } }),
             vmap({ { u"id"_s, u"statusIcon:clipboard"_s }, { u"enabled"_s, true }, { u"zone"_s, u"tray"_s },
                 { u"inStatusPill"_s, false } }),
+            vmap({ { u"id"_s, u"pinnedTray"_s }, { u"enabled"_s, false }, { u"zone"_s, u"right"_s } }),
             vmap({ { u"id"_s, u"updateIndicator"_s }, { u"enabled"_s, false }, { u"zone"_s, u"tray"_s } }),
             vmap({ { u"id"_s, u"github"_s }, { u"enabled"_s, false }, { u"zone"_s, u"right"_s } }),
             vmap({ { u"id"_s, u"media"_s }, { u"enabled"_s, false }, { u"zone"_s, u"right"_s } }),

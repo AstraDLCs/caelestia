@@ -348,63 +348,14 @@ test_dock_item_does_not_dismiss_preview_on_icon_exit() {
         "bar hover routing must keep dockhover open when the pointer moves toward the preview"
 }
 
-test_dock_launcher_is_a_split_segment() {
-    local dock item
+test_dock_launcher_tile_adapts_to_vertical_bar() {
+    local dock
+    dock="$(cat "$REPO_ROOT/shell/modules/bar/components/Dock.qml")"
 
-    dock="$(cat "$BAR_DOCK")"
-    item="$(cat "$DOCK_ITEM")"
-
-    assert_contains "$dock" 'id: dockGroup' \
-        "the dock capsule is built from the split button"
-    assert_contains "$dock" 'showExpand: root.launcherShown' \
-        "the launcher is the split button's expand segment"
-    assert_contains "$dock" 'expandContent: Component {' \
-        "with the launcher logo as its content"
-    assert_contains "$dock" 'expandHover: false' \
-        "the launcher segment has no hover"
-    assert_contains "$dock" 'expandButtons: Qt.LeftButton | Qt.RightButton' \
-        "but keeps the launcher's clicks"
-    assert_contains "$dock" 'readonly property real buttonSize: Math.max(22, root.bar.thickness - Tokens.padding.extraSmall * 2)' \
-        "dock buttons use the same size as the tray's"
-    assert_contains "$dock" 'property int __itemCount: DockManager.dock(root.screenName, "bar").count' \
-        "the app capsule contains only the apps"
-    assert_contains "$dock" 'property real itemSize: root.buttonSize' \
-        "each app sits in the tray-sized button"
-    assert_not_contains "$dock" 'root.isHorizontal' \
-        "the dock's corner radii follow the bar axis"
-    assert_contains "$dock" 'readonly property real launcherAdvance: root.launcherShown ? root.bar.thickness + (root.hasApps ? root.segmentGap : 0) : 0' \
-        "the launcher takes the tray open button's width plus the split gap"
-    assert_not_contains "$dock" 'id: launcherSegment' \
-        "there is no separately drawn launcher capsule"
-    assert_not_contains "$dock" 'launcherSegment.hovered' \
-        "and no launcher hover state"
-    assert_not_contains "$item" 'radius: Tokens.rounding.medium' \
-        "dock highlights are fully round"
-    assert_contains "$item" 'StyledClippingRect {' \
-        "dock icons are clipped like the tray's"
-    assert_contains "$item" 'radius: Tokens.rounding.extraSmall * root.iconScale' \
-        "with the same rounding on the icon and the button tile"
-    assert_eq "$(grep -c 'radius: Tokens.rounding.extraSmall \* root.iconScale' "$DOCK_ITEM")" "5" \
-        "the icon clip and all dock tile layers share one corner radius"
-}
-
-test_launcher_separator_is_removed_from_settings() {
-    local wrapper panel index
-
-    wrapper="$(cat "$DOCK_WRAPPER")"
-    panel="$(cat "$REPO_ROOT/shell/modules/nexus/pages/panels/DockPanel.qml")"
-    index="$(cat "$REPO_ROOT/shell/modules/nexus/PageRowIndex.qml")"
-
-    assert_not_contains "$wrapper" 'hasLauncherSeparator' \
-        "the panel dock no longer draws a separator"
-    assert_not_contains "$panel" 'showLauncherSeparator' \
-        "the settings page no longer exposes the separator option"
-    assert_not_contains "$panel" 'qsTr("Add separator")' \
-        "neither its label"
-    assert_not_contains "$index" 'label: qsTr("Add separator")' \
-        "nor is it searchable"
-    assert_contains "$panel" 'text: qsTr("Show app launcher icon")' \
-        "the launcher button toggle remains"
+    assert_contains "$dock" 'width: root.bar.isHorizontal ? (root.launcherShown ? container.itemSize + root.spacing : 0) : container.itemSize' \
+        "dock launcher tile width must collapse only on horizontal bars"
+    assert_contains "$dock" 'height: root.bar.isHorizontal ? container.itemSize : (root.launcherShown ? container.itemSize + root.spacing : 0)' \
+        "dock launcher tile height must collapse when hidden and include spacing when shown on vertical bars"
 }
 
 # A dock lists the windows of its own monitor unless allMonitors is on, and while

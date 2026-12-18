@@ -8,7 +8,6 @@ Item {
     required property var entry
     property var bar: null
     property var popouts: null
-    property bool ownHover: true
 
     readonly property var child: inner.count > 0 ? inner.itemAt(0) : null
 
@@ -23,7 +22,6 @@ Item {
         delegate: BarWidgetDelegate {
             bar: root.bar
             popouts: root.popouts
-            ownHover: root.ownHover
         }
     }
 }

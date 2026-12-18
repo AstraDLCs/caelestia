@@ -358,6 +358,8 @@ Item {
         Popout {
             name: "trayOverflow"
             previewKey: "tray"
+            contentMargin: Tokens.padding.small
+            fadeType: Anim.DefaultSpatial
             sourceComponent: TrayOverflow {
                 popouts: root.popouts
             }

@@ -16,27 +16,21 @@ import qs.components.images
 import qs.components.widgets
 import qs.services
 import qs.utils
-import qs.modules.bar
 
 Item {
     id: root
 
     required property var bar
 
-    property real spacing: Tokens.spacing.extraSmall
+    property real spacing: Tokens.spacing.medium
 
-    property real padding: Tokens.padding.extraSmall
+    property real padding: Tokens.padding.medium
 
-    readonly property real buttonSize: Math.max(22, root.bar.thickness - Tokens.padding.extraSmall * 2)
-    readonly property real configuredItemSize: Math.max(16, Math.min(root.buttonSize, Config.bar.dock.iconSize))
-    readonly property real iconSize: Math.floor(root.configuredItemSize * 0.85 / 2) * 2
+    readonly property real configuredItemSize: Math.max(16, Math.min(bar.thickness, Config.bar.dock.iconSize))
+    readonly property real iconSize: Math.floor(configuredItemSize * 0.85 / 2) * 2
     readonly property bool launcherShown: Config.bar.dock.showLauncher
-    readonly property bool hasApps: DockManager.dock(root.screenName, "bar").count > 0
-    readonly property real segmentGap: Math.floor(Tokens.spacing.extraSmall / 2)
-    readonly property real outerRadius: root.bar.thickness / 2 * Math.min(1, Tokens.rounding.scale)
-    readonly property real innerRadius: Tokens.rounding.medium / 2
-    readonly property real launcherAdvance: root.launcherShown ? root.bar.thickness + (root.hasApps ? root.segmentGap : 0) : 0
-    readonly property color segmentColour: Qt.alpha(Colours.tPalette.m3surfaceContainer, Config.bar.dock.background ? Config.bar.widgetBackgroundOpacity : 0)
+    readonly property int launcherSlots: launcherShown ? 1 : 0
+    readonly property real launcherAdvance: launcherShown ? container.itemSize + root.spacing : 0
     readonly property bool contextMenuOpen: Boolean(bar.popouts && bar.popouts.hasCurrent && (bar.popouts.currentName === "dockcontext" || bar.popouts.currentName === "dockbgcontext" || bar.popouts.currentName === "osiconcontext"))
     readonly property string screenName: (root.bar && root.bar.screen) ? root.bar.screen.name : ""
 
@@ -57,8 +51,8 @@ Item {
             root,
             win,
             bar.isHorizontal,
-            origin.x,
-            origin.y,
+            bar.isHorizontal ? origin.x + root.launcherAdvance : origin.x,
+            bar.isHorizontal ? origin.y : origin.y + root.launcherAdvance,
             container.itemSize,
             root.spacing,
             bar.isHorizontal ? listView.width : listView.height,
@@ -143,8 +137,8 @@ Item {
         // needed the header slot and drifted, closing the preview of the icons at the ends.
     }
 
-    implicitWidth: dockGroup.implicitWidth
-    implicitHeight: dockGroup.implicitHeight
+    implicitWidth: bar.isHorizontal ? container.width : container.implicitWidth
+    implicitHeight: bar.isHorizontal ? container.implicitHeight : container.height
 
     onVisibleChanged: root.schedulePublishMinimizeGeometry()
     onXChanged: root.schedulePublishMinimizeGeometry()
@@ -167,14 +161,14 @@ Item {
         id: hoverArea
 
         readonly property real crossMargin: bar.isHorizontal
-            ? Math.max(0, (bar.height - root.height) / 2)
-            : Math.max(0, (bar.width - root.width) / 2)
+            ? Math.max(0, (bar.height - container.height) / 2)
+            : Math.max(0, (bar.width - container.width) / 2)
 
         z: 1000
-        x: bar.isHorizontal ? 0 : -crossMargin
-        y: bar.isHorizontal ? -crossMargin : 0
-        width: bar.isHorizontal ? root.width : Math.max(root.width, bar.width)
-        height: bar.isHorizontal ? Math.max(root.height, bar.height) : root.height
+        x: bar.isHorizontal ? container.x : -crossMargin
+        y: bar.isHorizontal ? -crossMargin : container.y
+        width: bar.isHorizontal ? container.width : Math.max(container.width, bar.width)
+        height: bar.isHorizontal ? Math.max(container.height, bar.height) : container.height
 
         HoverHandler {
             id: dockHover
@@ -208,72 +202,11 @@ Item {
         target: bar
     }
 
-    SplitButton {
-        id: dockGroup
-
-        anchors.centerIn: parent
-        visible: root.launcherShown || root.hasApps
-        expandFirst: true
-        vertical: !root.bar.isHorizontal
-        showLeft: root.hasApps
-        showExpand: root.launcherShown
-        leftInteractive: false
-        customExpand: true
-        expandButtons: Qt.LeftButton | Qt.RightButton
-        expandHover: false
-        buttonHeight: root.bar.thickness
-        horizontalPadding: 0
-        colour: root.segmentColour
-        leftColour: "transparent"
-        expandColour: root.segmentColour
-        textColour: Colours.palette.m3onSurface
-        spacing: root.segmentGap
-
-        expandContent: Component {
-            Item {
-                implicitWidth: root.iconSize
-                implicitHeight: root.iconSize
-
-                OsIcon {
-                    anchors.centerIn: parent
-                    bar: root.bar
-                    iconSize: root.iconSize
-                    interactive: false
-                }
-
-                HoverHandler {
-                    enabled: !root.contextMenuOpen
-                    onHoveredChanged: {
-                        if (hovered && root.bar.popouts.currentName === "dockhover")
-                            root.bar.popouts.hasCurrent = false;
-                    }
-                }
-            }
-        }
-
-        onExpandClicked: button => {
-            if (button === Qt.RightButton) {
-                const popouts = root.bar.popouts;
-                if (!popouts)
-                    return;
-                if (popouts.hasCurrent && popouts.currentName === "osiconcontext") {
-                    popouts.hasCurrent = false;
-                } else {
-                    popouts.sourcePanel = "bar";
-                    popouts.currentName = "osiconcontext";
-                    popouts.currentCenter = root.bar.isHorizontal ? dockGroup.expandBtn.mapToItem(null, dockGroup.expandBtn.width / 2, 0).x : (dockGroup.expandBtn.mapToItem(null, 0, dockGroup.expandBtn.height / 2).y ?? 0);
-                    popouts.hasCurrent = true;
-                }
-                return;
-            }
-            Visibilities.toggleLauncher("");
-        }
-
     StyledRect {
         id: container
 
-        property int __itemCount: DockManager.dock(root.screenName, "bar").count
-        property real itemSize: root.buttonSize
+        property int __itemCount: DockManager.dock(root.screenName, "bar").count + root.launcherSlots
+        property real itemSize: root.configuredItemSize
         property real __computedContentWidth: {
             if (__itemCount <= 0)
                 return 0;
@@ -336,22 +269,16 @@ Item {
             return result;
         }
 
-        property real availableForApps: Math.max(0, availableSize - root.launcherAdvance)
-        property int maxHorizontalItems: Math.max(0, Math.floor((availableForApps - padding * 2 - itemSize * 0.5) / (itemSize + spacing)))
-        property real maxHorizontalSize: maxHorizontalItems >= 1 ? ((maxHorizontalItems + 0.5) * itemSize + maxHorizontalItems * spacing + padding * 2) : availableForApps
-        property int maxVerticalItems: Math.max(0, Math.floor((availableForApps - padding * 2 - itemSize * 0.5) / (itemSize + spacing)))
-        property real maxVerticalSize: maxVerticalItems >= 1 ? ((maxVerticalItems + 0.5) * itemSize + maxVerticalItems * spacing + padding * 2) : availableForApps
+        property int maxHorizontalItems: Math.max(0, Math.floor((availableSize - padding * 2 - itemSize * 0.5) / (itemSize + spacing)))
+        property real maxHorizontalSize: maxHorizontalItems >= 1 ? ((maxHorizontalItems + 0.5) * itemSize + maxHorizontalItems * spacing + padding * 2) : availableSize
+        property int maxVerticalItems: Math.max(0, Math.floor((availableSize - padding * 2 - itemSize * 0.5) / (itemSize + spacing)))
+        property real maxVerticalSize: maxVerticalItems >= 1 ? ((maxVerticalItems + 0.5) * itemSize + maxVerticalItems * spacing + padding * 2) : availableSize
 
-        visible: __itemCount > 0
-        color: root.segmentColour
-        radius: root.outerRadius
-        topLeftRadius: root.launcherShown ? root.innerRadius : root.outerRadius
-        bottomLeftRadius: bar.isHorizontal ? (root.launcherShown ? root.innerRadius : root.outerRadius) : root.outerRadius
-        topRightRadius: bar.isHorizontal ? root.outerRadius : (root.launcherShown ? root.innerRadius : root.outerRadius)
-        bottomRightRadius: root.outerRadius
+        color: Qt.alpha(Colours.tPalette.m3surfaceContainer, Config.bar.dock.background && __itemCount > 0 ? Config.bar.widgetBackgroundOpacity : 0)
+        radius: Config.bar.roundedWidgets ? Tokens.rounding.small : Tokens.rounding.full
         implicitWidth: bar.isHorizontal ? (__computedContentWidth + padding * 2) : bar.thickness
         implicitHeight: bar.isHorizontal ? bar.thickness : (__computedContentWidth + padding * 2)
-        width: bar.isHorizontal ? Math.min(implicitWidth, Config.bar.dock.labelMode !== "none" ? availableForApps : maxHorizontalSize) : implicitWidth
+        width: bar.isHorizontal ? Math.min(implicitWidth, Config.bar.dock.labelMode !== "none" ? availableSize : maxHorizontalSize) : implicitWidth
         height: !bar.isHorizontal ? Math.min(implicitHeight, maxVerticalSize) : implicitHeight
 
         onXChanged: root.schedulePublishMinimizeGeometry()
@@ -464,6 +391,8 @@ Item {
                         Anim { properties: "x,y"; type: Anim.FastSpatial }
                     }
 
+                    header: launcherTile
+
                     model: DelegateModel {
                         id: visualModel
 
@@ -499,8 +428,94 @@ Item {
                 }
             }
         }
+
+        Component {
+            id: launcherTile
+
+            Item {
+                id: launcherItem
+
+                readonly property bool hovered: {
+                    if (!dockHover.hovered)
+                        return false;
+                    const p = root.mapToItem(container, dockHover.point.position.x, dockHover.point.position.y);
+                    const crossPos = root.bar.isHorizontal ? p.y : p.x;
+                    const crossMax = root.bar.isHorizontal ? container.height : container.width;
+                    if (crossPos < 0 || crossPos > crossMax)
+                        return false;
+                    const cursorPos = root.bar.isHorizontal ? p.x : p.y;
+                    const origin = launcherItem.mapToItem(container, 0, 0);
+                    const itemStart = root.bar.isHorizontal ? origin.x : origin.y;
+                    return cursorPos >= itemStart && cursorPos < itemStart + container.itemSize;
+                }
+
+                width: root.bar.isHorizontal ? (root.launcherShown ? container.itemSize + root.spacing : 0) : container.itemSize
+                height: root.bar.isHorizontal ? container.itemSize : (root.launcherShown ? container.itemSize + root.spacing : 0)
+                visible: root.launcherShown
+
+                StyledRect {
+                    width: container.itemSize
+                    height: container.itemSize
+                    radius: Tokens.rounding.medium
+                    color: Colours.palette.m3onSurface
+                    // An open launcher should not keep its own tile highlighted.
+                    opacity: launcherItem.hovered && !Visibilities.launcher ? 0.12 : 0
+
+                    Behavior on opacity {
+                        Anim {
+                            type: Anim.DefaultEffects
+                        }
+                    }
+                }
+
+                OsIcon {
+                    x: root.bar.isHorizontal ? Math.round((container.itemSize - width) / 2) : Math.round((parent.width - width) / 2)
+                    y: root.bar.isHorizontal ? Math.round((parent.height - height) / 2) : Math.round((container.itemSize - height) / 2)
+                    bar: root.bar
+                    iconSize: root.iconSize
+                    interactive: false
+                }
+
+                MouseArea {
+                    width: container.itemSize
+                    height: container.itemSize
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    cursorShape: Qt.PointingHandCursor
+
+                    onClicked: mouse => {
+                        if (mouse.button === Qt.RightButton) {
+                            const popouts = root.bar.popouts;
+                            if (!popouts)
+                                return;
+                            if (popouts.hasCurrent && popouts.currentName === "osiconcontext") {
+                                popouts.hasCurrent = false;
+                            } else {
+                                popouts.currentName = "osiconcontext";
+                                popouts.currentCenter = root.bar.isHorizontal ? launcherItem.mapToItem(null, width / 2, 0).x : (launcherItem.mapToItem(null, 0, height / 2).y ?? 0);
+                                popouts.hasCurrent = true;
+                            }
+                            return;
+                        }
+                        Visibilities.toggleLauncher("");
+                    }
+                }
+
+                // The launcher is not an app, so it has nothing to preview: hovering it
+                // drops whatever preview the previous icon left open.
+                Item {
+                    width: container.itemSize
+                    height: container.itemSize
+
+                    HoverHandler {
+                        enabled: !root.contextMenuOpen
+                        onHoveredChanged: {
+                            if (hovered && bar.popouts.currentName === "dockhover")
+                                bar.popouts.hasCurrent = false;
+                        }
+                    }
+                }
+            }
         }
-    }
 
         Component {
             id: dockDelegate
@@ -565,3 +580,4 @@ Item {
             }
         }
     }
+}
