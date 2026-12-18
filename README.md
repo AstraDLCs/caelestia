@@ -27,13 +27,8 @@
 
 </div>
 
-<!-- markdownlint-disable-next-line MD034 -- a bare URL is what GitHub turns into an inline video player -->
+<!-- markdownlint-disable-next-line MD034  -->
 https://github.com/user-attachments/assets/38b24e7f-fdd9-43db-872b-8c0ac23a44fd
-
-The port started from [caelestia-dots/shell](https://github.com/caelestia-dots/shell), the Hyprland shell by [@soramanew](https://github.com/soramanew).
-
-Lead Developers:
-[ladybug-me](https://github.com/ladybug-me), [0xSolanaceae](https://github.com/0xSolanaceae)
 
 > [!IMPORTANT]
 > Report problems with the KDE port in this repo. This is an unofficial port, so the Hyprland folks can't help you.
@@ -76,8 +71,7 @@ Caelestia runs on Arch-based systems, Fedora 42 or later, and Debian-based distr
 curl -fsSL caelestiakde.com/install.sh | sh
 ```
 
-The installer detects your distribution, installs the packages and copies the shell into place, keeping a backup of any config file it replaces. If you would rather read it first, the script is [install.sh](https://github.com/caelestia-kde/caelestia/blob/main/install.sh) and the step-by-step guide is on [caelestiakde.com/install](https://caelestiakde.com/install).
-
+The installer detects your distribution, installs the packages and copies the shell into place, keeping a backup of any config file it replaces. If you would rather read it first, the script is [install.sh](https://github.com/caelestia-kde/caelestia/blob/main/install.sh).
 
 ## Good to know
 
@@ -98,6 +92,8 @@ make check             # linters CI runs
 ```
 
 ## Credits
+
+Lead development by [ladybug-me](https://github.com/ladybug-me) and [0xSolanaceae](https://github.com/0xSolanaceae).
 
 - [caelestia-dots/shell](https://github.com/caelestia-dots/shell) and [caelestia-dots/caelestia](https://github.com/caelestia-dots/caelestia) by [@soramanew](https://github.com/soramanew) for the design language and the shell this port is built on.
 - [Bali10050](https://github.com/Bali10050/Darkly) for Darkly Qt.
