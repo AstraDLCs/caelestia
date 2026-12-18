@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
+import QtQuick.Window
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io
@@ -10,13 +11,11 @@ import Caelestia
 import Caelestia.Config
 import Caelestia.Blobs
 import qs.components
+import qs.components.containers
 import qs.components.controls
-import qs.components.images
-import qs.components.misc
 import qs.services
 import qs.utils
 import qs.modules.nexus
-import qs.modules.nexus.common
 
 FloatingWindow {
     id: root
@@ -25,11 +24,41 @@ FloatingWindow {
     readonly property var history: entriesModel.list.slice().sort((a, b) => b.revision - a.revision)
     readonly property int unreadCount: entriesModel.list.filter(entry => !root.acknowledged.includes(entry.revision)).length
     readonly property string latestRelease: root.history.length > 0 ? root.history[0].version : ""
+    readonly property int latestCount: root.latestRelease ? root.entries.filter(entry => entry.version === root.latestRelease).length : 0
     readonly property string releaseNotesUrl: {
-        const base = CUtils.version.split("-")[0];
+        const base = CUtils.version.split("-")[0] || root.latestRelease;
         return base ? `https://github.com/caelestia-kde/caelestia/releases/tag/v${base}` : "";
     }
-    readonly property bool partlyRead: root.unreadCount > 0 && root.unreadCount < root.entries.length
+    readonly property var heroEntry: {
+        if (root.history.length === 0)
+            return null;
+        const latest = root.history.filter(entry => entry.version === root.latestRelease);
+        const marked = latest.find(entry => entry.featured === true);
+        return marked ?? latest[0] ?? null;
+    }
+    readonly property var categoryOrder: ["new", "improved", "fixed", "update"]
+    readonly property bool windowWide: root.width >= 760
+    property string filterKey: "all"
+    readonly property string activeFilter: root.filterKey === "all" || root.categoryCount(root.filterKey) > 0 ? root.filterKey : "all"
+    readonly property bool heroVisible: root.heroEntry !== null && (root.activeFilter === "all" || root.categoryKey(root.heroEntry) === root.activeFilter)
+    readonly property var groups: root.buildGroups()
+    readonly property var filterModels: root.buildFilterModels()
+    readonly property var currentScreen: root.screen ? root.screen : (Screens.screens[0] ?? Quickshell.screens[0] ?? null)
+    readonly property real screenWidth: root.currentScreen && root.currentScreen.width ? root.currentScreen.width : 860
+    readonly property real screenHeight: root.currentScreen && root.currentScreen.height ? root.currentScreen.height : 700
+    readonly property real blobSmoothing: Tokens.rounding.medium
+    readonly property string versionNumber: root.latestRelease || (CUtils.version ? String(CUtils.version).split("-")[0] : "")
+    readonly property string subtitleText: {
+        const parts = [];
+        if (root.versionNumber)
+            parts.push(qsTr("Version %1").arg(root.versionNumber));
+        const date = root.releaseDate(root.latestRelease);
+        if (date)
+            parts.push(date);
+        if (root.latestCount > 0)
+            parts.push(qsTr("%1 changes").arg(root.latestCount));
+        return parts.join(" \u00b7 ");
+    }
 
     property var acknowledged: []
     property bool showAfterUpdate: true
@@ -37,7 +66,11 @@ FloatingWindow {
     property bool resolved: false
     property bool loaded: false
     property bool shown: false
-    property bool hasAnimated: false
+    property bool hasAnimated: true
+    property bool headerEntered: true
+    property bool heroEntered: true
+    property bool listEntered: true
+    property bool animateReveal: false
     property string expandedId: ""
     property var initialState: null
 
@@ -54,11 +87,108 @@ FloatingWindow {
         return lower.endsWith(".mp4") || lower.endsWith(".webm") || lower.endsWith(".mkv") || lower.endsWith(".avi") || lower.endsWith(".mov");
     }
 
-    // Only an entry with media has anything the row cannot show.
-    function isExpandable(entry: var): bool {
-        if (!entry)
-            return false;
-        return !!entry.mediaUrl;
+    function categoryKey(entry: var): string {
+        if (!entry || !entry.category)
+            return "update";
+        const key = String(entry.category);
+        return key === "new" || key === "improved" || key === "fixed" ? key : "update";
+    }
+
+    function categoryInfo(key: string): var {
+        switch (key) {
+        case "new":
+            return {
+                "key": "new",
+                "label": qsTr("New"),
+                "icon": "auto_awesome",
+                "container": Colours.palette.m3primaryContainer,
+                "onContainer": Colours.palette.m3onPrimaryContainer
+            };
+        case "improved":
+            return {
+                "key": "improved",
+                "label": qsTr("Improved"),
+                "icon": "trending_up",
+                "container": Colours.palette.m3secondaryContainer,
+                "onContainer": Colours.palette.m3onSecondaryContainer
+            };
+        case "fixed":
+            return {
+                "key": "fixed",
+                "label": qsTr("Fixed"),
+                "icon": "build_circle",
+                "container": Colours.palette.m3tertiaryContainer,
+                "onContainer": Colours.palette.m3onTertiaryContainer
+            };
+        default:
+            return {
+                "key": "update",
+                "label": qsTr("Update"),
+                "icon": "campaign",
+                "container": Colours.palette.m3surfaceContainerHighest,
+                "onContainer": Colours.palette.m3onSurfaceVariant
+            };
+        }
+    }
+
+    function categoryCount(key: string): int {
+        return root.entries.filter(entry => root.categoryKey(entry) === key).length;
+    }
+
+    function buildFilterModels(): var {
+        const models = [{
+            "key": "all",
+            "label": qsTr("All"),
+            "icon": "apps",
+            "count": root.entries.length
+        }];
+        for (const key of root.categoryOrder) {
+            const count = root.categoryCount(key);
+            if (count > 0) {
+                const info = root.categoryInfo(key);
+                models.push({
+                    "key": key,
+                    "label": info.label,
+                    "icon": info.icon,
+                    "count": count
+                });
+            }
+        }
+        return models;
+    }
+
+    function buildGroup(version: string, isLatest: bool): var {
+        const all = root.history.filter(entry => entry.version === version);
+        let items = all;
+        if (isLatest && root.heroEntry)
+            items = items.filter(entry => entry.id !== root.heroEntry.id);
+        if (root.activeFilter !== "all")
+            items = items.filter(entry => root.categoryKey(entry) === root.activeFilter);
+        const sections = [];
+        for (const key of root.categoryOrder) {
+            const entries = items.filter(entry => root.categoryKey(entry) === key);
+            if (entries.length > 0)
+                sections.push({
+                    "key": key,
+                    "info": root.categoryInfo(key),
+                    "entries": entries
+                });
+        }
+        return {
+            "version": version,
+            "date": root.releaseDate(version),
+            "count": all.length,
+            "sections": sections
+        };
+    }
+
+    function buildGroups(): var {
+        const versions = [];
+        for (const entry of root.history) {
+            if (!versions.includes(entry.version))
+                versions.push(entry.version);
+        }
+        return versions.map((version, idx) => root.buildGroup(version, idx === 0));
     }
 
     function releaseDate(version: var): string {
@@ -73,10 +203,6 @@ FloatingWindow {
             return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])).toLocaleDateString(Time.locale, "d MMM yyyy");
         }
         return "";
-    }
-
-    function releaseCount(version: var): int {
-        return root.entries.filter(entry => entry.version === version).length;
     }
 
     function acknowledge(revisions: var): void {
@@ -94,12 +220,107 @@ FloatingWindow {
         root.acknowledge(root.entries.map(entry => entry.revision));
     }
 
-    function toggleEntry(entry: var): void {
+    function togglePreview(entry: var, card: var): void {
         if (!entry)
             return;
         root.acknowledge([entry.revision]);
-        if (root.isExpandable(entry))
-            root.expandedId = root.expandedId === entry.id ? "" : entry.id;
+        const willExpand = root.expandedId !== entry.id;
+        root.expandedId = willExpand ? entry.id : "";
+        if (willExpand && card) {
+            expandRevealTimer.target = card;
+            expandRevealTimer.restart();
+        }
+    }
+
+    function openEntrySettings(entry: var): void {
+        if (!entry || entry.settingsPage === undefined || entry.settingsPage === null || entry.settingsPage === "")
+            return;
+        root.acknowledge([entry.revision]);
+        const pageKey = entry.settingsPage;
+        const subPage = entry.settingsSubPage ?? PageRegistry.defaultSubPageForKey(pageKey);
+        WindowFactory.create(null, {
+            "initialPageIdx": pageKey,
+            "initialSubPage": subPage
+        });
+        root.close();
+    }
+
+    function openEntryUrl(entry: var): void {
+        if (!entry || !entry.url)
+            return;
+        root.acknowledge([entry.revision]);
+        Launch.openUrl(entry.url);
+    }
+
+    function openReleaseNotes(): void {
+        if (root.releaseNotesUrl !== "")
+            Launch.openUrl(root.releaseNotesUrl);
+    }
+
+    function setFilter(key: string): void {
+        if (root.filterKey === key)
+            return;
+        root.filterKey = key;
+        if (root.expandedId !== "") {
+            const entry = root.entries.find(e => e.id === root.expandedId);
+            if (!entry || (key !== "all" && root.categoryKey(entry) !== key))
+                root.expandedId = "";
+        }
+        scrollAnim.stop();
+        scroller.contentY = 0;
+    }
+
+    function focusChip(index: int): void {
+        if (index < 0 || index >= filterRepeater.count)
+            return;
+        const chip = filterRepeater.itemAt(index);
+        if (chip)
+            chip.forceActiveFocus();
+    }
+
+    function focusInitial(): void {
+        const selected = root.filterModels.findIndex(model => model.key === root.activeFilter);
+        const chip = filterRepeater.itemAt(selected >= 0 ? selected : 0);
+        if (chip)
+            chip.forceActiveFocus();
+        else
+            container.forceActiveFocus();
+    }
+
+    function ensureVisible(item: var): void {
+        if (!item || !scroller || !contentColumn)
+            return;
+        let parent = item;
+        let inside = false;
+        while (parent) {
+            if (parent === scroller) {
+                inside = true;
+                break;
+            }
+            parent = parent.parent;
+        }
+        if (!inside)
+            return;
+        const pos = item.mapToItem(contentColumn, 0, 0);
+        const top = pos.y;
+        const bottom = pos.y + item.height;
+        const margin = Tokens.spacing.large;
+        const viewTop = scroller.contentY;
+        const viewBottom = viewTop + scroller.height;
+        let target = viewTop;
+        if (top - margin < viewTop)
+            target = Math.max(0, top - margin);
+        else if (bottom + margin > viewBottom)
+            target = Math.min(Math.max(0, scroller.contentHeight - scroller.height), bottom + margin - scroller.height);
+        if (Math.abs(target - viewTop) < 0.5)
+            return;
+        if (Tokens.anim.enabled) {
+            scrollAnim.stop();
+            scrollAnim.to = target;
+            scrollAnim.restart();
+        } else {
+            scroller.contentY = target;
+        }
     }
 
     function saveState(): void {
@@ -116,29 +337,43 @@ FloatingWindow {
         root.resolved = true;
 
         root.loaded = true;
+        if (root.shown)
+            return;
         if (root.unreadCount > 0 && root.showAfterUpdate)
             root.reveal(true);
-        else if (!root.shown)
+        else
             root.dismissed();
     }
 
     function reveal(animate: bool): void {
-        if (!animate || !Tokens.anim.enabled)
+        const shouldAnimate = animate && Tokens.anim.enabled;
+        if (!shouldAnimate) {
+            root.animateReveal = false;
+            root.headerEntered = true;
+            root.heroEntered = true;
+            root.listEntered = true;
             root.hasAnimated = true;
-        root.shown = true;
-    }
-
-    function skipIntro(): void {
-        if (root.hasAnimated)
+            root.shown = true;
             return;
-        startupTimer.stop();
-        holdTimer.stop();
-        root.hasAnimated = true;
+        }
+        root.animateReveal = false;
+        root.headerEntered = false;
+        root.heroEntered = false;
+        root.listEntered = false;
+        root.hasAnimated = false;
+        root.shown = true;
+        Qt.callLater(() => {
+            root.animateReveal = true;
+            entranceAnim.restart();
+        });
     }
 
     function close(): void {
+        if (!root.shown && !root.visible)
+            return;
         root.acknowledgeAll();
         root.shown = false;
+        root.dismissed();
     }
 
     function toggle(): void {
@@ -162,13 +397,15 @@ FloatingWindow {
     surfaceFormat.opaque: false
     title: qsTr("What's New in Caelestia")
 
-    implicitWidth: 680
-    implicitHeight: 620
-    minimumSize.width: 680
+    implicitWidth: Math.max(600, Math.min(860, root.screenWidth - 96))
+    implicitHeight: Math.max(480, Math.min(820, root.screenHeight - 128))
+    minimumSize.width: 600
     minimumSize.height: 480
 
     onVisibleChanged: {
-        if (!root.visible && root.shown) {
+        if (root.visible)
+            return;
+        if (root.shown) {
             root.shown = false;
             root.acknowledgeAll();
             root.dismissed();
@@ -220,17 +457,85 @@ FloatingWindow {
         }
     }
 
+    SequentialAnimation {
+        id: entranceAnim
+
+        ScriptAction {
+            script: root.headerEntered = true
+        }
+
+        PauseAnimation {
+            duration: 50
+        }
+
+        ScriptAction {
+            script: root.heroEntered = true
+        }
+
+        PauseAnimation {
+            duration: 80
+        }
+
+        ScriptAction {
+            script: root.listEntered = true
+        }
+
+        PauseAnimation {
+            duration: Tokens.anim.durations.expressiveDefaultSpatial + 40
+        }
+
+        ScriptAction {
+            script: root.hasAnimated = true
+        }
+    }
+
+    Anim {
+        id: scrollAnim
+
+        target: scroller
+        property: "contentY"
+        type: Anim.DefaultSpatial
+    }
+
+    Timer {
+        id: expandRevealTimer
+
+        property var target: null
+
+        interval: Tokens.anim.durations.expressiveFastSpatial + 40
+        onTriggered: {
+            if (expandRevealTimer.target)
+                root.ensureVisible(expandRevealTimer.target);
+        }
+    }
+
+    Timer {
+        id: initialFocusTimer
+
+        interval: 80
+        running: root.visible
+        onTriggered: root.focusInitial()
+    }
+
     Item {
         id: container
 
-        anchors.fill: parent
+        readonly property Item focusedItem: Window.window ? Window.window.activeFocusItem : null
 
-        Keys.onEscapePressed: root.hasAnimated ? root.close() : root.skipIntro()
+        anchors.fill: parent
+        focus: true
+
+        Keys.onEscapePressed: root.close()
+
+        onFocusedItemChanged: {
+            if (focusedItem)
+                Qt.callLater(() => root.ensureVisible(focusedItem));
+        }
 
         BlobGroup {
             id: blobGroup
 
-            smoothing: Tokens.rounding.medium
+            smoothing: root.blobSmoothing
             color: Colours.tPalette.m3surfaceContainerLow
         }
 
@@ -238,203 +543,388 @@ FloatingWindow {
             anchors.fill: parent
             group: blobGroup
             opacity: Colours.tPalette.m3surfaceContainerLow.a
-            radius: Tokens.rounding.large
+            radius: Tokens.rounding.largeIncreased
             borderLeft: Tokens.padding.medium
             borderRight: Tokens.padding.medium
             borderTop: Tokens.padding.medium
             borderBottom: Tokens.padding.medium
         }
 
-        Item {
-            id: content
-
-            readonly property real headerHeight: 56
-            readonly property real blockHeight: 90.38 + Tokens.spacing.large + titleText.implicitHeight + versionText.implicitHeight
-            readonly property real titleBlockWidth: Math.max(titleText.implicitWidth, versionText.implicitWidth)
-
+        ColumnLayout {
             anchors.fill: parent
             anchors.margins: Tokens.padding.large
+            spacing: 0
 
-            Item {
-                id: logoItem
+            RowLayout {
+                id: header
 
-                width: 128
-                height: 90.38
-                transformOrigin: Item.TopLeft
-                scale: root.hasAnimated ? 64 / 128 : 1
-                x: root.hasAnimated ? (content.width - (64 + Tokens.spacing.medium + content.titleBlockWidth)) / 2 : (content.width - width) / 2
-                y: root.hasAnimated ? (content.headerHeight - 45.19) / 2 : (content.height - content.blockHeight) / 2 - 40
-
-                Behavior on x {
-                    Anim {
-                        type: Anim.SlowSpatial
-                    }
-                }
-
-                Behavior on y {
-                    Anim {
-                        type: Anim.SlowSpatial
-                    }
-                }
-
-                Behavior on scale {
-                    Anim {
-                        type: Anim.SlowSpatial
-                    }
-                }
-
-                AnimatedLogo {
-                    id: logoAnim
-
-                    anchors.fill: parent
-                }
-            }
-
-            StyledText {
-                id: titleText
-
-                text: qsTr("What's New in Caelestia")
-                font: Tokens.font.title.builders.large.weight(Font.Medium).build()
-                color: Colours.palette.m3onSurface
-                x: root.hasAnimated ? logoItem.x + 64 + Tokens.spacing.medium : (content.width - implicitWidth) / 2
-                y: root.hasAnimated ? (content.headerHeight - implicitHeight) / 2 : (content.height - content.blockHeight) / 2 - 40 + 90.38 + Tokens.spacing.large
-
-                Behavior on x {
-                    Anim {
-                        type: Anim.SlowSpatial
-                    }
-                }
-
-                Behavior on y {
-                    Anim {
-                        type: Anim.SlowSpatial
-                    }
-                }
-            }
-
-            StyledText {
-                id: versionText
-
-                text: {
-                    const version = CUtils.version ? `v${CUtils.version}` : "";
-                    const date = root.releaseDate(root.latestRelease);
-                    if (!date)
-                        return version;
-                    return version ? `${version} \u00b7 ${date}` : date;
-                }
-                font: Tokens.font.body.builders.medium.weight(Font.Medium).build()
-                color: Colours.palette.m3onSurfaceVariant
-                opacity: root.hasAnimated ? 0 : 1
-                x: root.hasAnimated ? titleText.x : (content.width - implicitWidth) / 2
-                y: titleText.y + titleText.implicitHeight
-
-                Behavior on x {
-                    Anim {
-                        type: Anim.SlowSpatial
-                    }
-                }
-            }
-
-            Timer {
-                id: startupTimer
-
-                interval: 2300
-                running: root.shown && !root.hasAnimated && !holdTimer.running && Tokens.anim.enabled
-
-                onTriggered: holdTimer.start()
-            }
-
-            Timer {
-                id: holdTimer
-
-                interval: 1000
-
-                onTriggered: root.hasAnimated = true
-            }
-
-            TextButton {
-                id: skipButton
-
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                text: qsTr("Skip")
-                type: TextButton.Text
-                opacity: root.hasAnimated ? 0 : 1
-                visible: opacity > 0
-                activeFocusOnTab: true
-
-                onClicked: root.skipIntro()
+                Layout.fillWidth: true
+                opacity: root.headerEntered ? 1 : 0
+                spacing: Tokens.spacing.medium
 
                 Behavior on opacity {
+                    enabled: root.animateReveal && Tokens.anim.enabled
+
                     Anim {
                         type: Anim.FastEffects
                     }
                 }
-            }
 
-            ListView {
-                id: featuresList
-
-                anchors.top: parent.top
-                anchors.topMargin: content.headerHeight + Tokens.spacing.large
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: footer.top
-                anchors.bottomMargin: Tokens.spacing.medium
-
-                opacity: root.hasAnimated ? 1 : 0
-                visible: opacity > 0
-                clip: true
-                spacing: Tokens.spacing.medium
-                model: root.history
-                currentIndex: -1
-                keyNavigationEnabled: true
-                focus: root.hasAnimated
-
-                Keys.onReturnPressed: root.toggleEntry(featuresList.currentItem ? featuresList.currentItem.entry : null)
-                Keys.onEnterPressed: root.toggleEntry(featuresList.currentItem ? featuresList.currentItem.entry : null)
-
-                ScrollBar.vertical: StyledScrollBar {
-                    flickable: featuresList
-                    policy: ScrollBar.AlwaysOn
+                Logo {
+                    Layout.preferredWidth: 52
+                    Layout.preferredHeight: 37
+                    Layout.alignment: Qt.AlignVCenter
+                    showBadge: false
                 }
 
-                delegate: EntryRow {}
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignVCenter
+                    spacing: 1
 
-                Behavior on opacity {
-                    Anim {
-                        type: Anim.SlowEffects
+                    StyledText {
+                        text: qsTr("What's New")
+                        color: Colours.palette.m3onSurface
+                        font: Tokens.font.title.builders.large.weight(Font.DemiBold).build()
+                    }
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        visible: root.subtitleText !== ""
+                        text: root.subtitleText
+                        color: Colours.palette.m3onSurfaceVariant
+                        font: Tokens.font.body.small
+                        elide: Text.ElideRight
                     }
                 }
+
+                StyledRect {
+                    id: unreadPill
+
+                    readonly property bool hasUnread: root.unreadCount > 0
+
+                    Layout.alignment: Qt.AlignVCenter
+                    implicitWidth: unreadRow.implicitWidth + Tokens.padding.medium * 2
+                    implicitHeight: 34
+                    radius: Tokens.rounding.full
+                    color: unreadPill.hasUnread ? Colours.palette.m3primaryContainer : Colours.layer(Colours.palette.m3surfaceContainerHigh, 2)
+                    antialiasing: true
+
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: unreadPill.hasUnread ? qsTr("%1 unread updates").arg(root.unreadCount) : qsTr("All updates read")
+
+                    RowLayout {
+                        id: unreadRow
+
+                        anchors.centerIn: parent
+                        spacing: Tokens.spacing.extraSmall
+
+                        StyledRect {
+                            visible: unreadPill.hasUnread
+                            Layout.alignment: Qt.AlignVCenter
+                            width: 7
+                            height: 7
+                            radius: Tokens.rounding.full
+                            color: Colours.palette.m3primary
+                        }
+
+                        MaterialIcon {
+                            visible: !unreadPill.hasUnread
+                            text: "check_circle"
+                            color: Colours.palette.m3onSurfaceVariant
+                            fontStyle: Tokens.font.icon.size(Math.max(10, Math.round(Tokens.font.label.medium.pointSize * 1.15))).build()
+                            fill: 1
+                        }
+
+                        StyledText {
+                            text: unreadPill.hasUnread ? (root.unreadCount > 9 ? qsTr("9+ new") : qsTr("%1 new").arg(root.unreadCount)) : qsTr("All caught up")
+                            color: unreadPill.hasUnread ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurfaceVariant
+                            font: Tokens.font.label.builders.medium.weight(Font.DemiBold).build()
+                        }
+                    }
+                }
+
+                IconAction {
+                    visible: root.releaseNotesUrl !== ""
+                    description: qsTr("Release notes")
+                    icon: "open_in_new"
+                    onClicked: root.openReleaseNotes()
+                }
+
+                IconAction {
+                    description: qsTr("Close")
+                    icon: "close"
+                    onClicked: root.close()
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 1
+                Layout.topMargin: Tokens.spacing.medium
+                color: Colours.palette.m3outlineVariant
+                opacity: 0.55
+            }
+
+            Flow {
+                id: filterFlow
+
+                Layout.fillWidth: true
+                Layout.topMargin: Tokens.spacing.medium
+                Layout.bottomMargin: Tokens.spacing.medium
+                spacing: Tokens.spacing.small
+                opacity: root.headerEntered ? 1 : 0
+
+                Behavior on opacity {
+                    enabled: root.animateReveal && Tokens.anim.enabled
+
+                    Anim {
+                        type: Anim.FastEffects
+                    }
+                }
+
+                Repeater {
+                    id: filterRepeater
+
+                    model: root.filterModels
+
+                    delegate: CategoryChip {
+                        id: filterChip
+
+                        required property var modelData
+                        required property int index
+
+                        label: modelData.label
+                        icon: modelData.icon
+                        count: modelData.count
+                        selected: root.activeFilter === modelData.key
+                        onActivated: root.setFilter(modelData.key)
+                        onActiveFocusChanged: if (activeFocus) root.ensureVisible(filterChip)
+                        onPreviousRequested: root.focusChip(index - 1)
+                        onNextRequested: root.focusChip(index + 1)
+                    }
+                }
+            }
+
+            StyledFlickable {
+                id: scroller
+
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.topMargin: Tokens.spacing.extraSmall
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                contentWidth: width
+                contentHeight: contentColumn.implicitHeight + Tokens.spacing.large * 2
+                ScrollBar.vertical: StyledScrollBar {
+                    flickable: scroller
+                    policy: ScrollBar.AsNeeded
+                }
+
+                ColumnLayout {
+                    id: contentColumn
+
+                    x: 0
+                    y: Tokens.spacing.large
+                    width: scroller.width - Tokens.padding.medium
+                    spacing: Tokens.spacing.large
+
+                    Repeater {
+                        model: root.groups
+
+                        delegate: ColumnLayout {
+                            id: releaseGroup
+
+                            required property var modelData
+                            required property int index
+
+                            visible: releaseGroup.index === 0 ? (root.heroVisible || releaseGroup.modelData.sections.length > 0) : releaseGroup.modelData.sections.length > 0
+                            Layout.fillWidth: true
+                            spacing: Tokens.spacing.large
+
+                            RowLayout {
+                                visible: releaseGroup.index > 0
+                                Layout.fillWidth: true
+                                Layout.topMargin: releaseGroup.index > 0 ? Tokens.spacing.extraLarge : 0
+                                spacing: Tokens.spacing.small
+
+                                StyledText {
+                                    text: qsTr("Version %1").arg(releaseGroup.modelData.version)
+                                    color: Colours.palette.m3onSurface
+                                    font: Tokens.font.title.builders.medium.weight(Font.DemiBold).build()
+                                }
+
+                                StyledText {
+                                    text: releaseGroup.modelData.date
+                                    color: Colours.palette.m3onSurfaceVariant
+                                    font: Tokens.font.label.medium
+                                }
+
+                                Item {
+                                    Layout.fillWidth: true
+                                }
+
+                                StyledText {
+                                    text: qsTr("%1 changes").arg(releaseGroup.modelData.count)
+                                    color: Colours.palette.m3onSurfaceVariant
+                                    font: Tokens.font.label.medium
+                                }
+                            }
+
+                            ReleaseHero {
+                                visible: releaseGroup.index === 0 && root.heroVisible && root.heroEntry !== null
+                                entry: root.heroEntry
+                                info: root.categoryInfo(root.heroEntry ? root.categoryKey(root.heroEntry) : "update")
+                                unread: root.heroEntry ? root.isUnread(root.heroEntry) : false
+                                mediaSource: root.heroEntry ? entriesModel.mediaSource(root.heroEntry) : ""
+                                mediaIsVideo: root.heroEntry ? root.isVideo(root.heroEntry.mediaUrl) : false
+                                autoplay: Tokens.anim.enabled
+                                revealed: root.heroEntered
+                                entranceAnimate: root.animateReveal
+                                onOpenSettings: root.openEntrySettings(root.heroEntry)
+                                onOpenUrl: root.openEntryUrl(root.heroEntry)
+                            }
+
+                            Repeater {
+                                model: releaseGroup.modelData.sections
+
+                                delegate: ColumnLayout {
+                                    id: sectionGroup
+
+                                    required property var modelData
+                                    required property int index
+
+                                    Layout.fillWidth: true
+                                    spacing: Tokens.spacing.small
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        Layout.topMargin: sectionGroup.index === 0 ? 0 : Tokens.spacing.small
+                                        spacing: Tokens.spacing.small
+
+                                        MaterialIcon {
+                                            text: sectionGroup.modelData.info.icon
+                                            color: Colours.palette.m3onSurfaceVariant
+                                            fontStyle: Tokens.font.icon.small
+                                            fill: 1
+                                        }
+
+                                        StyledText {
+                                            text: sectionGroup.modelData.info.label
+                                            color: Colours.palette.m3onSurfaceVariant
+                                            font: Tokens.font.label.builders.medium.weight(Font.DemiBold).capitalisation(Font.AllUppercase).letterSpacing(0.6).build()
+                                        }
+
+                                        StyledText {
+                                            text: String(sectionGroup.modelData.entries.length)
+                                            color: Colours.palette.m3onSurfaceVariant
+                                            font: Tokens.font.label.medium
+                                            opacity: 0.75
+                                        }
+
+                                        Rectangle {
+                                            Layout.fillWidth: true
+                                            Layout.preferredHeight: 1
+                                            color: Colours.palette.m3outlineVariant
+                                            opacity: 0.5
+                                        }
+                                    }
+
+                                    GridLayout {
+                                        Layout.fillWidth: true
+                                        columns: root.windowWide ? 2 : 1
+                                        columnSpacing: Tokens.spacing.medium
+                                        rowSpacing: Tokens.spacing.medium
+
+                                        Repeater {
+                                            model: sectionGroup.modelData.entries
+
+                                            delegate: EntryCard {
+                                                required property var modelData
+                                                required property int index
+
+                                                entry: modelData
+                                                info: root.categoryInfo(root.categoryKey(modelData))
+                                                unread: root.isUnread(modelData)
+                                                mediaSource: entriesModel.mediaSource(modelData)
+                                                mediaIsVideo: root.isVideo(modelData.mediaUrl)
+                                                expanded: root.expandedId === modelData.id
+                                                autoplay: Tokens.anim.enabled
+                                                revealed: root.listEntered
+                                                entranceAnimate: root.animateReveal
+                                                revealIndex: index
+                                                onPreviewToggled: card => root.togglePreview(modelData, card)
+                                                onOpenSettings: root.openEntrySettings(modelData)
+                                                onOpenUrl: root.openEntryUrl(modelData)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    ColumnLayout {
+                        visible: !root.heroVisible && !root.groups.some(group => group.sections.length > 0)
+                        Layout.fillWidth: true
+                        Layout.topMargin: Tokens.spacing.extraExtraLarge
+                        spacing: Tokens.spacing.small
+
+                        MaterialIcon {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: "task_alt"
+                            color: Colours.palette.m3onSurfaceVariant
+                            fontStyle: Tokens.font.icon.extraLarge
+                            fill: 1
+                        }
+
+                        StyledText {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: qsTr("No updates in this view")
+                            color: Colours.palette.m3onSurfaceVariant
+                            font: Tokens.font.body.medium
+                        }
+                    }
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 1
+                color: Colours.palette.m3outlineVariant
+                opacity: 0.55
             }
 
             RowLayout {
                 id: footer
 
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                height: 56
+                Layout.fillWidth: true
+                Layout.topMargin: Tokens.spacing.medium
+                Layout.bottomMargin: Tokens.spacing.extraSmall
                 spacing: Tokens.spacing.medium
-
-                opacity: root.hasAnimated ? 1 : 0
-                visible: opacity > 0
+                opacity: root.listEntered ? 1 : 0
 
                 Behavior on opacity {
+                    enabled: root.animateReveal && Tokens.anim.enabled
+
                     Anim {
-                        type: Anim.SlowEffects
+                        type: Anim.FastEffects
                     }
                 }
 
                 StyledText {
+                    Layout.alignment: Qt.AlignVCenter
+                    Layout.maximumWidth: 180
                     text: qsTr("Show after updates")
-                    font: Tokens.font.body.builders.medium.build()
                     color: Colours.palette.m3onSurfaceVariant
+                    font: Tokens.font.body.medium
+                    elide: Text.ElideRight
                 }
 
                 StyledSwitch {
                     id: showSwitch
 
+                    Layout.alignment: Qt.AlignVCenter
                     text: qsTr("Show after updates")
                     checked: root.showAfterUpdate
 
@@ -448,254 +938,50 @@ FloatingWindow {
                     Layout.fillWidth: true
                 }
 
-                IconTextButton {
-                    visible: root.releaseNotesUrl !== ""
-                    icon: "open_in_new"
-                    text: qsTr("Release notes")
-
-                    onClicked: {
-                        Launch.openUrl(root.releaseNotesUrl);
-                        root.close();
-                    }
+                TextButton {
+                    visible: root.unreadCount > 0
+                    Layout.alignment: Qt.AlignVCenter
+                    text: qsTr("Mark all as read")
+                    type: TextButton.Text
+                    font: Tokens.font.label.large
+                    horizontalPadding: Tokens.padding.medium
+                    verticalPadding: Tokens.padding.medium
+                    onClicked: root.acknowledgeAll()
                 }
 
                 TextButton {
+                    Layout.alignment: Qt.AlignVCenter
                     text: qsTr("Got it")
                     type: TextButton.Filled
-                    activeFocusOnTab: true
-
+                    font: Tokens.font.label.large
+                    horizontalPadding: Tokens.padding.large
+                    verticalPadding: Tokens.padding.medium
                     onClicked: root.close()
                 }
             }
         }
     }
 
-    component EntryRow: Item {
-        id: row
+    component IconAction: IconButton {
+        id: action
 
-        required property var modelData
-        required property int index
+        property string description: ""
 
-        readonly property var entry: row.modelData
-        readonly property bool expandable: root.isExpandable(row.entry)
-        readonly property bool expanded: root.expandedId !== "" && root.expandedId === (row.entry ? row.entry.id : "")
-        readonly property bool hasMedia: !!row.entry && !!row.entry.mediaUrl
-        readonly property string release: row.entry ? row.entry.version : ""
-        readonly property bool firstOfRelease: row.index === 0 || root.history[row.index - 1].version !== row.release
+        Layout.alignment: Qt.AlignVCenter
+        type: IconButton.Tonal
+        padding: Tokens.padding.medium
+        accessibleName: action.description
 
-        width: ListView.view ? ListView.view.width : 0
-        height: body.implicitHeight
-        activeFocusOnTab: row.expandable
+        Loader {
+            asynchronous: true
+            active: action.description !== ""
+            width: 0
+            height: 0
 
-        Accessible.role: Accessible.ListItem
-        Accessible.name: row.entry ? row.entry.title : ""
-        Accessible.description: row.entry ? row.entry.description : ""
-        Accessible.focusable: true
-        Accessible.onPressAction: root.toggleEntry(row.entry)
-
-        Keys.onReturnPressed: root.toggleEntry(row.entry)
-        Keys.onEnterPressed: root.toggleEntry(row.entry)
-        Keys.onSpacePressed: root.toggleEntry(row.entry)
-
-        Behavior on height {
-            Anim {
-                type: Anim.SlowSpatial
-            }
-        }
-
-        Column {
-            id: body
-
-            width: parent.width
-            spacing: Tokens.spacing.small
-
-            RowLayout {
-                width: body.width - Tokens.padding.small
-                visible: row.firstOfRelease
-                spacing: Tokens.spacing.small
-
-                StyledText {
-                    text: row.release
-                    font: Tokens.font.body.builders.medium.weight(Font.DemiBold).build()
-                    color: Colours.palette.m3onSurface
-                }
-
-                StyledText {
-                    text: root.releaseDate(row.release)
-                    font: Tokens.font.body.builders.small.build()
-                    color: Colours.palette.m3onSurfaceVariant
-                }
-
-                Item {
-                    Layout.fillWidth: true
-                }
-
-                StyledText {
-                    text: qsTr("%1 changes").arg(root.releaseCount(row.release))
-                    font: Tokens.font.body.builders.small.build()
-                    color: Colours.palette.m3onSurfaceVariant
-                }
-            }
-
-            StyledRect {
-                id: card
-
-                width: body.width - Tokens.padding.small
-                height: cardColumn.implicitHeight + Tokens.padding.large * 2
-                radius: Tokens.rounding.medium
-                color: Colours.layer(Colours.palette.m3surfaceContainerHigh, 2)
-                antialiasing: true
-                border.width: row.activeFocus || (featuresList.activeFocus && row.ListView.isCurrentItem) ? 2 : 0
-                border.color: Colours.palette.m3primary
-
-                Behavior on height {
-                    Anim {
-                        type: Anim.SlowSpatial
-                    }
-                }
-
-                StateLayer {
-                    anchors.fill: parent
-                    topLeftRadius: parent.radius
-                    topRightRadius: parent.radius
-                    bottomLeftRadius: parent.radius
-                    bottomRightRadius: parent.radius
-
-                    onClicked: root.toggleEntry(row.entry)
-                }
-
-                ColumnLayout {
-                    id: cardColumn
-
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.margins: Tokens.padding.large
-                    spacing: Tokens.spacing.small
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: Tokens.spacing.medium
-
-                        StyledRect {
-                            Layout.preferredWidth: 40
-                            Layout.preferredHeight: 40
-                            Layout.alignment: Qt.AlignTop
-                            radius: Tokens.rounding.full
-                            color: Colours.palette.m3secondaryContainer
-
-                            MaterialIcon {
-                                anchors.centerIn: parent
-                                text: row.entry && row.entry.icon ? row.entry.icon : "new_releases"
-                                color: Colours.palette.m3onSecondaryContainer
-                                fontStyle: Tokens.font.icon.builders.medium.weight(Font.Medium).build()
-                                grade: 25
-                                fill: 1
-                            }
-
-                            StyledRect {
-                                anchors.top: parent.top
-                                anchors.right: parent.right
-                                width: 10
-                                height: 10
-                                radius: Tokens.rounding.full
-                                color: Colours.palette.m3primary
-                                visible: root.partlyRead && root.isUnread(row.entry)
-                            }
-                        }
-
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 2
-
-                            StyledText {
-                                Layout.fillWidth: true
-                                text: row.entry ? row.entry.title : ""
-                                font: Tokens.font.body.builders.large.weight(Font.DemiBold).build()
-                                color: Colours.palette.m3onSurface
-                                elide: Text.ElideRight
-                            }
-
-                            StyledText {
-                                Layout.fillWidth: true
-                                text: row.entry ? row.entry.description : ""
-                                font: Tokens.font.body.builders.small.build()
-                                color: Colours.palette.m3onSurfaceVariant
-                                wrapMode: Text.WordWrap
-                            }
-                        }
-
-                        MaterialIcon {
-                            Layout.alignment: Qt.AlignTop
-                            visible: row.hasMedia
-                            text: "expand_more"
-                            color: Colours.palette.m3onSurfaceVariant
-                            fontStyle: Tokens.font.icon.builders.medium.weight(Font.Medium).build()
-                            rotation: row.expanded ? 180 : 0
-
-                            Behavior on rotation {
-                                Anim {
-                                    type: Anim.SlowSpatial
-                                }
-                            }
-                        }
-                    }
-
-                    Item {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: media.visible ? 240 : 0
-                        visible: row.expanded && row.hasMedia
-
-                        StyledRect {
-                            id: media
-
-                            anchors.fill: parent
-                            radius: Tokens.rounding.small
-                            color: Colours.palette.m3surface
-                            opacity: 0.5
-                            visible: row.entry && !row.entry.mediaTransparent
-                        }
-
-                        AnimatedImage {
-                            id: still
-
-                            anchors.fill: parent
-                            anchors.margins: Tokens.padding.small
-                            source: visible ? entriesModel.mediaSource(row.entry) : ""
-                            visible: row.expanded && row.hasMedia && !root.isVideo(row.entry.mediaUrl)
-                            fillMode: Image.PreserveAspectFit
-                            playing: visible
-                        }
-
-                        LazyVideo {
-                            anchors.fill: parent
-                            anchors.margins: Tokens.padding.small
-                            active: row.expanded && row.hasMedia && root.isVideo(row.entry.mediaUrl)
-                            source: entriesModel.mediaSource(row.entry)
-                            fillMode: Image.PreserveAspectFit
-                        }
-                    }
-
-                    RowLayout {
-                        Layout.alignment: Qt.AlignLeft
-                        spacing: Tokens.spacing.small
-
-                        IconTextButton {
-                            visible: row.entry && row.entry.settingsPage !== undefined
-                            icon: "settings"
-                            text: qsTr("Open in Settings")
-
-                            onClicked: {
-                                const pageKey = row.entry.settingsPage;
-                                const subPage = row.entry.settingsSubPage ?? PageRegistry.defaultSubPageForKey(pageKey);
-                                WindowFactory.create(null, {
-                                    initialPageIdx: pageKey,
-                                    initialSubPage: subPage
-                                });
-                                root.close();
-                            }
-                        }
-                    }
+            sourceComponent: Component {
+                Tooltip {
+                    target: action
+                    text: action.description
                 }
             }
         }

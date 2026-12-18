@@ -85,16 +85,24 @@ Scope {
         source: active ? Qt.resolvedUrl("WhatsNewWindow.qml") : ""
 
         onLoaded: {
-            if (root.parsedState)
-                item.initialState = root.parsedState;
+            // A manually opened window is already shown before its state resolves, so
+            // resolveState cannot dismiss it as "nothing unread" during initialization.
             if (root.pendingOpen) {
                 root.pendingOpen = false;
                 item.reveal(false);
             }
+            if (root.parsedState)
+                item.initialState = root.parsedState;
         }
 
         Connections {
             function onDismissed(): void {
+                if (windowLoader.item) {
+                    root.parsedState = {
+                        acknowledged: windowLoader.item.acknowledged.slice(),
+                        showAfterUpdate: windowLoader.item.showAfterUpdate
+                    };
+                }
                 root.windowActive = false;
                 Qt.callLater(() => CUtils.trimComponentCache());
             }
