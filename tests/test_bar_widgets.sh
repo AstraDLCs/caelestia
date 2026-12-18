@@ -641,12 +641,12 @@ test_every_bar_icon_answers_the_pointer_like_the_chevron() {
 
     assert_contains "$icon" 'color: Colours.tPalette.m3surfaceContainer' \
         "an icon on the bar takes the same wash the tray's chevron draws under the pointer"
-    assert_contains "$icon" 'opacity: area.containsMouse ? 0.9 : 0' \
-        "and shows it at the same strength, from the pointer being over the glyph"
+    assert_contains "$icon" 'opacity: area.containsMouse ? 0.9 : (root.showBackground ? Config.bar.widgetBackgroundOpacity : 0)' \
+        "and shows it while hovered, or stays visible when its background is asked for"
     assert_contains "$icon" 'width: root.glyphSize' \
         "sized to the glyph rather than to the bar's thickness, so it reads as a pill around the icon"
-    assert_file_contains "$TRAY" 'opacity: arrowContainer.hovered ? 0.9 : 0' \
-        "the chevron still draws the wash these icons copy"
+    assert_file_contains "$TRAY" 'opacity: arrowContainer.hovered ? 0.9 : (root.hasBackground ? Config.bar.widgetBackgroundOpacity : 0)' \
+        "the chevron draws the wash these icons copy, and keeps it when the tray asks for a background"
 }
 
 test_a_drag_does_not_outlive_the_icon_that_started_it() {
@@ -1013,6 +1013,13 @@ assert.deepEqual(Rows.ordered([{ id: "b" }, { id: "a" }], ["a", "b"], byId).map(
     assert_file_contains "$REPO_ROOT/shell/modules/bar/popouts/TrayOverflow.qml" \
         'return Rows.ordered(list, (GlobalConfig.bar.entries ?? []).map(entry => entry.id), cell => cell.id);' \
         "the box orders its cells with the same rule the bar places its rows with"
+}
+
+test_tray_background_reaches_the_box_and_its_icons() {
+    assert_file_contains "$BAR_ICON" 'property bool showBackground: false' \
+        "a bare bar icon can opt into a persistent background"
+    assert_file_contains "$DELEGATE" 'showBackground: Config.bar.tray.background' \
+        "tray icons standing on the bar take the tray background setting too"
 }
 
 test_a_row_is_written_to_its_place_so_it_can_be_taken_there() {

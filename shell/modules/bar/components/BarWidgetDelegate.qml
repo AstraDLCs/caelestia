@@ -116,6 +116,7 @@ DelegateChooser {
             sourceComponent: TrayItem {
                 modelData: TrayRegistry.itemOf(trayItemLoader.trayKey)
                 popouts: root.popouts
+                showBackground: Config.bar.tray.background
             }
         }
     }

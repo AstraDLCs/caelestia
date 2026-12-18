@@ -347,7 +347,7 @@ Item {
                 anchors.fill: parent
                 color: Qt.alpha(Colours.tPalette.m3surfaceContainer, Config.bar.widgetBackgroundOpacity)
                 radius: Config.bar.roundedWidgets ? Tokens.rounding.small : Tokens.rounding.full
-                opacity: arrowContainer.hovered ? 0.9 : 0
+                opacity: arrowContainer.hovered ? 0.9 : (root.hasBackground ? Config.bar.widgetBackgroundOpacity : 0)
 
                 Behavior on opacity {
                     Anim {}

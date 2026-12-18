@@ -65,6 +65,7 @@ PageBase {
 
             ToggleRow {
                 text: qsTr("Background")
+                subtext: qsTr("Draw a pill behind the tray box and its icons")
                 reset: ({ node: GlobalConfig.bar.tray, setting: "background" })
                 checked: Config.bar.tray.background
                 onToggled: GlobalConfig.bar.tray.background = checked
