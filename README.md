@@ -39,16 +39,16 @@ Lead Developers:
 
 <table>
   <tr>
-    <td><img src="assets/screenshots/windows.webp" width="470" alt="Dolphin, Kate and Konsole open on the desktop" /></td>
-    <td><img src="assets/screenshots/dashboard.webp" width="470" alt="Dashboard with weather, calendar and system rings" /></td>
+    <td><img src="assets/screenshots/desktop.webp" width="470" alt="The Caelestia desktop over a snowy cabin wallpaper, with clock, weather and performance widgets" /></td>
+    <td><img src="assets/screenshots/desktop-mountain.webp" width="470" alt="The Caelestia desktop over a monochrome mountain-road wallpaper, with clock, weather and performance widgets" /></td>
   </tr>
   <tr>
-    <td><img src="assets/screenshots/launcher.webp" width="470" alt="Launcher with app categories and favorites" /></td>
-    <td><img src="assets/screenshots/nexus.webp" width="470" alt="Nexus settings open on the Appearance page" /></td>
+    <td><img src="assets/screenshots/desktop-sunset.webp" width="470" alt="The dashboard weather tab open over a sunset wallpaper, showing current conditions, hourly and 7-day forecast" /></td>
+    <td><img src="assets/screenshots/calendar.webp" width="470" alt="The calendar popout open over a minimal wallpaper, showing the month grid and upcoming events" /></td>
   </tr>
   <tr>
-    <td><img src="assets/screenshots/overview.webp" width="470" alt="Overview with open windows and workspace switcher" /></td>
-    <td><img src="assets/screenshots/lock-screen.webp" width="470" alt="Lock screen with clock, media controls and notifications" /></td>
+    <td><img src="assets/screenshots/shell-health.webp" width="470" alt="Nexus open to the Shell health page, with the health summary and start stat cards" /></td>
+    <td><img src="assets/screenshots/lock-screen.webp" width="470" alt="The Caelestia lock screen over a frosted winter wallpaper, with weather, media, notifications and the password prompt" /></td>
   </tr>
 </table>
 

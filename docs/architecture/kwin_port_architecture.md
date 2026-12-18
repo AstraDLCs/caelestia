@@ -2,7 +2,7 @@
 
 The C++ plugin behind the shell's KWin integration, and the API it exposes to QML.
 
-![The Caelestia shell](../../assets/screenshots/dashboard.webp)
+![The Caelestia shell](../../assets/screenshots/desktop.webp)
 
 ## Why the plugin exists
 
