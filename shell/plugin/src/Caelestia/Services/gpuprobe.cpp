@@ -75,11 +75,11 @@ std::optional<qreal> maxEngineBusyPercent(const QString& card) {
 } // namespace
 
 QString cleanName(QString s) {
-    static const QRegularExpression noise(
+    static const QRegularExpression s_noise(
         QStringLiteral("\\(R\\)|\\(TM\\)|Graphics"), QRegularExpression::CaseInsensitiveOption);
-    static const QRegularExpression spaces(QStringLiteral("\\s+"));
-    s.replace(noise, QString());
-    s.replace(spaces, QStringLiteral(" "));
+    static const QRegularExpression s_spaces(QStringLiteral("\\s+"));
+    s.replace(s_noise, QString());
+    s.replace(s_spaces, QStringLiteral(" "));
     return s.trimmed();
 }
 
@@ -108,18 +108,18 @@ QString parseGlxinfoName(const QByteArray& out) {
         }
     }
 
-    return QString();
+    return {};
 }
 
 QString parseLspciName(const QByteArray& out) {
     const QString line = QString::fromUtf8(out).trimmed();
 
-    static const QRegularExpression bracketRe(QStringLiteral("\\[([^\\]]+)\\]"));
-    static const QRegularExpression idRe(QStringLiteral("^[0-9a-fA-F]{4}(:[0-9a-fA-F]{4})?$"));
+    static const QRegularExpression s_bracketRe(QStringLiteral("\\[([^\\]]+)\\]"));
+    static const QRegularExpression s_idRe(QStringLiteral("^[0-9a-fA-F]{4}(:[0-9a-fA-F]{4})?$"));
     QString name;
-    for (auto it = bracketRe.globalMatch(line); it.hasNext();) {
+    for (auto it = s_bracketRe.globalMatch(line); it.hasNext();) {
         const auto match = it.next();
-        if (!idRe.match(match.captured(1)).hasMatch()) {
+        if (!s_idRe.match(match.captured(1)).hasMatch()) {
             name = match.captured(1);
         }
     }
@@ -127,28 +127,28 @@ QString parseLspciName(const QByteArray& out) {
         return cleanName(name);
     }
 
-    static const QRegularExpression colonRe(QStringLiteral(":\\s+(.+)"));
-    const auto colon = colonRe.match(line);
+    static const QRegularExpression s_colonRe(QStringLiteral(":\\s+(.+)"));
+    const auto colon = s_colonRe.match(line);
     if (colon.hasMatch()) {
-        static const QRegularExpression tailRe(
+        static const QRegularExpression s_tailRe(
             QStringLiteral("\\s*\\[[0-9a-fA-F]{4}(:[0-9a-fA-F]{4})?\\](\\s*\\(rev[^)]*\\))?\\s*$"));
-        return cleanName(colon.captured(1).replace(tailRe, QString()));
+        return cleanName(colon.captured(1).replace(s_tailRe, QString()));
     }
 
-    return QString();
+    return {};
 }
 
 QList<DisplayController> parseDisplayControllers(const QByteArray& out) {
-    static const QRegularExpression slotRe(
+    static const QRegularExpression s_slotRe(
         QStringLiteral("^([0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}\\.[0-9a-fA-F])\\s"));
-    static const QRegularExpression classRe(
+    static const QRegularExpression s_classRe(
         QStringLiteral("vga|3d controller|display"), QRegularExpression::CaseInsensitiveOption);
 
     QList<DisplayController> controllers;
     const QStringList lines = QString::fromUtf8(out).split(u'\n');
     for (const QString& line : lines) {
-        const auto slot = slotRe.match(line);
-        if (!slot.hasMatch() || !classRe.match(line).hasMatch()) {
+        const auto slot = s_slotRe.match(line);
+        if (!slot.hasMatch() || !s_classRe.match(line).hasMatch()) {
             continue;
         }
         DisplayController controller;
@@ -161,37 +161,40 @@ QList<DisplayController> parseDisplayControllers(const QByteArray& out) {
     return controllers;
 }
 
-std::optional<NvidiaSample> NvidiaDmonParser::feed(const QByteArray& raw) {
-    static const QRegularExpression spaces(QStringLiteral("\\s+"));
+void NvidiaDmonParser::parseHeader(const QString& text) {
+    static const QRegularExpression s_spaces(QStringLiteral("\\s+"));
+    QStringList parts = text.split(s_spaces, Qt::SkipEmptyParts);
+    if (parts.value(0) == QStringLiteral("#")) {
+        parts.removeFirst();
+    }
+    const int sm = static_cast<int>(parts.indexOf(QStringLiteral("sm")));
+    if (sm < 0) {
+        return;
+    }
+    m_gpuIndex = static_cast<int>(parts.indexOf(QStringLiteral("gpu")));
+    m_smIndex = sm;
+    m_encIndex = static_cast<int>(parts.indexOf(QStringLiteral("enc")));
+    m_decIndex = static_cast<int>(parts.indexOf(QStringLiteral("dec")));
+    m_gtempIndex = static_cast<int>(parts.indexOf(QStringLiteral("gtemp")));
+}
 
-    const QString line = QString::fromUtf8(raw).trimmed();
-    if (line.isEmpty()) {
+std::optional<NvidiaSample> NvidiaDmonParser::feed(const QByteArray& line) {
+    const QString text = QString::fromUtf8(line).trimmed();
+    if (text.isEmpty()) {
         return std::nullopt;
     }
-    if (line.startsWith(u'#')) {
-        if (m_smIndex >= 0) {
-            return std::nullopt;
+    if (text.startsWith(u'#')) {
+        if (m_smIndex < 0) {
+            parseHeader(text);
         }
-        QStringList parts = line.split(spaces, Qt::SkipEmptyParts);
-        if (parts.value(0) == QStringLiteral("#")) {
-            parts.removeFirst();
-        }
-        const int sm = static_cast<int>(parts.indexOf(QStringLiteral("sm")));
-        if (sm < 0) {
-            return std::nullopt;
-        }
-        m_gpuIndex = static_cast<int>(parts.indexOf(QStringLiteral("gpu")));
-        m_smIndex = sm;
-        m_encIndex = static_cast<int>(parts.indexOf(QStringLiteral("enc")));
-        m_decIndex = static_cast<int>(parts.indexOf(QStringLiteral("dec")));
-        m_gtempIndex = static_cast<int>(parts.indexOf(QStringLiteral("gtemp")));
         return std::nullopt;
     }
     if (m_smIndex < 0) {
         return std::nullopt;
     }
 
-    const QStringList parts = line.split(spaces, Qt::SkipEmptyParts);
+    static const QRegularExpression s_spaces(QStringLiteral("\\s+"));
+    const QStringList parts = text.split(s_spaces, Qt::SkipEmptyParts);
     const auto parseInt = [&parts](int index, int& out) {
         if (index < 0 || index >= parts.size()) {
             return false;
@@ -274,9 +277,9 @@ PciPower pciPowerState(const QString& pciPath) {
 
 QString pciDevicePath(const QString& slot) {
     if (slot.isEmpty()) {
-        return QString();
+        return {};
     }
-    const QString direct = QStringLiteral("/sys/bus/pci/devices/") + slot;
+    QString direct = QStringLiteral("/sys/bus/pci/devices/") + slot;
     if (QFile::exists(direct)) {
         return direct;
     }
@@ -287,17 +290,17 @@ QString pciDevicePath(const QString& slot) {
             return path;
         }
     }
-    return QString();
+    return {};
 }
 
 QStringList drmCards() {
-    static const QRegularExpression cardRe(QStringLiteral("^card\\d+$"));
+    static const QRegularExpression s_cardRe(QStringLiteral("^card\\d+$"));
     const QStringList entries =
         QDir(QStringLiteral("/sys/class/drm"))
             .entryList(QStringList() << QStringLiteral("card*"), QDir::Dirs | QDir::NoDotAndDotDot);
     QStringList cards;
     for (const QString& entry : entries) {
-        if (cardRe.match(entry).hasMatch()) {
+        if (s_cardRe.match(entry).hasMatch()) {
             cards << entry;
         }
     }
@@ -305,7 +308,7 @@ QStringList drmCards() {
 }
 
 QString cardForPciSlot(const QString& slot) {
-    static const QRegularExpression cardRe(QStringLiteral("^card\\d+$"));
+    static const QRegularExpression s_cardRe(QStringLiteral("^card\\d+$"));
 
     const QString pciPath = pciDevicePath(slot);
     if (pciPath.isEmpty()) {
@@ -313,7 +316,7 @@ QString cardForPciSlot(const QString& slot) {
     }
     const QStringList cards = QDir(pciPath + QStringLiteral("/drm")).entryList(QDir::Dirs | QDir::NoDotAndDotDot);
     for (const QString& card : cards) {
-        if (cardRe.match(card).hasMatch()) {
+        if (s_cardRe.match(card).hasMatch()) {
             return card;
         }
     }
@@ -328,12 +331,12 @@ std::optional<qreal> cardUsagePercent(const QString& card) {
 }
 
 bool hasBusyCounter() {
-    static const QRegularExpression cardRe(QStringLiteral("^card\\d+$"));
+    static const QRegularExpression s_cardRe(QStringLiteral("^card\\d+$"));
 
     QDirIterator it(QStringLiteral("/sys/class/drm"), QDir::Dirs | QDir::NoDotAndDotDot);
     while (it.hasNext()) {
         const QString path = it.next();
-        if (cardRe.match(it.fileName()).hasMatch() &&
+        if (s_cardRe.match(it.fileName()).hasMatch() &&
             QFile::exists(path + QStringLiteral("/device/gpu_busy_percent"))) {
             return true;
         }
@@ -342,12 +345,12 @@ bool hasBusyCounter() {
 }
 
 bool hasIntelGpu() {
-    static const QRegularExpression cardRe(QStringLiteral("^card\\d+$"));
+    static const QRegularExpression s_cardRe(QStringLiteral("^card\\d+$"));
 
     QDirIterator it(QStringLiteral("/sys/class/drm"), QDir::Dirs | QDir::NoDotAndDotDot);
     while (it.hasNext()) {
         const QString path = it.next();
-        if (!cardRe.match(it.fileName()).hasMatch()) {
+        if (!s_cardRe.match(it.fileName()).hasMatch()) {
             continue;
         }
         if (QFile::exists(path + QStringLiteral("/gt/gt0/rps_cur_freq_mhz"))) {
@@ -373,11 +376,11 @@ QString xeHelperExecutable() {
         return !path.isEmpty() && !QFileInfo(path).isDir() && QFileInfo(path).isExecutable();
     };
 
-    const QString privileged = QStringLiteral("/usr/lib/caelestia/scripts/caelestia-xe-helper");
+    QString privileged = QStringLiteral("/usr/lib/caelestia/scripts/caelestia-xe-helper");
     if (usable(privileged)) {
         return privileged;
     }
-    const QString fromPath = QStandardPaths::findExecutable(QStringLiteral("caelestia-xe-helper"));
+    QString fromPath = QStandardPaths::findExecutable(QStringLiteral("caelestia-xe-helper"));
     if (usable(fromPath)) {
         return fromPath;
     }

@@ -7,6 +7,15 @@
 
 namespace caelestia::services {
 
+namespace {
+
+int retryDelayMs(int failures) {
+    const auto shift = static_cast<unsigned>(std::min(failures, 5));
+    return static_cast<int>(1000U * (1U << shift));
+}
+
+} // namespace
+
 XeUsageSource::XeUsageSource(QString slot, QObject* parent)
     : QObject(parent)
     , m_slot(std::move(slot)) {
@@ -92,7 +101,7 @@ void XeUsageSource::scheduleRetry() {
     if (!m_active) {
         return;
     }
-    const int delay = 1000 * (1 << std::min(m_failures, 5));
+    const int delay = retryDelayMs(m_failures);
     ++m_failures;
     m_retryTimer.start(delay);
 }
@@ -172,8 +181,13 @@ void NvidiaUsageSource::startDmon() {
     m_invalidSamples = 0;
 
     auto* proc = new ManagedProcess(QStringLiteral("nvidia-smi"),
-        { QStringLiteral("dmon"), QStringLiteral("-d"), QStringLiteral("1"), QStringLiteral("-s"),
-            QStringLiteral("pucm") },
+        {
+            QStringLiteral("dmon"),
+            QStringLiteral("-d"),
+            QStringLiteral("1"),
+            QStringLiteral("-s"),
+            QStringLiteral("pucm"),
+        },
         this);
     QObject::connect(proc, &ManagedProcess::line, this, [this, proc](const QByteArray& line) {
         if (proc != m_dmon) {
@@ -216,7 +230,7 @@ void NvidiaUsageSource::scheduleDmonRetry() {
     if (!m_active || m_legacy) {
         return;
     }
-    const int delay = 1000 * (1 << std::min(m_dmonFailures, 5));
+    const int delay = retryDelayMs(m_dmonFailures);
     ++m_dmonFailures;
     m_retryTimer.start(delay);
 }
@@ -258,8 +272,10 @@ void NvidiaUsageSource::pollLegacy() {
 
     m_queryValid = false;
     auto* proc = new ManagedProcess(QStringLiteral("nvidia-smi"),
-        { QStringLiteral("--query-gpu=utilization.gpu,temperature.gpu"),
-            QStringLiteral("--format=csv,noheader,nounits") },
+        {
+            QStringLiteral("--query-gpu=utilization.gpu,temperature.gpu"),
+            QStringLiteral("--format=csv,noheader,nounits"),
+        },
         this);
     QObject::connect(proc, &ManagedProcess::line, this, [this, proc](const QByteArray& line) {
         if (proc != m_query || m_queryValid) {

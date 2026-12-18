@@ -1,9 +1,11 @@
 #pragma once
 
-#include <QByteArray>
-#include <QList>
-#include <QString>
-#include <QStringList>
+#include <qbytearray.h>
+#include <qlist.h>
+#include <qstring.h>
+#include <qstringlist.h>
+
+#include <cstdint>
 #include <optional>
 
 namespace caelestia::services::gpu {
@@ -25,10 +27,10 @@ struct GenericTarget {
     bool xePmu = false;
 };
 
-enum class PciPower {
+enum class PciPower : std::uint8_t {
     Active,
     Suspended,
-    Unknown
+    Unknown,
 };
 
 class NvidiaDmonParser {
@@ -37,6 +39,8 @@ public:
     [[nodiscard]] bool ready() const;
 
 private:
+    void parseHeader(const QString& text);
+
     int m_gpuIndex = -1;
     int m_smIndex = -1;
     int m_encIndex = -1;

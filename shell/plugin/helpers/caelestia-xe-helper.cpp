@@ -12,6 +12,7 @@
 #include <cctype>
 #include <cerrno>
 #include <chrono>
+#include <cmath>
 #include <csignal>
 #include <cstdint>
 #include <cstring>
@@ -30,10 +31,10 @@ namespace {
 constexpr std::uint64_t kEngineActiveTicks = 0x02;
 constexpr std::uint64_t kEngineTotalTicks = 0x03;
 
-constexpr int kEventShift = 0;
-constexpr int kInstanceShift = 12;
-constexpr int kClassShift = 20;
-constexpr int kGtShift = 60;
+constexpr unsigned kEventShift = 0;
+constexpr unsigned kInstanceShift = 12;
+constexpr unsigned kClassShift = 20;
+constexpr unsigned kGtShift = 60;
 
 constexpr int kRenderClass = 0;
 constexpr int kMaxGts = 8;
@@ -41,7 +42,8 @@ constexpr int kMaxInstances = 16;
 
 volatile std::sig_atomic_t g_quit = 0;
 
-void onSignal(int) {
+void onSignal(int signal) {
+    (void)signal;
     g_quit = 1;
 }
 
@@ -55,7 +57,8 @@ int openPerf(int type, std::uint64_t config, int groupFd) {
     attr.type = type;
     attr.size = sizeof(attr);
     attr.config = config;
-    attr.read_format = PERF_FORMAT_GROUP | PERF_FORMAT_ID | PERF_FORMAT_TOTAL_TIME_ENABLED;
+    attr.read_format = static_cast<std::uint64_t>(PERF_FORMAT_GROUP) | static_cast<std::uint64_t>(PERF_FORMAT_ID) |
+                       static_cast<std::uint64_t>(PERF_FORMAT_TOTAL_TIME_ENABLED);
     return static_cast<int>(syscall(SYS_perf_event_open, &attr, -1, 0, groupFd, PERF_FLAG_FD_CLOEXEC));
 }
 
@@ -87,7 +90,7 @@ bool isValidPciSlot(std::string_view slot) {
 std::string findXeDevice(std::string_view slotArg) {
     if (!slotArg.empty()) {
         std::string name = "xe_";
-        for (char c : slotArg) {
+        for (const char c : slotArg) {
             name.push_back(c == ':' ? '_' : c);
         }
         return name;
@@ -100,7 +103,7 @@ std::string findXeDevice(std::string_view slotArg) {
             continue;
         }
         const std::string entryName = entry.path().filename().string();
-        if (entryName.rfind("xe_", 0) == 0) {
+        if (entryName.starts_with("xe_")) {
             return entryName;
         }
     }
@@ -125,6 +128,7 @@ std::uint64_t readU64(const char* bytes, std::size_t offset) {
 
 } // namespace
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity, misc-const-correctness): CLI entry point
 int main(int argc, char** argv) {
     const std::string slot = argc > 1 ? argv[1] : std::string();
     if (!slot.empty() && !isValidPciSlot(slot)) {
@@ -207,19 +211,19 @@ int main(int argc, char** argv) {
     std::vector<char> buffer(needed);
     std::size_t bytesRead = 0;
 
-    const auto readGroup = [&]() {
+    const auto readGroup = [&] {
         ssize_t bytes = -1;
         do {
             bytes = ::read(groupFd, buffer.data(), buffer.size());
         } while (bytes < 0 && errno == EINTR);
-        if (bytes < static_cast<ssize_t>(sizeof(std::uint64_t) * 2)) {
+        if (bytes < 0 || static_cast<std::size_t>(bytes) < sizeof(std::uint64_t) * 2) {
             return false;
         }
         bytesRead = static_cast<std::size_t>(bytes);
         return true;
     };
 
-    const auto collectCurrent = [&]() {
+    const auto collectCurrent = [&] {
         std::unordered_map<std::uint64_t, std::uint64_t> current;
         const std::uint64_t count = readU64(buffer.data(), 0);
         const std::size_t available = (bytesRead - sizeof(std::uint64_t) * 2) / kValueBytes;
@@ -276,7 +280,7 @@ int main(int argc, char** argv) {
             continue;
         }
         const double usage = 100.0 * static_cast<double>(activeTicks) / static_cast<double>(totalTicks);
-        const auto percent = static_cast<std::uint64_t>(std::clamp(usage, 0.0, 100.0) + 0.5);
+        const auto percent = static_cast<std::uint64_t>(std::lround(std::clamp(usage, 0.0, 100.0)));
         std::cout << percent << '\n' << std::flush;
     }
     return 0;

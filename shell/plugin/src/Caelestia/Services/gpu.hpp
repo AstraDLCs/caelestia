@@ -76,6 +76,7 @@ private:
     void setName(QString value);
     void setPercentage(qreal value);
     void setTemperature(qreal value);
+    [[nodiscard]] Type fallbackType() const;
 
     [[nodiscard]] static Type parseType(const QString& s);
 

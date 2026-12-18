@@ -28,12 +28,21 @@ struct NameSource {
 };
 
 const std::array<NameSource, 2>& nameSources() {
-    static const std::array<NameSource, 2> sources = { {
-        { QStringLiteral("nvidia-smi"), { QStringLiteral("--query-gpu=name"), QStringLiteral("--format=csv,noheader") },
-            &gpu::parseNvidiaName },
-        { QStringLiteral("glxinfo"), { QStringLiteral("-B") }, &gpu::parseGlxinfoName },
-    } };
-    return sources;
+    static const std::array<NameSource, 2> s_sources = {
+        {
+            NameSource{
+                .program = QStringLiteral("nvidia-smi"),
+                .args = { QStringLiteral("--query-gpu=name"), QStringLiteral("--format=csv,noheader") },
+                .parse = &gpu::parseNvidiaName,
+            },
+            NameSource{
+                .program = QStringLiteral("glxinfo"),
+                .args = { QStringLiteral("-B") },
+                .parse = &gpu::parseGlxinfoName,
+            },
+        },
+    };
+    return s_sources;
 }
 
 constexpr int kNvidiaSource = 0;
@@ -45,7 +54,7 @@ Gpu::Gpu(QObject* parent)
     m_hasBusyCounter = gpu::hasBusyCounter();
     m_generic = gpu::resolveGenericTarget(QString());
 
-    auto* svc = caelestia::config::ConfigSingleton::instance()->services();
+    const auto* svc = caelestia::config::ConfigSingleton::instance()->services();
     m_userType = parseType(svc->gpuType());
     QObject::connect(svc, &caelestia::config::ServiceConfig::gpuTypeChanged, this, [this, svc] {
         setUserType(parseType(svc->gpuType()));
@@ -60,7 +69,7 @@ Gpu::Gpu(QObject* parent)
     });
     QObject::connect(m_nvidiaSource, &NvidiaUsageSource::unavailable, this, [this] {
         if (m_userType == Auto) {
-            setAutoType(m_hasBusyCounter || gpu::hasIntelGpu() ? Generic : None);
+            setAutoType(fallbackType());
         }
     });
 
@@ -91,6 +100,10 @@ qreal Gpu::percentage() const {
 
 qreal Gpu::temperature() const {
     return m_temperature;
+}
+
+Gpu::Type Gpu::fallbackType() const {
+    return m_hasBusyCounter || gpu::hasIntelGpu() ? Generic : None;
 }
 
 void Gpu::setUserType(Type value) {
@@ -259,7 +272,7 @@ void Gpu::finishLspciProbe(const QByteArray& out) {
 
     if (!nvidia) {
         m_nvidiaPciPath.clear();
-        setAutoType(m_hasBusyCounter || gpu::hasIntelGpu() ? Generic : None);
+        setAutoType(fallbackType());
         if (other && !other->name.isEmpty()) {
             setName(other->name);
         }
@@ -285,9 +298,9 @@ void Gpu::probeNvidiaCapability() {
     runProcess(QStringLiteral("nvidia-smi"),
         { QStringLiteral("--query-gpu=name"), QStringLiteral("--format=csv,noheader") }, [this](const QByteArray& out) {
             const QString name = gpu::parseNvidiaName(out);
-            setAutoType(!name.isEmpty() ? Nvidia : (m_hasBusyCounter || gpu::hasIntelGpu() ? Generic : None));
+            setAutoType(!name.isEmpty() ? Nvidia : fallbackType());
             if (!name.isEmpty()) {
-                setName(std::move(name));
+                setName(name);
             }
             m_detecting = false;
         });
@@ -302,7 +315,7 @@ void Gpu::tryNameSource(int index) {
 
 void Gpu::finishNameSource(int index, QString name) {
     if (index == kNvidiaSource) {
-        setAutoType(!name.isEmpty() ? Nvidia : (m_hasBusyCounter || gpu::hasIntelGpu() ? Generic : None));
+        setAutoType(!name.isEmpty() ? Nvidia : fallbackType());
     }
 
     if (!name.isEmpty()) {
