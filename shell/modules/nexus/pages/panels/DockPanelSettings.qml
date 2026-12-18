@@ -63,6 +63,8 @@ PageBase {
         SettingsSection {
             firstGroup: true
             title: qsTr("Position & Alignment")
+            enabled: Config.dockPanel.enabled
+            disabledReason: qsTr("Turn on Dock Panel to change these.")
 
             SelectRow {
                 label: qsTr("Screen edge")
@@ -97,6 +99,8 @@ PageBase {
 
         SettingsSection {
             title: qsTr("Behavior & Visibility")
+            enabled: Config.dockPanel.enabled
+            disabledReason: qsTr("Turn on Dock Panel to change these.")
 
             ToggleRow {
                 text: qsTr("Always visible")
@@ -171,6 +175,8 @@ PageBase {
 
         SettingsSection {
             title: qsTr("Dimensions & Sizing")
+            enabled: Config.dockPanel.enabled
+            disabledReason: qsTr("Turn on Dock Panel to change these.")
 
             ToggleRow {
                 text: qsTr("Island mode")

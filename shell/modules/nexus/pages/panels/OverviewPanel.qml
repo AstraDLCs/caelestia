@@ -113,6 +113,7 @@ PageBase {
             }
             ToggleRow {
                 text: qsTr("Show on hover")
+                enabled: GlobalConfig.overview.enabled
                 subtext: qsTr("Open overview by hovering a corner instead of dragging")
                 reset: ({ node: GlobalConfig.overview, setting: "showOnHover" })
                 checked: GlobalConfig.overview.showOnHover
@@ -120,32 +121,34 @@ PageBase {
             }
             StepperRow {
                 label: qsTr("Trigger area size")
-                last: GlobalConfig.overview.showOnHover
                 subtext: qsTr("Size of the corner activation areas in pixels")
+                enabled: GlobalConfig.overview.enabled && GlobalConfig.overview.showOnHover
+                opacity: enabled ? 1 : 0.5
                 reset: ({ node: GlobalConfig.overview, setting: "hoverThickness" })
                 value: GlobalConfig.overview.hoverThickness
                 from: 1
                 to: 100
                 stepSize: 1
                 onMoved: v => GlobalConfig.overview.hoverThickness = v
-                visible: GlobalConfig.overview.showOnHover
             }
             StepperRow {
-                last: !GlobalConfig.overview.showOnHover
                 label: qsTr("Drag threshold")
                 subtext: qsTr("Distance to drag from corner to open overview")
+                enabled: GlobalConfig.overview.enabled && !GlobalConfig.overview.showOnHover
+                opacity: enabled ? 1 : 0.5
                 reset: ({ node: GlobalConfig.overview, setting: "dragThreshold" })
                 value: GlobalConfig.overview.dragThreshold
                 from: 10
                 to: 200
                 stepSize: 5
                 onMoved: v => GlobalConfig.overview.dragThreshold = v
-                visible: !GlobalConfig.overview.showOnHover
             }
         }
 
         SettingsSection {
             title: qsTr("Corners")
+            enabled: GlobalConfig.overview.enabled
+            disabledReason: qsTr("Turn on Enable overview above to change these.")
 
             ToggleRow {
                 text: qsTr("Top-Left corner")
@@ -175,6 +178,8 @@ PageBase {
 
         SettingsSection {
             title: qsTr("Behavior")
+            enabled: GlobalConfig.overview.enabled
+            disabledReason: qsTr("Turn on Enable overview above to change these.")
 
             SelectRow {
                 label: qsTr("Window layout style")

@@ -82,20 +82,82 @@ test_a_popout_in_the_stack_s_corner_pushes_it_aside() {
 test_shell_health_is_available_from_the_quick_toggles() {
     local toggles="$REPO_ROOT/shell/modules/utilities/cards/Toggles.qml"
     local panel="$REPO_ROOT/shell/modules/nexus/pages/panels/UtilitiesPanel.qml"
+    local registry="$REPO_ROOT/shell/services/QuickToggleRegistry.qml"
     local migrations="$REPO_ROOT/shell/services/ConfigMigrations.qml"
 
-    assert_file_contains "$toggles" 'id: "shellHealth"' \
+    assert_file_contains "$registry" 'id: "shellHealth"' \
         "Shell health is a built-in quick toggle"
     assert_file_contains "$toggles" 'roleValue: "shellHealth"' \
         "and the quick toggle row draws it"
     assert_file_contains "$toggles" 'initialPageIdx: "shellHealth"' \
         "clicking it opens the Shell health page"
-    assert_file_contains "$panel" '{ id: "shellHealth", label: qsTr("Shell Health") }' \
-        "the quick toggle settings can show, hide, and reorder it"
+    assert_file_contains "$registry" 'label: qsTr("Shell health")' \
+        "the registry names it once for the drawer and settings"
+    assert_file_contains "$panel" 'values: QuickToggleRegistry.entries' \
+        "the quick toggle settings can show, hide, and reorder every toggle"
+    assert_file_contains "$panel" 'QuickToggleRegistry.move(from, to)' \
+        "and its order comes from the same registry"
+    assert_file_contains "$panel" 'leadingComponent: Component {' \
+        "toggles are drawn with Material icons rather than an image source"
     assert_file_contains "$migrations" 'function migrateShellHealthQuickToggle(): void' \
         "existing quick toggle layouts are moved so Shell health is on the first page"
     assert_file_contains "$migrations" 'root.migrateShellHealthQuickToggle()' \
         "and the migration runs at startup"
+}
+
+test_every_drawer_toggle_is_in_the_catalog() {
+    local toggles="$REPO_ROOT/shell/modules/utilities/cards/Toggles.qml"
+    local registry="$REPO_ROOT/shell/services/QuickToggleRegistry.qml"
+    local ids id
+
+    ids="$(grep -oE 'roleValue: "[^"]+"' "$toggles" | sed -E 's/.*"([^"]+)"/\1/' | grep -v '^$' | sort -u)"
+    assert_ne "" "$ids" "the drawer still declares its toggle delegates"
+    while IFS= read -r id; do
+        assert_file_contains "$registry" "id: \"$id\"" \
+            "the catalog defines metadata for every toggle the drawer can draw"
+    done <<< "$ids"
+}
+
+test_quick_toggles_have_one_catalog_and_no_custom_order_mode() {
+    local toggles="$REPO_ROOT/shell/modules/utilities/cards/Toggles.qml"
+    local panel="$REPO_ROOT/shell/modules/nexus/pages/panels/UtilitiesPanel.qml"
+    local registry="$REPO_ROOT/shell/services/QuickToggleRegistry.qml"
+
+    assert_file_contains "$registry" 'readonly property var catalog: [' \
+        "every quick toggle is defined once"
+    assert_file_contains "$registry" 'readonly property var visibleEntries:' \
+        "the drawer reads the same effective list as settings"
+    assert_file_contains "$registry" 'unavailableReason' \
+        "unavailable toggles explain themselves in settings"
+    assert_file_contains "$toggles" 'QuickToggleRegistry.visibleEntries' \
+        "the drawer no longer parses its own list"
+    assert_file_not_contains "$toggles" 'quickTogglesCustomOrder' \
+        "the drawer does not need a custom-order mode"
+    assert_file_not_contains "$panel" 'Custom order' \
+        "settings always show the ordered list"
+    assert_file_not_contains "$panel" 'quickTogglesCustomOrder' \
+        "and no longer toggle a separate mode"
+}
+
+test_capture_and_lyrics_settings_reach_their_features() {
+    local capture="$REPO_ROOT/shell/modules/utilities/cards/CaptureCard.qml"
+    local shots="$REPO_ROOT/shell/modules/utilities/cards/ScreenshotList.qml"
+    local recordings="$REPO_ROOT/shell/modules/utilities/cards/RecordingList.qml"
+    local lyrics="$REPO_ROOT/shell/modules/background/DesktopLyrics.qml"
+    local lock="$REPO_ROOT/shell/modules/nexus/pages/wallandstyle/LockScreenPage.qml"
+
+    assert_file_contains "$capture" 'readonly property bool shotsAllowed: Config.bar.screencapture.showShots' \
+        "screen capture button visibility is read where the capture buttons are drawn"
+    assert_file_contains "$capture" 'readonly property bool recordAllowed: Config.bar.screencapture.showRecord' \
+        "recording button visibility is read where the recording buttons are drawn"
+    assert_file_contains "$shots" 'visible: !shot.confirming && Config.bar.screencapture.showFolders' \
+        "screenshot folder shortcuts honour their setting"
+    assert_file_contains "$recordings" 'visible: Config.bar.screencapture.showFolders' \
+        "recording folder shortcuts honour their setting"
+    assert_file_contains "$lyrics" 'readonly property bool gameModeHidden: GameMode.enabled && GlobalConfig.utilities.gameMode.disableDesktopLyrics' \
+        "game mode can hide desktop lyrics"
+    assert_file_not_contains "$lock" 'text: qsTr("Lock on startup")' \
+        "the dead lock-on-startup toggle is removed"
 }
 
 run_tests

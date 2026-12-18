@@ -22,6 +22,8 @@ PageBase {
         SettingsSection {
             firstGroup: true
             title: qsTr("Behavior & Visibility")
+            enabled: Config.dashboard.enabled
+            disabledReason: qsTr("Turn on Dashboard to change these.")
 
             ToggleRow {
                 Layout.fillWidth: true
@@ -72,6 +74,8 @@ PageBase {
 
         SettingsSection {
             title: qsTr("Extra Tabs")
+            enabled: Config.dashboard.enabled
+            disabledReason: qsTr("Turn on Dashboard to change these.")
 
             ToggleRow {
                 Layout.fillWidth: true

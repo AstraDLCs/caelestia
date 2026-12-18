@@ -140,6 +140,8 @@ PageBase {
 
         SettingsSection {
             title: qsTr("Tabs")
+            enabled: Config.dashboard.enabled
+            disabledReason: qsTr("Turn on Dashboard above to change these.")
 
             MultiTabRow {
                 id: tabsRow

@@ -8,10 +8,52 @@ import qs.components.controls
 import qs.services
 import qs.utils
 import qs.modules.bar
+import qs.modules.bar.components
 import qs.modules.nexus.common
 
 PageBase {
     id: root
+
+    readonly property var placementRows: BarPlacements.iconRows
+    readonly property var statusRows: root.placementRows.filter(row => row.kind === "statusIcon")
+    readonly property var barIconRows: root.placementRows.filter(row => row.kind !== "trayItem" && row.kind !== "statusIcon")
+    readonly property var countedRows: TrayRegistry.entries.map(entry => ({
+            state: entry.state
+        })).concat(root.placementRows.filter(row => row.kind !== "trayItem"))
+    readonly property int onBarCount: root.countedRows.filter(row => row.state === "visible" || (!Config.bar.tray.compact && row.state === "collapsed")).length
+    readonly property int boxCount: Config.bar.tray.compact ? root.countedRows.filter(row => row.state === "collapsed").length : 0
+    readonly property int hiddenCount: root.countedRows.filter(row => row.state === "hidden").length
+
+    property Component placementIcon: Component {
+        MaterialIcon {
+            property var modelData: null
+            property int itemIndex: 0
+
+            text: modelData?.icon ?? "widgets"
+            color: Colours.palette.m3onSurfaceVariant
+            fontStyle: Tokens.font.icon.medium
+            opacity: modelData?.running === false ? 0.5 : 1
+        }
+    }
+
+    property Component placementControl: Component {
+        RowLayout {
+            id: placementStateRow
+
+            property var modelData: ({})
+            property int itemIndex: 0
+            property bool isLast: false
+
+            spacing: Tokens.spacing.extraSmall
+
+            TrayStateButton {
+                trayKey: ""
+                entryId: placementStateRow.modelData.id ?? ""
+                allowForget: false
+                menuOnTop: placementStateRow.isLast
+            }
+        }
+    }
 
     title: qsTr("Tray")
     isSubPage: true
@@ -23,12 +65,16 @@ PageBase {
         spacing: Tokens.spacing.large
 
         SettingsSection {
+            title: qsTr("Appearance")
+            description: qsTr("Choose how the tray sits on the bar and how its icons look.")
+
             SelectRow {
-                enabled: Config.bar.tray.compact
-                opacity: enabled ? 1.0 : 0.5
                 label: qsTr("Tray style")
                 subtext: qsTr("Choose between the overflow box and expanding inline on the bar")
+                enabled: Config.bar.tray.compact
+                opacity: enabled ? 1.0 : 0.5
                 active: menuItems.find(item => item.value === Config.bar.tray.style) ?? menuItems[0]
+                reset: ({ node: GlobalConfig.bar.tray, setting: "style" })
                 menuItems: [
                     MenuItem {
                         text: qsTr("Modern")
@@ -47,7 +93,16 @@ PageBase {
             }
 
             ToggleRow {
+                text: qsTr("Collapse extra icons into the box")
+                subtext: qsTr("Icons marked In box wait in the tray box. When off, every shown icon stays on the bar.")
+                reset: ({ node: GlobalConfig.bar.tray, setting: "compact" })
+                checked: Config.bar.tray.compact
+                onToggled: GlobalConfig.bar.tray.compact = checked
+            }
+
+            ToggleRow {
                 text: qsTr("Background")
+                subtext: qsTr("Draw a pill behind the tray box and its icons")
                 reset: ({ node: GlobalConfig.bar.tray, setting: "background" })
                 checked: Config.bar.tray.background
                 onToggled: GlobalConfig.bar.tray.background = checked
@@ -61,15 +116,9 @@ PageBase {
             }
 
             ToggleRow {
-                text: qsTr("Compact")
-                reset: ({ node: GlobalConfig.bar.tray, setting: "compact" })
-                checked: Config.bar.tray.compact
-                onToggled: GlobalConfig.bar.tray.compact = checked
-            }
-
-            ToggleRow {
                 text: qsTr("Popout on hover")
-                subtext: qsTr("Show the tray menu popout when hovering")
+                subtext: enabled ? qsTr("Show the tray overflow popout when hovering the arrow") : qsTr("Only available with the Modern tray style")
+                enabled: Config.bar.tray.compact && Config.bar.tray.style === "box"
                 reset: ({ node: GlobalConfig.bar.popouts, setting: "tray" })
                 checked: Config.bar.popouts.tray
                 onToggled: GlobalConfig.bar.popouts.tray = checked
@@ -77,16 +126,33 @@ PageBase {
         }
 
         SettingsSection {
-            title: qsTr("Icons")
+            title: qsTr("Icon placement")
+            description: qsTr("On bar shows the icon next to the tray. In box keeps it in the tray's overflow. Hidden removes it from the bar and box.")
+
+            action: SectionAction {
+                visible: BarPlacements.trayIconsDirty
+                text: qsTr("Reset placement")
+                onClicked: BarPlacements.resetTrayIcons()
+            }
 
             StyledText {
                 Layout.fillWidth: true
                 Layout.leftMargin: Tokens.padding.small
-                visible: !Config.bar.tray.compact
-                text: qsTr("While Compact is off, every icon stays on the bar. Collapse only applies once Compact is on.")
+                Layout.bottomMargin: Tokens.spacing.small
+                visible: icons.count > 0 || barIcons.count > 0 || statusIcons.count > 0
+                text: qsTr("%1 on bar · %2 in box · %3 hidden").arg(root.onBarCount).arg(root.boxCount).arg(root.hiddenCount)
                 color: Colours.palette.m3onSurfaceVariant
                 font: Tokens.font.label.small
                 wrapMode: Text.WordWrap
+            }
+
+            StyledText {
+                Layout.fillWidth: true
+                Layout.leftMargin: Tokens.padding.small
+                visible: icons.count > 0
+                text: qsTr("Tray applications")
+                color: Colours.palette.m3onSurface
+                font: Tokens.font.label.medium
             }
 
             ListEditor {
@@ -97,7 +163,7 @@ PageBase {
                 }
 
                 function subtextFor(item: var): string {
-                    return item.running ? item.id : qsTr("Not running");
+                    return item.running ? qsTr("Running") : qsTr("Not running");
                 }
 
                 function iconFor(item: var): string {
@@ -108,54 +174,45 @@ PageBase {
                 values: TrayRegistry.entries
                 allowRemove: false
                 allowToggle: false
-                trailingComponent: stateButton
+                trailingComponent: stateControl
 
-                onItemMoved: (from, to) => TrayRegistry.move(from, to)
+                onItemMoved: (from, to) => BarPlacements.moveTray(from, to)
 
                 Component {
-                    id: stateButton
+                    id: stateControl
 
-                    SplitButton {
+                    RowLayout {
+                        id: stateRow
+
                         property var modelData: ({})
+                        property int itemIndex: 0
                         property bool isLast: false
 
-                        readonly property string trayState: TrayRegistry.stateOf(modelData.key)
+                        spacing: Tokens.spacing.extraSmall
 
-                        type: SplitButton.Tonal
-                        menuOnTop: isLast
-                        active: menuItems.find(entry => entry.value === trayState) ?? null
-                        fallbackText: TrayRegistry.stateLabel(trayState)
-                        fallbackIcon: TrayRegistry.stateIcon(trayState)
+                        IconButton {
+                            icon: "keyboard_arrow_up"
+                            type: IconButton.Text
+                            font: Tokens.font.icon.small
+                            label.fill: 0
+                            enabled: stateRow.itemIndex > 0
+                            accessibleName: qsTr("Move up")
+                            onClicked: BarPlacements.moveTrayIcon(stateRow.modelData.key, -1)
+                        }
 
-                        menuItems: [
-                            MenuItem {
-                                text: TrayRegistry.stateLabel("visible")
-                                icon: TrayRegistry.stateIcon("visible")
-                                value: "visible"
-                            },
-                            MenuItem {
-                                text: TrayRegistry.stateLabel("collapsed")
-                                icon: TrayRegistry.stateIcon("collapsed")
-                                value: "collapsed"
-                            },
-                            MenuItem {
-                                text: TrayRegistry.stateLabel("hidden")
-                                icon: TrayRegistry.stateIcon("hidden")
-                                value: "hidden"
-                            },
-                            MenuItem {
-                                visible: !modelData.running
-                                text: qsTr("Forget")
-                                icon: "delete"
-                                value: "forget"
-                            }
-                        ]
+                        IconButton {
+                            icon: "keyboard_arrow_down"
+                            type: IconButton.Text
+                            font: Tokens.font.icon.small
+                            label.fill: 0
+                            enabled: !stateRow.isLast
+                            accessibleName: qsTr("Move down")
+                            onClicked: BarPlacements.moveTrayIcon(stateRow.modelData.key, 1)
+                        }
 
-                        menu.onItemSelected: item => {
-                            if (item.value === "forget")
-                                TrayRegistry.forget(modelData.key);
-                            else
-                                BarPlacements.setTrayState(modelData.key, item.value);
+                        TrayStateButton {
+                            trayKey: stateRow.modelData.key ?? ""
+                            menuOnTop: stateRow.isLast
                         }
                     }
                 }
@@ -174,9 +231,67 @@ PageBase {
                 Layout.fillWidth: true
                 Layout.leftMargin: Tokens.padding.small
                 visible: icons.count > 1
-                text: qsTr("Drag a row to change the order")
+                text: qsTr("Drag a row, or use the arrows, to change the order")
                 color: Colours.palette.m3onSurfaceVariant
                 font: Tokens.font.label.small
+            }
+
+            StyledText {
+                Layout.fillWidth: true
+                Layout.leftMargin: Tokens.padding.small
+                Layout.topMargin: Tokens.spacing.small
+                visible: barIcons.count > 0
+                text: qsTr("Bar icons")
+                color: Colours.palette.m3onSurface
+                font: Tokens.font.label.medium
+            }
+
+            ListEditor {
+                id: barIcons
+
+                function labelFor(item: var): string {
+                    return item.title;
+                }
+
+                function subtextFor(item: var): string {
+                    return item.running ? qsTr("Bar icon") : qsTr("Bar icon · not active");
+                }
+
+                values: root.barIconRows
+                allowRemove: false
+                allowToggle: false
+                allowReorder: false
+                leadingComponent: root.placementIcon
+                trailingComponent: root.placementControl
+            }
+
+            StyledText {
+                Layout.fillWidth: true
+                Layout.leftMargin: Tokens.padding.small
+                Layout.topMargin: Tokens.spacing.small
+                visible: statusIcons.count > 0
+                text: qsTr("Status icons")
+                color: Colours.palette.m3onSurface
+                font: Tokens.font.label.medium
+            }
+
+            ListEditor {
+                id: statusIcons
+
+                function labelFor(item: var): string {
+                    return item.title;
+                }
+
+                function subtextFor(item: var): string {
+                    return item.running ? qsTr("Status icon") : qsTr("Status icon · not active");
+                }
+
+                values: root.statusRows
+                allowRemove: false
+                allowToggle: false
+                allowReorder: false
+                leadingComponent: root.placementIcon
+                trailingComponent: root.placementControl
             }
         }
     }

@@ -9,6 +9,7 @@ import qs.services
 import qs.utils
 import qs.modules.bar
 import qs.modules.nexus
+import qs.modules.bar.components
 
 ColumnLayout {
     id: root
@@ -113,7 +114,7 @@ ColumnLayout {
 
             StyledText {
                 Layout.fillWidth: true
-                text: qsTr("Show icons")
+                text: qsTr("Bar icons")
                 color: Colours.palette.m3onSurface
                 font: Tokens.font.body.builders.medium.weight(Font.DemiBold).build()
             }
@@ -183,9 +184,20 @@ ColumnLayout {
                         font: Tokens.font.body.small
                     }
 
+                    Loader {
+                        Layout.alignment: Qt.AlignVCenter
+                        active: rowItem.kind === "trayItem"
+
+                        sourceComponent: TrayStateButton {
+                            trayKey: rowItem.key
+                            allowForget: false
+                        }
+                    }
+
                     StyledSwitch {
                         id: showSwitch
 
+                        visible: rowItem.kind !== "trayItem"
                         Layout.alignment: Qt.AlignVCenter
                         // Bound, so a switch is drawn where the icon is before anything
                         // can animate: a click breaks the binding, and the row it writes

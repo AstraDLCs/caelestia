@@ -68,6 +68,7 @@ PageBase {
 
             ToggleRow {
                 Layout.fillWidth: true
+                enabled: GlobalConfig.services.arpcEnabled
                 text: qsTr("Auto-detect Steam games")
                 subtext: qsTr("Automatically broadcast running Steam games")
                 reset: ({ node: GlobalConfig.services, setting: "arpcSteamAutoDetect" })
@@ -77,6 +78,7 @@ PageBase {
 
             ToggleRow {
                 Layout.fillWidth: true
+                enabled: GlobalConfig.services.arpcEnabled
                 text: qsTr("Broadcast Caelestia info")
                 subtext: qsTr("Broadcast shell uptime and system info")
                 reset: ({ node: GlobalConfig.services, setting: "arpcCaelestiaInfo" })
@@ -86,6 +88,8 @@ PageBase {
 
             StepperRow {
                 Layout.fillWidth: true
+                enabled: GlobalConfig.services.arpcEnabled
+                opacity: enabled ? 1 : 0.5
                 label: qsTr("Clear when idle")
                 subtext: GlobalConfig.services.arpcIdleTimeout > 0 ? qsTr("Hide the presence after %1 minutes away").arg(Math.round(GlobalConfig.services.arpcIdleTimeout / 60)) : qsTr("Never hide the presence (minutes)")
                 reset: ({ node: GlobalConfig.services, setting: "arpcIdleTimeout" })
@@ -99,6 +103,8 @@ PageBase {
 
         SettingsSection {
             title: qsTr("SteamGridDB integration")
+            enabled: GlobalConfig.services.arpcEnabled
+            disabledReason: qsTr("Turn on Enable rich presence above to change these.")
 
             SettingsRow {
                 label: qsTr("SteamGridDB API key")
@@ -145,6 +151,8 @@ PageBase {
 
         SettingsSection {
             title: qsTr("Target windows picker")
+            enabled: GlobalConfig.services.arpcEnabled
+            disabledReason: qsTr("Turn on Enable rich presence above to change these.")
 
             WindowPickerRow {
                 Layout.fillWidth: true
@@ -298,6 +306,8 @@ PageBase {
 
         SettingsSection {
             title: qsTr("Hidden Steam games")
+            enabled: GlobalConfig.services.arpcEnabled
+            disabledReason: qsTr("Turn on Enable rich presence above to change these.")
 
             WindowPickerRow {
                 Layout.fillWidth: true
@@ -399,6 +409,8 @@ PageBase {
 
         SettingsSection {
             title: qsTr("Manual custom presence")
+            enabled: GlobalConfig.services.arpcEnabled
+            disabledReason: qsTr("Turn on Enable rich presence above to change these.")
 
             ToggleRow {
                 text: qsTr("Enable manual override")

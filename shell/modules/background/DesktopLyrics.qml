@@ -35,6 +35,7 @@ Item {
     readonly property bool windowHidesLyrics: Kwin.windowHidesDesktopWidgets(root.screen ? root.screen.name : "", false)
     readonly property bool allWindowsFloating: !windowHidesLyrics
     readonly property bool shouldHide: autoHide && windowHidesLyrics
+    readonly property bool gameModeHidden: GameMode.enabled && GlobalConfig.utilities.gameMode.disableDesktopLyrics
     readonly property bool isPlaying: Players.active?.isPlaying ?? false
 
     readonly property bool hasLyrics: Lyrics.hasLyrics
@@ -110,7 +111,7 @@ Item {
     width: frame ? frame.width : implicitWidth
     height: frame ? frame.height : implicitHeight
 
-    opacity: (root.isPlaying && root.hasLyrics && !root.shouldHide) ? 1 : 0
+    opacity: (root.isPlaying && root.hasLyrics && !root.shouldHide && !root.gameModeHidden) ? 1 : 0
     visible: opacity > 0
 
     Behavior on opacity {

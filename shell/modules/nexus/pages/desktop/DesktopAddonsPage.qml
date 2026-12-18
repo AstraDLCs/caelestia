@@ -106,6 +106,8 @@ PageBase {
         SettingsSection {
             title: qsTr("Desktop clock")
             Layout.fillWidth: true
+            enabled: !Config.background.disableQuickshellDesktop
+            disabledReason: qsTr("Turn off Disable Quickshell desktop to use desktop addons.")
             spacing: 0
 
             ToggleRow {
@@ -119,6 +121,8 @@ PageBase {
 
         SettingsSection {
             title: qsTr("Desktop lyrics")
+            enabled: !Config.background.disableQuickshellDesktop
+            disabledReason: qsTr("Turn off Disable Quickshell desktop to use desktop addons.")
 
             SelectRow {
                 Layout.fillWidth: true
@@ -208,6 +212,8 @@ PageBase {
 
             SelectRow {
                 Layout.fillWidth: true
+                enabled: root.visualizerAvailable && Config.background.visualiser.enabled
+                opacity: enabled ? 1 : 0.5
                 label: qsTr("Engine")
                 subtext: qsTr("Choose which visualizer renderer to use")
                 menuItems: root.visualizerEngines
@@ -295,6 +301,8 @@ PageBase {
         SettingsSection {
             title: qsTr("Media shapes")
             Layout.fillWidth: true
+            enabled: !Config.background.disableQuickshellDesktop
+            disabledReason: qsTr("Turn off Disable Quickshell desktop to use desktop addons.")
             spacing: 0
 
             ToggleRow {

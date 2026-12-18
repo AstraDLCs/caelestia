@@ -98,6 +98,25 @@ test_the_service_follows_the_mode_in_effect() {
     assert_contains "$loader" 'Cursors;' "the service is created when the shell starts"
 }
 
+test_the_desktop_pointer_is_left_alone_until_configured() {
+    local service
+
+    service="$(cat "$SERVICE")"
+
+    assert_contains "$service" 'root.appearance.overrides.includes("cursorThemeLight")' \
+        "a light-mode cursor choice is what makes the shell manage the pointer"
+    assert_contains "$service" 'root.appearance.overrides.includes("cursorThemeDark")' \
+        "and so is a dark-mode one"
+    assert_contains "$service" 'root.appearance.overrides.includes("cursorSize")' \
+        "or a size choice"
+    assert_contains "$service" 'if (!root.configured && root.appliedTheme.length === 0)' \
+        "with nothing configured and nothing applied yet, the desktop pointer is not touched"
+    assert_contains "$service" ': CursorThemeBridge.currentTheme' \
+        "an unconfigured theme keeps the pointer the desktop already has, even when only the size changed"
+    assert_contains "$service" ': CursorThemeBridge.currentSize' \
+        "and an unconfigured size keeps the desktop's size when only the theme changed"
+}
+
 test_the_bridge_sets_kde_and_gtk() {
     local bridge
 

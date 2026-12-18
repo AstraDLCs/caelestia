@@ -275,8 +275,8 @@ test_the_tray_arrow_opens_a_hidden_icons_panel() {
         "the wrapper stays out of the way of an icon that lifts itself"
     assert_file_not_contains "$UPDATE_INDICATOR" 'TrayDrag' \
         "the update indicator drags through its own icon, not on its own again"
-    assert_file_contains "$PLACEMENT" 'root.setPlacement(id, shown ? Placement.BAR : Placement.OFF, undefined);' \
-        "a switch turns an icon on or off without moving it, so the row keeps the zone the user gave it"
+    assert_file_contains "$PLACEMENT" 'root.setIconState(id, shown ? "visible" : "hidden")' \
+        "a switch turns an icon on or off through the same placement writer, keeping any bar zone it already holds"
     local writers
     writers="$(grep -rlE '\.entries = ' "$REPO_ROOT/shell" --include='*.qml' 2>/dev/null \
         | grep -v -E 'BarPlacements\.qml|Autostart\.qml|ContextMenuStore\.qml|ConfigMigrations\.qml' || true)"
@@ -446,6 +446,25 @@ const on = Placement.plan({
 });
 assert.equal(on.iconEnabled, true);
 assert.deepEqual(on.rows, [{ id: "statusIcon:battery", enabled: true, zone: "right" }], "and it holds the place it had");
+const detached = [{ id: "statusIcon:battery", enabled: true, zone: "right", inStatusPill: false }];
+const detachedOff = Placement.plan({
+    rows: detached,
+    id: "statusIcon:battery",
+    place: "off",
+    kind: "statusIcon",
+    declaredZone: "right"
+});
+assert.equal(detachedOff.rows[0].inStatusPill, false, "hiding an icon keeps whether it belonged to the pill");
+const detachedOn = Placement.plan({
+    rows: detachedOff.rows,
+    id: "statusIcon:battery",
+    place: "bar",
+    zone: "right",
+    inStatusPill: false,
+    kind: "statusIcon",
+    declaredZone: "right"
+});
+assert.deepEqual(detachedOn.rows, detached, "and showing it again leaves it where the user put it");
 '
 
     check_js "a status icon dropped in the box gets a row that says so" "$PLACEMENT_JS" Placement '
@@ -502,6 +521,15 @@ const shown = Placement.plan(Object.assign({}, request, {
 assert.equal(shown.trayState, "visible");
 assert.deepEqual(shown.rows.map(entry => [entry.id, entry.enabled]), [["tray", true], ["tray:cachy-update", true]],
     "shown again in the place the row held");
+
+const unboxed = Placement.plan(Object.assign({}, request, {
+    rows: [{ id: "tray", enabled: true, zone: "right" }, { id: "tray:cachy-update", enabled: true, zone: "tray" }],
+    place: "bar",
+    zone: "right"
+}));
+assert.equal(unboxed.trayState, "visible");
+assert.equal(unboxed.rows.find(entry => entry.id === "tray:cachy-update").zone, "right",
+    "choosing On bar for an icon waiting in the box leaves its box row behind");
 
 const boxed = Placement.plan(Object.assign({}, request, {
     rows: [{ id: "tray", enabled: true, zone: "right" }, { id: "tray:cachy-update", enabled: true, zone: "right" }],
@@ -632,12 +660,12 @@ test_every_bar_icon_answers_the_pointer_like_the_chevron() {
 
     assert_contains "$icon" 'color: Colours.tPalette.m3surfaceContainer' \
         "an icon on the bar takes the same wash the tray's chevron draws under the pointer"
-    assert_contains "$icon" 'opacity: area.containsMouse ? 0.9 : 0' \
-        "and shows it at the same strength, from the pointer being over the glyph"
+    assert_contains "$icon" 'opacity: area.containsMouse ? 0.9 : (root.showBackground ? Config.bar.widgetBackgroundOpacity : 0)' \
+        "and shows it while hovered, or stays visible when its background is asked for"
     assert_contains "$icon" 'width: root.glyphSize' \
         "sized to the glyph rather than to the bar's thickness, so it reads as a pill around the icon"
-    assert_file_contains "$TRAY" 'opacity: arrowContainer.hovered ? 0.9 : 0' \
-        "the chevron still draws the wash these icons copy"
+    assert_file_contains "$TRAY" 'opacity: arrowContainer.hovered ? 0.9 : (root.hasBackground ? Config.bar.widgetBackgroundOpacity : 0)' \
+        "the chevron draws the wash these icons copy, and keeps it when the tray asks for a background"
 }
 
 test_a_drag_does_not_outlive_the_icon_that_started_it() {
@@ -1004,6 +1032,26 @@ assert.deepEqual(Rows.ordered([{ id: "b" }, { id: "a" }], ["a", "b"], byId).map(
     assert_file_contains "$REPO_ROOT/shell/modules/bar/popouts/TrayOverflow.qml" \
         'return Rows.ordered(list, (GlobalConfig.bar.entries ?? []).map(entry => entry.id), cell => cell.id);' \
         "the box orders its cells with the same rule the bar places its rows with"
+}
+
+test_tray_background_reaches_the_box_and_its_icons() {
+    assert_file_contains "$BAR_ICON" 'property bool showBackground: false' \
+        "a bare bar icon can opt into a persistent background"
+    assert_file_contains "$DELEGATE" 'showBackground: Config.bar.tray.background' \
+        "tray icons standing on the bar take the tray background setting too"
+}
+
+test_tray_hover_popout_needs_the_modern_style_and_its_preview_scale_is_wired() {
+    assert_file_contains "$TRAY" 'function canOpenOnHover(): bool' \
+        "hovering the tray box opens its popout only where the box is the popout"
+    assert_file_contains "$TRAY" 'if (hovered && root.canOpenOnHover())' \
+        "the arrow asks that guard before opening"
+    assert_file_contains "$TRAY" 'p.hoverSuppressed || p.isContextPopout || p.sidebarOpen || (p.staysOpen && p.hasCurrent)' \
+        "hovering never replaces a context menu, sidebar, or a box the user pinned open"
+    assert_file_contains "$REPO_ROOT/shell/modules/nexus/pages/panels/taskbar/BarTray.qml" 'enabled: Config.bar.tray.compact && Config.bar.tray.style === "box"' \
+        "the setting is greyed out when the tray expands inline instead"
+    assert_file_contains "$POPOUTS" 'previewKey: "wirelessPassword"' \
+        "the wireless password popout reads its own preview scale instead of the network one"
 }
 
 test_a_row_is_written_to_its_place_so_it_can_be_taken_there() {

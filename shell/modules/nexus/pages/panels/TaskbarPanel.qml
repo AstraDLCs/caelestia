@@ -172,7 +172,8 @@ PageBase {
 
             ToggleRow {
                 text: qsTr("Show on hover")
-                subtext: qsTr("Reveal the bar when the cursor reaches the screen edge")
+                subtext: enabled ? qsTr("Reveal the bar when the cursor reaches the screen edge") : qsTr("Not used while the bar is persistent")
+                enabled: !GlobalConfig.bar.persistent
                 reset: ({ node: GlobalConfig.bar, setting: "showOnHover" })
                 checked: GlobalConfig.bar.showOnHover
                 onToggled: GlobalConfig.bar.showOnHover = checked

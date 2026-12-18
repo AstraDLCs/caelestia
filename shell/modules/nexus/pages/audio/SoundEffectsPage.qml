@@ -133,6 +133,8 @@ PageBase {
 
         SettingsSection {
             title: qsTr("Notifications")
+            enabled: GlobalConfig.audio.sounds.enabled
+            disabledReason: qsTr("Turn on Enable sound effects below to change these.")
 
             StepperRow {
                 label: qsTr("Notification volume")

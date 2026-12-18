@@ -436,6 +436,8 @@ PageBase {
 
             ToggleRow {
                 visible: root.isQuickshell
+                enabled: Config.background.slideshowEnabled
+                opacity: enabled ? 1 : 0.5
                 text: qsTr("Random order")
                 reset: ({ node: GlobalConfig.background, setting: "slideshowRandom" })
                 checked: Config.background.slideshowRandom

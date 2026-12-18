@@ -14,8 +14,8 @@ Singleton {
     id: root
 
     readonly property var states: [
-        { value: "visible", label: qsTr("Always visible"), icon: "push_pin" },
-        { value: "collapsed", label: qsTr("Collapse"), icon: "expand_more" },
+        { value: "visible", label: qsTr("On bar"), icon: "push_pin" },
+        { value: "collapsed", label: qsTr("In box"), icon: "expand_more" },
         { value: "hidden", label: qsTr("Hidden"), icon: "visibility_off" }
     ]
 
@@ -48,7 +48,9 @@ Singleton {
                 running: false
             });
         }
-        return TrayIcons.ordered(rows, GlobalConfig.bar.tray.order);
+        return TrayIcons.ordered(rows, GlobalConfig.bar.tray.order).map(row => Object.assign({}, row, {
+                state: root.stateOf(row.key)
+            }));
     }
 
     readonly property var liveItems: SystemTray.items.values.filter(item => item.status !== Status.Passive)
@@ -144,7 +146,17 @@ Singleton {
     }
 
     function stateOf(key: string): string {
-        return TrayIcons.stateOf(key, GlobalConfig.bar.tray.hiddenIcons, GlobalConfig.bar.tray.alwaysVisible);
+        const item = root.itemOf(key);
+        const names = item ? root.keysOf(item) : [key];
+        for (const name of names) {
+            if (GlobalConfig.bar.tray.hiddenIcons.includes(name))
+                return "hidden";
+        }
+        for (const name of names) {
+            if (GlobalConfig.bar.tray.alwaysVisible.includes(name))
+                return "visible";
+        }
+        return "collapsed";
     }
 
     function metaOf(state: string): var {
@@ -195,9 +207,12 @@ Singleton {
 
     function forget(key: string): void {
         const tray = GlobalConfig.bar.tray;
-        tray.alwaysVisible = tray.alwaysVisible.filter(entry => entry !== key);
-        tray.hiddenIcons = tray.hiddenIcons.filter(entry => entry !== key);
-        tray.order = tray.order.filter(entry => entry !== key);
+        const item = root.itemOf(key);
+        const names = item ? root.keysOf(item) : [key];
+        const prune = list => list.filter(entry => !names.includes(entry));
+        tray.alwaysVisible = prune(tray.alwaysVisible);
+        tray.hiddenIcons = prune(tray.hiddenIcons);
+        tray.order = prune(tray.order);
     }
 
     function move(from: int, to: int): void {
@@ -206,6 +221,15 @@ Singleton {
             return;
         keys.splice(to, 0, keys.splice(from, 1)[0]);
         GlobalConfig.bar.tray.order = keys;
+    }
+
+    function moveBy(key: string, delta: int): void {
+        const keys = root.entries.map(entry => entry.key);
+        const from = keys.indexOf(key);
+        const to = from + delta;
+        if (from < 0 || to < 0 || to >= keys.length)
+            return;
+        root.move(from, to);
     }
 
     function moveBefore(key: string, beforeKey: string): void {
@@ -265,7 +289,7 @@ Singleton {
         const hasGeneric = items.some(item => TrayIcons.isGenericId(item.id));
         if (!hasPids && !hasGeneric)
             return;
-    
+
         proc.command = hasGeneric ? ["ps", "-o", "pid=,comm="] : ["ps", "-o", "pid=,comm=", "-p", [...new Set(items.map(item => TrayIcons.pidOf(item.id)).filter(pid => pid))].join(",")];
         proc.running = true;
     }

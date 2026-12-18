@@ -22,6 +22,7 @@ Item {
     // reports as a click. It is not one: it is the end of the gesture.
     property bool suppressClick: false
     property bool insidePopout: false
+    property bool showBackground: false
 
     readonly property bool isHorizontal: Config.bar.position === "top" || Config.bar.position === "bottom"
     readonly property real rawScale: !isNaN(Config.bar.scale) ? Config.bar.scale : 1.0
@@ -80,7 +81,7 @@ Item {
         height: root.glyphSize
         radius: Config.bar.roundedWidgets ? Tokens.rounding.small : Tokens.rounding.full
         color: Colours.tPalette.m3surfaceContainer
-        opacity: area.containsMouse ? 0.9 : 0
+        opacity: area.containsMouse ? 0.9 : (root.showBackground ? Config.bar.widgetBackgroundOpacity : 0)
 
         Behavior on opacity {
             Anim {}

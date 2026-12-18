@@ -10,6 +10,12 @@ QtObject {
     id: root
 
     readonly property string trayZone: Placement.TRAY_ZONE
+    readonly property bool trayIconsDirty: {
+        const tray = GlobalConfig.bar.tray;
+        if ((tray.hiddenIcons?.length ?? 0) > 0 || (tray.alwaysVisible?.length ?? 0) > 0 || (tray.order?.length ?? 0) > 0)
+            return true;
+        return (GlobalConfig.bar.entries ?? []).some(entry => TrayRegistry.keyOfRow(entry.id ?? "").length > 0);
+    }
 
     // Every icon the bar can show, with the place it is in and whether it has anything to
     // say right now: the bar's status icons, the icons beside them and the tray's own apps
@@ -61,6 +67,22 @@ QtObject {
         return zones;
     }
 
+    readonly property var iconRows: {
+        const trayItems = {};
+        for (const item of TrayRegistry.entries ?? [])
+            trayItems[item.key] = item;
+        return (root.rows ?? []).map(row => {
+            const tray = row.kind === "trayItem" ? trayItems[row.key] : null;
+            const metaId = row.kind === "statusIcon" ? BarWidgets.statusIconId(row.id) : row.id;
+            return Object.assign({}, row, {
+                title: tray ? tray.title : BarIconMeta.nameOf(metaId),
+                icon: tray ? tray.icon : BarIconMeta.iconOf(metaId),
+                running: row.active,
+                state: root.iconStateOf(row.id)
+            });
+        });
+    }
+
     function kindOf(id: string): string {
         if (TrayRegistry.keyOfRow(id).length > 0)
             return "trayItem";
@@ -106,11 +128,69 @@ QtObject {
     function setShown(id: string, shown: bool): void {
         if ((root.placementOf(id) !== Placement.OFF) === shown)
             return;
-        root.setPlacement(id, shown ? Placement.BAR : Placement.OFF, undefined);
+        root.setIconState(id, shown ? "visible" : "hidden");
     }
 
     function setTrayState(key: string, state: string): void {
-        root.setPlacement(TrayRegistry.rowFor(key), state === "hidden" ? Placement.OFF : state === "visible" ? Placement.BAR : Placement.TRAY);
+        const id = TrayRegistry.rowFor(key);
+        const row = Placement.rowOf(GlobalConfig.bar.entries ?? [], id);
+        const options = state === "visible" && row && (row.zone ?? "") === Placement.TRAY_ZONE ? { zone: BarWidgets.trayCellZone() } : undefined;
+        root.setPlacement(id, state === "hidden" ? Placement.OFF : state === "visible" ? Placement.BAR : Placement.TRAY, options);
+    }
+
+    function iconStateOf(id: string): string {
+        const place = root.placementOf(id);
+        return place === Placement.OFF ? "hidden" : place === Placement.TRAY ? "collapsed" : "visible";
+    }
+
+    function setIconState(id: string, state: string): void {
+        if (root.kindOf(id) === "trayItem") {
+            root.setTrayState(TrayRegistry.keyOfRow(id), state);
+            return;
+        }
+        if (state === "hidden")
+            root.setPlacement(id, Placement.OFF, undefined);
+        else if (state === "collapsed")
+            root.setPlacement(id, Placement.TRAY, undefined);
+        else {
+            const row = Placement.rowOf(GlobalConfig.bar.entries ?? [], id);
+            const zone = row && (row.zone ?? "") !== Placement.TRAY_ZONE ? row.zone : root.declaredZone(id);
+            const options = { zone: zone };
+            if (row && row.inStatusPill !== undefined)
+                options.inStatusPill = row.inStatusPill;
+            root.setPlacement(id, Placement.BAR, options);
+        }
+    }
+
+    function moveTray(from: int, to: int): void {
+        TrayRegistry.move(from, to);
+        root.orderTrayRows();
+    }
+
+    function moveTrayIcon(key: string, delta: int): void {
+        TrayRegistry.moveBy(key, delta);
+        root.orderTrayRows();
+    }
+
+    function orderTrayRows(): void {
+        const entries = GlobalConfig.bar.entries ?? [];
+        const ordered = Placement.arrangeTrayRows(entries, TrayRegistry.rowPrefix, GlobalConfig.bar.tray.order ?? []);
+        root.replaceAll(ordered);
+    }
+
+    function forgetTrayIcon(key: string): void {
+        const item = TrayRegistry.itemOf(key);
+        const names = item ? TrayRegistry.keysOf(item) : [key];
+        root.replaceAll((GlobalConfig.bar.entries ?? []).filter(entry => !names.includes(TrayRegistry.keyOfRow(entry.id ?? ""))));
+        TrayRegistry.forget(key);
+    }
+
+    function resetTrayIcons(): void {
+        root.replaceAll((GlobalConfig.bar.entries ?? []).filter(entry => TrayRegistry.keyOfRow(entry.id ?? "").length === 0));
+        const tray = GlobalConfig.bar.tray;
+        tray.resetOption("hiddenIcons");
+        tray.resetOption("alwaysVisible");
+        tray.resetOption("order");
     }
 
     function setPlacement(id: string, place: string, options: var): void {

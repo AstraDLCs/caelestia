@@ -22,68 +22,7 @@ StyledRect {
 
     readonly property real nonAnimHeight: implicitHeight
 
-    readonly property var quickToggles: {
-        const configToggles = Config.utilities.quickToggles || [];
-        const disabledIds = new Set(configToggles.filter(t => t.enabled === false).map(t => t.id));
-
-        const builtIn = [
-            {
-                id: "shellHealth"
-            },
-            {
-                id: "hotspot"
-            },
-            {
-                id: "restartShell"
-            },
-            {
-                id: "pauseWallpaper"
-            },
-            {
-                id: "visualiser"
-            },
-            {
-                id: "nightlight"
-            },
-            {
-                id: "easyeffects"
-            },
-            {
-                id: "keepAwake"
-            }
-        ].filter(t => !disabledIds.has(t.id));
-
-        const allToggles = [...configToggles.filter(t => !disabledIds.has(t.id)), ...builtIn];
-        if (Config.utilities.quickTogglesCustomOrder ?? false) {
-            const order = {};
-            configToggles.forEach((t, i) => {
-                order[t.id] = i;
-            });
-            allToggles.sort((a, b) => (order[a.id] ?? 9999) - (order[b.id] ?? 9999));
-        }
-        const seenIds = new Set();
-
-        return allToggles.filter(item => {
-            if (seenIds.has(item.id))
-                return false;
-            seenIds.add(item.id);
-
-            if (item.id === "vpn") {
-                return GlobalConfig.utilities.vpn.selectedProvider.length > 0;
-            }
-
-            if (item.id === "hotspot") {
-                return Nmcli.hotspot.supported;
-            }
-
-            if (item.id === "easyeffects") {
-                return EasyEffects.available;
-            }
-
-            return true;
-        });
-    }
-
+    readonly property var quickToggles: QuickToggleRegistry.visibleEntries
     readonly property int perPage: Math.max(2, Math.min(12, Config.utilities.quickTogglesPerPage ?? 6))
     // Every tile is a peer, so all of them take one cell of the same width. The
     // rows are balanced against how many toggles this page holds, rather than
@@ -113,57 +52,6 @@ StyledRect {
     function pageSlice(): var {
         const src = root.dragging && root.dragOrder.length > 0 ? root.dragOrder : root.quickToggles;
         return src.slice(root.currentPage * root.perPage, (root.currentPage + 1) * root.perPage);
-    }
-
-    function iconFor(id: string): string {
-        switch (id) {
-        case "wifi": return "wifi";
-        case "bluetooth": return "bluetooth";
-        case "mic": return "mic";
-        case "settings": return "settings";
-        case "shellHealth": return "health_and_safety";
-        case "gameMode": return "gamepad";
-        case "colorpicker": return "colorize";
-        case "wallpaper": return "wallpaper";
-        case "restartShell": return "restart_alt";
-        case "pauseWallpaper": return "pause";
-        case "visualiser": return "equalizer";
-        case "easyeffects": return "graphic_eq";
-        case "nightlight": return "bedtime";
-        case "keepAwake": return "coffee";
-        case "hotspot": return "wifi_tethering";
-        case "dnd": return "notifications_off";
-        case "vpn": return "vpn_key";
-        case "quickShare": return "near_me";
-        default: return "toggle_on";
-        }
-    }
-
-    function labelFor(id: string): string {
-        switch (id) {
-        case "wifi": return qsTr("Wi-Fi");
-        case "hotspot": return qsTr("Hotspot");
-        case "bluetooth": return qsTr("Bluetooth");
-        case "mic": return qsTr("Microphone");
-        case "settings": return qsTr("Settings");
-        case "shellHealth": return qsTr("Shell health");
-        case "colorpicker": return qsTr("Color picker");
-        case "launcher": return qsTr("Launcher");
-        case "overview": return qsTr("Overview");
-        case "dashboard": return qsTr("Dashboard");
-        case "wallpaper": return qsTr("Wallpaper");
-        case "gameMode": return qsTr("Game mode");
-        case "pauseWallpaper": return qsTr("Pause wallpaper");
-        case "visualiser": return qsTr("Audio visualizer");
-        case "nightlight": return qsTr("Night light");
-        case "easyeffects": return qsTr("EasyEffects");
-        case "keepAwake": return qsTr("Keep awake");
-        case "restartShell": return qsTr("Restart shell");
-        case "dnd": return qsTr("Do not disturb");
-        case "vpn": return qsTr("VPN");
-        case "quickShare": return qsTr("Quick share");
-        default: return "";
-        }
     }
 
     function toggleAt(row, px: real, py: real): var {
@@ -270,29 +158,8 @@ StyledRect {
     }
 
     function finishDrag(save: bool): void {
-        if (save && root.dragId) {
-            const stored = Config.utilities.quickToggles || [];
-            const flags = {};
-            stored.forEach(t => {
-                flags[t.id] = t.enabled !== false;
-            });
-            const ids = root.dragOrder.slice();
-            Object.keys(flags).forEach(id => {
-                let found = false;
-                for (let i = 0; i < ids.length; i++)
-                    if (ids[i].id === id)
-                        found = true;
-                if (!found)
-                    ids.push({
-                        id: id
-                    });
-            });
-            GlobalConfig.utilities.quickToggles = ids.map(item => ({
-                        id: item.id,
-                        enabled: flags[item.id] !== false
-                    }));
-            GlobalConfig.utilities.quickTogglesCustomOrder = true;
-        }
+        if (save && root.dragId)
+            QuickToggleRegistry.reorderVisible(root.dragOrder.map(item => item.id));
         const rows = [rowTop, rowBottom];
         for (let r = 0; r < rows.length; r++) {
             const kids = rows[r].children;
@@ -531,7 +398,7 @@ StyledRect {
 
         MaterialIcon {
             anchors.centerIn: parent
-            text: root.iconFor(root.dragId)
+            text: QuickToggleRegistry.iconFor(root.dragId)
             color: Colours.palette.m3onSecondaryContainer
             fontStyle: Tokens.font.icon.large
         }
@@ -552,7 +419,6 @@ StyledRect {
                 DelegateChoice {
                     roleValue: "wifi"
                     delegate: Toggle {
-                        icon: "wifi"
                         checked: Nmcli.wifiEnabled
                         onClicked: Nmcli.toggleWifi()
                     }
@@ -560,7 +426,6 @@ StyledRect {
                 DelegateChoice {
                     roleValue: "hotspot"
                     delegate: Toggle {
-                        icon: "wifi_tethering"
                         checked: Nmcli.hotspot.enabled
                         onClicked: HotspotSwitch.toggle()
                     }
@@ -568,7 +433,6 @@ StyledRect {
                 DelegateChoice {
                     roleValue: "bluetooth"
                     delegate: Toggle {
-                        icon: "bluetooth"
                         checked: Radios.bluetoothEnabled
                         onClicked: Radios.setBluetoothEnabled(!Radios.bluetoothEnabled)
                     }
@@ -576,7 +440,6 @@ StyledRect {
                 DelegateChoice {
                     roleValue: "mic"
                     delegate: Toggle {
-                        icon: "mic"
                         checked: !Audio.sourceMuted
                         onClicked: {
                             const audio = Audio.source?.audio;
@@ -588,7 +451,6 @@ StyledRect {
                 DelegateChoice {
                     roleValue: "settings"
                     delegate: Toggle {
-                        icon: "settings"
                         inactiveOnColour: Colours.palette.m3onSurfaceVariant
                         isToggle: false
                         onClicked: {
@@ -601,7 +463,6 @@ StyledRect {
                 DelegateChoice {
                     roleValue: "shellHealth"
                     delegate: Toggle {
-                        icon: "health_and_safety"
                         isToggle: false
                         inactiveOnColour: Colours.palette.m3onSurfaceVariant
                         onClicked: {
@@ -617,7 +478,6 @@ StyledRect {
                 DelegateChoice {
                     roleValue: "colorpicker"
                     delegate: Toggle {
-                        icon: "colorize"
                         inactiveOnColour: Colours.palette.m3onSurfaceVariant
                         isToggle: false
                         onClicked: {
@@ -630,7 +490,6 @@ StyledRect {
                 DelegateChoice {
                     roleValue: "launcher"
                     delegate: Toggle {
-                        icon: "apps"
                         inactiveOnColour: Colours.palette.m3onSurfaceVariant
                         isToggle: false
                         onClicked: Quickshell.execDetached(["qs", "-c", "caelestia", "ipc", "call", "drawers", "toggle", "launcher"])
@@ -639,7 +498,6 @@ StyledRect {
                 DelegateChoice {
                     roleValue: "overview"
                     delegate: Toggle {
-                        icon: "view_array"
                         inactiveOnColour: Colours.palette.m3onSurfaceVariant
                         isToggle: false
                         onClicked: Quickshell.execDetached(["qs", "-c", "caelestia", "ipc", "call", "drawers", "toggle", "overview"])
@@ -648,7 +506,6 @@ StyledRect {
                 DelegateChoice {
                     roleValue: "dashboard"
                     delegate: Toggle {
-                        icon: "dashboard"
                         inactiveOnColour: Colours.palette.m3onSurfaceVariant
                         isToggle: false
                         onClicked: Quickshell.execDetached(["qs", "-c", "caelestia", "ipc", "call", "drawers", "toggle", "dashboard"])
@@ -657,7 +514,6 @@ StyledRect {
                 DelegateChoice {
                     roleValue: "gameMode"
                     delegate: Toggle {
-                        icon: "gamepad"
                         checked: GameMode.enabled
                         onClicked: GameMode.enabled = !GameMode.enabled
                     }
@@ -665,7 +521,6 @@ StyledRect {
                 DelegateChoice {
                     roleValue: "dnd"
                     delegate: Toggle {
-                        icon: "notifications_off"
                         checked: Notifs.quiet
                         onClicked: Notifs.dnd = !Notifs.dnd
                     }
@@ -673,7 +528,6 @@ StyledRect {
                 DelegateChoice {
                     roleValue: "vpn"
                     delegate: Toggle {
-                        icon: "vpn_key"
                         checked: (VPN.connected || VPN.autoConnectPending) && VPN.status.state !== "needs-auth" && VPN.status.state !== "error"
                         enabled: !VPN.connecting && !VPN.disconnecting
                         isToggle: VPN.status.state !== "needs-auth" && VPN.status.state !== "error"
@@ -684,7 +538,6 @@ StyledRect {
                 DelegateChoice {
                     roleValue: "quickShare"
                     delegate: Toggle {
-                        icon: "near_me"
                         checked: QuickShare.enabled
                         onClicked: QuickShare.setEnabled(!QuickShare.enabled)
                     }
@@ -692,7 +545,6 @@ StyledRect {
                 DelegateChoice {
                     roleValue: "wallpaper"
                     delegate: Toggle {
-                        icon: "wallpaper"
                         isToggle: false
                         inactiveOnColour: Colours.palette.m3onSurfaceVariant
                         onClicked: Visibilities.openLauncher("wallpaper")
@@ -701,7 +553,6 @@ StyledRect {
                 DelegateChoice {
                     roleValue: "restartShell"
                     delegate: Toggle {
-                        icon: "restart_alt"
                         isToggle: false
                         inactiveOnColour: Colours.palette.m3onSurfaceVariant
                         onClicked: {
@@ -714,7 +565,6 @@ StyledRect {
                     delegate: Toggle {
                         id: pauseWallpaperToggle
 
-                        icon: "pause"
                         isToggle: true
 
                         Component.onCompleted: checked = Qt.binding(() => GlobalConfig.background.videoWallpaperPaused)
@@ -727,7 +577,6 @@ StyledRect {
                 DelegateChoice {
                     roleValue: "visualiser"
                     delegate: Toggle {
-                        icon: "equalizer"
                         checked: GlobalConfig.background.visualiser.enabled
                         onClicked: {
                             const next = !GlobalConfig.background.visualiser.enabled;
@@ -739,7 +588,6 @@ StyledRect {
                     roleValue: "easyeffects"
                     delegate: Toggle {
                         checked: EasyEffects.active
-                        icon: "graphic_eq"
                         onClicked: EasyEffects.toggle()
 
                         MouseArea {
@@ -755,7 +603,6 @@ StyledRect {
                 DelegateChoice {
                     roleValue: "nightlight"
                     delegate: Toggle {
-                        icon: "bedtime"
                         checked: HyprSunset.active
                         onClicked: {
                             HyprSunset.toggleNightLight();
@@ -765,7 +612,6 @@ StyledRect {
                 DelegateChoice {
                     roleValue: "keepAwake"
                     delegate: Toggle {
-                        icon: "coffee"
                         checked: IdleInhibitor.enabled
                         onClicked: IdleInhibitor.setEnabled(!IdleInhibitor.enabled)
                     }
@@ -791,8 +637,9 @@ StyledRect {
 
         required property var modelData
 
-        readonly property string tooltip: root.labelFor(modelData.id)
+        readonly property string tooltip: QuickToggleRegistry.labelFor(modelData.id)
 
+        icon: QuickToggleRegistry.iconFor(modelData.id)
         Accessible.name: toggle.tooltip !== "" ? toggle.tooltip : toggle.icon
         inactiveColour: Colours.layer(Colours.palette.m3surfaceContainerHighest, 2)
         fillWidth: true

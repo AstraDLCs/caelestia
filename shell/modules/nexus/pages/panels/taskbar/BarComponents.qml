@@ -325,6 +325,7 @@ PageBase {
     function save(): void {
         let newEntries = [];
         const current = BarWidgets.entriesOf(Config.bar);
+        // Tray icon rows are owned by the Tray page: keep them untouched here.
         const trayOverrides = current.filter(entry => TrayRegistry.keyOfRow(entry.id).length > 0);
         let pushedTrayOverrides = false;
 

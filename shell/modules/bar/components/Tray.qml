@@ -158,6 +158,15 @@ Item {
         root.popouts.hasCurrent = true;
     }
 
+    function canOpenOnHover(): bool {
+        if (!Config.bar.popouts.tray || root.inlineMode || !root.hasOverflow || TrayDrag.active)
+            return false;
+        const p = root.popouts;
+        if (!p || p.hoverSuppressed || p.isContextPopout || p.sidebarOpen || (p.staysOpen && p.hasCurrent))
+            return false;
+        return true;
+    }
+
     function openIcons(): void {
         if (!root.popouts)
             return;
@@ -340,14 +349,18 @@ Item {
             HoverHandler {
                 cursorShape: Qt.PointingHandCursor
 
-                onHoveredChanged: arrowContainer.hovered = hovered
+                onHoveredChanged: {
+                    arrowContainer.hovered = hovered;
+                    if (hovered && root.canOpenOnHover())
+                        root.openOverflow();
+                }
             }
 
             StyledRect {
                 anchors.fill: parent
-                color: Qt.alpha(Colours.tPalette.m3surfaceContainer, Config.bar.widgetBackgroundOpacity)
+                color: Colours.tPalette.m3surfaceContainer
                 radius: Config.bar.roundedWidgets ? Tokens.rounding.small : Tokens.rounding.full
-                opacity: arrowContainer.hovered ? 0.9 : 0
+                opacity: arrowContainer.hovered ? 0.9 : (root.hasBackground ? Config.bar.widgetBackgroundOpacity : 0)
 
                 Behavior on opacity {
                     Anim {}
