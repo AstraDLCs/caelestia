@@ -67,6 +67,22 @@ QtObject {
         return zones;
     }
 
+    readonly property var statusPlacementRows: {
+        const rows = [];
+        for (const icon of Config.bar.statusIcons.values ?? []) {
+            const id = BarWidgets.statusIconPrefix + icon.id;
+            rows.push({
+                id: id,
+                key: icon.id,
+                title: BarIconMeta.nameOf(icon.id),
+                icon: BarIconMeta.iconOf(icon.id),
+                running: BarWidgets.statusIconActive(icon.id),
+                state: root.iconStateOf(id)
+            });
+        }
+        return rows;
+    }
+
     function kindOf(id: string): string {
         if (TrayRegistry.keyOfRow(id).length > 0)
             return "trayItem";
@@ -124,6 +140,24 @@ QtObject {
         const row = Placement.rowOf(GlobalConfig.bar.entries ?? [], id);
         const options = state === "visible" && row && (row.zone ?? "") === Placement.TRAY_ZONE ? { zone: BarWidgets.trayCellZone() } : undefined;
         root.setPlacement(id, state === "hidden" ? Placement.OFF : state === "visible" ? Placement.BAR : Placement.TRAY, options);
+    }
+
+    function iconStateOf(id: string): string {
+        const place = root.placementOf(id);
+        return place === Placement.OFF ? "hidden" : place === Placement.TRAY ? "collapsed" : "visible";
+    }
+
+    function setIconState(id: string, state: string): void {
+        if (root.kindOf(id) === "trayItem") {
+            root.setTrayState(TrayRegistry.keyOfRow(id), state);
+            return;
+        }
+        if (state === "hidden")
+            root.setPlacement(id, Placement.OFF, undefined);
+        else if (state === "collapsed")
+            root.setPlacement(id, Placement.TRAY, undefined);
+        else
+            root.setPlacement(id, Placement.BAR, { zone: root.declaredZone(id) });
     }
 
     function moveTray(from: int, to: int): void {

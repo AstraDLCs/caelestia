@@ -9,15 +9,17 @@ SplitButton {
     id: root
 
     required property string trayKey
+    property string entryId: ""
     property bool allowForget: true
 
-    readonly property string stateValue: TrayRegistry.stateOf(root.trayKey)
+    readonly property bool isTray: root.entryId.length === 0
+    readonly property string stateValue: root.isTray ? TrayRegistry.stateOf(root.trayKey) : BarPlacements.iconStateOf(root.entryId)
 
     type: SplitButton.Tonal
     active: menuItems.find(entry => entry.value === root.stateValue) ?? null
     fallbackText: TrayRegistry.stateLabel(root.stateValue)
     fallbackIcon: TrayRegistry.stateIcon(root.stateValue)
-    Accessible.name: qsTr("Tray placement")
+    Accessible.name: qsTr("Icon placement")
 
     menuItems: [
         MenuItem {
@@ -36,7 +38,7 @@ SplitButton {
             value: "hidden"
         },
         MenuItem {
-            visible: root.allowForget && TrayRegistry.itemOf(root.trayKey) === null
+            visible: root.isTray && root.allowForget && TrayRegistry.itemOf(root.trayKey) === null
             text: qsTr("Forget")
             icon: "delete"
             value: "forget"
@@ -46,7 +48,9 @@ SplitButton {
     menu.onItemSelected: item => {
         if (item.value === "forget")
             BarPlacements.forgetTrayIcon(root.trayKey);
-        else
+        else if (root.isTray)
             BarPlacements.setTrayState(root.trayKey, item.value);
+        else
+            BarPlacements.setIconState(root.entryId, item.value);
     }
 }

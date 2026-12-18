@@ -14,9 +14,10 @@ import qs.modules.nexus.common
 PageBase {
     id: root
 
-    readonly property int onBarCount: TrayRegistry.entries.filter(entry => entry.state === "visible" || (!Config.bar.tray.compact && entry.state === "collapsed")).length
-    readonly property int boxCount: Config.bar.tray.compact ? TrayRegistry.entries.filter(entry => entry.state === "collapsed").length : 0
-    readonly property int hiddenCount: TrayRegistry.entries.filter(entry => entry.state === "hidden").length
+    readonly property var statusRows: BarPlacements.statusPlacementRows
+    readonly property int onBarCount: TrayRegistry.entries.filter(entry => entry.state === "visible" || (!Config.bar.tray.compact && entry.state === "collapsed")).length + root.statusRows.filter(row => row.state === "visible" || (!Config.bar.tray.compact && row.state === "collapsed")).length
+    readonly property int boxCount: Config.bar.tray.compact ? TrayRegistry.entries.filter(entry => entry.state === "collapsed").length + root.statusRows.filter(row => row.state === "collapsed").length : 0
+    readonly property int hiddenCount: TrayRegistry.entries.filter(entry => entry.state === "hidden").length + root.statusRows.filter(row => row.state === "hidden").length
 
     title: qsTr("Tray")
     isSubPage: true
@@ -102,11 +103,20 @@ PageBase {
                 Layout.fillWidth: true
                 Layout.leftMargin: Tokens.padding.small
                 Layout.bottomMargin: Tokens.spacing.small
-                visible: icons.count > 0
+                visible: icons.count > 0 || statusIcons.count > 0
                 text: qsTr("%1 on bar · %2 in box · %3 hidden").arg(root.onBarCount).arg(root.boxCount).arg(root.hiddenCount)
                 color: Colours.palette.m3onSurfaceVariant
                 font: Tokens.font.label.small
                 wrapMode: Text.WordWrap
+            }
+
+            StyledText {
+                Layout.fillWidth: true
+                Layout.leftMargin: Tokens.padding.small
+                visible: icons.count > 0
+                text: qsTr("Tray applications")
+                color: Colours.palette.m3onSurface
+                font: Tokens.font.label.medium
             }
 
             ListEditor {
@@ -188,6 +198,70 @@ PageBase {
                 text: qsTr("Drag a row, or use the arrows, to change the order")
                 color: Colours.palette.m3onSurfaceVariant
                 font: Tokens.font.label.small
+            }
+
+            StyledText {
+                Layout.fillWidth: true
+                Layout.leftMargin: Tokens.padding.small
+                Layout.topMargin: Tokens.spacing.small
+                visible: statusIcons.count > 0
+                text: qsTr("Status icons")
+                color: Colours.palette.m3onSurface
+                font: Tokens.font.label.medium
+            }
+
+            ListEditor {
+                id: statusIcons
+
+                function labelFor(item: var): string {
+                    return item.title;
+                }
+
+                function subtextFor(item: var): string {
+                    return item.running ? qsTr("Status icon") : qsTr("Status icon · not active");
+                }
+
+                values: root.statusRows
+                allowRemove: false
+                allowToggle: false
+                allowReorder: false
+                leadingComponent: statusIcon
+                trailingComponent: statusStateControl
+
+                Component {
+                    id: statusIcon
+
+                    MaterialIcon {
+                        property var modelData: null
+                        property int itemIndex: 0
+
+                        text: modelData?.icon ?? "widgets"
+                        color: Colours.palette.m3onSurfaceVariant
+                        fontStyle: Tokens.font.icon.medium
+                        opacity: modelData?.running === false ? 0.5 : 1
+                    }
+                }
+
+                Component {
+                    id: statusStateControl
+
+                    RowLayout {
+                        id: statusStateRow
+
+                        property var modelData: ({})
+                        property int itemIndex: 0
+                        property bool isLast: false
+
+                        spacing: Tokens.spacing.extraSmall
+
+                        TrayStateButton {
+                            trayKey: ""
+                            entryId: statusStateRow.modelData.id ?? ""
+                            allowForget: false
+                            menuOnTop: statusStateRow.isLast
+                        }
+                    }
+                }
             }
         }
     }
