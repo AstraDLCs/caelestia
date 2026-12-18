@@ -205,7 +205,9 @@ Variants {
             z: 4096
         }
         WlrLayershell.exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.layer: Config.background.disableQuickshellDesktop ? WlrLayer.Bottom : WlrLayer.Background
+        // KWin keeps Plasma's desktop window above the Background layer, which hides the
+        // shell's desktop; Bottom stays above Plasma and below normal windows.
+        WlrLayershell.layer: WlrLayer.Bottom
         WlrLayershell.keyboardFocus: (!Config.background.disableQuickshellDesktop && desktopIcons.renameActive) ? WlrKeyboardFocus.Exclusive : (!Config.background.disableQuickshellDesktop && desktopIcons.needsKeyboard) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     }
 }

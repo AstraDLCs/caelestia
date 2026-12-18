@@ -36,6 +36,11 @@ test_the_frosted_cards_share_one_blurred_wallpaper() {
     assert_not_contains "$BIG_SRC" 'blurEnabled: true' "cards must not blur the wallpaper themselves"
 }
 
+test_the_desktop_layer_stays_above_plasmas_desktop_window() {
+    assert_contains "$BG_SRC" 'WlrLayershell.layer: WlrLayer.Bottom' \
+        "the desktop must not use KWin's Background layer, where Plasma's desktop window hides it"
+}
+
 test_hidden_desktop_widgets_can_be_paused() {
     assert_contains "$BG_CONFIG" 'CONFIG_PROPERTY(bool, onlyRunWidgetsWhenVisible, false)' \
         "the performance toggle must default to keeping widgets running"
