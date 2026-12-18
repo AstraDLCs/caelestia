@@ -818,6 +818,11 @@ assert.equal(Placement.dropIndex(1, -1), 1, "a grid that does not hold the carri
         "and the box reads its cell that way rather than indexing the drawn grid"
 }
 
+test_a_pinned_tray_icon_can_be_dragged_back() {
+    assert_file_not_contains "$REPO_ROOT/shell/modules/bar/components/PinnedTray.qml" 'draggable: false' \
+        "a pinned tray icon can be dragged back out of the pinned capsule"
+}
+
 test_a_move_lands_without_redrawing_the_row() {
     assert_file_not_contains "$TRAY" 'from: 0' \
         "one icon moving must not scale every icon in the tray in from nothing"
@@ -825,8 +830,8 @@ test_a_move_lands_without_redrawing_the_row() {
         "the tray's icons keep their size: the row is rebuilt when the bar's list is written, not moved"
     assert_file_not_contains "$TRAY_OVERFLOW" 'from: 0' \
         "and the box's cells are not scaled in either"
-    assert_file_contains "$TRAY" 'zone: beforeId ? root.zone : undefined' \
-        "a widget dropped on the bar is placed and moved in one write"
+    assert_file_contains "$TRAY" 'zone: root.zone,' \
+        "a tray icon dropped on the tray is put in the bar's zone"
     assert_file_contains "$PLACEMENT" "function setPlacement(id: string, place: string, options: var): void" \
         "because placing and moving are one statement"
 }

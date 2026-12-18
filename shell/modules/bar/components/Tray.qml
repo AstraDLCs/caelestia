@@ -254,7 +254,7 @@ Item {
             return;
         }
         BarPlacements.setPlacement(id, "bar", {
-            zone: beforeId ? root.zone : undefined,
+            zone: root.zone,
             beforeId: beforeId,
             beforeKey: beforeId ? TrayRegistry.keyOfRow(beforeId) : "",
             inStatusPill: false

@@ -59,7 +59,7 @@ StyledRect {
             TrayItem {
                 Layout.alignment: root.isHorizontal ? Qt.AlignVCenter : Qt.AlignHCenter
                 popouts: root.popouts
-                draggable: false
+                draggable: true
             }
         }
     }
