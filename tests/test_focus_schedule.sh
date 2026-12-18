@@ -51,8 +51,10 @@ test_a_running_meeting_can_start_a_session() {
         "a calendar that has just been read has to be acted on"
     assert_contains "$service" 'onTriggered: CalendarEvents.refresh()' \
         "a meeting start is a deadline, so focus asks the calendar to refresh every minute"
-    assert_contains "$service" 'running: root.followCalendar && CalendarEvents.configured' \
-        "and only while it is following that calendar"
+    assert_contains "$service" 'if (!root.enabled || !root.followCalendar || !CalendarEvents.configured)' \
+        "a disabled focus session does not watch the calendar"
+    assert_contains "$service" 'running: root.enabled && root.followCalendar && CalendarEvents.configured' \
+        "and only while focus is enabled and following that calendar"
     assert_contains "$page" 'GlobalConfig.notifs.focusCalendar = checked' "and the page can switch it on"
 }
 

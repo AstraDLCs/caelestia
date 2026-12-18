@@ -31,6 +31,8 @@ Item {
         Colours.palette.m3tertiary
     ]
     readonly property bool isPlaying: Players.active?.isPlaying ?? false
+    readonly property bool audioSourceActive: Audio.visualiserSourceActive || root.isPlaying
+    readonly property bool audioActive: root.hasAudio || root.isPlaying || root.beatPulse > 0.01
     readonly property real speedMultiplier: Config.general.mediaGifSpeedAdjustment > 0
         ? (Config.general.mediaGifSpeedAdjustment / 300)
         : 1.0
@@ -115,22 +117,6 @@ Item {
         }
     }
 
-    Loader {
-        active: root.visible
-        sourceComponent: ServiceRef {
-            service: Audio.cava
-        }
-    }
-
-    Loader {
-        active: root.visible
-        sourceComponent: ServiceRef {
-            service: Audio.beatTracker
-        }
-    }
-
-    readonly property bool audioActive: root.hasAudio || root.isPlaying || root.beatPulse > 0.01
-
     function advance(dt: real): void {
         root.lastMorphTime += dt * 1000.0;
         const active = root.hasAudio && (root.isPlaying || root.rawBass > 0.04);
@@ -163,6 +149,28 @@ Item {
         if (!active && root.lastMorphTime > 2500.0 && materialShape.shape !== MaterialShape.Circle) {
             materialShape.shape = MaterialShape.Circle;
             root.lastMorphTime = 0.0;
+        }
+    }
+
+    onAudioSourceActiveChanged: {
+        if (!root.audioSourceActive) {
+            root.hasAudio = false;
+            root.rawBass = 0.0;
+            root.rawEnergy = 0.0;
+        }
+    }
+
+    Loader {
+        active: root.visible && root.audioSourceActive
+        sourceComponent: ServiceRef {
+            service: Audio.cava
+        }
+    }
+
+    Loader {
+        active: root.visible && root.audioSourceActive
+        sourceComponent: ServiceRef {
+            service: Audio.beatTracker
         }
     }
 

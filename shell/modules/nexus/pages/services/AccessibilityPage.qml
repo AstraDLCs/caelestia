@@ -13,8 +13,6 @@ import qs.modules.nexus.common
 PageBase {
     id: root
 
-    Component.onCompleted: Accessibility.refresh()
-
     readonly property var effectRows: [
         {
             id: "zoom",
@@ -43,6 +41,8 @@ PageBase {
     }
 
     title: qsTr("Accessibility")
+
+    Component.onCompleted: Accessibility.refresh()
 
     ColumnLayout {
         anchors.horizontalCenter: parent.horizontalCenter
