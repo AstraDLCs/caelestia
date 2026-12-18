@@ -54,11 +54,12 @@ QStringList xeFrequencyDirs() {
                 const QStringList gts = tileDir.entryList({ QStringLiteral("gt*") }, QDir::Dirs | QDir::NoDotAndDotDot);
                 for (const QString& gt : gts) {
                     const QDir gtDir(tileDir.filePath(gt));
-                    const QStringList freqs = gtDir.entryList({ QStringLiteral("freq*") }, QDir::Dirs | QDir::NoDotAndDotDot);
+                    const QStringList freqs =
+                        gtDir.entryList({ QStringLiteral("freq*") }, QDir::Dirs | QDir::NoDotAndDotDot);
                     for (const QString& freq : freqs) {
                         const QString freqDir = gtDir.filePath(freq);
-                        if (QFile::exists(freqDir + QStringLiteral("/cur_freq"))
-                            && QFile::exists(freqDir + QStringLiteral("/max_freq"))) {
+                        if (QFile::exists(freqDir + QStringLiteral("/cur_freq")) &&
+                            QFile::exists(freqDir + QStringLiteral("/max_freq"))) {
                             out << freqDir;
                         }
                     }
@@ -108,8 +109,7 @@ qreal readRatioPercent(const QString& currentPath, const QString& maxPath) {
 qreal xeUsagePercent() {
     qreal best = -1.0;
     for (const QString& dir : xeFrequencyDirs()) {
-        const qreal percent =
-            readRatioPercent(dir + QStringLiteral("/cur_freq"), dir + QStringLiteral("/max_freq"));
+        const qreal percent = readRatioPercent(dir + QStringLiteral("/cur_freq"), dir + QStringLiteral("/max_freq"));
         if (percent >= 0.0) {
             best = std::max(best, percent);
         }
