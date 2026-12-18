@@ -71,6 +71,24 @@ test_rounded_region_helper_serves_the_corner_cutout() {
     assert_not_contains "$appearance" "Blur corner quality" "the obsolete blur quality control is removed from settings"
 }
 
+test_launcher_blur_anchor_follows_its_clamped_side_edge() {
+    local panels
+    panels="$REPO_ROOT/shell/modules/drawers/Panels.qml"
+
+    assert_file_contains "$panels" 'property string hAnchor: root.launcherHorizontalAnchor(launcher.x, launcher.width, root.width, bar.position, root.launcherAtOsLogo)' \
+        "the launcher blur anchor must follow where the launcher is actually pinned"
+
+    check_qml_function "the launcher blur anchor follows clamped side edges" "$panels" launcherHorizontalAnchor '
+const anchor = launcherHorizontalAnchor;
+assert.equal(anchor(0, 630, 1675, "bottom", true), "left", "left-clamped launcher anchors to the left border");
+assert.equal(anchor(1045, 630, 1675, "bottom", true), "right", "right-clamped launcher anchors to the right border");
+assert.equal(anchor(500, 630, 1675, "bottom", true), "none", "launcher with room on both sides stays detached");
+assert.equal(anchor(0, 630, 630, "bottom", true), "both", "full-width launcher anchors to both borders");
+assert.equal(anchor(0, 630, 1675, "left", true), "left", "vertical bar keeps its side anchor");
+assert.equal(anchor(0, 630, 1675, "bottom", false), "center", "a launcher not at the OS logo stays centered");
+'
+}
+
 test_content_window_blob_drawers_and_context_menu_blur_masks() {
     local qml
     qml="$(cat "$CONTENT_WINDOW")"
