@@ -1,17 +1,29 @@
-<div align="center">
+<h1 align="center">
+  <img src="assets/logo.svg" alt="Caelestia logo" width="96">
+  <br>
+  Caelestia
+</h1>
 
-<img src="assets/animatedlogo.svg" width="88" alt="Caelestia logo" />
+<p align="center">
+  A fluid, morphing interface for your Linux desktop.
+  <br>
+  A community port of the <a href="https://github.com/caelestia-dots/shell">Caelestia Quickshell desktop</a> to KDE Plasma 6.
+</p>
 
-# Caelestia
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="docs/TROUBLESHOOTING.md">Troubleshooting</a> ·
+  <a href=".github/CONTRIBUTING.md">Contributing</a> ·
+  <a href="https://discord.gg/qTkpHrHp5H">Discord</a>
+</p>
 
-A desktop shell for KDE Plasma 6
-
-[![Release](https://img.shields.io/github/v/release/caelestia-kde/caelestia?style=for-the-badge&labelColor=101418)](https://github.com/caelestia-kde/caelestia/releases)
-[![Build](https://img.shields.io/github/actions/workflow/status/caelestia-kde/caelestia/validate.yml?branch=dev&style=for-the-badge&label=build&labelColor=101418)](https://github.com/caelestia-kde/caelestia/actions/workflows/validate.yml)
-[![License](https://img.shields.io/badge/license-GPL--3.0--or--later-9bd0cc?style=for-the-badge&labelColor=101418)](LICENSE)
-[![Discord](https://img.shields.io/badge/Discord-5865F2?logo=discord&logoColor=white&style=for-the-badge&labelColor=101418)](https://discord.gg/qTkpHrHp5H)
-
-</div>
+<p align="center">
+  <a href="https://github.com/caelestia-kde/caelestia/releases/latest"><img src="https://img.shields.io/github/v/release/caelestia-kde/caelestia?label=release&style=flat-square" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue?style=flat-square" alt="License: GPL-3.0-or-later"></a>
+  <a href="https://github.com/caelestia-kde/caelestia/actions/workflows/validate.yml"><img src="https://github.com/caelestia-kde/caelestia/actions/workflows/validate.yml/badge.svg" alt="Validate workflow status"></a>
+  <a href="https://caelestiakde.com"><img src="https://img.shields.io/badge/website-caelestiakde.com-9bd0cc?style=flat-square" alt="Website"></a>
+</p>
 
 <!-- markdownlint-disable-next-line MD034 -- a bare URL is what GitHub turns into an inline video player -->
 https://github.com/user-attachments/assets/38b24e7f-fdd9-43db-872b-8c0ac23a44fd
@@ -54,69 +66,34 @@ Lead Developers:
 
 ## Install
 
+**Requirements**
+
 Caelestia runs on Arch-based systems, Fedora 42 or later, and Debian-based distributions. You need systemd, KDE Plasma 6 on Wayland and Qt 6.9 or newer. X11 sessions are not supported.
 
 ```bash
 curl -fsSL caelestiakde.com/install.sh | sh
 ```
-The installer TUI walks through a preflight check (This Machine), a setup preset, a reviewable plan, administrator authorization, the run, and a result screen. Screens scale to the terminal size, keep decisions concise, and hide exhaustive details behind `D`; credits: ladybug-me and 0xSolanaceae. It keeps a per-run log, saves your answers for re-runs, and can resume an interrupted install. Run `caelestia-install --help` or press `?` in the TUI for keys and options; `--dry-run` prints the plan without changing anything, and `--demo` runs the full interactive flow with simulated steps and no changes.
+
+The installer detects your distribution, installs the packages and copies the shell into place, keeping a backup of any config file it replaces. If you would rather read it first, the script is [install.sh](https://github.com/caelestia-kde/caelestia/blob/main/install.sh) and the step-by-step guide is on [caelestiakde.com/install](https://caelestiakde.com/install).
 
 
-## Update
+## Good to know
 
-Open Nexus with <kbd>Meta</kbd>+<kbd>U</kbd>, go to Updates, pick `main` or `dev`, and press Install Updates.
-
-`main` is the stable branch. `dev` gets changes first and can break. Your shell settings live in `~/.config/caelestia/shell.json` and survive updates.
-
-You can also update from the TUI installer or by running `update.sh` in your checkout.
-
-## Uninstall
-
-In Nexus, open System, then About, and press Uninstall Caelestia. The uninstaller opens in a terminal and asks you to confirm. It can restore the backups it made during install.
-
-If the shell is not running, run `uninstall.sh` from your checkout, or choose Uninstall in the TUI installer.
-
-## Troubleshooting
-
-[docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) covers build failures, colors that don't apply, blur and screencast problems, lock screen issues and failed updates, with the command to run for each.
-
-## FAQ
-
-<details>
-<summary>Do I need Hyprland?</summary>
-
-No. This is the Plasma 6 build and it runs on KWin. Hyprland is only needed for the original [caelestia-dots/caelestia](https://github.com/caelestia-dots/caelestia) dotfiles.
-</details>
-
-<details>
-<summary>Does it replace Plasma?</summary>
-
-Plasma keeps running and KWin stays the compositor. Caelestia draws the bar, the desktop and the lock screen itself.
-</details>
-
-<details>
-<summary>Will it change my KDE settings?</summary>
-
-It writes the settings it needs, including shortcuts, window rules, autostart entries and the login theme, and keeps backups of the files it replaces. Uninstall can put them back. Your own dotfiles stay untouched.
-</details>
-
-<details>
-<summary>Which branch should I use?</summary>
-
-`main` for daily use, `dev` to test what lands next. The Updates page in Nexus lets you switch.
-</details>
+- **Does it replace Plasma?** No. Caelestia replaces the shell surfaces; KWin remains the compositor and Plasma apps and services are untouched.
+- **Which branch should I run?** `main` is the stable branch. `dev` gets changes first and can break. Use whatever suits your personal danger level!
+- **Something broke?** Check [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md), ask on [Discord](https://discord.gg/qTkpHrHp5H) or open an issue.
 
 ## Contributing
 
-Pull requests go to the `dev` branch.
+Bug fixes, features, translations and plugins are all welcome. Read [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) first.
 
 ```bash
 git clone https://github.com/caelestia-kde/caelestia ~/caelestia-kde
 cd ~/caelestia-kde
-bash scripts/setup.sh
+bash scripts/setup.sh  # full install, do this at least once
+make test              # tests CI runs
+make check             # linters CI runs
 ```
-
-[.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) covers the edit, test and restart loop for QML, the C++ plugin, the lock screen and the installer, plus the code style. Design notes for the KWin plugin, blur, lock screen and shortcuts live in [docs/architecture](docs/architecture). CI runs the checks on every pull request, and the [Discord](https://discord.gg/qTkpHrHp5H) is the fastest place to ask a question.
 
 ## Credits
 
@@ -130,11 +107,17 @@ bash scripts/setup.sh
 - [dharmx](https://github.com/dharmx/walls) for the default wallpapers.
 - [ItsXyzzy](https://github.com/ItsXyzzy) for desktop tabs and the battery popout ([mods.craigdowdall.dev](https://mods.craigdowdall.dev/)).
 
-Thank you to all of our [contributors](https://github.com/caelestia-kde/caelestia/graphs/contributors) who have helped us make this project the best it can be!
+## Community
 
-## License
+Caelestia is a community port of [caelestia-dots/shell](https://github.com/caelestia-dots/shell), by soramanew and the Caelestia contributors.
 
-Caelestia is released under the GPL-3.0-or-later. See [LICENSE](LICENSE).
+Thank you to all of our contributors who have helped us make this project the best it can be!
+
+<p align="center">
+  <a href="https://github.com/caelestia-kde/caelestia/graphs/contributors">
+    <img src="https://contrib.rocks/image?repo=caelestia-kde/caelestia" alt="Caelestia contributors">
+  </a>
+</p>
 
 ## Star history
 
@@ -145,3 +128,7 @@ Caelestia is released under the GPL-3.0-or-later. See [LICENSE](LICENSE).
    <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=caelestia-kde/caelestia&type=date&legend=top-left&sealed_token=NFI4jXcoZAI26MlGX2jEasHMRd1PIS09clm_CVDS7SFGajH3wiHlN72P8WzuOQT2k2F71ZOCGl_xoy8eVpWlWtA0ACY3koK0NIS1-vLecN0vbvYgrZDN9kp8sQn7NT2xPNeilgrmzYWTzgdQYgskaDMGophAKmy6r6LUfQj8iFjy-Gunuqnte3EY14fX" />
  </picture>
 </a>
+
+## License
+
+Caelestia is released under the GPL-3.0-or-later. See [LICENSE](LICENSE).
