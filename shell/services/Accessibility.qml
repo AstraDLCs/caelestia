@@ -58,10 +58,12 @@ Singleton {
             Quickshell.execDetached(["orca"]);
     }
 
-    Component.onCompleted: {
+    function refresh(): void {
         effectsProcess.running = true;
-        root.applySystemScale();
+        orcaCheck.running = true;
     }
+
+    Component.onCompleted: root.applySystemScale()
 
     onFollowSystemChanged: root.applySystemScale()
 
@@ -88,7 +90,7 @@ Singleton {
         id: orcaCheck
 
         command: ["bash", "-c", "command -v orca"]
-        running: true
+        running: false
 
         stdout: StdioCollector {
             onStreamFinished: root.screenReaderInstalled = text.trim().length > 0

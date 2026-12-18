@@ -13,6 +13,8 @@ import qs.modules.nexus.common
 PageBase {
     id: root
 
+    Component.onCompleted: Accessibility.refresh()
+
     readonly property var effectRows: [
         {
             id: "zoom",

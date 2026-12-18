@@ -20,6 +20,7 @@ Item {
         MusicScene.hasMediaShape(DesktopLayout.widgets, DesktopLayout.positions, Screens.screens, root.screen?.name ?? ""))
     readonly property bool windowHidesVisualiser: Kwin.windowHidesDesktopWidgets(root.screen ? root.screen.name : "", Config.background.visualiser.hideOnAllMonitors)
     readonly property bool shouldBeActive: Config.background.visualiser.enabled && !circularModeActive && !Audio.muted && !(GameMode.enabled && GlobalConfig.utilities.gameMode.disableVisualizer) && (!Config.background.visualiser.autoHide || !windowHidesVisualiser)
+    readonly property bool audioPresent: Audio.appStreams.length > 0 || (Players.active?.isPlaying ?? false)
     property real offset: shouldBeActive ? 0 : screen.height * 0.2
     readonly property var barWrapper: {
         let name = root.screen ? root.screen.name : undefined;
@@ -42,7 +43,7 @@ Item {
             anchors.fill: parent
             anchors.topMargin: root.offset
             anchors.bottomMargin: -root.offset
-            active: root.opacity > 0
+            active: root.opacity > 0 && root.audioPresent
             sourceComponent: Item {
                 ServiceRef {
                     service: Audio.cava

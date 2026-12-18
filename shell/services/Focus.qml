@@ -128,7 +128,7 @@ Singleton {
 
     Timer {
         interval: 30 * 1000
-        running: true
+        running: root.enabled
         repeat: true
         onTriggered: root.sync()
     }
