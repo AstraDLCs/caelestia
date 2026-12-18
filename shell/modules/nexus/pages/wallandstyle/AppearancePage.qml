@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import QtCore
 import Quickshell
 import Quickshell.Io
 import Caelestia
@@ -173,31 +172,6 @@ PageBase {
                 checked: GlobalConfig.appearance.blurMask
                 enabled: GlobalConfig.appearance.transparency.enabled && GlobalConfig.appearance.blur
                 onToggled: GlobalConfig.appearance.blurMask = checked
-            }
-
-            Settings {
-                id: blurSettings
-
-                property int blurQuality: 20
-
-                category: "Blur"
-            }
-
-            StepperRow {
-                reset: ({
-                    customGet: () => blurSettings.blurQuality,
-                    customSet: v => blurSettings.blurQuality = v,
-                    customDef: 20
-                })
-                label: qsTr("Blur corner quality")
-                badge: qsTr("Restart")
-                subtext: qsTr("Higher values cost frames")
-                value: blurSettings.blurQuality
-                enabled: GlobalConfig.appearance.transparency.enabled && GlobalConfig.appearance.blur
-                from: 1
-                to: 100
-                stepSize: 1
-                onMoved: v => blurSettings.blurQuality = Math.round(v)
             }
         }
 

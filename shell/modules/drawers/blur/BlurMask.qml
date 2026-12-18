@@ -21,6 +21,13 @@ Region {
     property real invertedRadius: 0
     property bool live: true
 
+    readonly property bool masked: GlobalConfig.appearance.blurMask
+    readonly property bool active: root.offsets.isActive
+    readonly property real rTL: Math.min(root.offsets.rTop, root.offsets.rLeft)
+    readonly property real rTR: Math.min(root.offsets.rTop, root.offsets.rRight)
+    readonly property real rBL: Math.min(root.offsets.rBottom, root.offsets.rLeft)
+    readonly property real rBR: Math.min(root.offsets.rBottom, root.offsets.rRight)
+
     property BlurOffsets offsets: BlurOffsets {
         target: root.target
         live: root.live
@@ -37,35 +44,18 @@ Region {
         invertedRadius: root.invertedRadius
     }
 
-    BlurBodies {
-        bX: root.offsets.bX
-        bY: root.offsets.bY
-        bW: root.offsets.bW
-        bH: root.offsets.bH
-        inLeft: root.offsets.inLeft
-        inRight: root.offsets.inRight
-        inTop: root.offsets.inTop
-        inBottom: root.offsets.inBottom
-    }
-
-    BlurCorners {
-        vAnchor: root.vAnchor
-        hAnchor: root.hAnchor
-        blurQuality: root.offsets.blurSettings.blurQuality
-        inLeft: root.offsets.inLeft
-        inRight: root.offsets.inRight
-        inTop: root.offsets.inTop
-        inBottom: root.offsets.inBottom
-        rTop: root.offsets.rTop
-        rBottom: root.offsets.rBottom
-        rLeft: root.offsets.rLeft
-        rRight: root.offsets.rRight
-    }
+    x: (root.masked && root.active) ? root.offsets.bX : 0
+    y: (root.masked && root.active) ? root.offsets.bY : 0
+    width: (root.masked && root.active) ? root.offsets.bW : 0
+    height: (root.masked && root.active) ? root.offsets.bH : 0
+    topLeftRadius: (root.masked && root.active && root.rTL >= 1) ? root.rTL : 0
+    topRightRadius: (root.masked && root.active && root.rTR >= 1) ? root.rTR : 0
+    bottomLeftRadius: (root.masked && root.active && root.rBL >= 1) ? root.rBL : 0
+    bottomRightRadius: (root.masked && root.active && root.rBR >= 1) ? root.rBR : 0
 
     BlurInvertedCorners {
         vAnchor: root.vAnchor
         hAnchor: root.hAnchor
-        blurQuality: root.offsets.blurSettings.blurQuality
         bX: root.offsets.bX
         bY: root.offsets.bY
         bW: root.offsets.bW
