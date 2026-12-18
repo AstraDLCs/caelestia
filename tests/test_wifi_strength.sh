@@ -58,16 +58,12 @@ test_a_full_signal_reaches_the_full_icon() {
 }
 
 test_the_link_reading_has_its_own_owner() {
-    assert_file_contains "$SIGNAL" 'readonly property int strength: root.reading >= 0 ? root.reading : (Nmcli.active?.strength ?? 0)' \
-        "the live link wins, and NetworkManager answers when the driver cannot"
-    assert_file_contains "$SIGNAL" 'property int reading: -1' \
-        "with no-reading kept apart from no-signal"
-    assert_file_contains "$SIGNAL" 'command: ["iw", "dev", root.interfaceName, "link"]' \
-        "the reading comes from the driver"
-    assert_file_contains "$SIGNAL" 'running: root.watchable' \
-        "and is only taken while there is a link to read"
-    assert_file_contains "$SIGNAL" 'root.reading = -1;' \
-        "a dropped link forgets its last reading"
+    assert_file_contains "$SIGNAL" 'readonly property int strength: Nmcli.active?.strength ?? 0' \
+        "the link strength comes from NetworkManager's active access point"
+    assert_file_not_contains "$SIGNAL" 'command: ["iw"' \
+        "no external iw process is spawned to read the link"
+    assert_file_contains "$NMQT" 'NetworkManager::AccessPoint::signalStrengthChanged' \
+        "the access point's strength changes drive refreshes in process"
     assert_file_contains "$NMQT" 'details[QStringLiteral("interface")] = wifiDev->interfaceName();' \
         "the interface to ask about comes from the service that owns the device"
     assert_file_not_contains "$NMCLI" 'iw", "dev"' \

@@ -1206,6 +1206,17 @@ void NmQt::refreshNetworks() {
     connect(wifiDev.data(), &NetworkManager::WirelessDevice::accessPointDisappeared, this,
         &NmQt::onAccessPointDisappeared, Qt::UniqueConnection);
 
+    const auto strengthAp = wifiDev->activeAccessPoint();
+    if (m_strengthAp.data() != strengthAp.data()) {
+        if (m_strengthAp)
+            disconnect(m_strengthAp.data(), nullptr, this, nullptr);
+        m_strengthAp = strengthAp.data();
+        if (strengthAp)
+            connect(strengthAp.data(), &NetworkManager::AccessPoint::signalStrengthChanged, this, [this](int) {
+                refreshNetworks();
+            });
+    }
+
     QVariantList newList;
     QVariantMap activeAp;
     const auto aps = wifiDev->accessPoints();

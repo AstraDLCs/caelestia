@@ -3,10 +3,12 @@
 
 #include <qqmlintegration.h>
 
+#include <NetworkManagerQt/AccessPoint>
 #include <NetworkManagerQt/Connection>
 #include <NetworkManagerQt/Device>
 #include <NetworkManagerQt/WirelessDevice>
 #include <QDateTime>
+#include <QPointer>
 #include <QJSValue>
 #include <QObject>
 #include <QStringList>
@@ -210,6 +212,7 @@ private:
     bool m_scanning = false;
     bool m_initialised = false;
 
+    QPointer<NetworkManager::AccessPoint> m_strengthAp;
     HotspotController* m_hotspot = nullptr;
     QTimer* m_scanWatchdog = nullptr;
     QString m_wirelessDeviceUni;
