@@ -37,14 +37,16 @@ test_the_frosted_cards_share_one_blurred_wallpaper() {
 }
 
 test_the_desktop_layer_stays_above_plasmas_desktop_window() {
-    assert_contains "$BG_SRC" 'WlrLayershell.layer: WlrLayer.Bottom' \
-        "the desktop must not use KWin's Background layer, where Plasma's desktop window hides it"
+    assert_contains "$BG_SRC" 'WlrLayershell.layer: win.useBottomLayer ? WlrLayer.Bottom : WlrLayer.Background' \
+        "the desktop uses Bottom on KWin and keeps the existing layer elsewhere"
+    assert_contains "$BG_SRC" 'XDG_CURRENT_DESKTOP' \
+        "the layer choice is scoped to the compositor that needs it"
 }
 
 test_hidden_desktop_widgets_can_be_paused() {
     assert_contains "$BG_CONFIG" 'CONFIG_PROPERTY(bool, onlyRunWidgetsWhenVisible, false)' \
         "the performance toggle must default to keeping widgets running"
-    assert_contains "$BG_SRC" 'readonly property bool widgetsActive: !Config.background.onlyRunWidgetsWhenVisible || drawsOverFullscreen || !Kwin.windowHidesDesktopWidgets(modelData.name, false)' \
+    assert_contains "$BG_SRC" 'readonly property bool widgetsActive: DesktopVisibility.widgetsActive(modelData.name)' \
         "presets can pause widgets when the desktop is covered, while overlays keep them alive"
     assert_contains "$BG_SRC" 'widgetsActive: win.widgetsActive' \
         "desktop icons and their widgets receive the activity gate"
@@ -54,12 +56,54 @@ test_hidden_desktop_widgets_can_be_paused() {
         "music snowfall pauses while hidden"
     assert_contains "$BG_SRC" 'active: win.widgetsActive && !reloading' \
         "plugin background widgets pause while hidden"
-    assert_contains "$ICONS_SRC" 'property bool widgetsActive: true' \
-        "desktop widgets default to active when no gate is supplied"
+    assert_contains "$ICONS_SRC" 'required property bool widgetsActive' \
+        "desktop widgets receive their activity gate explicitly"
     assert_contains "$ICONS_SRC" 'active: !!root.wallpaper && !GameMode.enabled && root.widgetsActive && bigModel.count > 0' \
         "the shared card blur pauses while hidden"
-    assert_contains "$BIG_SRC" 'active: root.controller.widgetsActive !== false' \
+    assert_contains "$BIG_SRC" 'active: root.controller.widgetsActive' \
         "each desktop widget unloads while hidden and comes back when the desktop is visible"
+}
+
+test_desktop_widget_activity_follows_the_setting_and_overlays() {
+    local visibility="$REPO_ROOT/shell/services/DesktopVisibility.qml"
+    assert_file_exists "$visibility"
+    check_qml_function "editing overlays keep the desktop interactive" "$visibility" interactive '
+function setup({ edit = false, widgetEdit = false, overview = false, rename = false } = {}) {
+    globalThis.ContextMenuStore = { editMode: edit };
+    globalThis.WidgetEditor = { active: widgetEdit };
+    globalThis.Kwin = {
+        screenForName: name => ({ name }),
+        monitorFor: screen => "monitor:" + screen.name,
+    };
+    globalThis.Visibilities = { screens: new Map([["monitor:eDP-1", { overview }]]) };
+    globalThis.DesktopLayout = { controllerFor: () => ({ renameActive: rename }) };
+}
+setup();
+assert.strictEqual(interactive("eDP-1"), false, "an idle desktop is not interactive");
+setup({ edit: true });
+assert.strictEqual(interactive("eDP-1"), true, "context-menu edit mode is interactive");
+setup({ widgetEdit: true });
+assert.strictEqual(interactive("eDP-1"), true, "the widget editor is interactive");
+setup({ overview: true });
+assert.strictEqual(interactive("eDP-1"), true, "overview is interactive");
+setup({ rename: true });
+assert.strictEqual(interactive("eDP-1"), true, "renaming is interactive");'
+    check_qml_function "widget activity follows the setting, coverage, and overlay state" "$visibility" widgetsActive '
+function setup({ enabled = true, covered = true, overlay = false } = {}) {
+    globalThis.GlobalConfig = { forScreen: () => ({ background: { onlyRunWidgetsWhenVisible: enabled } }) };
+    globalThis.Kwin = {
+        windowHidesDesktopWidgets: () => covered,
+    };
+    globalThis.root = { interactive: () => overlay };
+}
+setup({ enabled: false });
+assert.strictEqual(widgetsActive("eDP-1"), true, "disabled setting keeps the old always-running behaviour");
+setup();
+assert.strictEqual(widgetsActive("eDP-1"), false, "covered desktop pauses widgets when enabled");
+setup({ overlay: true });
+assert.strictEqual(widgetsActive("eDP-1"), true, "an interactive overlay keeps widgets loaded");
+setup({ covered: false });
+assert.strictEqual(widgetsActive("eDP-1"), true, "an uncovered desktop keeps widgets running");'
 }
 
 run_tests

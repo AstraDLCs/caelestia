@@ -25,7 +25,10 @@ Singleton {
     /// Why another feature wants quiet: a game, a focus session, a stream. Reasons are
     /// named so they cannot clobber one another, and none of them touch `dnd`.
     property var dndHolders: ({})
-    readonly property bool quiet: props.dnd || Object.keys(root.dndHolders).length > 0
+    /// A manual "off" overrides active holds without dropping them, so a feature
+    /// reasserting its reason does not turn quiet back on; releasing every hold clears it.
+    property bool holdsSuppressed: false
+    readonly property bool quiet: props.dnd || (Object.keys(root.dndHolders).length > 0 && !root.holdsSuppressed)
     property string lastSavedState: ""
     property string activeTargetOutput: ""
     property bool loaded
@@ -41,17 +44,33 @@ Singleton {
             delete next[reason];
 
         root.dndHolders = next;
+        if (!held && Object.keys(next).length === 0)
+            root.holdsSuppressed = false;
+    }
+
+    function announceQuietChange(enabled: bool): void {
+        if (!GlobalConfig.utilities.toasts.dndChanged)
+            return;
+
+        if (enabled)
+            Toaster.toast(qsTr("Do not disturb enabled"), qsTr("Popup notifications are now disabled"), "do_not_disturb_on");
+        else
+            Toaster.toast(qsTr("Do not disturb disabled"), qsTr("Popup notifications are now enabled"), "do_not_disturb_off");
     }
 
     function setQuiet(value: bool): void {
+        const wasQuiet = root.quiet;
+        const wasDnd = props.dnd;
         if (value) {
+            root.holdsSuppressed = false;
             props.dnd = true;
-            return;
+        } else {
+            root.holdsSuppressed = Object.keys(root.dndHolders).length > 0;
+            props.dnd = false;
         }
-
-        props.dnd = false;
-        if (Object.keys(root.dndHolders).length > 0)
-            root.dndHolders = {};
+        const nowQuiet = props.dnd || (Object.keys(root.dndHolders).length > 0 && !root.holdsSuppressed);
+        if (nowQuiet !== wasQuiet && props.dnd === wasDnd)
+            root.announceQuietChange(nowQuiet);
     }
 
     function toggleQuiet(): void {
@@ -233,13 +252,9 @@ Singleton {
     }
 
     onDndChanged: {
-        if (!GlobalConfig.utilities.toasts.dndChanged)
-            return;
-
-        if (dnd)
-            Toaster.toast(qsTr("Do not disturb enabled"), qsTr("Popup notifications are now disabled"), "do_not_disturb_on");
-        else
-            Toaster.toast(qsTr("Do not disturb disabled"), qsTr("Popup notifications are now enabled"), "do_not_disturb_off");
+        const effectiveQuiet = root.dnd || (Object.keys(root.dndHolders).length > 0 && !root.holdsSuppressed);
+        if (effectiveQuiet === root.dnd)
+            root.announceQuietChange(root.dnd);
     }
 
     onListChanged: {

@@ -251,13 +251,20 @@ PanelWindow {
 
     property bool toolbarAtTop: false
 
-    function updateToolbarPosition(mouseY: real): void {
-        if (root.phase !== RegionSelection.Phase.Select) {
+    function toolbarShouldBeAtTop(dragging: bool, selectionBottom: real, screenHeight: real, barHeight: real): bool {
+        if (!dragging || barHeight <= 0)
+            return false;
+        return selectionBottom >= screenHeight - barHeight - 24;
+    }
+
+    function updateToolbarPosition(): void {
+        if (root.phase !== RegionSelection.Phase.Select || !root.dragging) {
             root.toolbarAtTop = false;
             return;
         }
         const barHeight = regionSelectionControls.height > 0 ? regionSelectionControls.height : regionSelectionControls.implicitHeight;
-        root.toolbarAtTop = mouseY >= root.height - barHeight - 24;
+        const selectionBottom = Math.max(root.dragStartY, root.draggingY);
+        root.toolbarAtTop = root.toolbarShouldBeAtTop(root.dragging, selectionBottom, root.height, barHeight);
     }
 
     onPhaseChanged: {
@@ -281,6 +288,7 @@ const snapIdx = snapId > 0 ? snapId - 1 : 0;
 root.snapshotWorkspaceUuid = Kwin.workspaces[snapIdx]
     ? Kwin.workspaces[snapIdx].id : "";
 
+        root.toolbarAtTop = false;
         root.visible = true;
         mouseArea.forceActiveFocus();
     }
@@ -387,15 +395,20 @@ root.snapshotWorkspaceUuid = Kwin.workspaces[snapIdx]
         onPressed: (mouse) => {
             mouse.accepted = true;
             root.mouseButton = mouse.button;
-            root.updateToolbarPosition(mouse.y);
-            if (root.showWindowOutlines) return;
+            if (root.showWindowOutlines) {
+                root.toolbarAtTop = false;
+                return;
+            }
             root.dragStartX = mouse.x;
             root.dragStartY = mouse.y;
             root.draggingX = mouse.x;
             root.draggingY = mouse.y;
             root.dragging = true;
+            root.updateToolbarPosition();
         }
         onReleased: (mouse) => {
+            root.dragging = false;
+            root.toolbarAtTop = false;
             if (root.showWindowOutlines) {
                 if (root.targetedWindowAddress) {
                     root.snipWindow(root.targetedWindowAddress);
@@ -406,7 +419,6 @@ root.snapshotWorkspaceUuid = Kwin.workspaces[snapIdx]
                 return;
             }
 
-            root.dragging = false;
             if (root.draggingX === root.dragStartX && root.draggingY === root.dragStartY) {
                 if (root.targetedRegionValid()) {
                     root.setRegionToTargeted();
@@ -428,14 +440,17 @@ root.snapshotWorkspaceUuid = Kwin.workspaces[snapIdx]
             root.snip();
         }
         onPositionChanged: (mouse) => {
-            root.updateToolbarPosition(mouse.y);
             root.updateTargetedRegion(mouse.x, mouse.y);
-            if (root.showWindowOutlines || !root.dragging) return;
+            if (root.showWindowOutlines || !root.dragging) {
+                root.toolbarAtTop = false;
+                return;
+            }
             root.draggingX = mouse.x;
             root.draggingY = mouse.y;
             root.dragDiffX = mouse.x - root.dragStartX;
             root.dragDiffY = mouse.y - root.dragStartY;
             root.points.push({ x: mouse.x, y: mouse.y });
+            root.updateToolbarPosition();
         }
         onExited: root.toolbarAtTop = false
 

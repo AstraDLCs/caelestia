@@ -18,8 +18,8 @@ Item {
     id: root
 
     required property ShellScreen screenData
+    required property bool widgetsActive
     property Item wallpaper: null
-    property bool widgetsActive: true
     readonly property point gridOrigin: Qt.point(gridItem.x, gridItem.y)
     // The same origin in window coordinates: the layer that draws the cards' edges sits
     // above whatever a plugin paints over them, so it cannot measure from the grid itself.

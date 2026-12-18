@@ -61,10 +61,15 @@ test_the_screenshot_temps_come_from_the_shared_helper() {
 
 test_the_screenshot_toolbar_moves_out_of_the_selection() {
     local selection="$SHELL_DIR/modules/screenshot/regionSelector/RegionSelection.qml"
-    assert_file_contains "$selection" 'property bool toolbarAtTop' \
-        "the floating capture toolbar needs a temporary top position"
-    assert_contains "$(cat "$selection")" 'root.toolbarAtTop ? edgeMargin : root.height - height' \
-        "the toolbar flips to the top when the pointer reaches its area"
+    check_qml_function "the capture toolbar moves aside only while a crop reaches it" "$selection" toolbarShouldBeAtTop '
+assert.strictEqual(toolbarShouldBeAtTop(false, 1080, 1080, 56), false, "the toolbar stays clickable at the bottom when not cropping");
+assert.strictEqual(toolbarShouldBeAtTop(true, 1080 - 56 - 24, 1080, 56), true, "a crop reaching the toolbar area moves it to the top");
+assert.strictEqual(toolbarShouldBeAtTop(true, 1080 - 56 - 25, 1080, 56), false, "a crop above the toolbar leaves it at the bottom");
+assert.strictEqual(toolbarShouldBeAtTop(true, 1080, 1080, 0), false, "an unlaid-out toolbar has no area to avoid");'
+    assert_file_contains "$selection" 'root.toolbarAtTop ? edgeMargin : root.height - height' \
+        "the toolbar flips to the top while cropping near the bottom"
+    assert_file_contains "$selection" 'if (root.phase !== RegionSelection.Phase.Select || !root.dragging)' \
+        "the toolbar does not chase the pointer once cropping ends"
 }
 
 test_a_plugin_directory_name_cannot_write_the_list() {

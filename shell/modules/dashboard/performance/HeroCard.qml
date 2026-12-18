@@ -151,7 +151,7 @@ StyledRect {
             line1: root.history // qmllint disable missing-type
             line1Color: root.accent
             line1FillAlpha: 0.2
-            maxValue: root.smoothMax
+            maxValue: Math.max(root.smoothMax, root.history?.maximum ?? 0)
             historyLength: UsageHistory.historyLength
             smooth: true
 

@@ -38,8 +38,13 @@ constexpr qint64 kSharingGraceMs = 5000;
         u"com.dec05eba.gpu_screen_recorder"_s,
         u"gpu-screen-recorder"_s,
         u"gpu_screen_recorder"_s,
+        u"gpu screen recorder"_s,
     };
-    return s_whitelist.contains(name);
+    const QString normalized = name.trimmed().toLower();
+    if (s_whitelist.contains(normalized)) {
+        return true;
+    }
+    return normalized.contains(u"gpu-screen-recorder"_s) || normalized.contains(u"gpu_screen_recorder"_s);
 }
 
 } // namespace
