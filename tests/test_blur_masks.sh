@@ -13,12 +13,12 @@ test_blur_corners_guard_zero_radius_corners() {
     local qml
     qml="$(cat "$BLUR_DIR/BlurCorners.qml")"
 
-    assert_contains "$qml" "readonly property bool hasTL: masked && rTL >= 1" "TL corner must require rTL >= 1"
-    assert_contains "$qml" "readonly property bool hasTR: masked && rTR >= 1" "TR corner must require rTR >= 1"
-    assert_contains "$qml" "readonly property bool hasBL: masked && rBL >= 1" "BL corner must require rBL >= 1"
-    assert_contains "$qml" "readonly property bool hasBR: masked && rBR >= 1" "BR corner must require rBR >= 1"
-    assert_not_contains "$qml" "isActive(" "corner Regions must use per-corner guards instead of bare isActive"
-    assert_contains "$qml" "Math.sqrt(1 - Math.pow(prev / steps, 2))" "outer-edge arc coverage must remain intact"
+    assert_contains "$qml" "readonly property bool masked: GlobalConfig.appearance.blurMask" "corners only draw with blurMask on"
+    assert_contains "$qml" "topLeftRadius: (masked && rTL >= 1) ? rTL : 0" "TL corner uses the native Region radius"
+    assert_contains "$qml" "topRightRadius: (masked && rTR >= 1) ? rTR : 0" "TR corner uses the native Region radius"
+    assert_contains "$qml" "bottomLeftRadius: (masked && rBL >= 1) ? rBL : 0" "BL corner uses the native Region radius"
+    assert_contains "$qml" "bottomRightRadius: (masked && rBR >= 1) ? rBR : 0" "BR corner uses the native Region radius"
+    assert_not_contains "$qml" "getXVal(" "corners must not emit per-strip Regions"
 }
 
 test_blur_offsets_snap_bounds_and_compute_inverted_radius() {
