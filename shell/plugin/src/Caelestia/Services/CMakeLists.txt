@@ -46,6 +46,12 @@ qml_module(caelestia-services
         processreader.cpp
         processreader.hpp
         gpu.cpp
+        gpuprobe.cpp
+        gpuprobe.hpp
+        gpuprocess.cpp
+        gpuprocess.hpp
+        gpusources.cpp
+        gpusources.hpp
         memory.cpp
         diskinfo.cpp
         storage.cpp
