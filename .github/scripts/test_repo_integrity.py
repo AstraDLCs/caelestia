@@ -875,17 +875,29 @@ class WhatsNewEntryTests(unittest.TestCase):
 
     def test_settings_links_exist(self) -> None:
         registry = (self.SHELL / "modules" / "nexus" / "PageCompRegistry.qml").read_text(encoding="utf-8")
-        keys = set(re.findall(r'key:\s*"([^"]+)"', registry))
+        category_pages: dict[str, set[str]] = {}
+        for chunk in re.split(r"(?m)(?=^ {8}Category \{)", registry)[1:]:
+            keys = re.findall(r'key:\s*"([^"]+)"', chunk)
+            if keys:
+                category_pages[keys[0]] = set(keys[1:])
         missing = []
         for entry in self.entries():
             page = entry["settings_page"]
-            if page and page not in keys:
-                missing.append(f"{entry['id']}: settingsPage {page}")
             sub_page = entry["settings_sub_page"]
-            if sub_page and sub_page not in keys:
-                missing.append(f"{entry['id']}: settingsSubPage {sub_page}")
+            if not page:
+                if sub_page:
+                    missing.append(f"{entry['id']}: settingsSubPage {sub_page} without settingsPage")
+                continue
+            if page not in category_pages:
+                missing.append(f"{entry['id']}: settingsPage {page} (not a Nexus category key)")
+            elif sub_page and sub_page not in category_pages[page]:
+                missing.append(f"{entry['id']}: settingsSubPage {sub_page} (not in {page})")
 
-        self.assertEqual(missing, [], "settings links must name existing Nexus pages: " + ", ".join(missing))
+        self.assertEqual(
+            missing,
+            [],
+            "settings links must name an existing Nexus category and a page inside it: " + ", ".join(missing),
+        )
 
     def test_media_files_exist(self) -> None:
         missing = []

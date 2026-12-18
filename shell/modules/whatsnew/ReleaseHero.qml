@@ -4,7 +4,6 @@ import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
 import qs.components
-import qs.components.controls
 import qs.components.effects
 import qs.services
 
@@ -19,18 +18,13 @@ Item {
     property bool autoplay: true
     property bool revealed: true
     property bool entranceAnimate: false
+    readonly property bool hasMedia: String(root.mediaSource) !== ""
+    readonly property bool wide: root.width >= 640
+    readonly property real visualWidth: Math.min(320, Math.max(220, root.width * 0.34))
+    property real entrance: 1
 
     signal openSettings()
     signal openUrl()
-
-    readonly property bool hasMedia: root.entry ? !!root.entry.mediaUrl : false
-    readonly property bool hasSettings: root.entry ? root.entry.settingsPage !== undefined && root.entry.settingsPage !== null && root.entry.settingsPage !== "" : false
-    readonly property bool hasUrl: root.entry ? root.entry.url !== undefined && root.entry.url !== null && root.entry.url !== "" : false
-    readonly property bool hasActions: root.hasSettings || root.hasUrl
-    readonly property bool wide: root.width >= 640
-    readonly property real visualWidth: Math.min(320, Math.max(220, root.width * 0.34))
-
-    property real entrance: 1
 
     Layout.fillWidth: true
     Layout.minimumWidth: 0
@@ -299,43 +293,12 @@ Item {
             lineHeight: 1.35
         }
 
-        Flow {
-            Layout.fillWidth: true
-            visible: root.hasActions
+        EntryActions {
+            entry: root.entry
+            prominent: true
             spacing: Tokens.spacing.small
-
-            IconTextButton {
-                visible: root.hasSettings
-                text: qsTr("Open in Settings")
-                icon: "settings"
-                type: TextButton.Filled
-                font: Tokens.font.label.large
-                horizontalPadding: Tokens.padding.large
-                verticalPadding: Tokens.padding.medium
-                onClicked: root.openSettings()
-            }
-
-            IconTextButton {
-                visible: !root.hasSettings && root.hasUrl
-                text: qsTr("Learn more")
-                icon: "open_in_new"
-                type: TextButton.Filled
-                font: Tokens.font.label.large
-                horizontalPadding: Tokens.padding.large
-                verticalPadding: Tokens.padding.medium
-                onClicked: root.openUrl()
-            }
-
-            IconTextButton {
-                visible: root.hasSettings && root.hasUrl
-                text: qsTr("Learn more")
-                icon: "open_in_new"
-                type: TextButton.Text
-                font: Tokens.font.label.large
-                horizontalPadding: Tokens.padding.medium
-                verticalPadding: Tokens.padding.medium
-                onClicked: root.openUrl()
-            }
+            onOpenSettings: root.openSettings()
+            onOpenUrl: root.openUrl()
         }
     }
 }

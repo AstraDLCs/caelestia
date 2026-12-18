@@ -4,7 +4,6 @@ import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
 import qs.components
-import qs.components.controls
 import qs.services
 
 StyledRect {
@@ -20,17 +19,12 @@ StyledRect {
     property bool revealed: true
     property bool entranceAnimate: false
     property int revealIndex: 0
+    readonly property bool hasMedia: String(root.mediaSource) !== ""
+    property real entrance: 1
 
     signal previewToggled(var card)
     signal openSettings()
     signal openUrl()
-
-    readonly property bool hasMedia: root.entry ? !!root.entry.mediaUrl : false
-    readonly property bool hasSettings: root.entry ? root.entry.settingsPage !== undefined && root.entry.settingsPage !== null && root.entry.settingsPage !== "" : false
-    readonly property bool hasUrl: root.entry ? root.entry.url !== undefined && root.entry.url !== null && root.entry.url !== "" : false
-    readonly property bool hasActions: root.hasSettings || root.hasUrl
-
-    property real entrance: 1
 
     Layout.fillWidth: true
     Layout.fillHeight: true
@@ -194,7 +188,7 @@ StyledRect {
                 }
             }
 
-            IconAction {
+            WhatsNewIconAction {
                 visible: root.hasMedia
                 Layout.alignment: Qt.AlignTop
                 description: root.expanded ? qsTr("Hide preview") : qsTr("Show preview")
@@ -244,56 +238,10 @@ StyledRect {
             }
         }
 
-        Flow {
-            Layout.fillWidth: true
-            visible: root.hasActions
-            spacing: Tokens.spacing.extraSmall
-
-            IconTextButton {
-                visible: root.hasSettings
-                text: qsTr("Open in Settings")
-                icon: "settings"
-                type: TextButton.Text
-                font: Tokens.font.label.large
-                horizontalPadding: Tokens.padding.small
-                verticalPadding: Tokens.padding.medium
-                onClicked: root.openSettings()
-            }
-
-            IconTextButton {
-                visible: root.hasUrl
-                text: qsTr("Learn more")
-                icon: "open_in_new"
-                type: TextButton.Text
-                font: Tokens.font.label.large
-                horizontalPadding: Tokens.padding.small
-                verticalPadding: Tokens.padding.medium
-                onClicked: root.openUrl()
-            }
-        }
-    }
-
-    component IconAction: IconButton {
-        id: action
-
-        property string description: ""
-
-        type: IconButton.Tonal
-        padding: Tokens.padding.medium
-        accessibleName: action.description
-
-        Loader {
-            asynchronous: true
-            active: action.description !== ""
-            width: 0
-            height: 0
-
-            sourceComponent: Component {
-                Tooltip {
-                    target: action
-                    text: action.description
-                }
-            }
+        EntryActions {
+            entry: root.entry
+            onOpenSettings: root.openSettings()
+            onOpenUrl: root.openUrl()
         }
     }
 }

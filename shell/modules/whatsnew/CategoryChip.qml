@@ -13,13 +13,12 @@ StyledRect {
     property string icon: ""
     property int count: 0
     property bool selected: false
+    readonly property string accessibleLabel: root.count > 0 ? qsTr("%1 (%2)").arg(root.label).arg(root.count) : root.label
+    readonly property color foreground: root.selected ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurfaceVariant
 
     signal activated()
     signal previousRequested()
     signal nextRequested()
-
-    readonly property string accessibleLabel: root.count > 0 ? qsTr("%1 (%2)").arg(root.label).arg(root.count) : root.label
-    readonly property color foreground: root.selected ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurfaceVariant
 
     implicitWidth: row.implicitWidth + Tokens.padding.medium * 2
     implicitHeight: Math.max(40, row.implicitHeight + Tokens.padding.small * 2)

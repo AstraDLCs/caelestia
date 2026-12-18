@@ -1,11 +1,8 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import Quickshell
 
 QtObject {
-    readonly property string assetDir: "../../assets/whatsnew/"
-
     readonly property var list: [
         {
             "id": "desktop_create_new",
@@ -136,12 +133,4 @@ QtObject {
             "description": qsTr("Drawers unload during gameplay and idle effects sleep to cut RAM and VRAM use.")
         }
     ]
-
-    function mediaSource(entry: var): url {
-        if (!entry || !entry.mediaUrl)
-            return "";
-        if (entry.mediaUrl.startsWith("root:"))
-            return Qt.resolvedUrl(`${Quickshell.shellDir}${entry.mediaUrl.slice("root:".length)}`);
-        return Qt.resolvedUrl(`${assetDir}${entry.mediaUrl}`);
-    }
 }

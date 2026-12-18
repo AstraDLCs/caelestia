@@ -15,16 +15,17 @@ Scope {
     property var parsedState: null
 
     function open(): void {
+        root.windowActive = true;
         if (windowLoader.item) {
+            root.pendingOpen = false;
             windowLoader.item.reveal(false);
         } else {
             root.pendingOpen = true;
-            root.windowActive = true;
         }
     }
 
     function toggle(): void {
-        if (windowLoader.item)
+        if (root.windowActive && windowLoader.item)
             windowLoader.item.toggle();
         else
             root.open();

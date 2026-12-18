@@ -4,7 +4,6 @@ import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
 import qs.components
-import qs.components.controls
 import qs.components.images
 import qs.services
 
@@ -25,19 +24,17 @@ Item {
     readonly property bool hasSource: String(root.source) !== ""
     readonly property real mediaHeight: root.hero ? 220 : 190
 
+    function syncPlaying(): void {
+        root.playing = root.active && root.autoplay;
+    }
+
     visible: root.hasSource
     implicitHeight: root.visible ? layout.implicitHeight : 0
 
-    onActiveChanged: root.playing = root.active ? root.autoplay : false
-    onSourceChanged: {
-        if (root.active)
-            root.playing = root.autoplay;
-    }
-
-    Component.onCompleted: {
-        if (root.active)
-            root.playing = root.autoplay;
-    }
+    onActiveChanged: root.syncPlaying()
+    onAutoplayChanged: root.syncPlaying()
+    onSourceChanged: root.syncPlaying()
+    Component.onCompleted: root.syncPlaying()
 
     ColumnLayout {
         id: layout
@@ -72,7 +69,7 @@ Item {
                 visible: root.active && !root.isVideo
                 source: visible ? root.source : ""
                 asynchronous: true
-                playing: visible && Tokens.anim.enabled
+                playing: root.playing && Tokens.anim.enabled
                 fillMode: Image.PreserveAspectFit
             }
 
@@ -81,37 +78,21 @@ Item {
 
                 anchors.fill: parent
                 anchors.margins: Tokens.padding.small
-                active: root.active && root.isVideo && root.playing
+                active: root.active && root.isVideo
+                paused: !root.playing
                 source: root.source
                 fillMode: Image.PreserveAspectFit
             }
 
-            IconButton {
-                id: playButton
-
+            WhatsNewIconAction {
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 anchors.margins: Tokens.padding.small
                 visible: root.active && root.isVideo
-                type: IconButton.Tonal
                 icon: root.playing ? "pause" : "play_arrow"
-                accessibleName: root.playing ? qsTr("Pause preview") : qsTr("Play preview")
+                description: root.playing ? qsTr("Pause preview") : qsTr("Play preview")
                 padding: Tokens.padding.small
                 onClicked: root.playing = !root.playing
-
-                Loader {
-                    asynchronous: true
-                    active: root.isVideo
-                    width: 0
-                    height: 0
-
-                    sourceComponent: Component {
-                        Tooltip {
-                            target: playButton
-                            text: playButton.accessibleName
-                        }
-                    }
-                }
             }
         }
 

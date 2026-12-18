@@ -6,6 +6,7 @@ Item {
     id: root
 
     property bool active: false
+    property bool paused: false
     property url source
     property int fillMode: Image.PreserveAspectFit
     property real playbackRate: 1.0
@@ -40,6 +41,13 @@ Item {
             target: loader.item
             property: "playbackRate"
             value: root.playbackRate
+        }
+
+        Binding {
+            when: loader.status === Loader.Ready
+            target: loader.item
+            property: "paused"
+            value: root.paused
         }
     }
 }

@@ -9,7 +9,17 @@ Item {
     property url source
     property int fillMode: VideoOutput.PreserveAspectFit
     property real playbackRate: 1.0
+    property bool paused: false
     readonly property alias playing: player.playing
+
+    onPausedChanged: {
+        if (player.source.toString() === "")
+            return;
+        if (root.paused)
+            player.pause();
+        else
+            player.play();
+    }
 
     VideoOutput {
         id: videoOut
@@ -23,7 +33,7 @@ Item {
 
         source: root.source
         videoOutput: videoOut
-        autoPlay: true
+        autoPlay: !root.paused
         loops: MediaPlayer.Infinite
         playbackRate: root.playbackRate
     }

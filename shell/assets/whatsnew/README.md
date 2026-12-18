@@ -52,10 +52,11 @@ Append an object to the end of `list` in `Entries.qml`:
   is marked, the newest entry of the latest release is used. Older releases'
   featured entries render as normal cards. Do not mark more than one entry per
   version.
-- `settingsPage`, `settingsSubPage` - the Nexus page (and optional subpage) the
-  card's "Open in Settings" button opens, for example `"appearance"` and
-  `"cursor"`. Optional; the two must name keys that exist in
-  `shell/modules/nexus/PageCompRegistry.qml`.
+- `settingsPage`, `settingsSubPage` - the Nexus category key and an optional
+  page or subpage inside that category that the card's "Open in Settings"
+  button opens, for example `"appearance"` and `"cursor"`. Optional; the keys
+  must exist in `shell/modules/nexus/PageCompRegistry.qml`, and a subpage must
+  belong to its category.
 - `mediaUrl` - a filename in this directory, or `root:/assets/...` to point at a
   shared shell asset. `.mp4`, `.webm`, `.mkv`, `.avi` and `.mov` play muted on a
   loop with a pause control; anything else is shown as a still. Optional; an
