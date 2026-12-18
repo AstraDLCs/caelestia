@@ -14,10 +14,43 @@ import qs.modules.nexus.common
 PageBase {
     id: root
 
-    readonly property var statusRows: BarPlacements.statusPlacementRows
-    readonly property int onBarCount: TrayRegistry.entries.filter(entry => entry.state === "visible" || (!Config.bar.tray.compact && entry.state === "collapsed")).length + root.statusRows.filter(row => row.state === "visible" || (!Config.bar.tray.compact && row.state === "collapsed")).length
-    readonly property int boxCount: Config.bar.tray.compact ? TrayRegistry.entries.filter(entry => entry.state === "collapsed").length + root.statusRows.filter(row => row.state === "collapsed").length : 0
-    readonly property int hiddenCount: TrayRegistry.entries.filter(entry => entry.state === "hidden").length + root.statusRows.filter(row => row.state === "hidden").length
+    readonly property var placementRows: BarPlacements.iconRows
+    readonly property var statusRows: root.placementRows.filter(row => row.kind === "statusIcon")
+    readonly property var barIconRows: root.placementRows.filter(row => row.kind !== "trayItem" && row.kind !== "statusIcon")
+    readonly property int onBarCount: TrayRegistry.entries.filter(entry => entry.state === "visible" || (!Config.bar.tray.compact && entry.state === "collapsed")).length + root.placementRows.filter(row => row.kind !== "trayItem" && (row.state === "visible" || (!Config.bar.tray.compact && row.state === "collapsed"))).length
+    readonly property int boxCount: Config.bar.tray.compact ? TrayRegistry.entries.filter(entry => entry.state === "collapsed").length + root.placementRows.filter(row => row.kind !== "trayItem" && row.state === "collapsed").length : 0
+    readonly property int hiddenCount: TrayRegistry.entries.filter(entry => entry.state === "hidden").length + root.placementRows.filter(row => row.kind !== "trayItem" && row.state === "hidden").length
+
+    property Component placementIcon: Component {
+        MaterialIcon {
+            property var modelData: null
+            property int itemIndex: 0
+
+            text: modelData?.icon ?? "widgets"
+            color: Colours.palette.m3onSurfaceVariant
+            fontStyle: Tokens.font.icon.medium
+            opacity: modelData?.running === false ? 0.5 : 1
+        }
+    }
+
+    property Component placementControl: Component {
+        RowLayout {
+            id: placementStateRow
+
+            property var modelData: ({})
+            property int itemIndex: 0
+            property bool isLast: false
+
+            spacing: Tokens.spacing.extraSmall
+
+            TrayStateButton {
+                trayKey: ""
+                entryId: placementStateRow.modelData.id ?? ""
+                allowForget: false
+                menuOnTop: placementStateRow.isLast
+            }
+        }
+    }
 
     title: qsTr("Tray")
     isSubPage: true
@@ -204,6 +237,35 @@ PageBase {
                 Layout.fillWidth: true
                 Layout.leftMargin: Tokens.padding.small
                 Layout.topMargin: Tokens.spacing.small
+                visible: barIcons.count > 0
+                text: qsTr("Bar icons")
+                color: Colours.palette.m3onSurface
+                font: Tokens.font.label.medium
+            }
+
+            ListEditor {
+                id: barIcons
+
+                function labelFor(item: var): string {
+                    return item.title;
+                }
+
+                function subtextFor(item: var): string {
+                    return item.running ? qsTr("Bar icon") : qsTr("Bar icon · not active");
+                }
+
+                values: root.barIconRows
+                allowRemove: false
+                allowToggle: false
+                allowReorder: false
+                leadingComponent: root.placementIcon
+                trailingComponent: root.placementControl
+            }
+
+            StyledText {
+                Layout.fillWidth: true
+                Layout.leftMargin: Tokens.padding.small
+                Layout.topMargin: Tokens.spacing.small
                 visible: statusIcons.count > 0
                 text: qsTr("Status icons")
                 color: Colours.palette.m3onSurface
@@ -225,43 +287,8 @@ PageBase {
                 allowRemove: false
                 allowToggle: false
                 allowReorder: false
-                leadingComponent: statusIcon
-                trailingComponent: statusStateControl
-
-                Component {
-                    id: statusIcon
-
-                    MaterialIcon {
-                        property var modelData: null
-                        property int itemIndex: 0
-
-                        text: modelData?.icon ?? "widgets"
-                        color: Colours.palette.m3onSurfaceVariant
-                        fontStyle: Tokens.font.icon.medium
-                        opacity: modelData?.running === false ? 0.5 : 1
-                    }
-                }
-
-                Component {
-                    id: statusStateControl
-
-                    RowLayout {
-                        id: statusStateRow
-
-                        property var modelData: ({})
-                        property int itemIndex: 0
-                        property bool isLast: false
-
-                        spacing: Tokens.spacing.extraSmall
-
-                        TrayStateButton {
-                            trayKey: ""
-                            entryId: statusStateRow.modelData.id ?? ""
-                            allowForget: false
-                            menuOnTop: statusStateRow.isLast
-                        }
-                    }
-                }
+                leadingComponent: root.placementIcon
+                trailingComponent: root.placementControl
             }
         }
     }

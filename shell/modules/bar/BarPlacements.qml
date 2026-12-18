@@ -67,20 +67,20 @@ QtObject {
         return zones;
     }
 
-    readonly property var statusPlacementRows: {
-        const rows = [];
-        for (const icon of Config.bar.statusIcons.values ?? []) {
-            const id = BarWidgets.statusIconPrefix + icon.id;
-            rows.push({
-                id: id,
-                key: icon.id,
-                title: BarIconMeta.nameOf(icon.id),
-                icon: BarIconMeta.iconOf(icon.id),
-                running: BarWidgets.statusIconActive(icon.id),
-                state: root.iconStateOf(id)
+    readonly property var iconRows: {
+        const trayItems = {};
+        for (const item of TrayRegistry.entries ?? [])
+            trayItems[item.key] = item;
+        return (root.rows ?? []).map(row => {
+            const tray = row.kind === "trayItem" ? trayItems[row.key] : null;
+            const metaId = row.kind === "statusIcon" ? BarWidgets.statusIconId(row.id) : row.id;
+            return Object.assign({}, row, {
+                title: tray ? tray.title : BarIconMeta.nameOf(metaId),
+                icon: tray ? tray.icon : BarIconMeta.iconOf(metaId),
+                running: row.active,
+                state: root.iconStateOf(row.id)
             });
-        }
-        return rows;
+        });
     }
 
     function kindOf(id: string): string {

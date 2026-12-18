@@ -236,14 +236,18 @@ test_every_icon_is_placed_from_one_list() {
 }
 
 test_status_icons_share_the_placement_list() {
-    assert_file_contains "$PLACEMENTS" "readonly property var statusPlacementRows" \
-        "the placement page lists the status icons beside the tray applications"
+    assert_file_contains "$PLACEMENTS" "readonly property var iconRows" \
+        "the placement page lists every bar icon beside the tray applications"
+    assert_file_contains "$PLACEMENTS" "return (root.rows ?? []).map(row => {" \
+        "and that list is derived from the same rows the bar picker uses"
     assert_file_contains "$PLACEMENTS" "function setIconState(id: string, state: string): void" \
-        "a status icon takes the same on bar, in box and hidden states as a tray application"
+        "a status icon and a bar icon take the same on bar, in box and hidden states as a tray application"
     assert_file_contains "$PAGE" "values: root.statusRows" \
         "the tray settings page shows the status icons in its icon placement section"
-    assert_file_contains "$PAGE" "entryId: statusStateRow.modelData.id" \
-        "each status icon gets the shared placement control"
+    assert_file_contains "$PAGE" "values: root.barIconRows" \
+        "and every other icon the bar offers, including shell health, updates and keep awake"
+    assert_file_contains "$PAGE" "entryId: placementStateRow.modelData.id" \
+        "each icon gets the shared placement control"
     assert_file_contains "$LIST_EDITOR" "property bool allowReorder: true" \
         "the shared list can opt out of dragging when its order belongs to another editor"
 }
