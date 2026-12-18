@@ -21,7 +21,6 @@ Item {
     readonly property bool hasMedia: String(root.mediaSource) !== ""
     readonly property bool wide: root.width >= 640
     readonly property real visualWidth: Math.min(320, Math.max(220, root.width * 0.34))
-    property real entrance: 1
 
     signal openSettings()
     signal openUrl()
@@ -30,54 +29,28 @@ Item {
     Layout.minimumWidth: 0
     implicitHeight: surface.implicitHeight
 
-    opacity: root.entrance
+    opacity: presentation.entrance
     transform: Translate {
-        y: (1 - root.entrance) * 16
+        y: (1 - presentation.entrance) * presentation.distance
     }
 
-    onRevealedChanged: {
-        if (!root.revealed) {
-            revealTimer.stop();
-            root.entrance = 0;
-            return;
-        }
-        if (!root.entranceAnimate || !Tokens.anim.enabled) {
-            revealTimer.stop();
-            root.entrance = 1;
-            return;
-        }
-        root.entrance = 0;
-        revealTimer.restart();
-    }
+    EntryPresentation {
+        id: presentation
 
-    Behavior on entrance {
-        enabled: root.entranceAnimate && Tokens.anim.enabled
-
-        Anim {
-            type: Anim.FastSpatial
-        }
-    }
-
-    Timer {
-        id: revealTimer
-
-        interval: 0
-
-        onTriggered: root.entrance = 1
+        entry: root.entry
+        info: root.info
+        unread: root.unread
+        revealed: root.revealed
+        entranceAnimate: root.entranceAnimate
+        animationsEnabled: Tokens.anim.enabled
+        distance: 16
+        animationDuration: Tokens.anim.durations.expressiveFastSpatial
+        animationEasing: Tokens.anim.expressiveFastSpatial
     }
 
     Accessible.role: Accessible.ListItem
     Accessible.name: root.entry ? root.entry.title : ""
-    Accessible.description: {
-        const parts = [];
-        if (root.info && root.info.label)
-            parts.push(root.info.label);
-        if (root.unread)
-            parts.push(qsTr("Unread"));
-        if (root.entry && root.entry.description)
-            parts.push(root.entry.description);
-        return parts.join(", ");
-    }
+    Accessible.description: presentation.accessibleDescription
 
     Elevation {
         anchors.fill: surface
@@ -166,74 +139,15 @@ Item {
                     accessibleLabel: root.entry && root.entry.title ? root.entry.title : ""
                 }
 
-                Item {
+                ReleaseGlyph {
                     visible: !root.hasMedia
                     Layout.fillWidth: !root.wide
                     Layout.preferredWidth: root.wide ? root.visualWidth : -1
                     Layout.preferredHeight: root.wide ? 236 : 168
                     Layout.alignment: Qt.AlignVCenter
-
-                    Accessible.role: Accessible.NoRole
-
-                    StyledClippingRect {
-                        id: glyphSurface
-
-                        anchors.fill: parent
-                        radius: Tokens.rounding.extraLarge
-                        color: root.info ? root.info.container : Colours.palette.m3primaryContainer
-
-                        StyledRect {
-                            width: parent.width * 0.72
-                            height: width
-                            x: -width * 0.35
-                            y: -height * 0.4
-                            radius: Tokens.rounding.full
-                            color: Qt.alpha(Colours.palette.m3primary, 0.24)
-                        }
-
-                        StyledRect {
-                            width: parent.width * 0.56
-                            height: width
-                            x: parent.width - width * 0.68
-                            y: parent.height - height * 0.5
-                            radius: Tokens.rounding.full
-                            color: Qt.alpha(Colours.palette.m3tertiary, 0.22)
-                        }
-
-                        MaterialIcon {
-                            anchors.centerIn: parent
-                            text: root.entry && root.entry.icon ? root.entry.icon : "new_releases"
-                            color: root.info ? root.info.onContainer : Colours.palette.m3onPrimaryContainer
-                            fontStyle: Tokens.font.icon.size(root.wide ? 92 : 68).weight(Font.Medium).build()
-                            fill: 1
-                            opacity: 0.92
-                            rotation: -7
-                        }
-
-                        MaterialIcon {
-                            anchors.right: parent.right
-                            anchors.top: parent.top
-                            anchors.rightMargin: 24
-                            anchors.topMargin: 22
-                            text: "auto_awesome"
-                            color: root.info ? root.info.onContainer : Colours.palette.m3onPrimaryContainer
-                            fontStyle: Tokens.font.icon.size(22).build()
-                            fill: 1
-                            opacity: 0.75
-                        }
-
-                        MaterialIcon {
-                            anchors.left: parent.left
-                            anchors.bottom: parent.bottom
-                            anchors.leftMargin: 28
-                            anchors.bottomMargin: 24
-                            text: "auto_awesome"
-                            color: root.info ? root.info.onContainer : Colours.palette.m3onPrimaryContainer
-                            fontStyle: Tokens.font.icon.size(14).build()
-                            fill: 1
-                            opacity: 0.6
-                        }
-                    }
+                    info: root.info
+                    icon: root.entry && root.entry.icon ? root.entry.icon : "new_releases"
+                    wide: root.wide
                 }
             }
         }

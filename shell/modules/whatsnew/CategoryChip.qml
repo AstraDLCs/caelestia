@@ -33,6 +33,7 @@ StyledRect {
     Accessible.name: root.accessibleLabel
     Accessible.checkable: true
     Accessible.checked: root.selected
+    Accessible.onPressAction: root.activated()
 
     Keys.onLeftPressed: event => {
         root.previousRequested();
@@ -53,7 +54,10 @@ StyledRect {
         anchors.fill: parent
         radius: root.radius
         color: root.foreground
-        onClicked: root.activated()
+        onClicked: {
+            root.forceActiveFocus();
+            root.activated();
+        }
     }
 
     RowLayout {

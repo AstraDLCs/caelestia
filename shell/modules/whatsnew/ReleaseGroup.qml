@@ -52,7 +52,7 @@ ColumnLayout {
         }
 
         StyledText {
-            text: qsTr("%1 changes").arg(root.group.count)
+            text: root.group.count === 1 ? qsTr("1 change") : qsTr("%1 changes").arg(root.group.count)
             color: Colours.palette.m3onSurfaceVariant
             font: Tokens.font.label.medium
         }

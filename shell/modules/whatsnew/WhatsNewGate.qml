@@ -39,6 +39,7 @@ Scope {
             acknowledged = Array.isArray(data.acknowledged) ? data.acknowledged : [];
             showAfterUpdate = data.showAfterUpdate !== false;
         } catch (e) {
+            console.warn("WhatsNewGate: ignoring unreadable state: " + e);
         }
         root.parsedState = { acknowledged: acknowledged, showAfterUpdate: showAfterUpdate };
         if (showAfterUpdate && entriesModel.list.some(entry => !acknowledged.includes(entry.revision)))

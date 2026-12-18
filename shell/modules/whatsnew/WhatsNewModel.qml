@@ -37,7 +37,7 @@ QtObject {
         if (date)
             parts.push(date);
         if (root.latestCount > 0)
-            parts.push(qsTr("%1 changes").arg(root.latestCount));
+            parts.push(root.latestCount === 1 ? qsTr("1 change") : qsTr("%1 changes").arg(root.latestCount));
         return parts.join(" \u00b7 ");
     }
     readonly property var groups: root.buildGroups()

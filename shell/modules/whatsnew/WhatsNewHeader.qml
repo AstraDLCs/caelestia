@@ -14,6 +14,8 @@ RowLayout {
     property bool showReleaseNotes: false
     property bool revealed: true
     property bool entranceAnimate: false
+    readonly property string unreadSummary: root.unreadCount === 1 ? qsTr("1 unread update") : qsTr("%1 unread updates").arg(root.unreadCount)
+    readonly property string unreadLabel: root.unreadCount === 1 ? qsTr("1 new update") : qsTr("%1 new updates").arg(root.unreadCount)
 
     signal releaseNotesRequested()
     signal closeRequested()
@@ -71,7 +73,7 @@ RowLayout {
         antialiasing: true
 
         Accessible.role: Accessible.StaticText
-        Accessible.name: unreadPill.hasUnread ? qsTr("%1 unread updates").arg(root.unreadCount) : qsTr("All updates read")
+        Accessible.name: unreadPill.hasUnread ? root.unreadSummary : qsTr("All updates read")
 
         RowLayout {
             id: unreadRow
@@ -97,7 +99,7 @@ RowLayout {
             }
 
             StyledText {
-                text: unreadPill.hasUnread ? (root.unreadCount > 9 ? qsTr("9+ new") : qsTr("%1 new").arg(root.unreadCount)) : qsTr("All caught up")
+                text: unreadPill.hasUnread ? (root.unreadCount > 9 ? qsTr("9+ new") : root.unreadLabel) : qsTr("All caught up")
                 color: unreadPill.hasUnread ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurfaceVariant
                 font: Tokens.font.label.builders.medium.weight(Font.DemiBold).build()
             }

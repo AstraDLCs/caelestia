@@ -45,7 +45,7 @@ test_window_is_content_first() {
 
 test_window_uses_module_components() {
     local name
-    for name in WhatsNewModel WhatsNewHeader WhatsNewFilterBar WhatsNewFooter ReleaseGroup ReleaseHero EntryCard EntryActions EntryMedia WhatsNewIconAction CategoryPill CategoryChip; do
+    for name in WhatsNewModel WhatsNewHeader WhatsNewFilterBar WhatsNewFooter ReleaseGroup ReleaseHero ReleaseGlyph EntryCard EntryActions EntryPresentation EntryMedia WhatsNewIconAction CategoryPill CategoryChip; do
         assert_file_exists "$WHATSNEW_DIR/$name.qml"
     done
 
@@ -66,15 +66,47 @@ test_window_uses_module_components() {
     assert_contains "$all" 'CategoryChip {' "the briefing needs category filter chips"
     assert_contains "$card" 'EntryMedia {' "entry previews belong to the shared media component"
     assert_contains "$card" 'EntryActions {' "entry cards must reuse the shared action row"
+    assert_contains "$card" 'EntryPresentation {' "entry cards must reuse the shared presentation state"
     assert_contains "$card" 'WhatsNewIconAction {' "entry cards must reuse the shared icon action"
     assert_contains "$hero" 'EntryActions {' "the hero must reuse the shared action row"
+    assert_contains "$hero" 'EntryPresentation {' "the hero must reuse the shared presentation state"
+    assert_contains "$hero" 'ReleaseGlyph {' "hero glyph artwork belongs to its own component"
+    assert_not_contains "$card" 'onRevealedChanged' "entry reveal logic must stay in EntryPresentation"
+    assert_not_contains "$hero" 'onRevealedChanged' "hero reveal logic must stay in EntryPresentation"
     assert_not_contains "$card" 'IconTextButton {' "entry actions must not be duplicated in the card"
     assert_not_contains "$hero" 'IconTextButton {' "entry actions must not be duplicated in the hero"
     assert_not_contains "$window" 'component IconAction' "icon actions must stay in the shared component"
     assert_not_contains "$window" 'LazyVideo' "video loading must stay inside EntryMedia"
     assert_contains "$card" 'Accessible.role: Accessible.ListItem' "entry cards must expose their role to assistive tech"
-    assert_contains "$(cat "$WHATSNEW_DIR/CategoryChip.qml")" 'Accessible.checked: root.selected' \
+    local chip
+    chip="$(cat "$WHATSNEW_DIR/CategoryChip.qml")"
+    assert_contains "$chip" 'Accessible.checked: root.selected' \
         "filter chips must expose their selected state"
+    assert_contains "$chip" 'Accessible.onPressAction: root.activated()' \
+        "filter chips must expose an accessible activation action"
+    assert_contains "$chip" 'root.forceActiveFocus()' \
+        "clicking a filter chip must move keyboard focus to it"
+}
+
+test_counts_use_plural_forms() {
+    local all header group model
+    all="$(cat "$WHATSNEW_DIR"/*.qml)"
+    header="$(cat "$WHATSNEW_DIR/WhatsNewHeader.qml")"
+    group="$(cat "$WHATSNEW_DIR/ReleaseGroup.qml")"
+    model="$(cat "$WHATSNEW_DIR/WhatsNewModel.qml")"
+
+    assert_contains "$model" 'root.latestCount === 1 ? qsTr("1 change") : qsTr("%1 changes").arg(root.latestCount)' \
+        "the release subtitle must use the singular form for one change"
+    assert_contains "$group" 'root.group.count === 1 ? qsTr("1 change") : qsTr("%1 changes").arg(root.group.count)' \
+        "older release headings must use the singular form for one change"
+    assert_contains "$header" 'root.unreadCount === 1 ? qsTr("1 unread update") : qsTr("%1 unread updates").arg(root.unreadCount)' \
+        "the unread pill's accessible name must use the singular form for one update"
+    assert_contains "$header" 'root.unreadCount === 1 ? qsTr("1 new update") : qsTr("%1 new updates").arg(root.unreadCount)' \
+        "the unread pill label must use the singular form for one update"
+    assert_not_contains "$all" 'change(s)' \
+        "untranslated Qt plural strings render the (s) suffix literally; branch on count instead"
+    assert_not_contains "$all" 'update(s)' \
+        "untranslated Qt plural strings render the (s) suffix literally; branch on count instead"
 }
 
 test_unread_count_counts_unread_entries() {

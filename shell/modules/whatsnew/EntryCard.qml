@@ -20,7 +20,6 @@ StyledRect {
     property bool entranceAnimate: false
     property int revealIndex: 0
     readonly property bool hasMedia: String(root.mediaSource) !== ""
-    property real entrance: 1
 
     signal previewToggled(var card)
     signal openSettings()
@@ -37,55 +36,29 @@ StyledRect {
     border.color: Colours.palette.m3outlineVariant
     antialiasing: true
 
-    opacity: root.entrance
+    opacity: presentation.entrance
     transform: Translate {
-        y: (1 - root.entrance) * 12
+        y: (1 - presentation.entrance) * presentation.distance
     }
 
-    onRevealedChanged: {
-        if (!root.revealed) {
-            revealTimer.stop();
-            root.entrance = 0;
-            return;
-        }
-        if (!root.entranceAnimate || !Tokens.anim.enabled) {
-            revealTimer.stop();
-            root.entrance = 1;
-            return;
-        }
-        root.entrance = 0;
-        revealTimer.interval = Math.min(root.revealIndex, 8) * 25;
-        revealTimer.restart();
-    }
+    EntryPresentation {
+        id: presentation
 
-    Behavior on entrance {
-        enabled: root.entranceAnimate && Tokens.anim.enabled
-
-        Anim {
-            type: Anim.FastEffects
-        }
-    }
-
-    Timer {
-        id: revealTimer
-
-        interval: 0
-
-        onTriggered: root.entrance = 1
+        entry: root.entry
+        info: root.info
+        unread: root.unread
+        revealed: root.revealed
+        entranceAnimate: root.entranceAnimate
+        animationsEnabled: Tokens.anim.enabled
+        delayIndex: root.revealIndex
+        distance: 12
+        animationDuration: Tokens.anim.durations.expressiveFastEffects
+        animationEasing: Tokens.anim.expressiveFastEffects
     }
 
     Accessible.role: Accessible.ListItem
     Accessible.name: root.entry ? root.entry.title : ""
-    Accessible.description: {
-        const parts = [];
-        if (root.info && root.info.label)
-            parts.push(root.info.label);
-        if (root.unread)
-            parts.push(qsTr("Unread"));
-        if (root.entry && root.entry.description)
-            parts.push(root.entry.description);
-        return parts.join(", ");
-    }
+    Accessible.description: presentation.accessibleDescription
 
     ColumnLayout {
         id: content
