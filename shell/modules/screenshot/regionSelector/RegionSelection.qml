@@ -249,6 +249,22 @@ PanelWindow {
 
     property bool regionConfirmPending: false
 
+    property bool toolbarAtTop: false
+
+    function updateToolbarPosition(mouseY: real): void {
+        if (root.phase !== RegionSelection.Phase.Select) {
+            root.toolbarAtTop = false;
+            return;
+        }
+        const barHeight = regionSelectionControls.height > 0 ? regionSelectionControls.height : regionSelectionControls.implicitHeight;
+        root.toolbarAtTop = mouseY >= root.height - barHeight - 24;
+    }
+
+    onPhaseChanged: {
+        if (root.phase !== RegionSelection.Phase.Select)
+            root.toolbarAtTop = false;
+    }
+
     property string frozenImageSource: ""
 
     onPreparationDoneChanged: {
@@ -371,6 +387,7 @@ root.snapshotWorkspaceUuid = Kwin.workspaces[snapIdx]
         onPressed: (mouse) => {
             mouse.accepted = true;
             root.mouseButton = mouse.button;
+            root.updateToolbarPosition(mouse.y);
             if (root.showWindowOutlines) return;
             root.dragStartX = mouse.x;
             root.dragStartY = mouse.y;
@@ -411,6 +428,7 @@ root.snapshotWorkspaceUuid = Kwin.workspaces[snapIdx]
             root.snip();
         }
         onPositionChanged: (mouse) => {
+            root.updateToolbarPosition(mouse.y);
             root.updateTargetedRegion(mouse.x, mouse.y);
             if (root.showWindowOutlines || !root.dragging) return;
             root.draggingX = mouse.x;
@@ -419,6 +437,7 @@ root.snapshotWorkspaceUuid = Kwin.workspaces[snapIdx]
             root.dragDiffY = mouse.y - root.dragStartY;
             root.points.push({ x: mouse.x, y: mouse.y });
         }
+        onExited: root.toolbarAtTop = false
 
         Loader {
             z: 2
@@ -490,28 +509,26 @@ root.snapshotWorkspaceUuid = Kwin.workspaces[snapIdx]
         Row {
             id: regionSelectionControls
 
+            property bool revealed: false
+            readonly property int edgeMargin: 8
+
             z: 10
             visible: root.phase === RegionSelection.Phase.Select
-            anchors {
-                horizontalCenter: parent.horizontalCenter
-                bottom: parent.bottom
-                bottomMargin: -height
-            }
-            opacity: 0
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: root.toolbarAtTop ? edgeMargin : root.height - height - (revealed ? edgeMargin : 0)
+            opacity: revealed ? 1 : 0
 
             Connections {
                 target: root
 
                 function onVisibleChanged() {
-                    if (!visible) return;
-                    regionSelectionControls.anchors.bottomMargin = 8;
-                    regionSelectionControls.opacity = 1;
+                    regionSelectionControls.revealed = root.visible;
                 }
             }
             Behavior on opacity {
                 animation: Anim { type: Anim.DefaultEffects }
             }
-            Behavior on anchors.bottomMargin {
+            Behavior on y {
                 animation: Anim { type: Anim.FastSpatial }
             }
 

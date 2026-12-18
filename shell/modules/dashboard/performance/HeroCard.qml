@@ -147,6 +147,7 @@ StyledRect {
             line1FillAlpha: 0.2
             maxValue: 1
             historyLength: UsageHistory.historyLength
+            smooth: true
 
             NumberAnimation {
                 id: slideAnim

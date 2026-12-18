@@ -52,10 +52,28 @@ test_auto_dnd_holds_quiet_without_announcing_it() {
 }
 
 test_a_manual_dnd_toggle_still_announces() {
-    assert_file_contains "$INDICATOR" 'Notifs.dnd = !Notifs.dnd' \
-        "the bar indicator keeps announcing a manual toggle"
+    assert_file_contains "$INDICATOR" 'Notifs.toggleQuiet()' \
+        "the bar indicator toggles the effective quiet state, including holds"
     assert_file_contains "$NOTIFS" 'utilities.toasts.dndChanged' \
         "the dnd toast stays behind its own setting"
+}
+
+test_manual_dnd_toggle_can_release_quiet_while_streaming() {
+    assert_file_contains "$NOTIFS" 'function setQuiet(value: bool): void' \
+        "the user-facing toggle must be able to turn quiet off as a whole"
+    assert_file_contains "$NOTIFS" 'root.dndHolders = {};' \
+        "turning quiet off must release holds that would otherwise keep the button stuck on"
+    assert_file_contains "$NOTIFS" 'root.setQuiet(!root.quiet)' \
+        "toggling reads the effective quiet state, not only the manual switch"
+    assert_file_contains "$REPO_ROOT/shell/modules/utilities/cards/Toggles.qml" 'Notifs.toggleQuiet()' \
+        "the utilities quick toggle must use the effective quiet toggle"
+}
+
+test_the_gsr_recorder_is_whitelisted_from_capture_detection() {
+    assert_file_contains "$PLUGIN_SERVICES/pipewirestreamwatcher.cpp" 'com.dec05eba.gpu_screen_recorder' \
+        "the shell's gsr recorder must not read as an external share"
+    assert_file_contains "$PLUGIN_SERVICES/pipewirestreamwatcher.cpp" 'isWhitelistedCaptureName' \
+        "capture whitelisting stays explicit and shared"
 }
 
 run_tests

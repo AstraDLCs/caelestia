@@ -1700,6 +1700,7 @@ Item {
                 renamingDelegate.cancelRename();
             clearSelection();
         }
+        Qt.callLater(root.syncEntries);
     }
 
     // The mode is a property, not a command aimed at this screen, so the settling

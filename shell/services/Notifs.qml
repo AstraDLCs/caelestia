@@ -43,6 +43,21 @@ Singleton {
         root.dndHolders = next;
     }
 
+    function setQuiet(value: bool): void {
+        if (value) {
+            props.dnd = true;
+            return;
+        }
+
+        props.dnd = false;
+        if (Object.keys(root.dndHolders).length > 0)
+            root.dndHolders = {};
+    }
+
+    function toggleQuiet(): void {
+        root.setQuiet(!root.quiet);
+    }
+
     function getCursorOutputName(): string {
         const monitor = Kwin.monitors.find(m => m.name === Kwin.cursorOutputName()) || Kwin.focusedMonitor;
         return monitor?.name || Kwin.cursorOutputName() || "";
@@ -347,7 +362,7 @@ Singleton {
         // qmllint enable unresolved-type
         name: "toggleDnd"
         description: qsTr("Toggle do not disturb")
-        onPressed: props.dnd = !props.dnd
+        onPressed: root.toggleQuiet()
     }
 
     IpcHandler {
@@ -392,15 +407,15 @@ Singleton {
         }
 
         function toggleDnd(): void {
-            props.dnd = !props.dnd;
+            root.toggleQuiet();
         }
 
         function enableDnd(): void {
-            props.dnd = true;
+            root.setQuiet(true);
         }
 
         function disableDnd(): void {
-            props.dnd = false;
+            root.setQuiet(false);
         }
 
         target: "notifs"

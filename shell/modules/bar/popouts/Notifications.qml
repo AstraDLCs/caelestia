@@ -50,7 +50,7 @@ ColumnLayout {
                 rightMargin: Tokens.padding.small * root.scaleOffset
                 label: qsTr("Do not disturb")
                 checked: Notifs.quiet
-                toggle.onToggled: Notifs.dnd = checked
+                toggle.onToggled: Notifs.setQuiet(checked)
             }
 
             StyledText {

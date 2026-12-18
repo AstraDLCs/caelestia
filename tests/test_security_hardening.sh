@@ -59,6 +59,14 @@ test_the_screenshot_temps_come_from_the_shared_helper() {
         "so the file needs the module Paths lives in"
 }
 
+test_the_screenshot_toolbar_moves_out_of_the_selection() {
+    local selection="$SHELL_DIR/modules/screenshot/regionSelector/RegionSelection.qml"
+    assert_file_contains "$selection" 'property bool toolbarAtTop' \
+        "the floating capture toolbar needs a temporary top position"
+    assert_contains "$(cat "$selection")" 'root.toolbarAtTop ? edgeMargin : root.height - height' \
+        "the toolbar flips to the top when the pointer reaches its area"
+}
+
 test_a_plugin_directory_name_cannot_write_the_list() {
     local script="$SHELL_DIR/scripts/list-plugins.sh"
     assert_file_contains "$script" 'json_string "$name"' \

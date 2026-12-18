@@ -50,11 +50,13 @@ test_history_is_recorded_before_the_tab_is_opened() {
     assert_contains "$HISTORY_SRC" 'capacity: root.historyLength + 1' "the buffer holds one sample of slack for the slide"
     assert_contains "$PERF_SRC" 'Component.onCompleted: UsageHistory.refCount++' "an open tab keeps the history alive"
     assert_contains "$PERF_SRC" 'history: UsageHistory.cpu' "the CPU card draws the recorded history"
+    assert_contains "$(cat "$REPO_ROOT/shell/shell.qml")" 'root._usageHistoryInit = UsageHistory;' "the history singleton must start recording at shell startup, before the tab opens"
 }
 
 test_the_cpu_ring_shows_temperature_and_the_bar_shows_history() {
     assert_contains "$HERO_SRC" 'value: root.hasTemp ? root.temperature / 100 : 0' "the ring shows temperature, and empties when the sensor is missing"
     assert_contains "$HERO_SRC" 'line1: root.history' "the old temperature bar is a usage sparkline"
+    assert_contains "$HERO_SRC" 'smooth: true' "the CPU and GPU graphs must stay smooth instead of falling back to straight segments"
     assert_contains "$HERO_SRC" 'visible: root.hasTemp' "the thermometer hides when there is no sensor"
     assert_contains "$PERF_SRC" 'subLabel: Names.clean(Cpu.name)' "the CPU label drops the marketing noise"
 }
