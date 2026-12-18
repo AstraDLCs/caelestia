@@ -1453,27 +1453,51 @@ re-applies the wallpaper when it is gone; see [3.23](#323-the-desktop-wallpaper-
 
 ### 8.1 Shell Not Visible After Install
 
-The shell only runs at next login. After the summary screen, the installer asks: *"Would you like to log out now? (y/N)"*
+The shell only runs at next login. The installer's result screen offers **O** to log out now, or you can log out yourself (`Super+Ctrl+Q` or the KDE menu).
 
 If you chose not to log out:
 1. Log out manually (`Super+Ctrl+Q` or KDE menu → Leave → Log Out)
 2. Log back in
 3. If the shell still doesn't appear, run: `caelestia shell -d`
 
-### 8.2 Installer Exited Prematurely (Marker Check)
+### 8.2 Installer Exit Codes and Logs
 
-The outer `setup.sh` wrapper checks if `[installer] done (success)` appears in stderr:
+`scripts/setup.sh` maps the installer's exit code to a diagnostic. It no longer greps stderr for a success marker.
 
-| Condition | Warning |
+| Exit code | Meaning |
 |---|---|
-| Exit 0 but elapsed < 3 seconds without marker | **"INSTALLER EXITED PREMATURELY"** |
-| Exit 0 but elapsed > 3 seconds without marker | **"INSTALLER EXITED UNEXPECTEDLY"** |
+| `0` | Success |
+| `2` | Usage, config, or corrupt bundle data |
+| `3` | A prerequisite check was not met |
+| `4` | Administrator authorization failed or was cancelled |
+| `5` | Cancelled by the user |
+| `6` | Completed with skipped or ignored steps |
+| `7` | A step failed |
+| `128+N` | Terminated by signal `N` (for example `130` for SIGINT) |
 
-### 8.3 CONFIRM_ARG Behavior
+Every run writes a log under `${XDG_CACHE_HOME:-$HOME/.cache}/caelestia-kde/logs/` and updates `latest.log` beside it. The previous log is not overwritten. On failure the run keeps `progress.json` (unless the run completed) so the next launch offers **Resume**; answers are kept in `~/.config/caelestia-kde/answers.json` and `install.env`.
 
-The configuration menu sets `CONFIRM_ARG` as `true`/`false`. The installer converts it per-script context:
-- Some scripts use `-n "$CONFIRM_ARG"` (non-empty = auto-confirm)
-- The installer writes an `[installer] done (success)` marker line to its stderr log, and `setup.sh` greps that log for it to decide whether the install succeeded (see `scripts/setup.sh`).
+### 8.3 Installer TUI Controls, Modes, and Automation
+
+**Global keys:** `↑/↓` or `j/k` move, `Enter`/`Space` select or toggle, `←/→` change a select, `Tab`/`Shift+Tab` move between questions, `Esc` goes back, `1–9` jump to an item, `D` shows or hides details on the system check and review screens, `?`/`F1` opens help, `L` opens the full log, `Ctrl+L` redraws, `Ctrl+T` toggles Rich/Basic rendering, `Ctrl+Z` suspends, and `Ctrl+C` cancels (with a choice to stop after the current step or stop now).
+
+**Terminal modes:** Rich uses Unicode and color with graceful fallback from truecolor to 256-color to 16-color to none. Basic uses ASCII and monochrome. Plain (`--plain`) is a line-oriented text mode for screen readers and serial/remote sessions. `NO_COLOR`, `TERM=dumb`, `--no-color`, `--ascii`, and `--unicode` are respected. The minimum interactive size is 80×24.
+
+**Privilege routes:** cached sudo is used without prompting. Otherwise the installer offers password entry, a fingerprint reader when sudo's PAM stack includes `pam_fprintd.so`, an askpass helper when available, or `sudo -v` in the terminal. Passwords are never written to disk or passed as flags; failed attempts do not end the run, and the screen warns using faillock's remaining-attempt count.
+
+**Non-interactive examples:**
+
+```bash
+caelestia-install --dry-run                 # validate and print the plan
+caelestia-install --preset minimal --yes    # run with a preset (needs sudo/askpass)
+caelestia-install --config answers.json --json --yes
+caelestia-install --action uninstall --dry-run
+caelestia-install --demo                    # full interactive flow, simulated steps, no changes
+```
+
+Options include `--preset recommended|minimal|custom`, `--config`, `--save-config`, `--set ID=value`, `--yes`, `--no-input`, `--dry-run`, `--demo`, `--json`, `--plain`, `--no-color`, `--ascii`, `--unicode`, `--basic`, `--rich`, `--debug`, `--log-file`, `--resume`, `--no-resume`, and `--force`. See `caelestia-install --help`.
+
+`--demo` runs the complete interactive install, update, or uninstall flow (plan, confirmation, progress, result) against simulated steps in an isolated temporary state directory. No packages, files, services, or configuration are changed, and logout is disabled. Set `CAELESTIA_DEMO_FAIL_STEP=<step-id>` or `CAELESTIA_DEMO_WARN_STEP=<step-id>` to preview the failure or warning paths.
 
 ### 8.4 Stale Lock Files
 

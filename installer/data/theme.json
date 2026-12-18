@@ -1,20 +1,33 @@
 {
   "palette": {
-    "primary": "#9bd0cc",
-    "accent": "#6ae5e1",
+    "primary": "#a8dcd6",
+    "accent": "#63e6dc",
     "seed": "#4c807d",
-    "container": "#255b58",
-    "surface": "#0a0f0f",
-    "on_surface": "#dce8e6",
-    "secondary": "#b0ccc9",
-    "tertiary": "#d5efff",
-    "muted": "#6d7876",
-    "success": "#b5ccba",
-    "warning": "#e8c87a",
-    "error": "#fa746f"
+    "container": "#1c4442",
+    "surface": "#081110",
+    "panel": "#101b19",
+    "on_surface": "#e0ecea",
+    "secondary": "#a8c6c2",
+    "tertiary": "#cfe9ff",
+    "muted": "#7f918e",
+    "rule": "#263735",
+    "success": "#9ad9b8",
+    "warning": "#eacb7a",
+    "error": "#ff7f76",
+    "ignored": "#eacb7a",
+    "skipped": "#859593",
+    "on_accent": "#ecfffc"
   },
   "splash_screen": {
     "art": [
+      " ██████╗ █████╗ ███████╗██╗     ███████╗███████╗████████╗██╗ █████╗ ",
+      "██╔════╝██╔══██╗██╔════╝██║     ██╔════╝██╔════╝╚══██╔══╝██║██╔══██╗",
+      "██║     ███████║█████╗  ██║     █████╗  ███████╗   ██║   ██║███████║",
+      "██║     ██╔══██║██╔══╝  ██║     ██╔══╝  ╚════██║   ██║   ██║██╔══██║",
+      "╚██████╗██║  ██║███████╗███████╗███████╗███████║   ██║   ██║██║  ██║",
+      " ╚═════╝╚═╝  ╚═╝╚══════╝╚══════╝╚══════╝╚══════╝   ╚═╝   ╚═╝╚═╝  ╚═╝"
+    ],
+    "art_ascii": [
       "   _____            _           _   _       ",
       "  / ____|          | |         | | (_)      ",
       " | |     __ _  ___ | | ___  ___| |_ _  __ _ ",
@@ -22,20 +35,20 @@
       " | |___| (_| | (_) | |  __/\\__ \\ |_| | (_| |",
       "  \\_____\\__,_|\\___/|_|\\___||___/\\__|_|\\__,_|"
     ],
-    "author": "By @ladybug-me",
-    "co_author": "Co-maintainer: 0xSolanaceae",
+    "author": "ladybug-me",
+    "co_author": "0xSolanaceae",
     "art_color": "accent"
   },
   "glyphs": {
-    "pending": "[ ]",
-    "running": "[>]",
-    "ok": "[OK]",
-    "warn": "[WARN]",
-    "failed": "[ERR]",
-    "skipped": "[SKIP]",
-    "checkbox_on": "[x]",
-    "checkbox_off": "[ ]",
-    "select_left": "<",
-    "select_right": ">"
+    "pending": "○",
+    "running": "◐",
+    "ok": "✓",
+    "warn": "⚠",
+    "failed": "✗",
+    "skipped": "–",
+    "checkbox_on": "◉",
+    "checkbox_off": "○",
+    "select_left": "‹",
+    "select_right": "›"
   }
 }

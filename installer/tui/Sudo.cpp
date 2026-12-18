@@ -346,8 +346,15 @@ int run_mediated_command(const vector<string>& args, const int client_fds[3]) {
     string sudo_path = find_sudo_path();
     if (sudo_path.empty())
         return 1;
-    invalidate_sudo_cache();
-    bool passwordless = sudo_without_password(sudo_path);
+    bool passwordless = false;
+    if (g_password.empty()) {
+        passwordless = sudo_without_password(sudo_path);
+        if (!passwordless)
+            return 1;
+    } else {
+        invalidate_sudo_cache();
+        passwordless = sudo_without_password(sudo_path);
+    }
     vector<string> prepared_args;
     if (passwordless)
         prepared_args = {"sudo", "-n"};
@@ -797,13 +804,42 @@ bool request_is_authorized(pid_t peer_pid, bool token_ok) {
 }
 
 void server_loop() {
+    time_t last_keepalive = 0;
     while (!g_server_stop.load()) {
         struct pollfd pfd {};
         pfd.fd = g_listen_fd;
         pfd.events = POLLIN;
         int ready = poll(&pfd, 1, 200);
-        if (ready <= 0)
+        if (ready <= 0) {
+            if (g_password.empty()) {
+                time_t now = time(nullptr);
+                if (now - last_keepalive >= 60) {
+                    last_keepalive = now;
+                    string sudo_path = find_sudo_path();
+                    if (!sudo_path.empty()) {
+                        pid_t child = fork();
+                        if (child == 0) {
+                            int devnull = open("/dev/null", O_RDWR);
+                            if (devnull >= 0) {
+                                dup2(devnull, STDIN_FILENO);
+                                dup2(devnull, STDOUT_FILENO);
+                                dup2(devnull, STDERR_FILENO);
+                                if (devnull > 2)
+                                    close(devnull);
+                            }
+                            execl(sudo_path.c_str(), "sudo", "-n", "true",
+                                  static_cast<char*>(nullptr));
+                            _exit(127);
+                        }
+                        if (child > 0) {
+                            int status = 0;
+                            waitpid(child, &status, 0);
+                        }
+                    }
+                }
+            }
             continue;
+        }
         if (!(pfd.revents & POLLIN))
             continue;
         int client = accept(g_listen_fd, nullptr, nullptr);
@@ -885,6 +921,14 @@ void release_kde_inhibit(const string& cookie_file) {
         return;
     pid_t child = fork();
     if (child == 0) {
+        int devnull = open("/dev/null", O_RDWR);
+        if (devnull >= 0) {
+            dup2(devnull, STDIN_FILENO);
+            dup2(devnull, STDOUT_FILENO);
+            dup2(devnull, STDERR_FILENO);
+            if (devnull > 2)
+                close(devnull);
+        }
         execlp("qdbus6", "qdbus6", "org.freedesktop.ScreenSaver",
                "/ScreenSaver", "org.freedesktop.ScreenSaver.UnInhibit",
                value.c_str(), static_cast<char*>(nullptr));
@@ -917,6 +961,15 @@ bool take_idle_inhibitor() {
 
     pid = fork();
     if (pid == 0) {
+        setsid();
+        int devnull = open("/dev/null", O_RDWR);
+        if (devnull >= 0) {
+            dup2(devnull, STDIN_FILENO);
+            dup2(devnull, STDOUT_FILENO);
+            dup2(devnull, STDERR_FILENO);
+            if (devnull > 2)
+                close(devnull);
+        }
         execlp("systemd-inhibit", "systemd-inhibit", "--what=idle:sleep",
                "--who=Caelestia installer", "--why=Installation in progress",
                "bash", "-c", "while :; do sleep 600; done",
@@ -933,6 +986,13 @@ bool take_idle_inhibitor() {
     if (pid == 0) {
         if (cookie_fd >= 0)
             dup2(cookie_fd, STDOUT_FILENO);
+        int devnull = open("/dev/null", O_RDWR);
+        if (devnull >= 0) {
+            dup2(devnull, STDIN_FILENO);
+            dup2(devnull, STDERR_FILENO);
+            if (devnull > 2)
+                close(devnull);
+        }
         execlp("qdbus6", "qdbus6", "org.freedesktop.ScreenSaver",
                "/ScreenSaver", "org.freedesktop.ScreenSaver.Inhibit",
                "Caelestia installer", "Installation in progress",
@@ -1036,6 +1096,22 @@ void remove_trusted_dir() {
 }
 
 void Sudo::cleanup() {
+    const char* runtime = getenv("XDG_RUNTIME_DIR");
+    const char* home = getenv("HOME");
+    string state_dir = string(runtime ? runtime : (getenv("XDG_STATE_HOME")
+        ? getenv("XDG_STATE_HOME")
+        : (home ? string(home) + "/.local/state" : "/tmp"))) + "/caelestia";
+    const string pid_file = state_dir + "/inhibit.pid";
+    const string cookie_file = state_dir + "/kde_inhibit.cookie";
+    ifstream pid_in(pid_file);
+    pid_t inhibit_pid = 0;
+    pid_in >> inhibit_pid;
+    if (inhibit_pid > 0 && inhibit_pid != getpid() && is_systemd_inhibit(inhibit_pid))
+        kill(inhibit_pid, SIGKILL);
+    release_kde_inhibit(cookie_file);
+    unlink(pid_file.c_str());
+    unlink(cookie_file.c_str());
+
     g_server_stop.store(true);
     if (g_server_thread.joinable())
         g_server_thread.join();
@@ -1091,7 +1167,8 @@ bool Sudo::prepare(const string& password) {
     if (!prepare_trusted_dir())
         goto fail;
     signal(SIGPIPE, SIG_IGN);
-    invalidate_sudo_cache();
+    if (!password.empty())
+        invalidate_sudo_cache();
     if (!take_idle_inhibitor())
         goto fail;
     g_server_stop.store(false);

@@ -39,7 +39,7 @@ fetch_submodule_by_clone() {
     [[ -n "$url" ]] || return 1
     command -v git >/dev/null 2>&1 || return 1
 
-    if [[ -d "$dir/.git" ]]; then
+    if [[ -e "$dir/.git" ]]; then
         pinned="$(git -C "$dir" ls-tree HEAD -- "$path" 2>/dev/null | awk '{print $3}')"
     fi
 
