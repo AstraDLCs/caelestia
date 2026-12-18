@@ -121,8 +121,6 @@ bash scripts/setup.sh
 ## Credits
 
 - [caelestia-dots/shell](https://github.com/caelestia-dots/shell) and [caelestia-dots/caelestia](https://github.com/caelestia-dots/caelestia) by [@soramanew](https://github.com/soramanew) for the design language and the shell this port is built on.
-- [ladybug-me](https://github.com/ladybug-me) for leading the KDE port.
-- [0xSolanaceae](https://github.com/0xSolanaceae) for maintaining it.
 - [Bali10050](https://github.com/Bali10050/Darkly) for Darkly Qt.
 - [wrymt](https://github.com/wrymt/darkly-gtk) for Darkly GTK.
 - [Haidir](https://bitbucket.org/dirn-typo/yet-another-monochrome-icon-set) for the icon set.
@@ -130,7 +128,7 @@ bash scripts/setup.sh
 - [luisbocanegra](https://github.com/luisbocanegra/plasma-audio-visualizer) for plasma-audio-visualizer.
 - [dim-ghub](https://github.com/dim-ghub/caelestia-shell) for the v2.0.0 features.
 - [dharmx](https://github.com/dharmx/walls) for the default wallpapers.
-- [ItsXyzzy](https://github.com/ItsXyzzy) for Desktop Tabs and the battery popout ([mods.craigdowdall.dev](https://mods.craigdowdall.dev/)).
+- [ItsXyzzy](https://github.com/ItsXyzzy) for desktop tabs and the battery popout ([mods.craigdowdall.dev](https://mods.craigdowdall.dev/)).
 
 Thank you to all of our [contributors](https://github.com/caelestia-kde/caelestia/graphs/contributors) who have helped us make this project the best it can be!
 
