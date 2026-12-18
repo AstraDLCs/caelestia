@@ -31,7 +31,8 @@ assert.strictEqual(Names.clean(""), "");'
 test_only_the_users_own_processes_can_be_ended() {
     assert_contains "$PROCESS_CARD_SRC" 'disabled: !row.modelData.own' "a process the user does not own must not offer the button"
     assert_contains "$PROCESS_CARD_SRC" 'opacity: row.modelData.own ? 1 : 0' "the button is hidden for a process the user does not own"
-    assert_contains "$PROCESS_LIST_SRC" 'own: isOwn(parts[1])' "ownership comes from the process owner top reports"
+    assert_contains "$PROCESS_LIST_SRC" 'readonly property var all: ProcessReader.all' "the list comes from the in-process reader"
+    assert_contains "$(cat "$REPO_ROOT/shell/plugin/src/Caelestia/Services/processreader.cpp")" 'item.insert(QStringLiteral("own"), owner == uid)' "ownership is the process uid against the shell user"
     assert_contains "$PROCESS_CARD_SRC" 'ProcessList.kill(row.modelData.pid)' "the confirmed click sends the kill"
 }
 
@@ -41,8 +42,8 @@ test_the_confirming_click_is_the_one_that_kills() {
 }
 
 test_the_process_share_is_scaled_to_the_whole_cpu() {
-    assert_contains "$PROCESS_LIST_SRC" 'cpu: (parseFloat(parts[8]) || 0) / 100 / cores' "top reports per-core load, the card shows the whole CPU"
-    assert_contains "$PROCESS_LIST_SRC" 'command: ["nproc"]' "the core count comes from the machine"
+    assert_contains "$PROCESS_LIST_SRC" 'readonly property int cores: ProcessReader.cores' "the core count comes from the machine"
+    assert_contains "$(cat "$REPO_ROOT/shell/plugin/src/Caelestia/Services/processreader.cpp")" 'deltaTicks / static_cast<double>(hz) / elapsedSec / static_cast<double>(m_cores)' "the share is scaled to the whole CPU without spawning top"
 }
 
 test_history_is_recorded_before_the_tab_is_opened() {
