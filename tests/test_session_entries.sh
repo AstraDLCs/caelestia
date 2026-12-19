@@ -81,6 +81,10 @@ test_nexus_session_page_supports_rearrange_media_and_add_remove() {
         "SessionEntryList reuses the shared ListEditor component"
     assert_file_contains "$ADD_BTN" "DialogRowButton" \
         "AddSessionEntryButton uses Nexus DialogRowButton"
+    assert_file_contains "$ADD_BTN" 'accessibleName: qsTr("Media label")' \
+        "AddSessionEntryButton allows setting a custom label for media entries"
+    assert_file_contains "$ENTRY_LIST" 'accessibleName: qsTr("Media label")' \
+        "SessionEntryList allows editing a custom label for media entries"
 }
 
 test_default_labels_follow_the_language() {
