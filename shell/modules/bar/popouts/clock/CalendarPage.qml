@@ -824,7 +824,7 @@ ColumnLayout {
         }
 
         StyledText {
-            Layout.alignment: Qt.AlignHCenter
+            Layout.alignment: Qt.AlignLeft
             Layout.topMargin: Tokens.padding.extraSmall
             visible: !Chrono.dayHintSeen && Countdowns.upcoming.length === 0 && !Countdowns.adding
             text: qsTr("Tip: click a day to see its events")
