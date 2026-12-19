@@ -1,17 +1,15 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import Quickshell
 
 QtObject {
-    readonly property string assetDir: "../../assets/whatsnew/"
-
     readonly property var list: [
         {
             "id": "desktop_create_new",
             "revision": 107,
             "version": "3.0.0",
             "date": "2026-12-16",
+            "category": "new",
             "icon": "create_new_folder",
             "title": qsTr("Create Files on the Desktop"),
             "description": qsTr("Right-click the desktop to make a new folder or spin up a file straight from your templates.")
@@ -21,6 +19,7 @@ QtObject {
             "revision": 108,
             "version": "3.0.0",
             "date": "2026-12-16",
+            "category": "new",
             "icon": "mouse",
             "title": qsTr("Light and Dark Cursors"),
             "settingsPage": "appearance",
@@ -32,6 +31,7 @@ QtObject {
             "revision": 109,
             "version": "3.0.0",
             "date": "2026-12-16",
+            "category": "improved",
             "icon": "music_note",
             "title": qsTr("Redesigned Bar Media Player"),
             "settingsPage": "panels",
@@ -43,6 +43,7 @@ QtObject {
             "revision": 110,
             "version": "3.0.0",
             "date": "2026-12-16",
+            "category": "improved",
             "icon": "dock_to_bottom",
             "title": qsTr("Dock Addons"),
             "settingsPage": "panels",
@@ -54,6 +55,7 @@ QtObject {
             "revision": 111,
             "version": "3.0.0",
             "date": "2026-12-16",
+            "category": "improved",
             "icon": "dashboard",
             "title": qsTr("Richer Dashboard and Clock Popout"),
             "settingsPage": "panels",
@@ -65,6 +67,7 @@ QtObject {
             "revision": 112,
             "version": "3.0.0",
             "date": "2026-12-16",
+            "category": "new",
             "icon": "health_and_safety",
             "title": qsTr("Automatic Shell Recovery"),
             "settingsPage": "system",
@@ -76,6 +79,7 @@ QtObject {
             "revision": 113,
             "version": "3.0.0",
             "date": "2026-12-16",
+            "category": "improved",
             "icon": "system_update",
             "title": qsTr("Redesigned Updates and Plugin Store"),
             "settingsPage": "plugins",
@@ -87,6 +91,8 @@ QtObject {
             "revision": 114,
             "version": "3.0.0",
             "date": "2026-12-16",
+            "category": "improved",
+            "featured": true,
             "icon": "settings",
             "title": qsTr("Rebuilt Nexus Settings"),
             "settingsPage": "appearance",
@@ -97,6 +103,7 @@ QtObject {
             "revision": 115,
             "version": "3.0.0",
             "date": "2026-12-16",
+            "category": "new",
             "icon": "display_settings",
             "title": qsTr("Multi-Monitor Layout Controls"),
             "settingsPage": "connections",
@@ -108,6 +115,7 @@ QtObject {
             "revision": 116,
             "version": "3.0.0",
             "date": "2026-12-16",
+            "category": "improved",
             "icon": "view_array",
             "title": qsTr("Window Switcher Addons"),
             "settingsPage": "panels",
@@ -119,17 +127,10 @@ QtObject {
             "revision": 117,
             "version": "3.0.0",
             "date": "2026-12-16",
+            "category": "improved",
             "icon": "bolt",
             "title": qsTr("Performance Improvements"),
             "description": qsTr("Drawers unload during gameplay and idle effects sleep to cut RAM and VRAM use.")
         }
     ]
-
-    function mediaSource(entry: var): url {
-        if (!entry || !entry.mediaUrl)
-            return "";
-        if (entry.mediaUrl.startsWith("root:"))
-            return Qt.resolvedUrl(`${Quickshell.shellDir}${entry.mediaUrl.slice("root:".length)}`);
-        return Qt.resolvedUrl(`${assetDir}${entry.mediaUrl}`);
-    }
 }

@@ -15,16 +15,17 @@ Scope {
     property var parsedState: null
 
     function open(): void {
+        root.windowActive = true;
         if (windowLoader.item) {
+            root.pendingOpen = false;
             windowLoader.item.reveal(false);
         } else {
             root.pendingOpen = true;
-            root.windowActive = true;
         }
     }
 
     function toggle(): void {
-        if (windowLoader.item)
+        if (root.windowActive && windowLoader.item)
             windowLoader.item.toggle();
         else
             root.open();
@@ -38,6 +39,7 @@ Scope {
             acknowledged = Array.isArray(data.acknowledged) ? data.acknowledged : [];
             showAfterUpdate = data.showAfterUpdate !== false;
         } catch (e) {
+            console.warn("WhatsNewGate: ignoring unreadable state: " + e);
         }
         root.parsedState = { acknowledged: acknowledged, showAfterUpdate: showAfterUpdate };
         if (showAfterUpdate && entriesModel.list.some(entry => !acknowledged.includes(entry.revision)))
@@ -85,16 +87,24 @@ Scope {
         source: active ? Qt.resolvedUrl("WhatsNewWindow.qml") : ""
 
         onLoaded: {
-            if (root.parsedState)
-                item.initialState = root.parsedState;
+            // A manually opened window is already shown before its state resolves, so
+            // resolveState cannot dismiss it as "nothing unread" during initialization.
             if (root.pendingOpen) {
                 root.pendingOpen = false;
                 item.reveal(false);
             }
+            if (root.parsedState)
+                item.initialState = root.parsedState;
         }
 
         Connections {
             function onDismissed(): void {
+                if (windowLoader.item) {
+                    root.parsedState = {
+                        acknowledged: windowLoader.item.acknowledged.slice(),
+                        showAfterUpdate: windowLoader.item.showAfterUpdate
+                    };
+                }
                 root.windowActive = false;
                 Qt.callLater(() => CUtils.trimComponentCache());
             }
