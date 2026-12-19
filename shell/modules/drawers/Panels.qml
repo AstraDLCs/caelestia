@@ -367,7 +367,7 @@ Item {
             if (bar.position === "top")
                 return -height * offsetScale;
             if (bar.position === "bottom")
-                return parent.height - height * (1 - offsetScale);
+                return launcher.collapsesToBottom ? (parent.height - height) : (parent.height - height * (1 - offsetScale));
             return Math.max(0, Math.min(parent.height - height, root.osLogoPos.y - height / 2));
         }
     }
