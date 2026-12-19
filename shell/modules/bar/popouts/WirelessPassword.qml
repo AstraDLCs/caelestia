@@ -219,6 +219,9 @@ ColumnLayout {
                 id: networkNameText
 
                 Layout.alignment: Qt.AlignHCenter
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                elide: Text.ElideRight
                 text: {
                     if (root.network) {
                         const ssid = root.network.ssid;

@@ -46,6 +46,8 @@ ColumnLayout {
         visible: HyprSunset.autoMode
         Layout.topMargin: Tokens.spacing.medium * root.scaleOffset
         Layout.leftMargin: Tokens.padding.small * root.scaleOffset
+        Layout.fillWidth: true
+        elide: Text.ElideRight
         text: qsTr("Daylight Temperature (%1K)").arg(Math.round(2000 + daySlider.pos * 4500))
         font.weight: Font.Medium
         font.pointSize: Tokens.font.body.medium.pointSize * root.fontScale
@@ -83,6 +85,8 @@ ColumnLayout {
     StyledText {
         Layout.topMargin: Tokens.spacing.medium * root.scaleOffset
         Layout.leftMargin: Tokens.padding.small * root.scaleOffset
+        Layout.fillWidth: true
+        elide: Text.ElideRight
         text: HyprSunset.autoMode ? qsTr("Nightlight Temperature (%1K)").arg(Math.round(2000 + nightSlider.pos * 4500)) : qsTr("Temperature (%1K)").arg(Math.round(2000 + nightSlider.pos * 4500))
         font.weight: Font.Medium
         font.pointSize: Tokens.font.body.medium.pointSize * root.fontScale

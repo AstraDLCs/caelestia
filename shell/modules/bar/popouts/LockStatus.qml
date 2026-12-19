@@ -40,11 +40,15 @@ ColumnLayout {
             spacing: Tokens.spacing.small * root.scaleOffset
 
             StyledText {
+                Layout.fillWidth: true
+                elide: Text.ElideRight
                 text: Kwin.capsLock ? qsTr("Caps Lock enabled") : qsTr("Caps Lock disabled")
                 font.pointSize: Tokens.font.body.medium.pointSize * root.fontScale
             }
 
             StyledText {
+                Layout.fillWidth: true
+                elide: Text.ElideRight
                 text: Kwin.numLock ? qsTr("Num Lock enabled") : qsTr("Num Lock disabled")
                 font.pointSize: Tokens.font.body.medium.pointSize * root.fontScale
             }
