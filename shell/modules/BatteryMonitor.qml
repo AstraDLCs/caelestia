@@ -72,7 +72,7 @@ Scope {
             for (const level of root.warnLevels) {
                 if (p <= level.level && !level.warned) {
                     level.warned = true;
-                    Toaster.toast(level.title ?? qsTr("Battery warning"), level.message ?? qsTr("Battery level is low"), level.icon ?? "battery_android_alert", level.critical ? Toast.Error : Toast.Warning);
+                    Toaster.toast(level.title || qsTr("Battery warning"), level.message || qsTr("Battery level is low"), level.icon || "battery_android_alert", level.critical ? Toast.Error : Toast.Warning);
                 }
             }
         }

@@ -107,4 +107,14 @@ test_power_notifications_ignore_transient_state_changes() {
         "a flicker that returns to the previous state stays silent"
 }
 
+test_a_warn_level_that_sets_no_text_keeps_the_built_in_wording() {
+    local monitor="$REPO_ROOT/shell/modules/BatteryMonitor.qml"
+    assert_file_contains "$monitor" 'level.title || qsTr("Battery warning")' \
+        "a warn level's title defaults to an empty string, which ?? would pass through blank"
+    assert_file_contains "$monitor" 'level.message || qsTr("Battery level is low")' \
+        "and the same for its message"
+    assert_file_contains "$monitor" 'level.icon || "battery_android_alert"' \
+        "and its glyph"
+}
+
 run_tests
