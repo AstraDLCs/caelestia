@@ -191,6 +191,8 @@ ColumnLayout {
                         sourceComponent: TrayStateButton {
                             trayKey: rowItem.key
                             allowForget: false
+                            verticalPadding: Tokens.padding.extraSmall * root.scaleOffset
+                            horizontalPadding: Tokens.padding.small * root.scaleOffset
                         }
                     }
 
