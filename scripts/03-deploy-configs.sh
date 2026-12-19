@@ -247,6 +247,10 @@ done
 
 if [[ "$INSTALL_ZSH" == "true" ]]; then
     deploy_file "zshrc" "$EXTRA_DIR/zsh/.zshrc" "$HOME/.zshrc" "$BACKUP_DIR/shellrc/zshrc"
+    deploy_file "p10k-colors.zsh" \
+        "$EXTRA_DIR/zsh/p10k-colors.zsh" \
+        "$HOME/.config/caelestia/p10k-colors.zsh" \
+        "$BACKUP_DIR/shellrc/p10k-colors.zsh"
 else
     skip "zsh config deployment disabled by user choice"
 fi
@@ -257,11 +261,6 @@ for theme in rose-pine.colorscheme rose-pine-dawn.colorscheme; do
         "$HOME/.local/share/konsole/$theme" \
         "$BACKUP_DIR/local/konsole/$theme"
 done
-
-deploy_file "p10k-colors.zsh" \
-    "$EXTRA_DIR/zsh/p10k-colors.zsh" \
-    "$HOME/.config/caelestia/p10k-colors.zsh" \
-    "$BACKUP_DIR/shellrc/p10k-colors.zsh"
 
 if [[ -f "$HOME/.config/starship.toml" ]]; then
     mkdir -p "$BACKUP_DIR/.config"

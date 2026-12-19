@@ -1,71 +1,46 @@
+# shellcheck disable=SC2148,SC2206
 # Keep Powerlevel10k colors in step with the Caelestia scheme mode.
 _caelestia_p10k_colors() {
+    [[ -n "${POWERLEVEL9K_MODE:-}" ]] || return 0
     local scheme_file="${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/scheme.json" mode="dark" scheme=""
-    [[ -r "$scheme_file" ]] || return 0
-    scheme="$(<"$scheme_file")"
-    [[ "$scheme" == *'"mode": "light"'* || "$scheme" == *'"mode":"light"'* ]] && mode="light"
-    [[ "${_CAELESTIA_P10K_MODE:-}" == "$mode" ]] && return 0
-    typeset -g _CAELESTIA_P10K_MODE="$mode"
-    if [[ "$mode" == "light" ]]; then
-        typeset -g POWERLEVEL9K_BACKGROUND='#f2e9e1'
-        typeset -g POWERLEVEL9K_DIR_FOREGROUND='#907aa9'
-        typeset -g POWERLEVEL9K_DIR_SHORTENED_FOREGROUND='#797593'
-        typeset -g POWERLEVEL9K_DIR_ANCHOR_FOREGROUND='#d7827e'
-        typeset -g POWERLEVEL9K_VCS_CLEAN_FOREGROUND='#56949f'
-        typeset -g POWERLEVEL9K_VCS_UNTRACKED_FOREGROUND='#56949f'
-        typeset -g POWERLEVEL9K_VCS_MODIFIED_FOREGROUND='#ea9d34'
-        typeset -g POWERLEVEL9K_STATUS_OK_FOREGROUND='#56949f'
-        typeset -g POWERLEVEL9K_STATUS_OK_PIPE_FOREGROUND='#56949f'
-        typeset -g POWERLEVEL9K_STATUS_ERROR_FOREGROUND='#b4637a'
-        typeset -g POWERLEVEL9K_STATUS_ERROR_SIGNAL_FOREGROUND='#b4637a'
-        typeset -g POWERLEVEL9K_STATUS_ERROR_PIPE_FOREGROUND='#b4637a'
-        typeset -g POWERLEVEL9K_COMMAND_EXECUTION_TIME_FOREGROUND='#797593'
-        typeset -g POWERLEVEL9K_BACKGROUND_JOBS_FOREGROUND='#56949f'
-        typeset -g POWERLEVEL9K_CONTEXT_ROOT_FOREGROUND='#b4637a'
-        typeset -g POWERLEVEL9K_CONTEXT_{REMOTE,REMOTE_SUDO}_FOREGROUND='#ea9d34'
-        typeset -g POWERLEVEL9K_CONTEXT_FOREGROUND='#ea9d34'
-        typeset -g POWERLEVEL9K_TIME_FOREGROUND='#56949f'
-        typeset -g POWERLEVEL9K_OS_ICON_FOREGROUND='#d7827e'
-        typeset -g POWERLEVEL9K_PROMPT_CHAR_OK_{VIINS,VICMD,VIVIS,VIOWR}_FOREGROUND='#56949f'
-        typeset -g POWERLEVEL9K_PROMPT_CHAR_ERROR_{VIINS,VICMD,VIVIS,VIOWR}_FOREGROUND='#b4637a'
-        typeset -g POWERLEVEL9K_MULTILINE_FIRST_PROMPT_GAP_FOREGROUND='#9893a5'
-        typeset -g POWERLEVEL9K_CONTEXT_PREFIX='%F{#9893a5}with '
-        typeset -g POWERLEVEL9K_VCS_PREFIX='%F{#9893a5}on '
-        typeset -g POWERLEVEL9K_COMMAND_EXECUTION_TIME_PREFIX='%F{#9893a5}took '
-        typeset -g POWERLEVEL9K_TIME_PREFIX='%F{#9893a5}at '
-        typeset -g POWERLEVEL9K_LEFT_SUBSEGMENT_SEPARATOR='%F{#9893a5}|'
-        typeset -g POWERLEVEL9K_RIGHT_SUBSEGMENT_SEPARATOR='%F{#9893a5}|'
+    local -A c
+    if [[ -r "$scheme_file" ]]; then
+        scheme="$(<"$scheme_file")"
+        [[ "$scheme" == *'"mode": "light"'* || "$scheme" == *'"mode":"light"'* ]] && mode="light"
     else
-        typeset -g POWERLEVEL9K_BACKGROUND='#26233a'
-        typeset -g POWERLEVEL9K_DIR_FOREGROUND='#c4a7e7'
-        typeset -g POWERLEVEL9K_DIR_SHORTENED_FOREGROUND='#908caa'
-        typeset -g POWERLEVEL9K_DIR_ANCHOR_FOREGROUND='#ebbcba'
-        typeset -g POWERLEVEL9K_VCS_CLEAN_FOREGROUND='#9ccfd8'
-        typeset -g POWERLEVEL9K_VCS_UNTRACKED_FOREGROUND='#9ccfd8'
-        typeset -g POWERLEVEL9K_VCS_MODIFIED_FOREGROUND='#f6c177'
-        typeset -g POWERLEVEL9K_STATUS_OK_FOREGROUND='#9ccfd8'
-        typeset -g POWERLEVEL9K_STATUS_OK_PIPE_FOREGROUND='#9ccfd8'
-        typeset -g POWERLEVEL9K_STATUS_ERROR_FOREGROUND='#eb6f92'
-        typeset -g POWERLEVEL9K_STATUS_ERROR_SIGNAL_FOREGROUND='#eb6f92'
-        typeset -g POWERLEVEL9K_STATUS_ERROR_PIPE_FOREGROUND='#eb6f92'
-        typeset -g POWERLEVEL9K_COMMAND_EXECUTION_TIME_FOREGROUND='#908caa'
-        typeset -g POWERLEVEL9K_BACKGROUND_JOBS_FOREGROUND='#9ccfd8'
-        typeset -g POWERLEVEL9K_CONTEXT_ROOT_FOREGROUND='#eb6f92'
-        typeset -g POWERLEVEL9K_CONTEXT_{REMOTE,REMOTE_SUDO}_FOREGROUND='#f6c177'
-        typeset -g POWERLEVEL9K_CONTEXT_FOREGROUND='#f6c177'
-        typeset -g POWERLEVEL9K_TIME_FOREGROUND='#9ccfd8'
-        typeset -g POWERLEVEL9K_OS_ICON_FOREGROUND='#ebbcba'
-        typeset -g POWERLEVEL9K_PROMPT_CHAR_OK_{VIINS,VICMD,VIVIS,VIOWR}_FOREGROUND='#9ccfd8'
-        typeset -g POWERLEVEL9K_PROMPT_CHAR_ERROR_{VIINS,VICMD,VIVIS,VIOWR}_FOREGROUND='#eb6f92'
-        typeset -g POWERLEVEL9K_MULTILINE_FIRST_PROMPT_GAP_FOREGROUND='#6e6a86'
-        typeset -g POWERLEVEL9K_CONTEXT_PREFIX='%F{#6e6a86}with '
-        typeset -g POWERLEVEL9K_VCS_PREFIX='%F{#6e6a86}on '
-        typeset -g POWERLEVEL9K_COMMAND_EXECUTION_TIME_PREFIX='%F{#6e6a86}took '
-        typeset -g POWERLEVEL9K_TIME_PREFIX='%F{#6e6a86}at '
-        typeset -g POWERLEVEL9K_LEFT_SUBSEGMENT_SEPARATOR='%F{#6e6a86}|'
-        typeset -g POWERLEVEL9K_RIGHT_SUBSEGMENT_SEPARATOR='%F{#6e6a86}|'
+        return 0
     fi
+    if [[ "$mode" == "light" ]]; then
+        c=([bg]='#f2e9e1' [dir]='#907aa9' [dim]='#797593' [anchor]='#d7827e'
+            [green]='#56949f' [yellow]='#ea9d34' [red]='#b4637a' [muted]='#9893a5')
+    else
+        c=([bg]='#26233a' [dir]='#c4a7e7' [dim]='#908caa' [anchor]='#ebbcba'
+            [green]='#9ccfd8' [yellow]='#f6c177' [red]='#eb6f92' [muted]='#6e6a86')
+    fi
+    [[ "${_CAELESTIA_P10K_MODE:-}" == "$mode" && "${POWERLEVEL9K_BACKGROUND:-}" == "${c[bg]}" ]] && return 0
+    typeset -g _CAELESTIA_P10K_MODE="$mode" POWERLEVEL9K_BACKGROUND="${c[bg]}"
+    local -a settings=(
+        DIR_FOREGROUND=dir DIR_SHORTENED_FOREGROUND=dim DIR_ANCHOR_FOREGROUND=anchor
+        VCS_CLEAN_FOREGROUND=green VCS_UNTRACKED_FOREGROUND=green VCS_MODIFIED_FOREGROUND=yellow
+        STATUS_OK_FOREGROUND=green STATUS_OK_PIPE_FOREGROUND=green
+        STATUS_ERROR_FOREGROUND=red STATUS_ERROR_SIGNAL_FOREGROUND=red STATUS_ERROR_PIPE_FOREGROUND=red
+        COMMAND_EXECUTION_TIME_FOREGROUND=dim BACKGROUND_JOBS_FOREGROUND=green
+        CONTEXT_ROOT_FOREGROUND=red CONTEXT_REMOTE_FOREGROUND=yellow CONTEXT_REMOTE_SUDO_FOREGROUND=yellow
+        CONTEXT_FOREGROUND=yellow TIME_FOREGROUND=green OS_ICON_FOREGROUND=anchor
+        MULTILINE_FIRST_PROMPT_GAP_FOREGROUND=muted
+    )
+    local state
+    for state in VIINS VICMD VIVIS VIOWR; do
+        settings+=("PROMPT_CHAR_OK_${state}_FOREGROUND=green" "PROMPT_CHAR_ERROR_${state}_FOREGROUND=red")
+    done
+    local entry name role
+    for entry in "${settings[@]}"; do
+        name="${entry%%=*}" role="${entry#*=}"
+        typeset -g "POWERLEVEL9K_${name}=${c[$role]}"
+    done
+    local prefix="%F{${c[muted]}}"
+    typeset -g POWERLEVEL9K_CONTEXT_PREFIX="${prefix}with "         POWERLEVEL9K_VCS_PREFIX="${prefix}on "         POWERLEVEL9K_COMMAND_EXECUTION_TIME_PREFIX="${prefix}took "         POWERLEVEL9K_TIME_PREFIX="${prefix}at "         POWERLEVEL9K_LEFT_SUBSEGMENT_SEPARATOR="${prefix}|"         POWERLEVEL9K_RIGHT_SUBSEGMENT_SEPARATOR="${prefix}|"
 }
-if (( ${precmd_functions[(I)_caelestia_p10k_colors]} == 0 )); then
+if [[ " ${precmd_functions[*]} " != *" _caelestia_p10k_colors "* ]]; then
     precmd_functions=(_caelestia_p10k_colors $precmd_functions)
 fi

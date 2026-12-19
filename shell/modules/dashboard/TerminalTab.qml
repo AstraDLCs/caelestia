@@ -499,9 +499,12 @@ Item {
                                 if (typed.trim() === "")
                                     return;
 
-                                const parts = typed.trim().split(/\s+/);
-                                const last = parts[parts.length - 1];
-                                const script = parts.length > 1 ? 'compgen -f -- "$1"' : 'compgen -c -- "$1"';
+                                const trimmed = typed.trim();
+                                const trailingSpace = /\s$/.test(typed);
+                                const parts = trimmed.split(/\s+/);
+                                const last = trailingSpace ? "" : parts[parts.length - 1];
+                                const isCommand = parts.length === 1 && !trailingSpace;
+                                const script = isCommand ? 'compgen -c -- "$1"' : 'compgen -f -- "$1"';
                                 autocompleterComp.createObject(root, {
                                     command: ["bash", "-c", script, "--", last],
                                     workingDirectory: currentDirectory,

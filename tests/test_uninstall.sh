@@ -250,10 +250,12 @@ test_the_uninstaller_removes_the_installed_footprint() {
     tmp="$(new_tmpdir)"
     make_uninstall_sandbox "$tmp" >/dev/null
     home="$tmp/home"
+    printf '# p10k colors\n' > "$home/.config/caelestia/p10k-colors.zsh"
 
     status="$(run_uninstall_in_sandbox "$tmp")"
     assert_status 0 "$status" "a plain uninstall should complete"
 
+    assert_file_missing "$home/.config/caelestia/p10k-colors.zsh"
     assert_file_missing "$home/.config/quickshell/caelestia"
     assert_file_missing "$home/.local/lib/caelestia"
     assert_file_missing "$home/.local/lib/qt6/qml/Caelestia"

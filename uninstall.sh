@@ -514,6 +514,7 @@ for stolen_dir in "${XDG_CONFIG_HOME:-$HOME/.config}/caelestia" "$HOME/.config/c
 done
 
 rm -f "$HOME/.config/caelestia/status_icons_order.txt"
+rm -f "$HOME/.config/caelestia/p10k-colors.zsh"
 
 for shell_cache in "$HOME/.cache/Caelestia" "$HOME/.cache/caelestia-shell"; do
     if [[ -d "$shell_cache" ]]; then
@@ -868,6 +869,10 @@ else
 
         ok "Removed Caelestia env vars from $rc"
     done
+
+    if [[ -f "$HOME/.zshrc" ]]; then
+        sed -i '/p10k-colors\.zsh/d' "$HOME/.zshrc" 2>/dev/null || true
+    fi
 fi
 
 if [[ -f "$HOME/.config/environment.d/caelestia.conf" ]]; then

@@ -40,18 +40,11 @@ Singleton {
     property bool probed: false
     property string scriptPath: ""
     property string manualCommand: ""
-    property bool launchFailed: false
 
     function launch(): void {
         if (!root.scriptFound || !Launch.terminalAvailable)
             return;
 
-        if (!Launch.terminalAvailable) {
-            root.launchFailed = true;
-            return;
-        }
-
-        root.launchFailed = false;
         Launch.launchInTerminal(["bash", root.scriptPath], "");
     }
 
