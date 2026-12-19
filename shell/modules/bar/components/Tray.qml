@@ -74,6 +74,8 @@ Item {
             return barThickness;
         if (widgetItems.count === 0 && !root.showArrow)
             return 0;
+        if (root.inlineMode && !root.expanded)
+            return arrowInset + arrowSize;
         return arrowInset + arrowSize + arrowGap + layout.implicitWidth + padding * 2;
     }
 
@@ -272,31 +274,21 @@ Item {
     onYChanged: root.followBox()
     onExpandedChanged: {
         if (root.inlineMode && root.isHorizontal) {
-            layoutSlide.stop();
             if (root.expanded) {
                 root.inlineClosing = false;
-                layout.reveal = 0;
-                layoutSlide.to = 1;
-                layoutSlide.restart();
-            } else if (layout.width > 0) {
+            } else if (root.width > root.arrowInset + root.arrowSize + 0.5) {
                 root.inlineClosing = true;
-                layoutSlide.to = 0;
-                layoutSlide.restart();
             } else {
                 root.inlineClosing = false;
-                layout.reveal = 0;
             }
         } else {
-            layoutSlide.stop();
             root.inlineClosing = false;
-            layout.reveal = 1;
         }
     }
     onInlineModeChanged: {
         if (!root.inlineMode) {
             root.expanded = false;
             root.inlineClosing = false;
-            layout.reveal = 1;
         }
     }
     onHasOverflowChanged: {
@@ -310,6 +302,15 @@ Item {
     Component.onCompleted: TrayDrag.register(root)
 
     Component.onDestruction: TrayDrag.unregister(root)
+
+    Connections {
+        function onWidthChanged(): void {
+            if (root.inlineClosing && root.width <= root.arrowInset + root.arrowSize + 0.5)
+                root.inlineClosing = false;
+        }
+
+        target: root
+    }
 
     Connections {
         function onActiveChanged(): void {
@@ -414,7 +415,7 @@ Item {
 
         x: root.isHorizontal ? (root.inlineMode ? Math.max(0, availableWidth - width) : root.arrowInset + root.arrowSize + root.arrowGap) : 0
         y: root.isHorizontal ? 0 : (root.inlineMode ? 0 : root.arrowInset + root.arrowSize + root.arrowGap)
-        width: root.isHorizontal ? (root.inlineMode ? Math.round(availableWidth * layout.reveal) : availableWidth) : root.width
+        width: root.isHorizontal ? availableWidth : root.width
         height: root.isHorizontal ? root.height : Math.max(0, root.height - root.arrowInset - root.arrowSize - root.arrowGap)
         clip: true
 
@@ -436,8 +437,6 @@ Item {
         GridLayout {
             id: layout
 
-            property real reveal: root.inlineMode && !root.expanded ? 0 : 1
-
             anchors.verticalCenter: root.isHorizontal ? parent.verticalCenter : undefined
             anchors.horizontalCenter: root.isHorizontal ? undefined : parent.horizontalCenter
             x: root.isHorizontal ? (root.inlineMode ? root.padding : Math.round((parent.width - width) / 2)) : 0
@@ -447,22 +446,6 @@ Item {
             flow: root.isHorizontal ? GridLayout.LeftToRight : GridLayout.TopToBottom
             columnSpacing: Tokens.spacing.small
             rowSpacing: Tokens.spacing.small
-
-            NumberAnimation {
-                id: layoutSlide
-
-                target: layout
-                property: "reveal"
-                to: 1
-                duration: Tokens.anim.durations.normal
-                easing: Tokens.anim.standard
-
-                onFinished: {
-                    if (root.inlineClosing) {
-                        root.inlineClosing = false;
-                    }
-                }
-            }
 
             Repeater {
                 id: widgetItems

@@ -85,6 +85,19 @@ DelegateChooser {
                 zone: trayLoader.zone
                 widgetDelegate: trayLoader.systemTray ? root : null
             }
+
+            Binding on width {
+                when: root.bar ? root.bar.isHorizontal : true
+                value: trayLoader.implicitWidth
+            }
+
+            Behavior on width {
+                enabled: trayLoader.barZonePlaced && (root.bar ? root.bar.isHorizontal : true)
+
+                Anim {
+                    type: Anim.DefaultSpatial
+                }
+            }
         }
     }
     DelegateChoice {
