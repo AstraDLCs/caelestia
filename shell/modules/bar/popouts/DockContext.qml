@@ -228,7 +228,7 @@ ColumnLayout {
         onClicked: {
             for (const toplevel of model.toplevels) {
                 if (toplevel.pid) {
-                    Quickshell.execDetached({ command: ["kill", "-15", String(toplevel.pid)] });
+                    Quickshell.execDetached(["kill", "-15", String(toplevel.pid)]);
                 } else {
                     Kwin.closeWindow(String(toplevel.address));
                 }

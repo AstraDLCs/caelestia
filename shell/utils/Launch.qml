@@ -16,6 +16,14 @@ Singleton {
 
     readonly property list<string> terminalCommand: root.hasConfiguredTerminal ? GlobalConfig.general.apps.terminal : ["konsole"]
     readonly property bool terminalAvailable: root.hasConfiguredTerminal || root.hasKonsole
+    // app2unit 1.5.2 fails to split its built-in APP2UNIT_SLICES default when the variable
+    // is unset, warning on every launch (fixed in 1.5.3). Supplying the choices ourselves
+    // skips that path; the list is also accepted by older app2unit releases.
+    readonly property string app2unitSlices: root.app2unitSlicesOrDefault(Quickshell.env("APP2UNIT_SLICES") || "")
+
+    function app2unitSlicesOrDefault(configured: string): string {
+        return configured || "a=app.slice b=background.slice s=session.slice";
+    }
 
     function wrap(command: list<string>): list<string> {
         if (command.length === 0)
@@ -23,9 +31,10 @@ Singleton {
 
         if (root.hasApp2Unit) {
             const appName = command[0].split('/').pop();
+            const runner = ["env", `APP2UNIT_SLICES=${root.app2unitSlices}`, "app2unit", "-a", appName, "--"];
             if (root.hasSystemdCat)
-                return ["app2unit", "-a", appName, "--", "systemd-cat", "--", ...command];
-            return ["app2unit", "-a", appName, "--", ...command];
+                return [...runner, "systemd-cat", "--", ...command];
+            return [...runner, ...command];
         }
 
         if (root.hasSystemdCat)

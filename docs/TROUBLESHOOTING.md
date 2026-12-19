@@ -9,6 +9,7 @@ Known failure modes, how to confirm the cause, and the command that repairs it.
 3. [Runtime Issues: Shell](#3-runtime-issues-shell)
    1. [The Desktop Wallpaper Goes Black](#323-the-desktop-wallpaper-goes-black)
    2. [The NVIDIA GPU Stays Awake on a Hybrid Laptop](#324-the-nvidia-gpu-stays-awake-on-a-hybrid-laptop)
+   3. [app2unit Warns About an Invalid Slice Choice](#325-app2unit-warns-about-an-invalid-slice-choice)
 4. [Runtime Issues: Lock Screen](#4-runtime-issues-lock-screen)
 5. [Configuration Issues](#5-configuration-issues)
 6. [Network & Proxy Issues](#6-network--proxy-issues)
@@ -881,6 +882,30 @@ systemctl --user restart caelestia-shell
 
 `cuda` or `vaapi` both work, but on a hybrid machine `vaapi` can still load the
 NVIDIA VA-API driver and wake the GPU again.
+
+### 3.25 app2unit Warns About an Invalid Slice Choice
+
+Launching anything from the shell shows an **app2unit** error notification:
+
+```text
+Invalid slice choice 'none a=app.slice b=background.slice s=session.slice', ignoring.
+```
+
+app2unit 1.5.2 quotes the fallback value of `APP2UNIT_SLICES` inside its parameter
+expansion, so when the variable is unset the whole default reaches the choice parser as a
+single invalid entry ([Vladimir-csp/app2unit#20](https://github.com/Vladimir-csp/app2unit/issues/20)).
+The application still starts. app2unit 1.5.3 fixes the parser, and Caelestia's launcher
+also passes an explicit slice list to every app2unit call so 1.5.2 stays quiet.
+
+Check the installed version with `pacman -Qi app2unit` on Arch, and update app2unit to
+1.5.3 or later to clear the warning at the source:
+
+```bash
+yay -S app2unit        # or your AUR helper
+```
+
+If `APP2UNIT_SLICES` is set in the session (for example to UWSM's graphical slices), keep
+it: the shell passes a configured list through unchanged.
 
 ## 4. Runtime Issues: Lock Screen
 
