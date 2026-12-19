@@ -62,10 +62,10 @@ Gpu::Gpu(QObject* parent)
 
     m_nvidiaSource = new NvidiaUsageSource(this);
     QObject::connect(m_nvidiaSource, &NvidiaUsageSource::usage, this, [this](qreal value) {
-        setPercentage(value);
+        m_nvidiaPendingUsage = value;
     });
     QObject::connect(m_nvidiaSource, &NvidiaUsageSource::temperature, this, [this](qreal value) {
-        setTemperature(value);
+        m_nvidiaPendingTemperature = value;
     });
     QObject::connect(m_nvidiaSource, &NvidiaUsageSource::unavailable, this, [this] {
         if (m_userType == Auto) {
@@ -167,11 +167,13 @@ void Gpu::ensureXeSource() {
         m_xeSource->stop();
         m_xeSource->deleteLater();
         m_xeSource = nullptr;
+        m_xePendingUsage.reset();
     }
     if (!m_xeSource) {
+        m_xePendingUsage.reset();
         m_xeSource = new XeUsageSource(m_generic.slot, this);
         QObject::connect(m_xeSource, &XeUsageSource::usage, this, [this](qreal value) {
-            setPercentage(value);
+            m_xePendingUsage = value;
         });
     }
 }
@@ -187,6 +189,9 @@ void Gpu::onStopped() {
     if (m_nvidiaSource) {
         m_nvidiaSource->stop();
     }
+    m_xePendingUsage.reset();
+    m_nvidiaPendingUsage.reset();
+    m_nvidiaPendingTemperature.reset();
 }
 
 void Gpu::tick() {
@@ -195,14 +200,22 @@ void Gpu::tick() {
         if (m_nvidiaSource) {
             m_nvidiaSource->stop();
         }
+        m_nvidiaPendingUsage.reset();
+        m_nvidiaPendingTemperature.reset();
         if (m_generic.xePmu) {
             ensureXeSource();
             m_xeSource->start();
-            if (!m_xeSource->isRunning()) {
+            if (m_xeSource->isRunning()) {
+                if (m_xePendingUsage) {
+                    setPercentage(*m_xePendingUsage);
+                }
+            } else {
+                m_xePendingUsage.reset();
                 readGenericUsage();
             }
         } else {
             stopXeSource();
+            m_xePendingUsage.reset();
             readGenericUsage();
         }
         readGpuTemperature();
@@ -210,27 +223,36 @@ void Gpu::tick() {
     }
 
     stopXeSource();
+    m_xePendingUsage.reset();
     if (t == Nvidia) {
         if (gpu::pciPowerState(m_nvidiaPciPath) == gpu::PciPower::Active) {
             if (m_nvidiaSource) {
                 m_nvidiaSource->start();
                 m_nvidiaSource->poll();
+                if (m_nvidiaPendingUsage) {
+                    setPercentage(*m_nvidiaPendingUsage);
+                }
+                if (m_nvidiaPendingTemperature) {
+                    setTemperature(*m_nvidiaPendingTemperature);
+                }
             }
         } else {
             if (m_nvidiaSource) {
                 m_nvidiaSource->stop();
             }
-            QMetaObject::invokeMethod(this, &Gpu::resetReadings, Qt::QueuedConnection);
+            resetReadings();
         }
     } else {
         if (m_nvidiaSource) {
             m_nvidiaSource->stop();
         }
-        QMetaObject::invokeMethod(this, &Gpu::resetReadings, Qt::QueuedConnection);
+        resetReadings();
     }
 }
 
 void Gpu::resetReadings() {
+    m_nvidiaPendingUsage.reset();
+    m_nvidiaPendingTemperature.reset();
     setPercentage(0.0);
     setTemperature(0.0);
 }
@@ -361,23 +383,13 @@ void Gpu::readGenericUsage() {
     }
 
     // Frequency scaling is not utilisation: drivers without a busy counter report unknown.
-    QMetaObject::invokeMethod(
-        this,
-        [this, newPerc] {
-            setPercentage(newPerc);
-        },
-        Qt::QueuedConnection);
+    setPercentage(newPerc);
 }
 
 void Gpu::readGpuTemperature() {
     const auto t = sensorslib::gpuPciAverageTemp();
     const qreal newTemp = t.value_or(0.0);
-    QMetaObject::invokeMethod(
-        this,
-        [this, newTemp] {
-            setTemperature(newTemp);
-        },
-        Qt::QueuedConnection);
+    setTemperature(newTemp);
 }
 
 Gpu::Type Gpu::parseType(const QString& s) {

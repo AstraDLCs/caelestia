@@ -24,6 +24,11 @@ GPU_PROBE_CPP="$(cat "$REPO_ROOT/shell/plugin/src/Caelestia/Services/gpuprobe.cp
 GPU_SOURCES_CPP="$(cat "$REPO_ROOT/shell/plugin/src/Caelestia/Services/gpusources.cpp")"
 GPU_PROCESS_CPP="$(cat "$REPO_ROOT/shell/plugin/src/Caelestia/Services/gpuprocess.cpp")"
 GPU_CODE="$GPU_CPP$GPU_PROBE_CPP$GPU_SOURCES_CPP$GPU_PROCESS_CPP"
+TICKING_CPP="$(cat "$REPO_ROOT/shell/plugin/src/Caelestia/Services/tickingservice.cpp")"
+TICKING_HPP="$(cat "$REPO_ROOT/shell/plugin/src/Caelestia/Services/tickingservice.hpp")"
+CPU_CPP="$(cat "$REPO_ROOT/shell/plugin/src/Caelestia/Services/cpu.cpp")"
+MEMORY_CPP="$(cat "$REPO_ROOT/shell/plugin/src/Caelestia/Services/memory.cpp")"
+NETWORK_CPP="$(cat "$REPO_ROOT/shell/plugin/src/Caelestia/Services/networkusage.cpp")"
 XE_HELPER_SRC="$(cat "$REPO_ROOT/shell/plugin/helpers/caelestia-xe-helper.cpp")"
 BUILD_SHELL_SRC="$(cat "$REPO_ROOT/scripts/08-build-shell.sh")"
 
@@ -77,6 +82,26 @@ test_the_network_graph_rests_with_the_newest_point_on_the_edge() {
     assert_contains "$NETWORK_SRC" 'slideAnim.to = sparkline.restingSlideProgress' "each slide lands at the rest position"
     assert_not_contains "$NETWORK_SRC" 'shifted + 1.0' "the slide must not preserve the old broken offset"
     assert_not_contains "$NETWORK_SRC" '0.25' "no leftover phase target offsets the newest sample"
+}
+
+test_the_performance_graphs_share_one_update_clock() {
+    assert_contains "$TICKING_HPP" 'class ResourceTicker' "one ticker drives every sampled resource"
+    assert_contains "$TICKING_HPP" $'private:\n    explicit ResourceTicker(QObject* parent = nullptr);' "the singleton must not be default-constructible or QML makes its own instance"
+    assert_contains "$TICKING_CPP" 'void ResourceTicker::attach' "services subscribe to the shared ticker"
+    assert_contains "$TICKING_CPP" 'Q_EMIT ticked()' "QML listens to the same tick that drives the services"
+    assert_contains "$HISTORY_SRC" 'target: ResourceTicker' "CPU and GPU history is recorded on the shared tick"
+    assert_not_contains "$HISTORY_SRC" 'Timer {' "history must not run its own timer"
+    assert_contains "$SWAP_SRC" 'target: ResourceTicker' "swap reads on the shared tick"
+    assert_not_contains "$SWAP_SRC" 'Timer {' "swap must not run its own timer"
+    assert_contains "$NETWORK_SRC" 'target: NetworkUsage' "the network graph follows the service sample"
+}
+
+test_graph_samples_are_published_on_the_tick() {
+    assert_not_contains "$NETWORK_CPP" 'Qt::QueuedConnection' "network samples are published from the tick itself"
+    assert_not_contains "$MEMORY_CPP" 'Qt::QueuedConnection' "memory readings are published from the tick itself"
+    assert_not_contains "$CPU_CPP" 'Qt::QueuedConnection' "CPU readings are published from the tick itself"
+    assert_contains "$GPU_CPP" 'm_xePendingUsage' "the Xe helper sample is held until the shared tick"
+    assert_contains "$GPU_CPP" 'm_nvidiaPendingUsage' "the NVIDIA sample is held until the shared tick"
 }
 
 test_history_is_recorded_before_the_tab_is_opened() {

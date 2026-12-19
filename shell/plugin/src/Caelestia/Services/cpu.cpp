@@ -50,16 +50,10 @@ void Cpu::readNameOnce() {
 
     const QString cleaned = cleanName(match.captured(1));
     m_nameLoaded = true;
-    QMetaObject::invokeMethod(
-        this,
-        [this, cleaned] {
-            if (cleaned == m_name) {
-                return;
-            }
-            m_name = cleaned;
-            emit nameChanged();
-        },
-        Qt::QueuedConnection);
+    if (cleaned != m_name) {
+        m_name = cleaned;
+        emit nameChanged();
+    }
 }
 
 void Cpu::refreshPercentage() {
@@ -94,29 +88,19 @@ void Cpu::refreshPercentage() {
     m_lastTotal = total;
     m_lastIdle = idle;
 
-    QMetaObject::invokeMethod(
-        this,
-        [this, newPerc] {
-            if (std::abs(newPerc - m_percentage) > 0.0001) {
-                m_percentage = newPerc;
-                emit percentageChanged();
-            }
-        },
-        Qt::QueuedConnection);
+    if (std::abs(newPerc - m_percentage) > 0.0001) {
+        m_percentage = newPerc;
+        emit percentageChanged();
+    }
 }
 
 void Cpu::refreshTemperature() {
     const auto t = sensorslib::cpuPackageTemp();
     const qreal newTemp = t.value_or(0.0);
-    QMetaObject::invokeMethod(
-        this,
-        [this, newTemp] {
-            if (std::abs(newTemp - m_temperature) > 0.05) {
-                m_temperature = newTemp;
-                emit temperatureChanged();
-            }
-        },
-        Qt::QueuedConnection);
+    if (std::abs(newTemp - m_temperature) > 0.05) {
+        m_temperature = newTemp;
+        emit temperatureChanged();
+    }
 }
 
 QString Cpu::cleanName(QString s) {

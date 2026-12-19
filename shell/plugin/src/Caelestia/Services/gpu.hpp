@@ -4,6 +4,7 @@
 #include <qqmlintegration.h>
 
 #include <functional>
+#include <optional>
 
 #include "gpuprobe.hpp"
 #include "tickingservice.hpp"
@@ -92,6 +93,10 @@ private:
 
     XeUsageSource* m_xeSource = nullptr;
     NvidiaUsageSource* m_nvidiaSource = nullptr;
+
+    std::optional<qreal> m_xePendingUsage;
+    std::optional<qreal> m_nvidiaPendingUsage;
+    std::optional<qreal> m_nvidiaPendingTemperature;
 
     bool m_detecting = false;
 };

@@ -53,17 +53,16 @@ Singleton {
         }
     }
 
-    Timer {
-        interval: GlobalConfig.dashboard.resourceUpdateInterval
-        running: root.active
-        repeat: true
-        triggeredOnStart: true
-
-        onTriggered: {
+    Connections {
+        function onTicked(): void {
+            if (!root.active)
+                return;
             if (!isNaN(Cpu.percentage))
                 cpuHistory.push(Cpu.percentage);
             if (!isNaN(Gpu.percentage))
                 gpuHistory.push(Gpu.percentage);
         }
+
+        target: ResourceTicker
     }
 }
