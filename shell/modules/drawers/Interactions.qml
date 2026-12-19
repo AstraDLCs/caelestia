@@ -419,7 +419,7 @@ CustomMouseArea {
         }
 
         const isDockPopout = popouts.sourcePanel === "dockPanel" || popouts.isDockPanelPopout;
-        const inCallingPanel = isDockPopout ? inDockPanelArea(x, y) : inBarArea(x, y);
+        const inCallingPanel = isDockPopout ? inDockPanelArea(x, y, true) : inBarArea(x, y);
 
         if (inCallingPanel) {
             if (!isDockPopout) {
@@ -431,8 +431,7 @@ CustomMouseArea {
                 bar.resetHover();
             }
             if ((!TrayRegistry.isTrayPopout(popouts.currentName) || (Config.bar.popouts.tray && ((popouts.current as StackView)?.depth ?? 0) <= 1))
-                && !inLeftPanel(panels.popoutsWrapper, x, y)
-                && !(isDockPopout && (dockPanel?.pointerHovered || inDockPanelArea(x, y)))) {
+                && !inLeftPanel(panels.popoutsWrapper, x, y)) {
                 if (!popoutHideTimer.running) popoutHideTimer.start();
             } else {
                 popoutHideTimer.stop();
@@ -522,7 +521,7 @@ CustomMouseArea {
             if (TrayDrag.active)
                 return;
             const isDockPopout = popouts.sourcePanel === "dockPanel" || popouts.isDockPanelPopout;
-            if (isDockPopout && (dockPanel?.pointerHovered || inDockPanelArea(root.mouseX, root.mouseY)))
+            if (isDockPopout && root.containsMouse && (inDockPanelArea(root.mouseX, root.mouseY, true) || inLeftPanel(panels.popoutsWrapper, root.mouseX, root.mouseY)))
                 return;
             if (!TrayRegistry.isTrayPopout(popouts.currentName) || ((popouts.current as StackView)?.depth ?? 0) <= 1) {
                 popouts.hasCurrent = false;
@@ -601,13 +600,10 @@ CustomMouseArea {
             if (!isDockPopout)
                 return;
 
-            if (root.dockPanel.pointerHovered) {
+            if (root.containsMouse && (inDockPanelArea(root.mouseX, root.mouseY, true) || inLeftPanel(panels.popoutsWrapper, root.mouseX, root.mouseY))) {
                 popoutHideTimer.stop();
-            } else {
-                if (!panels.popoutsWrapper.hovered) {
-                    if (!popoutHideTimer.running)
-                        popoutHideTimer.start();
-                }
+            } else if (!panels.popoutsWrapper.hovered && !popoutHideTimer.running) {
+                popoutHideTimer.start();
             }
         }
 
