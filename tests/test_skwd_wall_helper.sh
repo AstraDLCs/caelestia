@@ -61,6 +61,8 @@ test_ensure_skwd_wall_reports_success_when_present() {
         export -f package_present
         systemctl() { return 0; }
         export -f systemctl
+        ensure_skwd_drawing_model() { return 0; }
+        export -f ensure_skwd_drawing_model
         if ! ensure_skwd_wall; then
             exit 1
         fi
@@ -100,6 +102,36 @@ test_install_skwd_wall_arch_calls_yay() {
     ) || fail "install_skwd_wall_arch should succeed via yay prebuilt"
 
     assert_file_exists "$tmp/bin/skwd-wall-v2" "skwd-wall-v2 binary should be present"
+}
+
+test_ensure_skwd_drawing_model_installs_arch_package() {
+    local tmp
+    tmp="$(new_tmpdir)"
+    mkdir -p "$tmp/bin" "$tmp/share/skwd-deck/models/drawing"
+
+    (
+        HOME="$tmp"
+        BASE_DISTRO=arch
+        PATH="$tmp/bin:/usr/bin:/bin"
+        SKWD_DRAWING_HOME="$tmp/share/skwd-deck/models/drawing"
+        yay() {
+            if [[ "$*" == *"-S"* && "$*" == *"skwd-drawing-model"* ]]; then
+                printf '{}\n' > "$SKWD_DRAWING_HOME/pack.json"
+                return 0
+            fi
+            return 1
+        }
+        export -f yay
+        package_present() { return 1; }
+        export -f package_present
+
+        if ! ensure_skwd_drawing_model; then
+            exit 1
+        fi
+    ) || fail "ensure_skwd_drawing_model should install the drawing model pack"
+
+    assert_file_exists "$tmp/share/skwd-deck/models/drawing/pack.json" \
+        "drawing model manifest should be present after install"
 }
 
 test_install_skwd_wall_fedora_calls_dnf() {

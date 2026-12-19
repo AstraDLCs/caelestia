@@ -108,7 +108,7 @@ UTILITY_PACKAGES=(
 )
 
 COPR_CORE=(app2unit libcava)
-COPR_SHELL=(quickshell-git matugen skwd-wall-v2 skwd-lens skwd-paper-plasma plasma-audio-visualizer)
+COPR_SHELL=(quickshell-git matugen skwd-wall-v2 skwd-lens skwd-drawing-model skwd-paper-plasma plasma-audio-visualizer)
 COPR_UTILS=(gpu-screen-recorder)
 
 PACKAGES=()
@@ -119,7 +119,7 @@ case "$PACKAGE_GROUP" in
     themes) PACKAGES=("${THEME_PACKAGES[@]}");  COPR_PKGS=() ;;
     utils)  PACKAGES=("${UTILITY_PACKAGES[@]}"); COPR_PKGS=("${COPR_UTILS[@]}") ;;
     all|*)  PACKAGES=("${CORE_PACKAGES[@]}" "${SHELL_PACKAGES[@]}" "${THEME_PACKAGES[@]}" "${UTILITY_PACKAGES[@]}")
-            COPR_PKGS=("quickshell-git" "gpu-screen-recorder" "app2unit" "starship" "libcava" "wl-clip-persist" "matugen" "skwd-wall-v2" "plasma-audio-visualizer") ;;
+            COPR_PKGS=("quickshell-git" "gpu-screen-recorder" "app2unit" "starship" "libcava" "wl-clip-persist" "matugen" "skwd-wall-v2" "skwd-drawing-model" "plasma-audio-visualizer") ;;
 esac
 
 if [[ "$PACKAGE_GROUP" == "all" || "$PACKAGE_GROUP" == "core" ]]; then
@@ -229,7 +229,7 @@ for pkg in "${COPR_PKGS[@]}"; do
                 COPR_FAILED="no"
             fi
             ;;
-        skwd-wall-v2|skwd-wall|skwd-lens|skwd-paper-plasma)
+        skwd-wall-v2|skwd-wall|skwd-lens|skwd-drawing-model|skwd-paper-plasma)
             if install_skwd_wall_fedora; then
                 COPR_FAILED="no"
             fi

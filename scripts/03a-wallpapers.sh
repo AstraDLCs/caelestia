@@ -4,6 +4,13 @@
 set -uo pipefail
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib/log.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/skwd-wall.sh"
+
+apply_skwd_drawing_config() {
+    if skwd_wall_binary_present 2>/dev/null; then
+        apply_skwd_wall_config
+    fi
+}
 
 if [[ -n "${CAELESTIA_WALLPAPERS_DIR:-}" ]]; then
     WALLS_DIR="$CAELESTIA_WALLPAPERS_DIR"
@@ -23,6 +30,7 @@ info "Downloading wallpaper pack (caelestia-kde/wallpaper-collection digital)...
 
 if [[ -d "$PACK_DIR" ]] && [[ -n "$(ls -A "$PACK_DIR" 2>/dev/null)" ]]; then
     ok "Wallpaper pack already present at $PACK_DIR"
+    apply_skwd_drawing_config
     exit 0
 fi
 
@@ -80,5 +88,7 @@ if [[ -f "$DEFAULT_IMAGE" ]]; then
 else
     warn "Expected default wallpaper missing from the pack: $DEFAULT_IMAGE"
 fi
+
+apply_skwd_drawing_config
 
 exit 0

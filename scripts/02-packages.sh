@@ -47,8 +47,8 @@ if ensure_skwd_wall; then
     ok "Wallpaper selector ready."
 else
     warn "skwd-wall installation failed."
-    info "  Arch:   yay -S skwd-wall-v2-bin skwd-lens-bin skwd-paper-plasma"
-    info "  Fedora: sudo dnf copr enable piixini/skwd-wall-v2 && sudo dnf install skwd-wall-v2 skwd-lens skwd-paper-plasma"
+    info "  Arch:   yay -S skwd-wall-v2-bin skwd-lens-bin skwd-drawing-model skwd-paper-plasma"
+    info "  Fedora: sudo dnf copr enable piixini/skwd-wall-v2 && sudo dnf install skwd-wall-v2 skwd-lens skwd-drawing-model skwd-paper-plasma"
 fi
 
 echo

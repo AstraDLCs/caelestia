@@ -29,6 +29,61 @@ skwd_wall_present() {
     skwd_wall_binary_present && skwd_paper_plasma_present
 }
 
+skwd_drawing_model_present() {
+    package_present "skwd-drawing-model" 2>/dev/null || \
+    [[ -f "${SKWD_DRAWING_HOME:-/usr/share/skwd-deck/models/drawing}/pack.json" ]]
+}
+
+install_skwd_drawing_model_arch() {
+    local aur_helper=""
+    if command -v yay >/dev/null 2>&1; then
+        aur_helper="yay"
+    elif command -v paru >/dev/null 2>&1; then
+        aur_helper="paru"
+    fi
+    if [[ -n "$aur_helper" ]] && \
+       "$aur_helper" -S --needed --noconfirm skwd-drawing-model >/dev/null 2>&1 && \
+       skwd_drawing_model_present; then
+        return 0
+    fi
+    if command -v pacman >/dev/null 2>&1 && \
+       caelestia_sudo pacman -S --needed --noconfirm skwd-drawing-model >/dev/null 2>&1 && \
+       skwd_drawing_model_present; then
+        return 0
+    fi
+    return 1
+}
+
+install_skwd_drawing_model_fedora() {
+    if caelestia_sudo dnf install -y skwd-drawing-model >/dev/null 2>&1 && \
+       skwd_drawing_model_present; then
+        return 0
+    fi
+    if caelestia_sudo dnf copr enable -y piixini/skwd-wall-v2 >/dev/null 2>&1 && \
+       caelestia_sudo dnf install -y skwd-drawing-model >/dev/null 2>&1 && \
+       skwd_drawing_model_present; then
+        return 0
+    fi
+    return 1
+}
+
+ensure_skwd_drawing_model() {
+    if skwd_drawing_model_present; then
+        return 0
+    fi
+    case "${BASE_DISTRO:-unknown}" in
+        arch)
+            install_skwd_drawing_model_arch
+            ;;
+        fedora)
+            install_skwd_drawing_model_fedora
+            ;;
+        *)
+            return 1
+            ;;
+    esac
+}
+
 enable_skwd_walld_service() {
     if command -v systemctl >/dev/null 2>&1; then
         systemctl --user daemon-reload 2>/dev/null || true
@@ -158,7 +213,7 @@ install_skwd_wall_fedora() {
     if command -v rpm-ostree >/dev/null 2>&1; then
         if caelestia_sudo dnf5 copr enable -y piixini/skwd-wall-v2 2>/dev/null || \
            caelestia_sudo dnf copr enable -y piixini/skwd-wall-v2 2>/dev/null; then
-            if caelestia_sudo rpm-ostree install --apply-live -y skwd-wall-v2 skwd-deck skwd-paper skwd-lens skwd-lens-model skwd-paper-plasma 2>/dev/null || \
+            if caelestia_sudo rpm-ostree install --apply-live -y skwd-wall-v2 skwd-deck skwd-paper skwd-lens skwd-lens-model skwd-drawing-model skwd-paper-plasma 2>/dev/null || \
                caelestia_sudo rpm-ostree install -y skwd-wall-v2 skwd-paper-plasma 2>/dev/null; then
                 enable_skwd_walld_service
                 apply_skwd_wall_config
@@ -169,7 +224,7 @@ install_skwd_wall_fedora() {
     fi
 
     if caelestia_sudo dnf copr enable -y piixini/skwd-wall-v2 2>/dev/null; then
-        if caelestia_sudo dnf install -y skwd-wall-v2 skwd-lens skwd-paper-plasma 2>/dev/null || \
+        if caelestia_sudo dnf install -y skwd-wall-v2 skwd-lens skwd-drawing-model skwd-paper-plasma 2>/dev/null || \
            (caelestia_sudo dnf install -y skwd-wall-v2 2>/dev/null && caelestia_sudo dnf install -y skwd-paper-plasma 2>/dev/null); then
             enable_skwd_walld_service
             if skwd_wall_present; then
@@ -199,8 +254,18 @@ install_skwd_wall_debian() {
 
 apply_skwd_wall_config() {
     local repo_root="${BUNDLE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
-    local export_script="$repo_root/shell/scripts/export-plasma-config.sh"
-    if [[ -x "$export_script" ]]; then
+    local export_script=""
+    local candidate
+    for candidate in \
+        "$repo_root/shell/scripts/export-plasma-config.sh" \
+        "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/caelestia/scripts/export-plasma-config.sh" \
+        "/etc/xdg/quickshell/caelestia/scripts/export-plasma-config.sh"; do
+        if [[ -x "$candidate" ]]; then
+            export_script="$candidate"
+            break
+        fi
+    done
+    if [[ -n "$export_script" ]]; then
         info "Applying skwd-wall configuration..."
         "$export_script" skwd 2>/dev/null || true
     fi
@@ -210,6 +275,9 @@ ensure_skwd_wall() {
     if skwd_wall_present; then
         enable_skwd_walld_service
         apply_skwd_wall_config
+        if ! ensure_skwd_drawing_model; then
+            warn "skwd drawing model pack is unavailable; Drawing transitions stay disabled."
+        fi
         ok "skwd-wall (picker + Plasma integration + daemon) is installed."
         return 0
     fi
@@ -235,6 +303,9 @@ ensure_skwd_wall() {
     if [[ "$status" -eq 0 ]] && skwd_wall_present; then
         enable_skwd_walld_service
         apply_skwd_wall_config
+        if ! ensure_skwd_drawing_model; then
+            warn "skwd drawing model pack is unavailable; Drawing transitions stay disabled."
+        fi
         return 0
     fi
 

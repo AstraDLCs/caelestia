@@ -17,10 +17,134 @@ apply_skwd_wallpaper() {
     fi
 }
 
+resolve_skwd_wallpapers_dir() {
+    local configured pictures=""
+    configured="$(python3 -c "
+import json, os, sys
+from pathlib import Path
+try:
+    data = json.loads(Path(sys.argv[1]).read_text())
+except Exception:
+    data = {}
+value = data.get('paths', {}).get('wallpaper', '')
+if isinstance(value, str) and value.strip():
+    print(os.path.expanduser(os.path.expandvars(value.strip())))
+" "$USER_CONFIG_DIR/skwd-wall-v2/config.json" 2>/dev/null || true)"
+    if [[ -n "$configured" ]]; then
+        printf '%s\n' "$configured"
+        return 0
+    fi
+
+    if [[ -n "${CAELESTIA_WALLPAPERS_DIR:-}" ]]; then
+        printf '%s\n' "$CAELESTIA_WALLPAPERS_DIR"
+    elif [[ -n "${XDG_PICTURES_DIR:-}" ]]; then
+        printf '%s/Wallpapers\n' "$XDG_PICTURES_DIR"
+    elif command -v xdg-user-dir >/dev/null 2>&1 && pictures="$(xdg-user-dir PICTURES 2>/dev/null)" && [[ -n "$pictures" ]]; then
+        printf '%s/Wallpapers\n' "$pictures"
+    else
+        printf '%s/Pictures/Wallpapers\n' "$HOME"
+    fi
+}
+
+resolve_skwd_paper_compat_wrapper() {
+    local base_dir="" candidate dir
+    base_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." 2>/dev/null && pwd)" || base_dir=""
+    for candidate in \
+        "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/caelestia/scripts/skwd-paper-v2-compat.sh" \
+        "$HOME/.config/quickshell/caelestia/scripts/skwd-paper-v2-compat.sh" \
+        "/etc/xdg/quickshell/caelestia/scripts/skwd-paper-v2-compat.sh" \
+        "${SCRIPT_DIR:-}/skwd-paper-v2-compat.sh" \
+        "$base_dir/skwd-paper-v2-compat.sh"; do
+        if [[ -n "$candidate" && -f "$candidate" ]]; then
+            dir="$(cd "$(dirname "$candidate")" && pwd)" || return 1
+            printf '%s/%s\n' "$dir" "${candidate##*/}"
+            return 0
+        fi
+    done
+}
+
+apply_skwd_drawing_defaults() {
+    local config_file="$USER_CONFIG_DIR/skwd-wall-v2/config.json"
+    local walls_dir pack_dir wrapper
+    [[ -f "$config_file" ]] || return 0
+    command -v python3 >/dev/null 2>&1 || return 0
+
+    walls_dir="$(resolve_skwd_wallpapers_dir)"
+    pack_dir="$walls_dir/caelestia-digital"
+    wrapper="$(resolve_skwd_paper_compat_wrapper || true)"
+    if [[ -n "$wrapper" && ! -x "$wrapper" ]]; then
+        if [[ -w "$wrapper" ]]; then
+            chmod +x "$wrapper" 2>/dev/null || true
+        fi
+    fi
+    if [[ -n "$wrapper" && ! -x "$wrapper" ]]; then
+        local user_wrapper="$USER_CONFIG_DIR/caelestia/skwd-paper-v2-compat.sh"
+        if mkdir -p "${user_wrapper%/*}" 2>/dev/null && cp "$wrapper" "$user_wrapper" 2>/dev/null; then
+            chmod +x "$user_wrapper" 2>/dev/null || true
+            if [[ -x "$user_wrapper" ]]; then
+                wrapper="$user_wrapper"
+            fi
+        fi
+    fi
+
+    python3 - "$config_file" "$pack_dir" "$wrapper" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+config_path = Path(sys.argv[1])
+pack_dir = Path(sys.argv[2])
+wrapper = sys.argv[3]
+extensions = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
+
+try:
+    data = json.loads(config_path.read_text())
+except Exception:
+    sys.exit(0)
+
+drawing = data.get("drawing")
+if not isinstance(drawing, dict):
+    drawing = {}
+    data["drawing"] = drawing
+
+drawing.setdefault("enabled", False)
+drawing.setdefault("autoPrepare", True)
+drawing.setdefault("durationMs", 1200)
+wallpapers = drawing.get("wallpapers")
+if not isinstance(wallpapers, dict):
+    wallpapers = {}
+
+if pack_dir.is_dir():
+    for entry in sorted(pack_dir.iterdir()):
+        if entry.is_file() and entry.suffix.lower() in extensions:
+            wallpapers[f"static:caelestia-digital/{entry.name}"] = True
+
+drawing["wallpapers"] = wallpapers
+
+transition = data.get("transition")
+if not isinstance(transition, dict):
+    transition = {}
+    data["transition"] = transition
+transition.setdefault("fps", 30)
+
+if wrapper:
+    paths = data.get("paths")
+    if not isinstance(paths, dict):
+        paths = {}
+        data["paths"] = paths
+    paper_bin = paths.get("paperBin")
+    if not isinstance(paper_bin, str) or not paper_bin.strip():
+        paths["paperBin"] = wrapper
+
+config_path.write_text(json.dumps(data, indent=2) + "\n")
+PY
+}
+
 export_skwd() {
     echo "Exporting skwd-wall-v2 configuration..."
     mkdir -p "$USER_CONFIG_DIR/skwd-wall-v2"
     cp "$CONFIG_DIR/skwd-wall-v2/config.json" "$USER_CONFIG_DIR/skwd-wall-v2/config.json"
+    apply_skwd_drawing_defaults
     echo "✓ skwd-wall-v2 config exported to $USER_CONFIG_DIR/skwd-wall-v2/config.json"
 }
 

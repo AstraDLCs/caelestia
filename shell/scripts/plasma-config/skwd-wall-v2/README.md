@@ -8,6 +8,22 @@ A default config file is provided by us in order to make skwd-wall work flawless
 
 Following options are the most important changes done in our config.json
 
+- Drawing transitions are enabled by default for the wallpapers in the bundled `caelestia-digital` pack. The `drawing` block turns on automatic preparation while keeping the global default off; the export helper adds a `drawing.wallpapers` entry for each file in the pack once the model pack (`skwd-drawing-model`) is installed. Unprepared wallpapers keep using the ordinary transition.
+    ```json
+    "drawing": {
+      "autoPrepare": true,
+      "durationMs": 1200,
+      "enabled": false
+    }
+    ```
+    The export helper also points `paths.paperBin` at `skwd-paper-v2-compat.sh`, which keeps static wallpapers on the CPU frame stream. This avoids tiled output from the GPU stream path on Intel Arc with `skwd-paper-plasma` 1.0.0-beta.29 and strips the plugin's empty GPU UUID variables when the CPU stream is used; video wallpapers still use the GPU stream.
+- `transition.fps` is capped at 30 so CPU-rendered Drawing preludes stay light enough to finish on time:
+    ```json
+    "transition": {
+      "fps": 30
+    }
+    ```
+
 - Post processing command is set to use `caelestia-color` to apply wallpapers. As a result, `caelestia-color` generates colors for the shell and also applies wallpaper to quickshell wallpaper layer, plasma wallpaper plugin and lockscreen. Hence, skwd-wall does not own color generation for the shell. Color options under Nexus -> Appearance -> Colors are still valid.
     ```json
     "postProcessing": [
