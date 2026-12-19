@@ -168,6 +168,14 @@ Singleton {
         return "bluetooth";
     }
 
+    function getBluetoothStatusIcon(enabled: bool, connected: bool): string {
+        if (!enabled)
+            return "bluetooth_disabled";
+        if (connected)
+            return "bluetooth_connected";
+        return "bluetooth";
+    }
+
     function getWeatherIcon(code: string): string {
         if (weatherIcons.hasOwnProperty(code))
             return weatherIcons[code];

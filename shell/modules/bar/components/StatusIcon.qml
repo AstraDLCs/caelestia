@@ -227,7 +227,8 @@ BarIcon {
             animate: true
             text: Privacy.microphoneApps.length > 0 ? "mic" : "videocam"
             fontScale: root.iconScale
-            color: root.colour
+            color: Colours.palette.m3primary
+            fill: 1
         }
     }
 
@@ -267,63 +268,11 @@ BarIcon {
     Component {
         id: bluetoothComp
 
-        GridLayout {
-            columns: root.isHorizontal ? -1 : 1
-            rows: root.isHorizontal ? 1 : -1
-            flow: root.isHorizontal ? GridLayout.LeftToRight : GridLayout.TopToBottom
-            columnSpacing: Tokens.spacing.medium / 2
-            rowSpacing: Tokens.spacing.medium / 2
-
-            MaterialIcon {
-                visible: !Bluetooth.defaultAdapter?.enabled || !Bluetooth.devices.values.some(d => d.state !== BluetoothDeviceState.Disconnected) // qmllint disable unresolved-type
-                animate: true
-                text: {
-                    if (!Bluetooth.defaultAdapter?.enabled) // qmllint disable unresolved-type
-                        return "bluetooth_disabled";
-                    return "bluetooth";
-                }
-                fontScale: root.iconScale
-                color: root.colour
-            }
-
-            Repeater {
-                model: ScriptModel {
-                    values: Bluetooth.devices.values.filter(d => d.state !== BluetoothDeviceState.Disconnected) // qmllint disable unresolved-type
-                }
-
-                MaterialIcon {
-                    id: device
-
-                    required property BluetoothDevice modelData
-
-                    readonly property bool pending: modelData?.state !== BluetoothDeviceState.Connected // qmllint disable unresolved-type
-
-                    animate: true
-                    text: Icons.getBluetoothIcon(modelData?.icon)
-                    color: device.pending ? Qt.alpha(root.colour, 0.5) : root.colour
-                    fill: 1
-                    fontScale: root.iconScale
-
-                    SequentialAnimation on opacity {
-                        running: device.pending && Tokens.anim.enabled
-                        alwaysRunToEnd: true
-                        loops: Animation.Infinite
-
-                        Anim {
-                            from: 1
-                            to: 0
-                            duration: Tokens.anim.durations.large
-                            easing: Tokens.anim.standardAccel
-                        }
-                        Anim {
-                            from: 0
-                            to: 1
-                            duration: Tokens.anim.durations.large
-                            easing: Tokens.anim.standardDecel
-                        }
-                    }
-                }
-            }
+        MaterialIcon {
+            animate: true
+            text: Icons.getBluetoothStatusIcon(Bluetooth.defaultAdapter?.enabled ?? false, Bluetooth.devices.values.some(d => d.state === BluetoothDeviceState.Connected)) // qmllint disable unresolved-type
+            fontScale: root.iconScale
+            color: root.colour
         }
     }
 

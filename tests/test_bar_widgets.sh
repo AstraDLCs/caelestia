@@ -220,6 +220,27 @@ test_the_right_zone_is_one_system_tray_plus_the_clock() {
         "structural widgets, tray, and statusIcons cannot be nested inside each other"
 }
 
+test_the_bluetooth_icon_stays_bluetooth_when_devices_connect() {
+    assert_file_not_contains "$STATUS_ICON" 'visible: !Bluetooth.defaultAdapter?.enabled' \
+        "the Bluetooth glyph is not hidden while a device is connected"
+    assert_file_not_contains "$STATUS_ICON" 'Icons.getBluetoothIcon(' \
+        "the bar does not draw a connected mouse in place of the Bluetooth icon: the popout lists the devices"
+    assert_file_contains "$STATUS_ICON" 'Icons.getBluetoothStatusIcon(' \
+        "the status icon picks its Bluetooth state glyph from the adapter and the devices"
+
+    if ! command -v node >/dev/null 2>&1; then
+        skip_test "node is not available"
+        return 0
+    fi
+
+    check_qml_function "the Bluetooth status glyph follows the radio, not the device that woke it" \
+        "$REPO_ROOT/shell/utils/Icons.qml" getBluetoothStatusIcon '
+assert.strictEqual(getBluetoothStatusIcon(false, false), "bluetooth_disabled");
+assert.strictEqual(getBluetoothStatusIcon(false, true), "bluetooth_disabled", "a disabled adapter is off, whatever the stale device list says");
+assert.strictEqual(getBluetoothStatusIcon(true, false), "bluetooth");
+assert.strictEqual(getBluetoothStatusIcon(true, true), "bluetooth_connected");'
+}
+
 test_the_tray_arrow_opens_a_hidden_icons_panel() {
     assert_file_contains "$TRAY" 'readonly property bool hasOverflow: (root.showTrayIcons && TrayRegistry.overflowCount > 0) || BarWidgets.overflowWidgets(GlobalConfig.bar).length > 0' \
         "the tray checks both overflow icons and overflow bar widgets"
