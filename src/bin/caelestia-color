@@ -1254,7 +1254,7 @@ apply_kde() {
 
 # Konsole's format is R,G,B, not hex, and matugen has no template for it.
 apply_konsole() {
-    local dir="$DATA_HOME/konsole" profile current="" target
+    local mode="$1" dir="$DATA_HOME/konsole" profile current="" target
 
     mkdir -p "$dir"
     if ! py konsole-scheme "$SCHEME_FILE" "$dir/Matugen.colorscheme"; then
@@ -1268,11 +1268,17 @@ apply_konsole() {
 
     for profile in "$dir"/*.profile; do
         [[ -f "$profile" ]] || continue
-        current="$(kreadconfig6 --file "$profile" --group Appearance --key ColorScheme --default '' 2>/dev/null || true)"
-        if [[ "$current" == "Matugen" ]]; then
-            target="Matugen Alt"
+        if [[ "$mode" == "dark" && -f "$dir/rose-pine.colorscheme" ]]; then
+            target="rose-pine"
+        elif [[ "$mode" == "light" && -f "$dir/rose-pine-dawn.colorscheme" ]]; then
+            target="rose-pine-dawn"
         else
-            target="Matugen"
+            current="$(kreadconfig6 --file "$profile" --group Appearance --key ColorScheme --default '' 2>/dev/null || true)"
+            if [[ "$current" == "Matugen" ]]; then
+                target="Matugen Alt"
+            else
+                target="Matugen"
+            fi
         fi
         kwriteconfig6 --file "$profile" --group Appearance --key ColorScheme "$target" 2>/dev/null || true
     done
@@ -1294,7 +1300,7 @@ apply_to_desktop() {
     fi
 
     if enabled enableKonsole; then
-        apply_konsole
+        apply_konsole "$mode"
     fi
 
     if enabled enableKvantum; then

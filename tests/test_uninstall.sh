@@ -387,12 +387,16 @@ test_the_uninstaller_removes_the_konsole_profile_the_installer_created() {
     printf '/usr/bin/zsh\n' > "$backup/previous_shell.txt"
     printf 'konsolerc=missing\ndir=missing\n' > "$backup/konsole.state"
     printf '[General]\nName=Profile 1\nCommand=/usr/bin/fish\n' > "$home/.local/share/konsole/Profile 1.profile"
+    printf '[Background]\nColor=25,23,36\n' > "$home/.local/share/konsole/rose-pine.colorscheme"
+    printf '[Background]\nColor=250,244,237\n' > "$home/.local/share/konsole/rose-pine-dawn.colorscheme"
     printf '[Desktop Entry]\nDefaultProfile=Profile 1.profile\n' > "$home/.config/konsolerc"
 
     status="$(run_uninstall_with_answers "$tmp" 'y\nn\n\nn\n')"
     assert_status 0 "$status" "the uninstall should complete"
 
     assert_file_missing "$home/.local/share/konsole/Profile 1.profile"
+    assert_file_missing "$home/.local/share/konsole/rose-pine.colorscheme"
+    assert_file_missing "$home/.local/share/konsole/rose-pine-dawn.colorscheme"
     assert_file_missing "$home/.config/konsolerc"
 }
 

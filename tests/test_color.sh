@@ -844,6 +844,27 @@ PY
         "the profile is pointed at the scheme"
 }
 
+test_konsole_uses_rose_pine_in_dark_mode_when_installed() {
+    setup_sandbox
+    mkdir -p "$XDG_DATA_HOME/konsole"
+    printf '[General]\nName=Profile 1\n[Appearance]\nColorScheme=Breeze\n' \
+        > "$XDG_DATA_HOME/konsole/Profile 1.profile"
+    printf '# rose pine\n' > "$XDG_DATA_HOME/konsole/rose-pine.colorscheme"
+    printf '# rose pine dawn\n' > "$XDG_DATA_HOME/konsole/rose-pine-dawn.colorscheme"
+
+    run_color scheme set -n catppuccin -f mocha -m dark
+    assert_status 0 "$STATUS" "setting a dark scheme should succeed"
+    assert_contains "$(cat "$KDE_CALLS")" \
+        "--file $XDG_DATA_HOME/konsole/Profile 1.profile --group Appearance --key ColorScheme rose-pine" \
+        "the dark mode profile should use the installed Rosé Pine theme"
+
+    run_color scheme set -n catppuccin -f latte -m light
+    assert_status 0 "$STATUS" "setting a light scheme should succeed"
+    assert_contains "$(cat "$KDE_CALLS")" \
+        "--file $XDG_DATA_HOME/konsole/Profile 1.profile --group Appearance --key ColorScheme rose-pine-dawn" \
+        "light mode should use the installed Rosé Pine Dawn theme"
+}
+
 test_the_kvantum_theme_that_was_written_is_the_one_in_use() {
     setup_sandbox
     run_color wallpaper -f "$(wallpaper_image one.png)"

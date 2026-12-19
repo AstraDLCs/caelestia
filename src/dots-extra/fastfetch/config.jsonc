@@ -1,65 +1,40 @@
+// Tokyo Night for fastfetch. Colors from github.com/folke/tokyonight.nvim (storm/night palette).
+// Keys: blue, magenta, cyan. Separator: comment.
+// The color blocks at the bottom show your terminal palette: set the matching Tokyo Night terminal theme too.
 {
-    "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
-    "logo": null,
-    "display": {
-        "separator": "  ",
-        "color": "white",
-        "constants": ["\u001b[39m", "\u001b[34m", "\u001b[32m", "\u001b[36m"]
-    },
-    "modules": [
-        "break",
-        {
-            "type": "custom",
-            "key": "╭───────────────────────────────────╮"
-        },
-        {
-            "type": "kernel",
-            "key": "│ {$2}{$1}  kernel",
-            "format": "{$2}{release>22}{$1} │"
-        },
-        {
-            "type": "command",
-            "key": "│   uptime",
-            "text": "uptime -p | cut -d ' ' -f 2-",
-            "format": "{>22} │"
-        },
-        {
-            "type": "shell",
-            "key": "│ {$2}{$1}  shell ",
-            "format": "{$2}{pretty-name>22}{$1} │"
-        },
-        {
-            "type": "command",
-            "key": "│ {$3}{$1}  mem   ",
-            "text": "free -m | awk 'NR==2{printf \"%.2f GiB / %.2f GiB\",$3/1024,$2/1024}'",
-            "format": "{$3}{>22}{$1} │"
-        },
-        {
-            "type": "packages",
-            "key": "│   pkgs  ",
-            "format": "{all>22} │"
-        },
-        {
-            "type": "command",
-            "key": "│ {$2}{$1}  user  ",
-            "text": "echo $USER",
-            "format": "{$2}{>22}{$1} │"
-        },
-        {
-            "type": "command",
-            "key": "│   hname ",
-            "text": "hostnamectl hostname",
-            "format": "{>22} │"
-        },
-        {
-            "type": "os",
-            "key": "│ {$4}󰻀{$1}  distro",
-            "format": "{$4}{pretty-name>22}{$1} │"
-        },
-        {
-            "type": "custom",
-            "key": "╰───────────────────────────────────╯"
-        },
-        "break"
-    ]
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+  "logo": {
+    "color": {
+      "1": "#7aa2f7",
+      "2": "#bb9af7"
+    }
+  },
+  "display": {
+    "separator": " › ",
+    "color": {
+      "keys": "#7aa2f7",
+      "title": "#bb9af7",
+      "separator": "#565f89",
+      "output": "#c0caf5"
+    }
+  },
+  "modules": [
+    { "type": "title", "color": { "user": "#bb9af7", "at": "#565f89", "host": "#7aa2f7" } },
+    { "type": "separator", "outputColor": "#565f89" },
+    { "type": "os", "keyColor": "#7aa2f7" },
+    { "type": "host", "keyColor": "#7aa2f7" },
+    { "type": "kernel", "keyColor": "#7aa2f7" },
+    { "type": "uptime", "keyColor": "#7aa2f7" },
+    { "type": "packages", "keyColor": "#bb9af7" },
+    { "type": "shell", "keyColor": "#bb9af7" },
+    { "type": "de", "keyColor": "#bb9af7" },
+    { "type": "wm", "keyColor": "#bb9af7" },
+    { "type": "terminal", "keyColor": "#bb9af7" },
+    { "type": "cpu", "keyColor": "#7dcfff" },
+    { "type": "gpu", "keyColor": "#7dcfff" },
+    { "type": "memory", "keyColor": "#7dcfff" },
+    { "type": "disk", "keyColor": "#7dcfff" },
+    "break",
+    { "type": "colors", "symbol": "circle" }
+  ]
 }

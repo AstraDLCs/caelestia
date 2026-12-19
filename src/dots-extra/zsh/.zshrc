@@ -1,12 +1,20 @@
 if [[ -o interactive ]]; then
     # Greeting
-    print -rP '%F{blue}     ______           __          __  _       '
-    print -rP '%F{blue}    / ____/___ ____  / /__  _____/ /_(_)___ _ '
-    print -rP '%F{blue}   / /   / __ `/ _ \/ / _ \/ ___/ __/ / __ `/ '
-    print -rP '%F{blue}  / /___/ /_/ /  __/ /  __(__  ) /_/ / /_/ /  '
-    print -rP '%F{blue}  \____/\__,_/\___/_/\___/____/\__/_/\__,_/   '
-    print -rP '%f'
-    command -v fastfetch >/dev/null 2>&1 && fastfetch --key-padding-left 5
+    if command -v fastfetch >/dev/null 2>&1; then
+        scheme_file="${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/scheme.json"
+        if [[ -r "$scheme_file" ]] &&
+            grep -Eq '"mode"[[:space:]]*:[[:space:]]*"dark"' "$scheme_file" &&
+            [[ -f "$HOME/.config/fastfetch/rose-pine.jsonc" ]]; then
+            fastfetch -c "$HOME/.config/fastfetch/rose-pine.jsonc"
+        elif [[ -r "$scheme_file" ]] &&
+            grep -Eq '"mode"[[:space:]]*:[[:space:]]*"light"' "$scheme_file" &&
+            [[ -f "$HOME/.config/fastfetch/rose-pine-dawn.jsonc" ]]; then
+            fastfetch -c "$HOME/.config/fastfetch/rose-pine-dawn.jsonc"
+        else
+            fastfetch
+        fi
+        unset scheme_file
+    fi
 
     # Direnv + Zoxide
     command -v direnv >/dev/null 2>&1 && eval "$(direnv hook zsh)"
@@ -42,4 +50,6 @@ if [[ -o interactive ]]; then
     if [[ -t 1 ]]; then
         cat ~/.cache/caelestia/terminal-sequences 2>/dev/null
     fi
+
+    [[ ! -f "$HOME/.config/caelestia/p10k-colors.zsh" ]] || source "$HOME/.config/caelestia/p10k-colors.zsh"
 fi
