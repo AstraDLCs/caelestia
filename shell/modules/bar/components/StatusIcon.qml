@@ -340,7 +340,7 @@ BarIcon {
                         return "rocket_launch";
                     return "balance";
                 }
-                return Icons.getBatteryIcon(UPower.displayDevice.percentage, [UPowerDeviceState.Charging, UPowerDeviceState.FullyCharged, UPowerDeviceState.PendingCharge].includes(UPower.displayDevice.state));
+                return Icons.getBatteryIcon(UPower.displayDevice.percentage, PowerState.charging);
             }
             color: PowerState.onBattery && UPower.displayDevice.percentage <= 0.2 ? Colours.palette.m3error : root.colour
             fill: 1

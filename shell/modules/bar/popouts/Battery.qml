@@ -20,9 +20,6 @@ Item {
     readonly property real lowThreshold: 0.15
 
     readonly property bool pluggedIn: PowerState.pluggedIn
-    readonly property bool charging: UPower.displayDevice.state === UPowerDeviceState.Charging
-    readonly property bool full: UPower.displayDevice.state === UPowerDeviceState.FullyCharged || (pluggedIn && Math.round(UPower.displayDevice.percentage * 100) === 100)
-    readonly property bool atChargeLimit: PowerState.atChargeLimit
     readonly property bool low: PowerState.onBattery && UPower.displayDevice.percentage <= lowThreshold
 
     readonly property color fillColour: pluggedIn ? Colours.palette.m3success : low ? Colours.palette.m3error : Colours.palette.m3secondary
@@ -40,14 +37,18 @@ Item {
 
     readonly property string timeLabel: {
         const dev = UPower.displayDevice;
-        if (!dev.isLaptopBattery)
+        switch (PowerState.chargeState) {
+        case PowerState.Unknown:
             return "";
-        if (full)
+        case PowerState.Full:
             return qsTr("Full");
-        if (pluggedIn && atChargeLimit)
+        case PowerState.Charged:
             return qsTr("Charged");
-        if (pluggedIn && !charging)
+        case PowerState.NotCharging:
             return qsTr("Not charging");
+        default:
+            break;
+        }
 
         const secs = PowerState.onBattery ? dev.timeToEmpty : dev.timeToFull;
         if (secs <= 0)
@@ -155,7 +156,7 @@ Item {
                 Rectangle {
                     id: pulse
 
-                    visible: root.charging
+                    visible: PowerState.charging
                     anchors.top: parent.top
                     anchors.bottom: parent.bottom
                     width: parent.width * 0.35
@@ -183,7 +184,7 @@ Item {
                     SequentialAnimation {
                         id: pulseAnim
 
-                        readonly property bool shouldRun: root.charging && root.visible
+                        readonly property bool shouldRun: PowerState.charging && root.visible
 
                         onShouldRunChanged: {
                             if (shouldRun) {
@@ -488,8 +489,8 @@ Item {
                 fontStyle.pointSize: Tokens.font.icon.large.pointSize * root.fontScale
                 fill: 1
 
-                scale: root.charging ? 1 : 0
-                opacity: root.charging ? 1 : 0
+                scale: PowerState.charging ? 1 : 0
+                opacity: PowerState.charging ? 1 : 0
 
                 Behavior on scale {
                     Anim {

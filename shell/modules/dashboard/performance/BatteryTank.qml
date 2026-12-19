@@ -64,7 +64,6 @@ StyledClippingRect {
         required property color accentColour
         required property color textColour
         required property color subTextColour
-        readonly property bool charging: [UPowerDeviceState.Charging, UPowerDeviceState.FullyCharged, UPowerDeviceState.PendingCharge].includes(UPower.displayDevice.state)
         readonly property real watts: Math.abs(UPower.displayDevice.changeRate)
         readonly property real health: {
             const batteries = UPower.devices.values.filter(d => d.isLaptopBattery && d.healthSupported);
@@ -112,15 +111,21 @@ StyledClippingRect {
         StyledText {
             Layout.alignment: Qt.AlignRight
             text: {
-                if (UPower.displayDevice.state === UPowerDeviceState.FullyCharged)
+                switch (PowerState.chargeState) {
+                case PowerState.Unknown:
+                    return "";
+                case PowerState.Full:
                     return qsTr("Full");
-                if (PowerState.atChargeLimit)
+                case PowerState.Charged:
                     return qsTr("Charged");
-                if (PowerState.pluggedIn && !PowerState.charging)
+                case PowerState.NotCharging:
                     return qsTr("Not charging");
+                default:
+                    break;
+                }
 
-                const s = contents.charging ? UPower.displayDevice.timeToFull : UPower.displayDevice.timeToEmpty;
-                if (contents.charging && s === 0)
+                const s = PowerState.charging ? UPower.displayDevice.timeToFull : UPower.displayDevice.timeToEmpty;
+                if (PowerState.charging && s === 0)
                     return qsTr("Charging");
 
                 if (s === 0)
@@ -146,8 +151,8 @@ StyledClippingRect {
                 fontStyle: Tokens.font.icon.large
                 fill: 1
 
-                scale: contents.charging ? 1 : 0
-                opacity: contents.charging ? 1 : 0
+                scale: PowerState.charging ? 1 : 0
+                opacity: PowerState.charging ? 1 : 0
 
                 Behavior on scale {
                     Anim {

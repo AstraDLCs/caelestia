@@ -14,40 +14,75 @@ import Quickshell.Services.UPower
 Singleton {
     id: root
 
+    enum ChargeState {
+        Unknown,
+        Discharging,
+        Charging,
+        NotCharging,
+        Charged,
+        Full
+    }
+
     readonly property UPowerDevice device: UPower.displayDevice
+    // displayDevice can carry an empty nativePath, so the sysfs directory comes from the
+    // laptop battery entry in the device list.
+    readonly property UPowerDevice battery: UPower.devices.values.find(d => d.isLaptopBattery) ?? null
     readonly property bool laptop: root.device.isLaptopBattery
     readonly property bool charging: root.device.state === UPowerDeviceState.Charging
 
     readonly property bool pluggedIn: root.laptop && root.hasPowerInput(root.device.state)
     readonly property bool onBattery: root.laptop && !root.pluggedIn
 
-    /// The configured charge limit, or 0 when the battery is not capped. Firmware limits
-    /// live in either sysfs attribute depending on the driver.
+    readonly property int chargeState: root.chargeStateFor(root.laptop, root.device.state, root.device.percentage, root.chargeLimit)
+
+    /// The configured charge limit, or 0 when the battery is not capped. The kernel's
+    /// charge_control_end_threshold wins over the driver-specific charge_stop_threshold.
     property int _chargeControlEnd: 0
     property int _chargeStop: 0
     readonly property int chargeLimit: root._chargeControlEnd || root._chargeStop
-    readonly property bool atChargeLimit: root.pluggedIn && root.chargeLimitReached(root.device.percentage, root.chargeLimit)
+    readonly property string batterySysfsDir: root.laptop && root.battery?.nativePath ? root.sysfsBatteryDir(root.battery.nativePath) : ""
 
-    /// A battery capped below full never reports FullyCharged; it stops at the end threshold.
+    function chargeStateFor(laptop: bool, state: int, percentage: real, limit: int): int {
+        if (!laptop)
+            return PowerState.Unknown;
+        if (!PowerState.hasPowerInput(state))
+            return PowerState.Discharging;
+        if (PowerState.chargeLimitReached(percentage, limit))
+            return PowerState.Charged;
+        if (state === UPowerDeviceState.FullyCharged)
+            return Math.round(percentage * 100) >= 100 ? PowerState.Full : PowerState.Charged;
+        if (Math.round(percentage * 100) >= 100)
+            return PowerState.Full;
+        if (state === UPowerDeviceState.Charging)
+            return PowerState.Charging;
+        return PowerState.NotCharging;
+    }
+
+    /// A battery capped below full may report FullyCharged or stop at an end threshold.
     function parseChargeLimit(text: var): int {
         const value = parseInt(String(text ?? "").trim(), 10);
         return !isNaN(value) && value > 0 && value < 100 ? value : 0;
     }
 
     function chargeLimitReached(percentage: real, limit: int): bool {
-        return limit > 0 && Math.round(percentage * 100) >= limit;
+        return limit > 0 && percentage < 1 && Math.round(percentage * 100) >= limit;
     }
 
-    /// A battery that is not draining has power coming in, whether it is charging, holding
-    /// at a charge limit or full.
+    function sysfsBatteryDir(nativePath: string): string {
+        if (!nativePath)
+            return "";
+        return nativePath.startsWith("/") ? nativePath : `/sys/class/power_supply/${nativePath}`;
+    }
+
+    /// Power is only coming in for the states the battery reports while charging or held.
     function hasPowerInput(state: int): bool {
-        return state !== UPowerDeviceState.Discharging;
+        return state === UPowerDeviceState.Charging || state === UPowerDeviceState.FullyCharged || state === UPowerDeviceState.PendingCharge;
     }
 
     FileView {
         id: chargeControlEndFile
 
-        path: root.laptop && root.device.nativePath ? `${root.device.nativePath}/charge_control_end_threshold` : ""
+        path: root.batterySysfsDir ? `${root.batterySysfsDir}/charge_control_end_threshold` : ""
         watchChanges: true
         printErrors: false
 
@@ -59,7 +94,7 @@ Singleton {
     FileView {
         id: chargeStopFile
 
-        path: root.laptop && root.device.nativePath ? `${root.device.nativePath}/charge_stop_threshold` : ""
+        path: root.batterySysfsDir ? `${root.batterySysfsDir}/charge_stop_threshold` : ""
         watchChanges: true
         printErrors: false
 
@@ -68,8 +103,8 @@ Singleton {
         onFileChanged: reload()
     }
 
-    // sysfs attributes are not reliably watchable, so re-read the limit whenever the
-    // battery changes state.
+    // sysfs attributes are generally not watchable, so re-read the limit whenever the
+    // battery changes state; watchChanges is only best-effort.
     Connections {
         function onStateChanged(): void {
             chargeControlEndFile.reload();

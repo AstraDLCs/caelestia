@@ -32,16 +32,15 @@ test_low_charge_turns_red_on_battery() {
 }
 
 test_the_pulse_only_runs_while_current_goes_in() {
-    assert_contains "$SRC" 'readonly property bool charging: UPower.displayDevice.state === UPowerDeviceState.Charging' "charging is the state, not just being plugged in"
-    assert_contains "$SRC" 'visible: root.charging' "the pulse is only drawn while charging"
-    assert_contains "$SRC" 'readonly property bool shouldRun: root.charging && root.visible' "the pulse stops with the popout, and when the charge stops"
+    assert_contains "$SRC" 'visible: PowerState.charging' "the pulse is only drawn while charging"
+    assert_contains "$SRC" 'readonly property bool shouldRun: PowerState.charging && root.visible' "the pulse stops with the popout, and when the charge stops"
     assert_contains "$SRC" 'return Tokens.anim.durations.expressiveSlowEffects * 3 * Math.round(ratio * 4) / 4' "the sweep speed follows the charge rate, stepped so it does not wobble"
 }
 
 test_the_time_label_covers_every_state() {
-    assert_contains "$SRC" 'readonly property bool atChargeLimit: PowerState.atChargeLimit' "the popout reads the limit from the power state"
-    assert_contains "$SRC" 'return qsTr("Full");' "a full battery says so"
-    assert_contains "$SRC" 'if (pluggedIn && atChargeLimit)' "a battery at its limit is checked before the time"
+    assert_contains "$SRC" 'switch (PowerState.chargeState)' "the label comes from the central charge state"
+    assert_contains "$SRC" 'case PowerState.Full:' "a full battery says so"
+    assert_contains "$SRC" 'return qsTr("Full");' "a full battery reads full"
     assert_contains "$SRC" 'return qsTr("Charged");' "a battery stopped at its charge limit reads as charged"
     assert_contains "$SRC" 'return qsTr("Not charging");' "a plugged-in battery that is not charging says so"
     assert_contains "$SRC" '(PowerState.onBattery ? qsTr("%1 left") : qsTr("%1 to full")).arg(dur)' "the time reads as left or to full"
