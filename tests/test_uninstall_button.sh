@@ -60,6 +60,18 @@ test_the_service_searches_the_same_checkout_caelestia_uses() {
         "the CLI and the button should agree on the default checkout"
 }
 
+test_the_probe_script_escapes_template_interpolations() {
+    local probe bad
+    probe="$(extract_probe_command)" || {
+        fail "the probe command could not be read out of the service"
+        return
+    }
+
+    bad="$(printf '%s\n' "$probe" | grep -n -E '(^|[^\\])\$\{' || true)"
+    [[ -z "$bad" ]] || \
+        fail "the probe is a JS template literal, so \${...} must be escaped as \\\${...}: $bad"
+}
+
 test_the_service_offers_a_package_managers_command() {
     local service
     service="$(cat "$SERVICE")"
