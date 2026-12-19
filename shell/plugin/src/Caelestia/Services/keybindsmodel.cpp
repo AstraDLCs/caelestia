@@ -29,8 +29,12 @@ void unregisterLegacyShortcut(const QString& actionName) {
         return;
     }
 
-    QStringList components{ QCoreApplication::applicationName(), QStringLiteral("caelestia-shell"),
-        QStringLiteral("caelestia"), QStringLiteral("quickshell") };
+    QStringList components{
+        QCoreApplication::applicationName(),
+        QStringLiteral("caelestia-shell"),
+        QStringLiteral("caelestia"),
+        QStringLiteral("quickshell"),
+    };
     components.removeDuplicates();
     for (const QString& component : std::as_const(components)) {
         if (!component.isEmpty()) {
@@ -39,18 +43,51 @@ void unregisterLegacyShortcut(const QString& actionName) {
     }
 }
 
+bool loadKeybindsOverrides(const QString& path, bool krohnkiteEnabled, QHash<QString, QString>& keybinds) {
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) {
+        return true;
+    }
+
+    const QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
+    if (!doc.isObject()) {
+        return false;
+    }
+
+    const QJsonObject obj = doc.object();
+    const bool hasTerminal = obj.contains(QStringLiteral("terminal"));
+    const bool hasKonsole = obj.contains(QStringLiteral("konsole"));
+    bool shouldSave = false;
+
+    for (auto it = obj.begin(); it != obj.end(); ++it) {
+        const QString key = it.key();
+        if (key == QStringLiteral("konsole") || key == QStringLiteral("foot")) {
+            const bool preferredLegacy = key == QStringLiteral("konsole") || !hasKonsole;
+            if (!hasTerminal && preferredLegacy && it.value().isString()) {
+                keybinds.insert(QStringLiteral("terminal"), it.value().toString());
+            }
+            shouldSave = true;
+            continue;
+        }
+        if (key.startsWith(QStringLiteral("krohnkite")) && !krohnkiteEnabled) {
+            continue;
+        }
+        if (it.value().isString()) {
+            keybinds.insert(key, it.value().toString());
+        }
+    }
+
+    return shouldSave;
+}
+
 } // namespace
 
 KeybindsModel::KeybindsModel(QObject* parent)
     : QAbstractListModel(parent) {
 
-    QString path = keybindsPath();
-    QFile file(path);
-    bool shouldSave = false;
-
-    QJsonObject defaults = caelestia::config::defaultKeybinds();
+    const QJsonObject defaults = caelestia::config::defaultKeybinds();
     m_defaults = defaults;
-    bool krohnkiteEnabled = caelestia::config::ConfigSingleton::instance()->general()->krohnkiteEnabled();
+    const bool krohnkiteEnabled = caelestia::config::ConfigSingleton::instance()->general()->krohnkiteEnabled();
 
     m_keybinds.reserve(defaults.size());
     for (auto it = defaults.begin(); it != defaults.end(); ++it) {
@@ -62,32 +99,7 @@ KeybindsModel::KeybindsModel(QObject* parent)
         }
     }
 
-    if (file.open(QIODevice::ReadOnly)) {
-        QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
-        if (doc.isObject()) {
-            QJsonObject obj = doc.object();
-            const bool hasTerminal = obj.contains(QStringLiteral("terminal"));
-            const bool hasKonsole = obj.contains(QStringLiteral("konsole"));
-            for (auto it = obj.begin(); it != obj.end(); ++it) {
-                if (it.key() == QStringLiteral("konsole") || it.key() == QStringLiteral("foot")) {
-                    const bool preferredLegacy = it.key() == QStringLiteral("konsole") || !hasKonsole;
-                    if (!hasTerminal && preferredLegacy && it.value().isString()) {
-                        m_keybinds.insert(QStringLiteral("terminal"), it.value().toString());
-                    }
-                    shouldSave = true;
-                    continue;
-                }
-                if (it.key().startsWith(QStringLiteral("krohnkite")) && !krohnkiteEnabled) {
-                    continue;
-                }
-                if (it.value().isString()) {
-                    m_keybinds.insert(it.key(), it.value().toString());
-                }
-            }
-        }
-    } else {
-        shouldSave = true;
-    }
+    const bool shouldSave = loadKeybindsOverrides(keybindsPath(), krohnkiteEnabled, m_keybinds);
 
     unregisterLegacyShortcut(QStringLiteral("caelestia-shortcut-foot"));
     unregisterLegacyShortcut(QStringLiteral("caelestia-shortcut-konsole"));
