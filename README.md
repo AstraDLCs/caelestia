@@ -7,7 +7,7 @@
 <p align="center">
   A fluid, morphing interface for your Linux desktop.
   <br>
-  A community port of the <a href="https://github.com/caelestia-dots/shell">Caelestia Quickshell desktop</a> to KDE Plasma 6.
+  A community port of the <a href="https://github.com/caelestia-dots/shell">Caelestia</a> desktop to KDE Plasma 6.
 </p>
 
 <p align="center">
