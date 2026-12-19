@@ -195,10 +195,10 @@ Item {
     }
 
     anchors.fill: parent
-    anchors.leftMargin: barLeftOffset + dockLeftOffset
-    anchors.rightMargin: barRightOffset + dockRightOffset
-    anchors.topMargin: barTopOffset + dockTopOffset
-    anchors.bottomMargin: barBottomOffset + dockBottomOffset
+    anchors.leftMargin: dockLeftOffset > 0 ? (bar.position === "left" ? barLeftOffset + dockLeftOffset : dockLeftOffset) : barLeftOffset
+    anchors.rightMargin: dockRightOffset > 0 ? (bar.position === "right" ? barRightOffset + dockRightOffset : dockRightOffset) : barRightOffset
+    anchors.topMargin: dockTopOffset > 0 ? (bar.position === "top" ? barTopOffset + dockTopOffset : dockTopOffset) : barTopOffset
+    anchors.bottomMargin: dockBottomOffset > 0 ? (bar.position === "bottom" ? barBottomOffset + dockBottomOffset : dockBottomOffset) : barBottomOffset
 
     states: [
         State {
