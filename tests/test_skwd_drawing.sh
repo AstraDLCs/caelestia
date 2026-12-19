@@ -125,9 +125,9 @@ EOF
         --stream 'fd=3,size=2880x1920,fps=30,output=eDP-1,frame_fd=4' \
         --stream 'fd=5,size=2560x1440,fps=30,output=DP-1,frame_fd=6'
     )" || fail "compat wrapper failed for static transition"
-    assert_contains "$output" "size=1920x1280,fps=30" \
+    assert_contains "$output" "size=768x512,fps=30" \
         "static transitions must cap the 2880x1920 stream"
-    assert_contains "$output" "size=1920x1080,fps=30" \
+    assert_contains "$output" "size=768x432,fps=30" \
         "static transitions must cap the 2560x1440 stream"
 
     output="$(

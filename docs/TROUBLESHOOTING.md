@@ -1462,9 +1462,11 @@ The exported config also installs `skwd-paper-v2-compat.sh` under
 routes static wallpapers through the CPU frame stream. On Intel Arc, the GPU stream path in
 `skwd-paper-plasma` 1.0.0-beta.29 renders a tiled mosaic because its tiled Vulkan memory
 layout is imported as linear; the CPU stream also trips over empty GPU UUID variables that
-the plugin passes when the stream is unused, which the wrapper removes. Video wallpapers
-still use the GPU stream. If Drawing looks boxy or skips entirely, check that
-`paths.paperBin` still points at that wrapper.
+the plugin passes when the stream is unused, which the wrapper removes. The wrapper caps
+static transition streams at a 768 px long edge (`SKWD_COMPAT_STREAM_MAX_EDGE` overrides
+it) so multi-monitor CPU frame uploads stay smooth; the settled still uses full resolution.
+Video wallpapers still use the GPU stream. If Drawing looks boxy or skips entirely, check
+that `paths.paperBin` still points at that wrapper.
 
 To change the style or disable it, open **skwd-wall Settings → Transitions → Drawing
 transitions**.

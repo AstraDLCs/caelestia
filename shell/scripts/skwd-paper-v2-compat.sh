@@ -30,9 +30,9 @@ cap_stream_size() {
         printf '%s\n' "$arg"
         return 0
     fi
-    cap="${SKWD_COMPAT_STREAM_MAX_EDGE:-1920}"
+    cap="${SKWD_COMPAT_STREAM_MAX_EDGE:-768}"
     if [[ ! "$cap" =~ ^[0-9]+$ ]] || (( cap < 16 )); then
-        cap=1920
+        cap=768
     fi
     if (( w >= h && w > cap )); then
         h=$(( (h * cap + w / 2) / w ))
@@ -46,6 +46,12 @@ cap_stream_size() {
     fi
     if (( h < 16 )); then
         h=16
+    fi
+    if (( w > 16 && w % 2 != 0 )); then
+        w=$(( w - 1 ))
+    fi
+    if (( h > 16 && h % 2 != 0 )); then
+        h=$(( h - 1 ))
     fi
     printf '%s\n' "${prefix}size=${w}x${h}${suffix}"
 }
