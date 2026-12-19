@@ -222,11 +222,13 @@ Item {
         if (id === "tray" && !Config.bar.popouts.tray) {
             return;
         } else if (id === "tray" && Config.bar.popouts.tray && !visibilities.sidebar) {
-            // The arrow opens the overflow panel, and the bar's hover routing must not
-            // close that panel the moment the pointer reaches it. Reaching an icon
-            // only names it: the menu behind one is the right button's job.
-            if ((ch.item as Tray).arrowHit(root, pos) && popouts.currentName !== "trayOverflow")
+            const tray = ch.item as Tray;
+            if (tray.arrowHit(root, pos)) {
+                if (tray.canOpenOnHover())
+                    tray.openOverflow();
+            } else if (popouts.currentName !== "trayOverflow") {
                 popouts.hasCurrent = false;
+            }
         } else if (root.isInfoOnlyOnHover(id)) {
             return;
         } else if (id === "greeter") {

@@ -913,12 +913,37 @@ test_the_box_is_the_size_its_cells_are() {
 test_the_chevron_sits_outside_the_icons_surface() {
     assert_file_contains "$TRAY" 'id: surface' \
         "the icons share one surface, and the chevron is not in it"
-    assert_file_contains "$TRAY" 'x: root.isHorizontal ? (root.inlineMode ? Math.max(0, availableWidth - width) : root.arrowSize + root.arrowGap) : 0' \
+    assert_file_contains "$TRAY" 'x: root.isHorizontal ? (root.inlineMode ? Math.max(0, availableWidth - width) : root.arrowInset + root.arrowSize + root.arrowGap) : 0' \
         "the surface starts after the chevron instead of containing it"
-    assert_file_contains "$TRAY" 'return arrowSize + arrowGap + layout.implicitWidth + padding * 2' \
+    assert_file_contains "$TRAY" 'return arrowInset + arrowSize + arrowGap + layout.implicitWidth + padding * 2' \
         "and the tray is as wide as both"
     assert_file_contains "$TRAY" 'if (TrayDrag.active)' \
         "the box is open for the whole drag, so the icon has somewhere to land"
+}
+
+test_inline_tray_arrow_stays_fixed_while_resizing() {
+    assert_file_contains "$DELEGATE" 'Binding on width {' \
+        "the tray loader binds its width to implicitWidth on horizontal bars so width can animate with BarZone"
+    assert_file_contains "$DELEGATE" 'Behavior on width {' \
+        "the tray loader animates its width with the same DefaultSpatial curve as BarZone"
+    assert_file_contains "$DELEGATE" 'enabled: trayLoader.barZonePlaced && (root.bar ? root.bar.isHorizontal : true)' \
+        "width animation stays disabled until the tray is placed in its zone"
+    assert_file_contains "$TRAY" 'if (root.inlineMode && !root.expanded)
+            return arrowInset + arrowSize;' \
+        "collapsed inline tray reports only the arrow width so closing shrinks straight away"
+    assert_file_contains "$TRAY" 'if (root.inlineClosing && root.width <= root.arrowInset + root.arrowSize + 0.5)' \
+        "inlineClosing clears once the tray finishes collapsing to its arrow width"
+    assert_file_contains "$TRAY" 'width: root.isHorizontal ? availableWidth : root.width' \
+        "the inline icons surface follows the animated tray width instead of a separate reveal animation"
+    assert_file_not_contains "$TRAY" 'layoutSlide' \
+        "no separate layoutSlide animation fights BarZone width animation"
+    assert_file_contains "$TRAY" 'readonly property bool overflowOpen: Boolean(root.popouts && root.popouts.hasCurrent && root.popouts.currentName === "trayOverflow")' \
+        "modern tray tracks whether its overflow popout is open"
+    assert_file_contains "$TRAY" 'return root.overflowOpen ? (base + 180) % 360 : base;' \
+        "modern tray arrow flips 180 degrees when its overflow popout opens"
+    assert_file_contains "$TRAY" 'if (root.inlineMode) {
+            BarPlacements.setPlacement(id, BarPlacements.trayZone, {' \
+        "dropping into the expanded inline tray places status icons and widgets in trayZone"
 }
 
 test_appmenu_and_pinned_popouts_stay_open_until_dismissed() {
