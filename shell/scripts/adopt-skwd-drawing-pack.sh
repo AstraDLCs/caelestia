@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Register the system Drawing model with skwd-walld, then rescan so enabled bundled
-# wallpapers are prepared for the Drawing transition.
+# Wait for skwd-walld to accept the Drawing model, then restart it so enabled
+# bundled wallpapers are rescanned and prepared for the Drawing transition.
 set -uo pipefail
 
 CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/skwd-wall-v2/config.json"
@@ -93,7 +93,7 @@ try:
         if pack == "invalid":
             sys.exit(0)
         if pack == "available" and phase != "checking":
-            break
+            sys.exit(10)
         if time.monotonic() >= status_deadline:
             sys.exit(2)
         time.sleep(0.5)
@@ -103,9 +103,11 @@ finally:
     connection.close()
 PY
 
-if [[ "$adopt_rc" -ne 0 ]]; then
-    exit "$adopt_rc"
-fi
+case "$adopt_rc" in
+    10) ;;
+    2) exit 2 ;;
+    *) exit 0 ;;
+esac
 
 if command -v systemctl >/dev/null 2>&1; then
     systemctl --user try-restart skwd-walld.service >/dev/null 2>&1 || true

@@ -16,8 +16,11 @@ for candidate in \
         break
     fi
 done
+adopt_rc=0
 if [[ -n "$ADOPT_SCRIPT" ]]; then
-    bash "$ADOPT_SCRIPT" || true
+    bash "$ADOPT_SCRIPT" || adopt_rc=$?
 fi
-
+if [[ "$adopt_rc" -eq 2 ]]; then
+    exit 2
+fi
 exit 0

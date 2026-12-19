@@ -306,6 +306,29 @@ test_install_skwd_wall_fedora_requests_reboot_for_staged_ostree() {
     assert_eq 3 "$rc" "staged rpm-ostree install should report that a reboot is required"
 }
 
+test_install_skwd_wall_fedora_apply_live_requests_reboot_when_not_visible() {
+    local tmp rc
+    tmp="$(new_tmpdir)"
+    mkdir -p "$tmp/bin" "$tmp/plasma" "$tmp/qml"
+    rc=0
+    (
+        HOME="$tmp"
+        XDG_DATA_HOME="$tmp/.local/share"
+        BASE_DISTRO=fedora
+        PATH="$tmp/bin:/usr/bin:/bin"
+        SKWD_PLASMA_DIR="$tmp/plasma"
+        SKWD_QML_DIR="$tmp/qml"
+        package_present() { return 1; }
+        rpm-ostree() { return 0; }
+        dnf() { return 0; }
+        dnf5() { return 0; }
+        caelestia_sudo() { "$@"; }
+        install_skwd_wall_fedora
+    ) || rc=$?
+
+    assert_eq 3 "$rc" "apply-live should report reboot when the installed pieces are not visible yet"
+}
+
 test_install_skwd_wall_fedora_fallback_installs_lens() {
     local tmp
     tmp="$(new_tmpdir)"

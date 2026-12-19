@@ -65,7 +65,7 @@ for arg in "$@"; do
             *'"kind":"static"'*|*'"kind": "static"'*) force_cpu=1 ;;
         esac
         case "$arg" in
-            *'"transition"'*) has_transition=1 ;;
+            *'"transition":'*|*'"transition" :'*) has_transition=1 ;;
         esac
     fi
     prev=$arg

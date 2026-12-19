@@ -39,8 +39,11 @@ test_the_pulse_only_runs_while_current_goes_in() {
 }
 
 test_the_time_label_covers_every_state() {
+    assert_contains "$SRC" 'readonly property bool atChargeLimit: PowerState.atChargeLimit' "the popout reads the limit from the power state"
     assert_contains "$SRC" 'return qsTr("Full");' "a full battery says so"
-    assert_contains "$SRC" 'return qsTr("Holding at %1").arg(Strings.percentOne(dev.percentage));' "a charge limit reads as holding, not charging"
+    assert_contains "$SRC" 'if (pluggedIn && atChargeLimit)' "a battery at its limit is checked before the time"
+    assert_contains "$SRC" 'return qsTr("Charged");' "a battery stopped at its charge limit reads as charged"
+    assert_contains "$SRC" 'return qsTr("Not charging");' "a plugged-in battery that is not charging says so"
     assert_contains "$SRC" '(PowerState.onBattery ? qsTr("%1 left") : qsTr("%1 to full")).arg(dur)' "the time reads as left or to full"
     assert_contains "$SRC" 'const secs = PowerState.onBattery ? dev.timeToEmpty : dev.timeToFull;' "each side counts the time that belongs to it"
 }

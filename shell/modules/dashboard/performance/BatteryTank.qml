@@ -114,6 +114,10 @@ StyledClippingRect {
             text: {
                 if (UPower.displayDevice.state === UPowerDeviceState.FullyCharged)
                     return qsTr("Full");
+                if (PowerState.atChargeLimit)
+                    return qsTr("Charged");
+                if (PowerState.pluggedIn && !PowerState.charging)
+                    return qsTr("Not charging");
 
                 const s = contents.charging ? UPower.displayDevice.timeToFull : UPower.displayDevice.timeToEmpty;
                 if (contents.charging && s === 0)

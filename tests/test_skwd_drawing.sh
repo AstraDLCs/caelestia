@@ -264,6 +264,46 @@ test_drawing_adoption_startup_task_enables_daemon() {
         "startup task should enable the skwd-walld user service"
 }
 
+test_drawing_adoption_startup_task_propagates_retry() {
+    local tmp rc
+    tmp="$(new_tmpdir)"
+    mkdir -p "$tmp/config/skwd-wall-v2" "$tmp/scripts"
+    echo '{}' > "$tmp/config/skwd-wall-v2/config.json"
+    cat > "$tmp/scripts/adopt-skwd-drawing-pack.sh" <<'EOF'
+#!/bin/sh
+exit 2
+EOF
+    rc=0
+    (
+        export XDG_CONFIG_HOME="$tmp/config"
+        export SCRIPTS_DIR="$tmp/scripts"
+        bash "$ADOPT_TASK" >/dev/null
+    ) || rc=$?
+
+    assert_eq 2 "$rc" "startup task should propagate retry exit code 2"
+}
+
+test_adopt_script_skips_restart_when_drawing_disabled() {
+    local tmp
+    tmp="$(new_tmpdir)"
+    mkdir -p "$tmp/config/skwd-wall-v2" "$tmp/models" "$tmp/bin"
+    cat > "$tmp/config/skwd-wall-v2/config.json" <<'EOF'
+{"drawing": {"enabled": false, "autoPrepare": true}}
+EOF
+    printf '{}\n' > "$tmp/models/pack.json"
+    stub_bin "$tmp/bin" systemctl "printf '%s\\n' \"\$*\" >> \"$tmp/systemctl.log\""
+
+    (
+        export XDG_CONFIG_HOME="$tmp/config"
+        export SKWD_DRAWING_HOME="$tmp/models"
+        export PATH="$tmp/bin:$PATH"
+        bash "$ADOPT_SCRIPT" >/dev/null
+    ) || fail "adopt-skwd-drawing-pack.sh should skip cleanly when Drawing is disabled"
+
+    assert_file_missing "$tmp/systemctl.log" \
+        "disabled Drawing must not restart skwd-walld"
+}
+
 test_startup_tasks_registers_drawing_adoption() {
     assert_contains "$(cat "$STARTUP_TASKS_QML")" '"09-skwd-drawing-pack"' \
         "StartupTasks.qml should register the Drawing adoption task"

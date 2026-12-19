@@ -132,6 +132,14 @@ install_skwd_paper_plasma_source() {
     return 1
 }
 
+mark_skwd_wall_installed() {
+    local message="$1"
+    skwd_wall_present || return 1
+    enable_skwd_walld_service
+    apply_skwd_wall_config
+    ok "$message"
+}
+
 install_skwd_wall_arch() {
     info "Installing skwd-wall on Arch (Priority 1: Prebuilt AUR packages)..."
     local aur_helper=""
@@ -144,34 +152,19 @@ install_skwd_wall_arch() {
     if [[ -n "$aur_helper" ]]; then
         if "$aur_helper" -S --needed --noconfirm skwd-wall-v2-bin skwd-lens-bin skwd-paper-plasma 2>/dev/null || \
            "$aur_helper" -S --needed --noconfirm skwd-wall-v2-bin skwd-paper-plasma 2>/dev/null; then
-            enable_skwd_walld_service
-            if skwd_wall_present; then
-                apply_skwd_wall_config
-                ok "skwd-wall installed successfully via AUR (prebuilt)."
-                return 0
-            fi
+            mark_skwd_wall_installed "skwd-wall installed successfully via AUR (prebuilt)." && return 0
         fi
 
         warn "Prebuilt AUR install failed; attempting source AUR packages (Priority 2)..."
         if "$aur_helper" -S --needed --noconfirm skwd-wall-v2 skwd-lens skwd-paper-plasma 2>/dev/null || \
            "$aur_helper" -S --needed --noconfirm skwd-wall-v2 skwd-paper-plasma 2>/dev/null; then
-            enable_skwd_walld_service
-            if skwd_wall_present; then
-                apply_skwd_wall_config
-                ok "skwd-wall installed successfully via AUR (source build)."
-                return 0
-            fi
+            mark_skwd_wall_installed "skwd-wall installed successfully via AUR (source build)." && return 0
         fi
     fi
 
     if caelestia_sudo pacman -S --needed --noconfirm skwd-wall-v2 2>/dev/null; then
-        enable_skwd_walld_service
         install_skwd_paper_plasma_source || true
-        if skwd_wall_present; then
-            apply_skwd_wall_config
-            ok "skwd-wall installed successfully via pacman."
-            return 0
-        fi
+        mark_skwd_wall_installed "skwd-wall installed successfully via pacman." && return 0
     fi
 
     warn "AUR installation failed or helper unavailable for skwd-wall."
@@ -184,12 +177,12 @@ install_skwd_wall_fedora() {
     if command -v rpm-ostree >/dev/null 2>&1; then
         if caelestia_sudo dnf5 copr enable -y piixini/skwd-wall-v2 2>/dev/null || \
            caelestia_sudo dnf copr enable -y piixini/skwd-wall-v2 2>/dev/null; then
-            if caelestia_sudo rpm-ostree install --apply-live -y skwd-wall-v2 skwd-deck skwd-paper skwd-lens skwd-lens-model skwd-drawing-model skwd-paper-plasma 2>/dev/null && \
-               skwd_wall_present; then
-                enable_skwd_walld_service
-                apply_skwd_wall_config
-                ok "skwd-wall installed successfully via rpm-ostree."
-                return 0
+            if caelestia_sudo rpm-ostree install --apply-live -y skwd-wall-v2 skwd-deck skwd-paper skwd-lens skwd-lens-model skwd-drawing-model skwd-paper-plasma 2>/dev/null; then
+                if mark_skwd_wall_installed "skwd-wall installed successfully via rpm-ostree."; then
+                    return 0
+                fi
+                warn "skwd-wall was layered with rpm-ostree and becomes available after a reboot."
+                return 3
             fi
             if caelestia_sudo rpm-ostree install -y skwd-wall-v2 skwd-deck skwd-paper skwd-lens skwd-lens-model skwd-drawing-model skwd-paper-plasma 2>/dev/null; then
                 warn "skwd-wall is layered with rpm-ostree and becomes available after a reboot."
@@ -201,13 +194,11 @@ install_skwd_wall_fedora() {
     if caelestia_sudo dnf copr enable -y piixini/skwd-wall-v2 2>/dev/null; then
         if caelestia_sudo dnf install -y skwd-wall-v2 skwd-lens skwd-drawing-model skwd-paper-plasma 2>/dev/null || \
            (caelestia_sudo dnf install -y skwd-wall-v2 2>/dev/null && caelestia_sudo dnf install -y skwd-paper-plasma 2>/dev/null); then
-            enable_skwd_walld_service
             if skwd_wall_present; then
                 if ! package_present "skwd-lens" 2>/dev/null; then
                     caelestia_sudo dnf install -y skwd-lens 2>/dev/null || warn "skwd-lens could not be installed."
                 fi
-                apply_skwd_wall_config
-                ok "skwd-wall is installed via dnf (piixini/skwd-wall-v2)."
+                mark_skwd_wall_installed "skwd-wall is installed via dnf (piixini/skwd-wall-v2)."
                 return 0
             fi
         fi
@@ -250,6 +241,7 @@ finish_skwd_wall_setup() {
 }
 
 ensure_skwd_wall() {
+    # 0 ready, 1 failed, 2 unavailable on this distro, 3 reboot required.
     if skwd_wall_present; then
         finish_skwd_wall_setup
         ok "skwd-wall (picker + Plasma integration + daemon) is installed."
