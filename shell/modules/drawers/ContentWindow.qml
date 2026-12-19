@@ -461,12 +461,14 @@ StyledWindow {
 
             panel: panels.dashboard
             deformAmount: 0.1
+            y: panel.y + panels.topMargin - (panels.dashboard.hasEdgePanelTop ? 5 * panels.dashboard.offsetScale : 0)
         }
         PanelBg {
             id: launcherBg
 
             panel: panels.launcher
-            deformAmount: panels.launcher.offsetScale > 0 ? 0.1 : 0
+            deformAmount: 0.1
+            y: panel.y + panels.topMargin + (panels.launcher.vAnchor === "top" ? -5 : (panels.launcher.vAnchor === "bottom" ? 5 : 0)) * panels.launcher.offsetScale
         }
         PanelBg {
             id: sessionBg
@@ -582,13 +584,16 @@ StyledWindow {
             group: popoutBg.shown ? blobGroup : null
 
             panel: panels.popoutsWrapper
-            deformAmount: connectedToSidebar ? 0.03 : (panels.popouts.isDetached ? 0.05 : panels.popouts.hasCurrent ? 0.15 : 0.1)
+            deformAmount: connectedToSidebar ? 0.03 : (panels.popouts.isDetached ? 0.05 : 0.1)
             exclude: connectedToSidebar ? [sidebarBg] : (isFloatingTray && bar.isIsland && panels.popoutsWrapper.offsetScale <= 0.08 ? [islandBarBg] : [])
             x: {
                 const shift = activePanel.isIsland ? 0 : (isFloatingTray ? extraShift * panels.popoutsWrapper.offsetScale : extraShift);
                 const baseX = panels.popoutsWrapper.x + panels.leftMargin + trayHInset;
+                const tuck = panels.popouts.isDetached ? 0 : 5 * panels.popoutsWrapper.offsetScale;
                 if (activePanel.position === "left")
-                    return baseX - panels.popoutsWrapper.width * shift;
+                    return baseX - panels.popoutsWrapper.width * shift - tuck;
+                if (activePanel.position === "right")
+                    return baseX + tuck;
                 return baseX;
             }
             implicitWidth: {
@@ -605,10 +610,11 @@ StyledWindow {
             y: {
                 const shift = activePanel.isIsland ? 0 : (isFloatingTray ? extraShift * panels.popoutsWrapper.offsetScale : extraShift);
                 const baseY = panels.popoutsWrapper.y + panels.topMargin + trayVInset;
+                const tuck = panels.popouts.isDetached ? 0 : 5 * panels.popoutsWrapper.offsetScale;
                 if (activePanel.position === "top")
-                    return baseY - panels.popoutsWrapper.height * shift;
-                if (activePanel.position === "bottom" && connectedToSidebar)
-                    return baseY - Tokens.spacing.extraLarge - 10;
+                    return baseY - panels.popoutsWrapper.height * shift - tuck;
+                if (activePanel.position === "bottom")
+                    return (connectedToSidebar ? baseY - Tokens.spacing.extraLarge - 10 : baseY) + tuck;
                 return baseY;
             }
             implicitHeight: {
