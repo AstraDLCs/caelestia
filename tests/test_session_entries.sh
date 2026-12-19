@@ -60,6 +60,8 @@ test_session_drawer_renders_dynamic_entries_and_all_media() {
 test_the_dinosaur_session_entry_has_no_caption() {
     assert_contains "$(cat "$SESSION_CONTENT")" 'visible: !mediaItem.useDino' \
         "the Caelestia mode dinosaur must not keep the session animation label underneath it"
+    assert_file_contains "$SESSION_CONTENT" 'visible: !mediaItem.useDino && mediaItem.hasCustomLabel' \
+        "session media entries hide the default Session animation label"
 }
 
 test_nexus_session_page_supports_rearrange_media_and_add_remove() {
