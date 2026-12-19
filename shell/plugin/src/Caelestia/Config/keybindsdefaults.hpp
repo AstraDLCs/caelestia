@@ -28,7 +28,7 @@ inline QJsonObject defaultKeybinds() {
         { QStringLiteral("windowSwitcherApplications"), QString() },
         { QStringLiteral("wallpaper"), QStringLiteral("Meta+Ctrl+T") },
         { QStringLiteral("keybinds"), QStringLiteral("Meta+/") }, { QStringLiteral("whatsnew"), QStringLiteral("") },
-        { QStringLiteral("konsole"), QStringLiteral("Meta+Return") },
+        { QStringLiteral("terminal"), QStringLiteral("Meta+Return") },
         { QStringLiteral("firefox"), QStringLiteral("Meta+W") }, { QStringLiteral("code"), QStringLiteral("Meta+C") },
         { QStringLiteral("github-desktop"), QStringLiteral("Meta+G") },
         { QStringLiteral("nemo"), QStringLiteral("Meta+Alt+E") },

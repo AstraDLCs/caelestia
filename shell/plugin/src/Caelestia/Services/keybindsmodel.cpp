@@ -20,6 +20,27 @@ Q_LOGGING_CATEGORY(lcKeybinds, "caelestia.services.keybindsmodel", QtInfoMsg)
 
 namespace caelestia::services {
 
+namespace {
+
+void unregisterLegacyShortcut(const QString& actionName) {
+    QDBusInterface iface(QStringLiteral("org.kde.kglobalaccel"), QStringLiteral("/kglobalaccel"),
+        QStringLiteral("org.kde.KGlobalAccel"));
+    if (!iface.isValid()) {
+        return;
+    }
+
+    QStringList components{ QCoreApplication::applicationName(), QStringLiteral("caelestia-shell"),
+        QStringLiteral("caelestia"), QStringLiteral("quickshell") };
+    components.removeDuplicates();
+    for (const QString& component : std::as_const(components)) {
+        if (!component.isEmpty()) {
+            iface.call(QStringLiteral("unregister"), component, actionName);
+        }
+    }
+}
+
+} // namespace
+
 KeybindsModel::KeybindsModel(QObject* parent)
     : QAbstractListModel(parent) {
 
@@ -45,7 +66,17 @@ KeybindsModel::KeybindsModel(QObject* parent)
         QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
         if (doc.isObject()) {
             QJsonObject obj = doc.object();
+            const bool hasTerminal = obj.contains(QStringLiteral("terminal"));
+            const bool hasKonsole = obj.contains(QStringLiteral("konsole"));
             for (auto it = obj.begin(); it != obj.end(); ++it) {
+                if (it.key() == QStringLiteral("konsole") || it.key() == QStringLiteral("foot")) {
+                    const bool preferredLegacy = it.key() == QStringLiteral("konsole") || !hasKonsole;
+                    if (!hasTerminal && preferredLegacy && it.value().isString()) {
+                        m_keybinds.insert(QStringLiteral("terminal"), it.value().toString());
+                    }
+                    shouldSave = true;
+                    continue;
+                }
                 if (it.key().startsWith(QStringLiteral("krohnkite")) && !krohnkiteEnabled) {
                     continue;
                 }
@@ -57,6 +88,9 @@ KeybindsModel::KeybindsModel(QObject* parent)
     } else {
         shouldSave = true;
     }
+
+    unregisterLegacyShortcut(QStringLiteral("caelestia-shortcut-foot"));
+    unregisterLegacyShortcut(QStringLiteral("caelestia-shortcut-konsole"));
 
     connect(GlobalShortcutDispatcher::instance(), &GlobalShortcutDispatcher::shortcutRegistered, this,
         &KeybindsModel::onShortcutRegistered);
