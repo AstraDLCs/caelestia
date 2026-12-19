@@ -941,6 +941,9 @@ test_inline_tray_arrow_stays_fixed_while_resizing() {
         "modern tray tracks whether its overflow popout is open"
     assert_file_contains "$TRAY" 'return root.overflowOpen ? (base + 180) % 360 : base;' \
         "modern tray arrow flips 180 degrees when its overflow popout opens"
+    assert_file_contains "$TRAY" 'if (root.inlineMode) {
+            BarPlacements.setPlacement(id, BarPlacements.trayZone, {' \
+        "dropping into the expanded inline tray places status icons and widgets in trayZone"
 }
 
 test_appmenu_and_pinned_popouts_stay_open_until_dismissed() {

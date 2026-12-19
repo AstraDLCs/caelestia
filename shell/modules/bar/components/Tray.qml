@@ -244,6 +244,14 @@ Item {
         const target = root.dropTarget(source.kind === "icon" ? source.key : source.widgetId, x, y);
         const id = source.kind === "icon" ? TrayRegistry.rowOf(source.key) : source.widgetId;
         const beforeId = target?.id ?? "";
+        if (root.inlineMode) {
+            BarPlacements.setPlacement(id, BarPlacements.trayZone, {
+                beforeId: beforeId,
+                beforeKey: beforeId ? TrayRegistry.keyOfRow(beforeId) : ""
+            });
+            root.expanded = true;
+            return;
+        }
         if (source.kind !== "icon") {
             const isTrayRow = TrayRegistry.keyOfRow(id).length > 0;
             BarPlacements.setPlacement(id, isTrayRow ? BarPlacements.trayZone : "bar", {
@@ -252,8 +260,6 @@ Item {
                 beforeKey: TrayRegistry.keyOfRow(beforeId),
                 inStatusPill: false
             });
-            if (root.inlineMode)
-                root.expanded = true;
             return;
         }
         BarPlacements.setPlacement(id, "bar", {
