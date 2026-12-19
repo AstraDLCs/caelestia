@@ -57,10 +57,10 @@ Item {
     }
     // Keep the clip while the panel slides away, but not while it is open: the
     // profile picture deliberately overhangs the top edge of the card.
-    clip: !root.detached && !anchoredToOsLogo && hasEdgePanelBottom && (!root.avatarVisible || root.avatarOpenScale <= 0.01)
+    clip: !root.detached && hasEdgePanelBottom && (!root.avatarVisible || root.avatarOpenScale <= 0.01)
     visible: offsetScale < 1
     width: isLampActive ? (implicitWidth - (implicitWidth - edgePanelWidth) * offsetScale) : implicitWidth
-    height: (!anchoredToOsLogo && hasEdgePanelBottom && !root.detached) ? implicitHeight * (1 - offsetScale) : implicitHeight
+    height: (!root.detached && hasEdgePanelBottom) ? implicitHeight * (1 - offsetScale) : implicitHeight
     implicitHeight: content.implicitHeight
     implicitWidth: content.implicitWidth || 630
     opacity: 1 - offsetScale
