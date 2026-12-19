@@ -12,13 +12,6 @@ import qs.services
 Singleton {
     id: root
 
-    property list<var> ddcMonitors: []
-    readonly property var ddcMonitorMap: {
-        const map = {};
-        for (const m of ddcMonitors)
-            map[m.connector] = m;
-        return map;
-    }
     readonly property list<Monitor> monitors: variants.instances // qmllint disable incompatible-type
     property bool appleDisplayPresent: false
 
@@ -66,11 +59,6 @@ Singleton {
         getMonitor("active")?.stepBrightness(-GlobalConfig.services.brightnessIncrement);
     }
 
-    onMonitorsChanged: {
-        ddcMonitors = [];
-        ddcProc.running = true;
-    }
-
     Variants {
         id: variants
 
@@ -84,19 +72,6 @@ Singleton {
         command: ["sh", "-c", "asdbctl get"]
         stdout: StdioCollector {
             onStreamFinished: root.appleDisplayPresent = text.trim().length > 0
-        }
-    }
-
-    Process {
-        id: ddcProc
-
-        command: ["ddcutil", "detect", "--brief"]
-        stdout: StdioCollector {
-            onStreamFinished: root.ddcMonitors = text.trim().split("\n\n").filter(d => d.startsWith("Display ")).map(d => {
-                        const busNum = d.match(/I2C bus:[ ]*\/dev\/i2c-([0-9]+)/)?.[1];
-                        const connector = d.match(/DRM connector:\s+(.*)/)?.[1]?.replace(/^card\d+-/, "");
-                        return busNum && connector ? { busNum, connector } : null;
-                    }).filter(m => m)
         }
     }
 
@@ -206,61 +181,18 @@ Singleton {
         id: monitor
 
         required property ShellScreen modelData
-        readonly property var ddcInfo: root.ddcMonitorMap[modelData.name] ?? null
-        readonly property bool isDdc: ddcInfo !== null
-        readonly property string busNum: ddcInfo?.busNum ?? ""
         readonly property bool isAppleDisplay: root.appleDisplayPresent && modelData.model.startsWith("StudioDisplay")
-        readonly property bool writesHardwareDirectly: isAppleDisplay || isDdc
         property real brightness: 1.0
         property real dimming: 1.0
         readonly property real effectiveBrightness: brightness * dimming
-        property real queuedBrightness: NaN
-        property bool verifying: false
         property bool reasserting: false
         property int reassertSteps: 0
 
         readonly property Process readProc: Process {
             stdout: StdioCollector {
                 onStreamFinished: {
-                    if (monitor.isAppleDisplay) {
-                        const val = parseInt(text.trim());
-                        monitor.brightness = val / 101;
-                        return;
-                    }
-
-                    const [, , , cur, max] = text.split(" ");
-                    const actual = parseInt(cur) / parseInt(max);
-
-                    if (!monitor.verifying) {
-                        monitor.brightness = actual;
-                        return;
-                    }
-
-                    monitor.verifying = false;
-                    const target = Math.round(monitor.brightness * 100);
-
-                    if (isNaN(actual) || Math.round(actual * 100) === target)
-                        return;
-
-                    monitor.writeBrightness(target / 100);
-                    monitor.brightness = target / 100;
-
-                    if (isDdc)
-                        timer.restart();
-                }
-            }
-        }
-
-        readonly property Timer timer: Timer {
-            interval: 500
-            onTriggered: {
-                if (!isNaN(monitor.queuedBrightness)) {
-                    const pending = monitor.queuedBrightness;
-                    monitor.queuedBrightness = NaN;
-                    monitor.brightness = pending;
-                    monitor.syncKwinRecord(Math.round(pending * 100) / 100);
-                    monitor.writeBrightness(pending);
-                    monitor.timer.restart();
+                    const val = parseInt(text.trim());
+                    monitor.brightness = val / 101;
                 }
             }
         }
@@ -274,7 +206,6 @@ Singleton {
                 const target = monitor.brightness;
                 const value = settling ? target : (target >= 1 ? target - monitor.reassertNudge : target + monitor.reassertNudge);
 
-                monitor.syncKwinRecord(Math.round(value * 100) / 100);
                 monitor.writeBrightness(value);
 
                 monitor.reassertSteps -= 1;
@@ -294,20 +225,21 @@ Singleton {
             reassertTimer.restart();
         }
 
-        function syncKwinRecord(value: real): void {
-            if (writesHardwareDirectly && BrightnessWatcher.brightness(modelData.name) >= 0)
+        function syncKwinBrightness(value: real): void {
+            if (isAppleDisplay && BrightnessWatcher.brightness(modelData.name) >= 0)
                 BrightnessWatcher.setBrightness(modelData.name, value);
         }
 
+        // KWin's output management handles DDC/CI panels too (PowerDevil publishes them
+        // through kde_external_brightness_v1), so the same path serves every display.
         function writeBrightness(value: real): void {
-            const rounded = Math.round(value * 100);
-
-            if (isAppleDisplay)
-                Quickshell.execDetached(["asdbctl", "set", rounded]);
-            else if (isDdc)
-                Quickshell.execDetached(["ddcutil", "-b", busNum, "setvcp", "10", rounded]);
-            else
+            if (!isAppleDisplay) {
                 BrightnessWatcher.setBrightness(modelData.name, value);
+                return;
+            }
+
+            syncKwinBrightness(value);
+            Quickshell.execDetached(["asdbctl", "set", Math.round(value * 100)]);
         }
 
         function stepBrightness(delta: real): void {
@@ -317,33 +249,18 @@ Singleton {
         function setBrightness(value: real): void {
             value = Math.max(0, Math.min(1, value));
             const rounded = Math.round(value * 100);
+            const wasDimmed = dimming < 1;
 
-            if (dimming < 1)
+            if (wasDimmed)
                 dimming = 1;
 
-            if (Math.round(brightness * 100) === rounded) {
-                syncKwinRecord(rounded / 100);
-
-                if (isDdc && !timer.running && !readProc.running) {
-                    verifying = true;
-                    readProc.running = true;
-                }
+            if (!wasDimmed && Math.round(brightness * 100) === rounded) {
+                syncKwinBrightness(rounded / 100);
                 return;
             }
-
-            if (isDdc && timer.running) {
-                queuedBrightness = value;
-                brightness = value;
-                return;
-            }
-
-            syncKwinRecord(rounded / 100);
 
             brightness = value;
             writeBrightness(value);
-
-            if (isDdc)
-                timer.restart();
         }
 
         function initBrightness(): void {
@@ -351,21 +268,17 @@ Singleton {
             if (dim >= 0.0)
                 monitor.dimming = dim;
 
-            if (isAppleDisplay)
+            if (isAppleDisplay) {
                 readProc.command = ["asdbctl", "get"];
-            else if (isDdc)
-                readProc.command = ["ddcutil", "-b", busNum, "getvcp", "10", "--brief"];
-            else {
-                const val = BrightnessWatcher.brightness(modelData.name);
-                if (val >= 0.0)
-                    monitor.brightness = val;
+                readProc.running = true;
                 return;
             }
 
-            readProc.running = true;
+            const val = BrightnessWatcher.brightness(modelData.name);
+            if (val >= 0.0)
+                monitor.brightness = val;
         }
 
-        onBusNumChanged: initBrightness()
         Component.onCompleted: initBrightness()
     }
 }

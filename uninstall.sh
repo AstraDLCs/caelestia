@@ -1068,7 +1068,7 @@ if [[ "$REMOVE_PACKAGES" == "true" ]]; then
         foot eza fastfetch starship btop
         swappy gpu-screen-recorder
         wl-clipboard cliphist wl-clip-persist app2unit libcava
-        ddcutil tesseract tesseract-data-eng
+        tesseract tesseract-data-eng
         lazygit jq
         imagemagick sassc xdg-utils xdg-user-dirs spectacle
         adw-gtk-theme papirus-icon-theme darkly darkly-bin
@@ -1081,7 +1081,7 @@ if [[ "$REMOVE_PACKAGES" == "true" ]]; then
         foot eza fastfetch starship btop
         swappy gpu-screen-recorder gpu-screen-recorder-ui
         wl-clipboard cliphist wl-clip-persist app2unit libcava libcava-devel
-        ddcutil tesseract tesseract-langpack-eng
+        tesseract tesseract-langpack-eng
         jq
         ImageMagick sassc xdg-utils xdg-user-dirs spectacle
         adw-gtk3-theme papirus-icon-theme darkly
@@ -1093,7 +1093,7 @@ if [[ "$REMOVE_PACKAGES" == "true" ]]; then
         foot eza fastfetch starship btop
         swappy gpu-screen-recorder
         wl-clipboard cliphist wl-clip-persist app2unit cava libcava
-        ddcutil tesseract-ocr tesseract-ocr-eng
+        tesseract-ocr tesseract-ocr-eng
         jq yq
         imagemagick sassc xdg-utils kde-spectacle
         adw-gtk3 adw-gtk3-theme papirus-icon-theme darkly

@@ -184,6 +184,16 @@ test_hdr_takes_the_wide_gamut_with_it() {
         "together with the wide colour gamut, the way KDE's own switch does it"
 }
 
+test_brightness_uses_kwins_output_protocol_instead_of_ddcutil() {
+    local brightness
+    brightness="$(cat "$BRIGHTNESS")"
+
+    assert_file_not_contains "$BRIGHTNESS" 'ddcutil' \
+        "KWin's output management already carries DDC/CI brightness"
+    assert_contains "$brightness" 'BrightnessWatcher.setBrightness(modelData.name, value)' \
+        "and the brightness service writes through it"
+}
+
 test_brightness_survives_a_layout_change() {
     local brightness
     brightness="$(cat "$BRIGHTNESS")"

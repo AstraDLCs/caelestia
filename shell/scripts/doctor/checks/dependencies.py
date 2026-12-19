@@ -18,7 +18,6 @@ TOOL_REQUIREMENTS = (
     ("gpu-screen-recorder", ("gpu-screen-recorder",), ("gpu-screen-recorder", "gpu-screen-recorder", "gpu-screen-recorder"),
      "GPU screen recording", False),
     ("spectacle", ("spectacle",), ("spectacle", "spectacle", "spectacle"), "screenshots", False),
-    ("ddcutil", ("ddcutil",), ("ddcutil", "ddcutil", "ddcutil"), "monitor brightness", False),
     ("tesseract", ("tesseract",), ("tesseract", "tesseract", "tesseract"), "text recognition", False),
     ("notify-send", ("notify-send",), ("libnotify", "libnotify", "libnotify-bin"), "script notifications", False),
 )

@@ -84,7 +84,7 @@ THEME_PACKAGES=(
 )
 
 UTILITY_PACKAGES=(
-    swappy ddcutil networkmanager imagemagick tesseract tesseract-data-eng
+    swappy networkmanager imagemagick tesseract tesseract-data-eng
     spectacle gpu-screen-recorder power-profiles-daemon
     xdg-utils sassc lazygit xdg-user-dirs
     print-manager plasma-keyboard

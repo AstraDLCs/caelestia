@@ -100,7 +100,7 @@ THEME_PACKAGES=(
 )
 
 UTILITY_PACKAGES=(
-    swappy ddcutil NetworkManager ImageMagick
+    swappy NetworkManager ImageMagick
     tesseract tesseract-langpack-eng spectacle gpu-screen-recorder
     power-profiles-daemon
     xdg-utils sassc xdg-user-dirs

@@ -135,15 +135,11 @@ THEME_PACKAGES=(
 )
 
 UTILITY_PACKAGES=(
-    swappy ddcutil network-manager imagemagick
+    swappy network-manager imagemagick
     tesseract-ocr tesseract-ocr-eng kde-spectacle
     power-profiles-daemon
     xdg-utils sassc python3-venv uv konsave
     print-manager plasma-keyboard
-)
-
-FALLBACK_PKGS=(
-    quickshell starship libcava app2unit gpu-screen-recorder cliphist wl-clip-persist adw-gtk3 uv konsave matugen plasma-audio-visualizer
 )
 
 PACKAGES=()
