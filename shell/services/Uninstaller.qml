@@ -40,18 +40,11 @@ Singleton {
     property bool probed: false
     property string scriptPath: ""
     property string manualCommand: ""
-    property bool launchFailed: false
 
     function launch(): void {
-        if (!root.scriptFound)
+        if (!root.scriptFound || !Launch.terminalAvailable)
             return;
 
-        if (!Launch.terminalAvailable) {
-            root.launchFailed = true;
-            return;
-        }
-
-        root.launchFailed = false;
         Launch.launchInTerminal(["bash", root.scriptPath], "");
     }
 
@@ -104,7 +97,7 @@ report_uninstaller() {
 
     # Every path except the one the user set explicitly is asked for its remote: two
     # files of the right names in a directory anyone can create cost nothing to arrange.
-    if [ -n "\${2:-}" ] && ! names_this_project "$1"; then
+    if [ -n "$2" ] && ! names_this_project "$1"; then
         return 0
     fi
 

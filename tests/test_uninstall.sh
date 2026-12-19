@@ -596,4 +596,99 @@ esac'
         "an Order index left with only Caelestia rules must be deleted"
 }
 
+test_the_uninstaller_prefers_the_newest_clean_backup_across_roots() {
+    local tmp status home older newer checkout
+    tmp="$(new_tmpdir)"
+    make_uninstall_sandbox "$tmp" >/dev/null
+    home="$tmp/home"
+    older="$home/caelestia-kde/backups/20260101_000000"
+    checkout="$home/a-checkout"
+    newer="$checkout/backups/20261219_000000"
+    mkdir -p "$older" "$newer" "$home/.config/quickshell/caelestia"
+    printf 'install\n' > "$older/install-backup"
+    printf '/usr/bin/zsh\n' > "$older/previous_shell.txt"
+    printf 'install\n' > "$newer/install-backup"
+    printf '/usr/bin/bash\n' > "$newer/previous_shell.txt"
+    printf '%s\n' "$checkout" > "$home/.config/quickshell/caelestia/.checkout"
+
+    status="$(run_uninstall_with_answers "$tmp" 'y\nn\n\nn\n')"
+    assert_status 0 "$status" "the uninstall should complete"
+
+    assert_contains "$(cat "$tmp/chsh.log" 2>/dev/null)" "chsh -s /usr/bin/bash camus" \
+        "the newest clean backup must win regardless of which checkout holds it"
+}
+
+test_the_uninstaller_counts_kept_rules_with_a_migrated_order_index() {
+    local tmp status home log
+    tmp="$(new_tmpdir)"
+    make_uninstall_sandbox "$tmp" >/dev/null
+    home="$tmp/home"
+
+    cat > "$home/.config/kwinrulesrc" <<'EOF'
+[General]
+rules=user-rule
+Order=caelestia-xwaylandvideobridge
+
+[user-rule]
+Description=Keep me
+EOF
+    stub_bin "$tmp/bin" kreadconfig6 '
+case "$*" in
+    *"--key rules"*)                    printf "user-rule\n" ;;
+    *"--key Order"*)                    printf "caelestia-xwaylandvideobridge\n" ;;
+    *"activate application launcher"*)  printf "none,Meta,Activate Application Launcher\n" ;;
+    *KrohnkiteFocusUp*)                 printf "none,Ctrl+Alt+Up,Focus Up\n" ;;
+    *)                                  printf "\n" ;;
+esac'
+
+    status="$(run_uninstall_in_sandbox "$tmp")"
+    assert_status 0 "$status" "the uninstall should complete"
+
+    log="$tmp/kwriteconfig.log"
+    assert_contains "$(cat "$log" 2>/dev/null)" \
+        "--file kwinrulesrc --group General --key Order --delete" \
+        "a migrated index with only Caelestia rules must be deleted"
+    assert_contains "$(cat "$log" 2>/dev/null)" \
+        "--file kwinrulesrc --group General --key count 1" \
+        "the legacy rules list that still has a user rule must keep its count"
+    assert_not_contains "$(cat "$log" 2>/dev/null)" \
+        "--file kwinrulesrc --group General --key count --delete" \
+        "the kept rule's count must not be deleted"
+}
+
+test_the_uninstaller_keeps_the_shell_record_when_chsh_fails() {
+    local tmp status home record
+    tmp="$(new_tmpdir)"
+    make_uninstall_sandbox "$tmp" >/dev/null
+    home="$tmp/home"
+    record="$home/.config/caelestia/previous_shell.txt"
+    printf '/usr/bin/zsh\n' > "$record"
+    stub_bin "$tmp/bin" chsh 'exit 1'
+
+    status="$(run_uninstall_in_sandbox "$tmp")"
+    assert_status 0 "$status" "a failed chsh must not abort the uninstall"
+
+    assert_contains "$(cat "$tmp/uninstall.log")" "Could not change login shell" \
+        "the failure should be reported"
+    assert_file_exists "$record" "the durable shell record must stay for a retry"
+}
+
+test_the_uninstaller_leaves_konsole_files_alone_without_any_record() {
+    local tmp status home
+    tmp="$(new_tmpdir)"
+    make_uninstall_sandbox "$tmp" >/dev/null
+    home="$tmp/home"
+    mkdir -p "$home/.local/share/konsole"
+    printf '[General]\nName=Profile 1\nCommand=/usr/bin/fish\n' > "$home/.local/share/konsole/Profile 1.profile"
+    printf '[Desktop Entry]\nDefaultProfile=Profile 1.profile\n' > "$home/.config/konsolerc"
+
+    status="$(run_uninstall_in_sandbox "$tmp")"
+    assert_status 0 "$status" "the uninstall should complete"
+
+    assert_file_exists "$home/.config/konsolerc" \
+        "a konsolerc with no install record behind it must not be treated as installer output"
+    assert_file_exists "$home/.local/share/konsole/Profile 1.profile" \
+        "the same goes for a Konsole profile"
+}
+
 run_tests
