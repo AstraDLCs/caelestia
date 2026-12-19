@@ -321,7 +321,7 @@ test_extra_display_controls_map_onto_kscreen_and_services() {
     assert_contains "$page" 'qsTr("Remember window locations")'
     assert_contains "$page" 'qsTr("Minimize windows on disconnect")'
 
-    assert_contains "$overlay" 'Displays.identifyTarget === win.modelData.name' \
+    assert_contains "$overlay" 'Displays.identifyTarget !== "" && Displays.identifyTarget === win.modelData?.name' \
         "the overlay only shows on the identified screen"
     assert_contains "$overlay" 'WlrLayershell.layer: WlrLayer.Overlay' \
         "and sits above ordinary windows"
