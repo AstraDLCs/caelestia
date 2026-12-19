@@ -9,7 +9,14 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/log.sh"
 BUNDLE_DIR="${BUNDLE_DIR:?BUNDLE_DIR not set}"
 SRC_DIR="$BUNDLE_DIR/src"
 DOTS_DIR="$SRC_DIR/dots"
-FISH_DIR="$SRC_DIR/dots-extra"
+EXTRA_DIR="$SRC_DIR/dots-extra"
+DEFAULT_SHELL="${DEFAULT_SHELL:-zsh}"
+if [[ -z "${INSTALL_FISH+x}" ]]; then
+    if [[ "$DEFAULT_SHELL" == "fish" ]]; then INSTALL_FISH=true; else INSTALL_FISH=false; fi
+fi
+if [[ -z "${INSTALL_ZSH+x}" ]]; then
+    if [[ "$DEFAULT_SHELL" == "zsh" ]]; then INSTALL_ZSH=true; else INSTALL_ZSH=false; fi
+fi
 CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/caelestia-kde"
 DEPLOYED_DIR="$CACHE_DIR/deployed"
 # BACKUP_DIR is the caller's (caelestia-update names one per run); with none, every run
@@ -89,7 +96,7 @@ getent passwd "$(id -un)" | cut -d: -f7 > "$BACKUP_DIR/previous_shell.txt"
 info "Backing up pre-install configs..."
 mkdir -p "$BACKUP_DIR/shellrc" "$BACKUP_DIR/.config" "$BACKUP_DIR/local"
 
-for cfg in btop fastfetch fish foot kitty micro thunar; do
+for cfg in btop fastfetch fish kitty micro thunar; do
     if [[ -e "$HOME/.config/$cfg" ]]; then
         cp -a "$HOME/.config/$cfg" "$BACKUP_DIR/.config/$cfg" 2>/dev/null || true
     fi
@@ -169,7 +176,7 @@ deploy_config() {
 }
 
 info "Deploying Caelestia configs..."
-for config in btop foot kitty micro; do
+for config in btop kitty micro; do
     deploy_config "$config" "$DOTS_DIR/$config"
 done
 
@@ -193,45 +200,61 @@ else
     skip "Thunar integration files disabled by user choice"
 fi
 
+deploy_file() {
+    local label="$1"
+    local source="$2"
+    local target="$3"
+    local backup="${4:-$BACKUP_DIR/.config/$1}"
+    local stamp="$DEPLOYED_DIR/$label.sha256"
+
+    if [[ ! -f "$source" ]]; then
+        return
+    fi
+
+    mkdir -p "$(dirname -- "$target")"
+
+    if [[ -e "$target" ]]; then
+        local current expected
+        current="$(config_checksum "$target")"
+        expected=""
+        if [[ -f "$stamp" ]]; then
+            expected="$(<"$stamp")"
+        fi
+
+        if [[ -n "$expected" && "$current" != "$expected" ]]; then
+            skip "Preserving locally modified config: $label"
+            echo "           Backup: $backup"
+            return
+        fi
+    fi
+
+    cp -f "$source" "$target"
+    config_checksum "$target" > "$stamp"
+    echo "    Deployed: $label"
+}
+
 info "Deploying extra configs..."
 for config in fish fastfetch; do
-    if [[ "$config" == "fish" && "${INSTALL_FISH:-true}" != "true" ]]; then
+    if [[ "$config" == "fish" && "$INSTALL_FISH" != "true" ]]; then
         skip "fish config deployment disabled by user choice"
         continue
     fi
 
-    deploy_config "$config" "$FISH_DIR/$config"
+    deploy_config "$config" "$EXTRA_DIR/$config"
 done
+
+if [[ "$INSTALL_ZSH" == "true" ]]; then
+    deploy_file "zshrc" "$EXTRA_DIR/zsh/.zshrc" "$HOME/.zshrc" "$BACKUP_DIR/shellrc/zshrc"
+else
+    skip "zsh config deployment disabled by user choice"
+fi
 
 if [[ -f "$HOME/.config/starship.toml" ]]; then
     mkdir -p "$BACKUP_DIR/.config"
     cp "$HOME/.config/starship.toml" "$BACKUP_DIR/.config/starship.toml"
 fi
 
-if [[ -f "$DOTS_DIR/starship.toml" ]]; then
-    mkdir -p "$HOME/.config"
-    starship_target="$HOME/.config/starship.toml"
-    starship_stamp="$DEPLOYED_DIR/starship.toml.sha256"
-    if [[ -e "$starship_target" ]]; then
-        starship_current="$(config_checksum "$starship_target")"
-        starship_expected=""
-        if [[ -f "$starship_stamp" ]]; then
-            starship_expected="$(<"$starship_stamp")"
-        fi
-        if [[ -n "$starship_expected" && "$starship_current" != "$starship_expected" ]]; then
-            skip "Preserving locally modified config: starship.toml"
-            echo "           Backup: $BACKUP_DIR/.config/starship.toml"
-        else
-            cp "$DOTS_DIR/starship.toml" "$starship_target"
-            config_checksum "$starship_target" > "$starship_stamp"
-            echo "    Deployed: starship.toml"
-        fi
-    else
-        cp "$DOTS_DIR/starship.toml" "$starship_target"
-        config_checksum "$starship_target" > "$starship_stamp"
-        echo "    Deployed: starship.toml"
-    fi
-fi
+deploy_file "starship.toml" "$DOTS_DIR/starship.toml" "$HOME/.config/starship.toml"
 
 info "Deploying bridge files (bin, applications, systemd, kwin script)..."
 mkdir -p \

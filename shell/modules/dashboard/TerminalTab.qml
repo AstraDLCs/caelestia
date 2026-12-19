@@ -15,7 +15,7 @@ import qs.utils
 Item {
     id: root
 
-    readonly property string shellName: "fish"
+    readonly property string shellName: "zsh"
 
     property string outputBuffer: ""
     property string currentDirectory: Paths.home
@@ -213,7 +213,7 @@ Item {
         }
 
         activeShellProcess = shellProcessComp.createObject(root, {
-            command: ["fish", "-c", trimmed],
+            command: [shellName, "-c", trimmed],
             workingDirectory: currentDirectory,
             running: true
         });
@@ -225,7 +225,7 @@ Item {
             targetPath = Paths.home + targetPath.substring(1);
         }
         pwdResolverComp.createObject(root, {
-            command: ["fish", "-c", "cd " + targetPath + " && pwd"],
+            command: [shellName, "-c", "cd " + targetPath + " && pwd"],
             workingDirectory: currentDirectory,
             running: true
         });
@@ -499,8 +499,11 @@ Item {
                                 if (typed.trim() === "")
                                     return;
 
+                                const parts = typed.trim().split(/\s+/);
+                                const last = parts[parts.length - 1];
+                                const script = parts.length > 1 ? 'compgen -f -- "$1"' : 'compgen -c -- "$1"';
                                 autocompleterComp.createObject(root, {
-                                    command: ["fish", "-c", "complete -C\"" + typed.replace(/"/g, "\\\"") + "\""],
+                                    command: ["bash", "-c", script, "--", last],
                                     workingDirectory: currentDirectory,
                                     running: true
                                 });

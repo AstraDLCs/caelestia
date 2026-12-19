@@ -101,8 +101,9 @@ void test_menu_and_presets(const Model::Menu& menu, const std::string& root) {
     auto flat = menu.flat();
     check(!flat.empty(), "menu has choices");
     for (const auto& choice : flat) {
-        check(Model::row_state(choice, {}).show || choice.id == "INSTALL_FISH",
-              "only INSTALL_FISH is hidden from rows: " + choice.id);
+        check(Model::row_state(choice, {}).show ||
+                  choice.id == "INSTALL_FISH" || choice.id == "INSTALL_ZSH",
+              "only INSTALL_FISH and INSTALL_ZSH are hidden from rows: " + choice.id);
     }
     const Model::Choice* sddm_variant = menu.find("SDDM_THEME_VARIANT");
     check(sddm_variant != nullptr, "menu has SDDM theme variant");
@@ -127,9 +128,17 @@ void test_menu_and_presets(const Model::Menu& menu, const std::string& root) {
     }
     std::map<std::string, std::string> answers;
     Model::apply_preset(menu, "recommended", answers);
+    check(answers["DEFAULT_SHELL"] == "zsh", "recommended preset defaults to zsh");
+    check(answers["INSTALL_ZSH"] == "true" && answers["INSTALL_FISH"] == "false",
+          "zsh choice derives INSTALL_ZSH and clears INSTALL_FISH");
+    answers["DEFAULT_SHELL"] = "fish";
+    Model::normalize_answers(menu, answers);
+    check(answers["INSTALL_FISH"] == "true" && answers["INSTALL_ZSH"] == "false",
+          "fish choice derives INSTALL_FISH and clears INSTALL_ZSH");
     answers["DEFAULT_SHELL"] = "bash";
     Model::normalize_answers(menu, answers);
     check(answers["INSTALL_FISH"] == "false", "shell choice derives INSTALL_FISH");
+    check(answers["INSTALL_ZSH"] == "false", "shell choice derives INSTALL_ZSH");
     check(Model::detect_preset(menu, answers) == "custom", "edited preset becomes custom");
 
     std::string error;

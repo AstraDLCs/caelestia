@@ -78,7 +78,7 @@ keeps the table that says which template writes where. A target is enabled by a 
 | `theme.enableDiscord` | the two Vesktop themes |
 | `theme.enableSpicetify` | `~/.config/spicetify/Themes/Sleek/color.ini` |
 | `theme.enableZed` | `~/.config/zed/themes/matugen.json` |
-| `theme.enableFuzzel`, `enableRofi`, `enableFoot`, `enableKitty` | their own color files |
+| `theme.enableFuzzel`, `enableRofi`, `enableKitty` | their own color files |
 | `theme.enableVscode` | `~/.cache/matugen/vscode-colors` and its `.json` |
 | `theme.enableStarship` | `~/.config/starship.toml`, off unless asked for |
 

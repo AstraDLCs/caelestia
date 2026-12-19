@@ -46,6 +46,8 @@ test_an_update_does_not_put_back_a_preference_the_user_changed() {
         "an update must not switch the KDE OSD off again after someone turned it back on"
     assert_not_contains "$(written)" "ksplashrc --group KSplash" \
         "an update must not switch the Plasma splash off again"
+    assert_not_contains "$(written)" "TerminalApplication" \
+        "an update must not override a terminal the user chose"
     assert_not_contains "$(qt_calls)" "panels()" \
         "an update must not remove the Plasma panels"
     assert_contains "$RUN_OUTPUT" "Not an install" "the step should say what it left alone"
@@ -58,6 +60,8 @@ test_an_install_still_applies_them() {
         "a fresh install turns the KDE OSD off"
     assert_contains "$(written)" "--file ksplashrc --group KSplash --key Engine none" \
         "a fresh install turns the Plasma splash off"
+    assert_contains "$(written)" "--file kdeglobals --group General --key TerminalApplication konsole" \
+        "a fresh install makes Konsole the default terminal"
 }
 
 test_the_updater_runs_the_same_step_as_the_checkout_update() {

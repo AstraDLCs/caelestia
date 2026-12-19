@@ -11,6 +11,13 @@
           "type": "boolean",
           "title": "Fish shell",
           "help": "Fish with the Caelestia configuration.",
+          "default": false
+        },
+        {
+          "id": "INSTALL_ZSH",
+          "type": "boolean",
+          "title": "Zsh shell",
+          "help": "Zsh with the Caelestia configuration.",
           "default": true
         },
         {
@@ -111,7 +118,7 @@
           "type": "select",
           "title": "Default shell",
           "help": "The installer sets this as your login shell.",
-          "default": "fish",
+          "default": "zsh",
           "options": [
             "bash",
             "zsh",

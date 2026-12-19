@@ -1021,7 +1021,6 @@ enableFuzzel|fuzzel.ini|$CONFIG_HOME/fuzzel/colors.ini|true
 enableVscode|vscode-colors|$CACHE_HOME/matugen/vscode-colors|true
 enableVscode|vscode-colors.json|$CACHE_HOME/matugen/vscode-colors.json|true
 enableRofi|rofi-colors.rasi|$CONFIG_HOME/rofi/colors.rasi|true
-enableFoot|foot-colors.ini|$CONFIG_HOME/foot/foot-colors.ini|true
 enableKitty|kitty-colors.conf|$CONFIG_HOME/kitty/themes/Matugen.conf|true
 enableStarship|starship-colors.toml|$CONFIG_HOME/starship.toml|false
 EOF

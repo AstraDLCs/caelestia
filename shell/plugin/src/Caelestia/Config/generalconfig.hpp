@@ -14,7 +14,7 @@ using settings::vmap;
 class GeneralApps : public settings::ObjectNode {
     CONFIG_NODE(GeneralApps, settings::ObjectNode)
 
-    CONFIG_GLOBAL_PROPERTY(QStringList, terminal, { u"foot"_s })
+    CONFIG_GLOBAL_PROPERTY(QStringList, terminal, { u"konsole"_s })
     CONFIG_GLOBAL_PROPERTY(QStringList, audio, { u"xdg-open"_s })
     CONFIG_GLOBAL_PROPERTY(QStringList, playback, { u"xdg-open"_s })
     CONFIG_GLOBAL_PROPERTY(QStringList, explorer, { u"xdg-open"_s })

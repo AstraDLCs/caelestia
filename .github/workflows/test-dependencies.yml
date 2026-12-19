@@ -23,6 +23,7 @@ env:
   CAELESTIA_FORCE_BUILD_SHELL: "true"
   CONFIRM_ARG: "--noconfirm"
   INSTALL_FISH: "false"
+  INSTALL_ZSH: "true"
   INSTALL_PAPIRUS: "false"
   INSTALL_DARKLY: "true"
   INSTALL_VSCODE: "false"

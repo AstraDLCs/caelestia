@@ -59,7 +59,7 @@ read -r -p "Are you sure you want to uninstall Caelestia? [y/N]: " _confirm
 
 echo
 echo "Remove installed packages as well? This will uninstall"
-echo "tools like foot, btop, fastfetch, and others."
+echo "tools like eza, btop, fastfetch, and others."
 read -r -p "Remove packages? [y/N]: " _remove_pkgs
 REMOVE_PACKAGES=false
 [[ "${_remove_pkgs,,}" == "y" || "${_remove_pkgs,,}" == "yes" ]] && REMOVE_PACKAGES=true
@@ -536,7 +536,7 @@ fi
 
 section "Step 5 - Restore or Remove Config Directories"
 
-for cfg in btop fastfetch fish foot kitty micro thunar; do
+for cfg in btop fastfetch fish kitty micro thunar; do
     if [[ -e "$HOME/.config/$cfg" ]]; then
         restore_or_remove "$cfg" "$HOME/.config/$cfg" ".config"
     fi
@@ -1065,7 +1065,7 @@ if [[ "$REMOVE_PACKAGES" == "true" ]]; then
 
     ARCH_PACKAGES=(
         quickshell matugen
-        foot eza fastfetch starship btop
+        eza fastfetch starship btop
         swappy gpu-screen-recorder
         wl-clipboard cliphist wl-clip-persist app2unit libcava
         tesseract tesseract-data-eng
@@ -1078,7 +1078,7 @@ if [[ "$REMOVE_PACKAGES" == "true" ]]; then
 
     FEDORA_PACKAGES=(
         quickshell-git matugen
-        foot eza fastfetch starship btop
+        eza fastfetch starship btop
         swappy gpu-screen-recorder gpu-screen-recorder-ui
         wl-clipboard cliphist wl-clip-persist app2unit libcava libcava-devel
         tesseract tesseract-langpack-eng
@@ -1090,7 +1090,7 @@ if [[ "$REMOVE_PACKAGES" == "true" ]]; then
 
     DEBIAN_PACKAGES=(
         quickshell matugen
-        foot eza fastfetch starship btop
+        eza fastfetch starship btop
         swappy gpu-screen-recorder
         wl-clipboard cliphist wl-clip-persist app2unit cava libcava
         tesseract-ocr tesseract-ocr-eng

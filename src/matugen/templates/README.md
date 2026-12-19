@@ -34,7 +34,6 @@ Refresh with:
 | `papirus-color` | Papirus folder icons | feeds `papirus-folders -C {{ closest_color }}` from a post hook |
 | `rofi-colors.rasi` | rofi | `~/.config/rofi/colors.rasi` |
 | `fuzzel.ini` | fuzzel | `~/.config/fuzzel/colors.ini` |
-| `foot-colors.ini` | foot | `~/.config/foot/foot-colors.ini` |
 | `kitty-colors.conf` | kitty | `~/.config/kitty/themes/Matugen.conf` |
 
 Each of these also needs a `[templates.<name>]` block with its `input_path`, `output_path` and any `post_hook` that makes the running application pick the file up. That wiring is the command's job, and it is the next piece of work on the ticket.
