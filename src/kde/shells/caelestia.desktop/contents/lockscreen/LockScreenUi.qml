@@ -54,7 +54,7 @@ Item {
     property bool showLogout: true
     property bool showReboot: false
     property bool showShutdown: false
-    property bool blurWallpaper: false
+    property bool blurWallpaper: true
     property bool animateTransitions: true
     property bool configLoaded: false
     property var wallpaperItem: null
