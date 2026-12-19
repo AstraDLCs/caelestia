@@ -352,12 +352,12 @@ test_the_uninstaller_restores_the_login_shell_when_no_backup_is_selected() {
     backup="$home/caelestia-kde/backups/20260101_000000"
     mkdir -p "$backup"
     printf 'install\n' > "$backup/install-backup"
-    printf '/usr/bin/zsh\n' > "$backup/previous_shell.txt"
+    printf '/bin/sh\n' > "$backup/previous_shell.txt"
 
     status="$(run_uninstall_with_answers "$tmp" 'y\nn\n0\nn\n')"
     assert_status 0 "$status" "the uninstall should complete"
 
-    assert_contains "$(cat "$tmp/chsh.log" 2>/dev/null)" "chsh -s /usr/bin/zsh camus" \
+    assert_contains "$(cat "$tmp/chsh.log" 2>/dev/null)" "chsh -s /bin/sh $(id -un)" \
         "the login shell the installer changed must be reverted even when no backup is restored"
 }
 
@@ -366,12 +366,12 @@ test_the_uninstaller_uses_the_durable_login_shell_record() {
     tmp="$(new_tmpdir)"
     make_uninstall_sandbox "$tmp" >/dev/null
     home="$tmp/home"
-    printf '/usr/bin/zsh\n' > "$home/.config/caelestia/previous_shell.txt"
+    printf '/bin/sh\n' > "$home/.config/caelestia/previous_shell.txt"
 
     status="$(run_uninstall_in_sandbox "$tmp")"
     assert_status 0 "$status" "the uninstall should complete"
 
-    assert_contains "$(cat "$tmp/chsh.log" 2>/dev/null)" "chsh -s /usr/bin/zsh camus" \
+    assert_contains "$(cat "$tmp/chsh.log" 2>/dev/null)" "chsh -s /bin/sh $(id -un)" \
         "a durable record outside the backups is enough to revert the login shell"
     assert_file_missing "$home/.config/caelestia/previous_shell.txt"
 }
@@ -384,7 +384,7 @@ test_the_uninstaller_removes_the_konsole_profile_the_installer_created() {
     backup="$home/caelestia-kde/backups/20260101_000000"
     mkdir -p "$backup" "$home/.local/share/konsole"
     printf 'install\n' > "$backup/install-backup"
-    printf '/usr/bin/zsh\n' > "$backup/previous_shell.txt"
+    printf '/bin/sh\n' > "$backup/previous_shell.txt"
     printf 'konsolerc=missing\ndir=missing\n' > "$backup/konsole.state"
     printf '[General]\nName=Profile 1\nCommand=/usr/bin/fish\n' > "$home/.local/share/konsole/Profile 1.profile"
     printf '[Background]\nColor=25,23,36\n' > "$home/.local/share/konsole/rose-pine.colorscheme"
@@ -435,7 +435,7 @@ test_the_uninstaller_defaults_to_a_clean_backup_over_a_themed_one() {
     themed="$home/caelestia-kde/backups/20260202_000000"
     mkdir -p "$clean" "$themed/.config"
     printf 'install\n' > "$clean/install-backup"
-    printf '/usr/bin/zsh\n' > "$clean/previous_shell.txt"
+    printf '/bin/sh\n' > "$clean/previous_shell.txt"
     printf 'install\n' > "$themed/install-backup"
     printf '[org.kde.kdecoration2]\nlibrary=org.kde.darkly\ntheme=@darkly\n' > "$themed/.config/kwinrc"
     printf '[KDE]\nwidgetStyle=Darkly\n' > "$themed/.config/kdeglobals"
@@ -443,7 +443,7 @@ test_the_uninstaller_defaults_to_a_clean_backup_over_a_themed_one() {
     status="$(run_uninstall_with_answers "$tmp" 'y\nn\n\nn\n')"
     assert_status 0 "$status" "the uninstall should complete"
 
-    assert_contains "$(cat "$tmp/chsh.log" 2>/dev/null)" "chsh -s /usr/bin/zsh camus" \
+    assert_contains "$(cat "$tmp/chsh.log" 2>/dev/null)" "chsh -s /bin/sh $(id -un)" \
         "the clean pre-install backup must be the default, not the newer themed one"
     assert_not_contains "$(cat "$tmp/uninstall.log")" "already themed desktop" \
         "the default selection must not land on the themed backup"
@@ -457,7 +457,7 @@ test_the_uninstaller_reapplies_stolen_shortcuts_after_a_backup_restore() {
     backup="$home/caelestia-kde/backups/20260101_000000"
     mkdir -p "$backup/.config"
     printf 'install\n' > "$backup/install-backup"
-    printf '/usr/bin/zsh\n' > "$backup/previous_shell.txt"
+    printf '/bin/sh\n' > "$backup/previous_shell.txt"
     printf '[plasmashell]\nactivate application launcher=none,Meta,Activate Application Launcher\n' \
         > "$backup/.config/kglobalshortcutsrc"
     cat > "$home/.config/caelestia/stolen-shortcuts.json" <<'EOF'
@@ -497,7 +497,7 @@ test_the_uninstaller_resets_a_decoration_that_cannot_be_restored() {
     backup="$home/caelestia-kde/backups/20260101_000000"
     mkdir -p "$backup/.config"
     printf 'install\n' > "$backup/install-backup"
-    printf '/usr/bin/zsh\n' > "$backup/previous_shell.txt"
+    printf '/bin/sh\n' > "$backup/previous_shell.txt"
     printf '[General]\nColorScheme=BreezeLight\n' > "$backup/.config/kdeglobals"
     printf '[org.kde.kdecoration2]\nlibrary=org.kde.darkly\ntheme=@darkly\n' > "$home/.config/kwinrc"
     stub_bin "$tmp/bin" kreadconfig6 '
@@ -598,6 +598,101 @@ esac'
     assert_contains "$(cat "$tmp/kwriteconfig.log" 2>/dev/null)" \
         "--file kwinrulesrc --group General --key Order --delete" \
         "an Order index left with only Caelestia rules must be deleted"
+}
+
+test_the_uninstaller_prefers_the_newest_clean_backup_across_roots() {
+    local tmp status home older newer checkout
+    tmp="$(new_tmpdir)"
+    make_uninstall_sandbox "$tmp" >/dev/null
+    home="$tmp/home"
+    older="$home/caelestia-kde/backups/20260101_000000"
+    checkout="$home/a-checkout"
+    newer="$checkout/backups/20261219_000000"
+    mkdir -p "$older" "$newer" "$home/.config/quickshell/caelestia"
+    printf 'install\n' > "$older/install-backup"
+    printf '/bin/sh\n' > "$older/previous_shell.txt"
+    printf 'install\n' > "$newer/install-backup"
+    printf '/bin/bash\n' > "$newer/previous_shell.txt"
+    printf '%s\n' "$checkout" > "$home/.config/quickshell/caelestia/.checkout"
+
+    status="$(run_uninstall_with_answers "$tmp" 'y\nn\n\nn\n')"
+    assert_status 0 "$status" "the uninstall should complete"
+
+    assert_contains "$(cat "$tmp/chsh.log" 2>/dev/null)" "chsh -s /bin/bash $(id -un)" \
+        "the newest clean backup must win regardless of which checkout holds it"
+}
+
+test_the_uninstaller_counts_kept_rules_with_a_migrated_order_index() {
+    local tmp status home log
+    tmp="$(new_tmpdir)"
+    make_uninstall_sandbox "$tmp" >/dev/null
+    home="$tmp/home"
+
+    cat > "$home/.config/kwinrulesrc" <<'EOF'
+[General]
+rules=user-rule
+Order=caelestia-xwaylandvideobridge
+
+[user-rule]
+Description=Keep me
+EOF
+    stub_bin "$tmp/bin" kreadconfig6 '
+case "$*" in
+    *"--key rules"*)                    printf "user-rule\n" ;;
+    *"--key Order"*)                    printf "caelestia-xwaylandvideobridge\n" ;;
+    *"activate application launcher"*)  printf "none,Meta,Activate Application Launcher\n" ;;
+    *KrohnkiteFocusUp*)                 printf "none,Ctrl+Alt+Up,Focus Up\n" ;;
+    *)                                  printf "\n" ;;
+esac'
+
+    status="$(run_uninstall_in_sandbox "$tmp")"
+    assert_status 0 "$status" "the uninstall should complete"
+
+    log="$tmp/kwriteconfig.log"
+    assert_contains "$(cat "$log" 2>/dev/null)" \
+        "--file kwinrulesrc --group General --key Order --delete" \
+        "a migrated index with only Caelestia rules must be deleted"
+    assert_contains "$(cat "$log" 2>/dev/null)" \
+        "--file kwinrulesrc --group General --key count 1" \
+        "the legacy rules list that still has a user rule must keep its count"
+    assert_not_contains "$(cat "$log" 2>/dev/null)" \
+        "--file kwinrulesrc --group General --key count --delete" \
+        "the kept rule's count must not be deleted"
+}
+
+test_the_uninstaller_keeps_the_shell_record_when_chsh_fails() {
+    local tmp status home record
+    tmp="$(new_tmpdir)"
+    make_uninstall_sandbox "$tmp" >/dev/null
+    home="$tmp/home"
+    record="$home/.config/caelestia/previous_shell.txt"
+    printf '/bin/sh\n' > "$record"
+    stub_bin "$tmp/bin" chsh 'exit 1'
+
+    status="$(run_uninstall_in_sandbox "$tmp")"
+    assert_status 0 "$status" "a failed chsh must not abort the uninstall"
+
+    assert_contains "$(cat "$tmp/uninstall.log")" "Could not change login shell" \
+        "the failure should be reported"
+    assert_file_exists "$record" "the durable shell record must stay for a retry"
+}
+
+test_the_uninstaller_leaves_konsole_files_alone_without_any_record() {
+    local tmp status home
+    tmp="$(new_tmpdir)"
+    make_uninstall_sandbox "$tmp" >/dev/null
+    home="$tmp/home"
+    mkdir -p "$home/.local/share/konsole"
+    printf '[General]\nName=Profile 1\nCommand=/usr/bin/fish\n' > "$home/.local/share/konsole/Profile 1.profile"
+    printf '[Desktop Entry]\nDefaultProfile=Profile 1.profile\n' > "$home/.config/konsolerc"
+
+    status="$(run_uninstall_in_sandbox "$tmp")"
+    assert_status 0 "$status" "the uninstall should complete"
+
+    assert_file_exists "$home/.config/konsolerc" \
+        "a konsolerc with no install record behind it must not be treated as installer output"
+    assert_file_exists "$home/.local/share/konsole/Profile 1.profile" \
+        "the same goes for a Konsole profile"
 }
 
 run_tests

@@ -217,7 +217,7 @@ test_the_probe_refuses_a_default_directory_that_is_not_this_project() {
 
     body="$(sh -c "$command" -- "$tmp/home" "" "$tmp/config" pacman dnf apt-get 2>&1)"
     assert_contains "$body" "UNKNOWN" \
-        "~/caelestia-kde without a clone of this project behind it must not be run as root"
+        "the default caelestia-kde directory without a clone of this project behind it must not be run as root"
 }
 
 test_the_probe_prefers_the_package_manager_over_a_leftover_checkout() {

@@ -1122,6 +1122,8 @@ StyledWindow {
             blurOffsetBottom: root.blurOffsetBottom + trayVInset
             blurOffsetLeft: root.blurOffsetLeft + trayHInset
             blurOffsetRight: root.blurOffsetRight + trayHInset
+            tuckX: panels.popoutsWrapper.activePanel.position === "left" ? -popoutBg.closeTuck : (panels.popoutsWrapper.activePanel.position === "right" ? popoutBg.closeTuck : 0)
+            tuckY: panels.popoutsWrapper.activePanel.position === "top" ? -popoutBg.closeTuck : (panels.popoutsWrapper.activePanel.position === "bottom" ? popoutBg.closeTuck : 0)
             vAnchor: popoutBg.isFloatingTray ? "none" : panels.popoutsWrapper.vAnchor
             hAnchor: popoutBg.isFloatingTray ? "none" : panels.popoutsWrapper.hAnchor
             offsetScale: panels.popoutsWrapper.offsetScale

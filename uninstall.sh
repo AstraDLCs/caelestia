@@ -7,12 +7,14 @@ BUNDLE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LIB_DIR="$BUNDLE_DIR/scripts/lib"
 
 source "$LIB_DIR/log.sh"
+source "$LIB_DIR/checksum.sh"
 source "$LIB_DIR/packages.sh"
 source "$LIB_DIR/panels.sh"
 source "$LIB_DIR/privileges.sh"
 source "$LIB_DIR/install-fs.sh"
 source "$BUNDLE_DIR/scripts/lib/kwin-rules.sh"
 source "$LIB_DIR/selection.sh"
+source "$LIB_DIR/uninstall-state.sh"
 
 section() {
     local title="$1"
@@ -47,7 +49,7 @@ echo "|                       CAELESTIA UNINSTALLER                       |"
 echo "+------------------------------------------------------------------+"
 echo
 echo " This will remove Caelestia shell files and configs."
-echo " Backups from this checkout or ~/caelestia-kde can be restored during uninstall."
+echo " Backups from this checkout, ~/caelestia-kde or the install's checkout can be restored during uninstall."
 echo
 
 caelestia_prime_sudo || die "Failed to obtain sudo privileges."
@@ -75,26 +77,10 @@ UNDO_BACKUP=""
 KWINRC_RESTORED="false"
 THEME_RESTORED_FROM_THEMED_BACKUP="false"
 
-# A backup that already had Caelestia's theme or shortcuts is a snapshot of an installed
-# desktop, not of what the desktop looked like before the install. Restoring one of those
-# puts Caelestia's decoration and disabled shortcuts back after the uninstall.
-backup_looks_themed() {
-    local bdir="$1"
-    [[ -n "$bdir" && -d "$bdir" ]] || return 1
-    [[ -f "$bdir/update-backup" ]] && return 0
-    [[ -d "$bdir/.config/caelestia" ]] && return 0
-    grep -qE '^[[:space:]]*(library[[:space:]]*=[[:space:]]*org\.kde\.darkly|theme[[:space:]]*=[[:space:]]*@darkly)' \
-        "$bdir/.config/kwinrc" 2>/dev/null && return 0
-    grep -qE '^[[:space:]]*(widgetStyle[[:space:]]*=[[:space:]]*Darkly|ColorScheme[[:space:]]*=[[:space:]]*(Matugen|Darkly))' \
-        "$bdir/.config/kdeglobals" 2>/dev/null && return 0
-    grep -qE '^[[:space:]]*name[[:space:]]*=[[:space:]]*(darkly|caelestia)' \
-        "$bdir/.config/plasmarc" 2>/dev/null && return 0
-    return 1
-}
-
 add_backup_root() {
     local root="$1" existing
     [[ -n "$root" && -d "$root" ]] || return 0
+    root="$(cd "$root" 2>/dev/null && pwd)" || return 0
     for existing in "${backup_roots[@]}"; do
         [[ "$existing" == "$root" ]] && return 0
     done
@@ -108,7 +94,7 @@ recorded_checkout="$(cat "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/caelestia
 add_backup_root "$recorded_checkout/backups"
 
 if [[ ${#backup_roots[@]} -gt 0 ]]; then
-    mapfile -t backups < <(find "${backup_roots[@]}" -mindepth 1 -maxdepth 1 -type d -name '[0-9]*_[0-9]*' 2>/dev/null | sort -r)
+    mapfile -t backups < <(list_backup_dirs "${backup_roots[@]}")
     if [[ ${#backups[@]} -gt 0 ]]; then
         echo
         echo "Available backups to restore from:"
@@ -139,37 +125,17 @@ if [[ ${#backup_roots[@]} -gt 0 ]]; then
         done
         echo "  0) None (Do not restore from backup)"
 
-        PREINSTALL_BACKUP=""
-        for bdir in "${backups[@]}"; do
-            [[ -f "$bdir/update-backup" ]] && continue
-            backup_looks_themed "$bdir" && continue
-            if [[ -f "$bdir/install-backup" ]]; then
-                PREINSTALL_BACKUP="$bdir"
-                break
-            fi
-        done
-        if [[ -z "$PREINSTALL_BACKUP" ]]; then
-            for bdir in "${backups[@]}"; do
-                [[ -f "$bdir/update-backup" ]] && continue
-                backup_looks_themed "$bdir" && continue
-                if [[ -f "$bdir/previous_shell.txt" || -d "$bdir/shellrc" || -d "$bdir/local" ]]; then
-                    PREINSTALL_BACKUP="$bdir"
+        PREINSTALL_BACKUP="$(find_preinstall_backup "${backups[@]}" || true)"
+
+        default_sel=1
+        if [[ -n "$PREINSTALL_BACKUP" ]]; then
+            for i in "${!backups[@]}"; do
+                if [[ "${backups[$i]}" == "$PREINSTALL_BACKUP" ]]; then
+                    default_sel=$((i + 1))
                     break
                 fi
             done
         fi
-
-        default_sel=1
-        for i in "${!backups[@]}"; do
-            if [[ -n "$PREINSTALL_BACKUP" && "${backups[$i]}" == "$PREINSTALL_BACKUP" ]]; then
-                default_sel=$((i + 1))
-                break
-            fi
-            if [[ -f "${backups[$i]}/install-backup" ]] && ! backup_looks_themed "${backups[$i]}"; then
-                default_sel=$((i + 1))
-                break
-            fi
-        done
 
         while true; do
             read -r -p "Select a backup to restore [$default_sel]: " _bsel
@@ -212,11 +178,11 @@ fi
 # whether or not the user chose to restore configs, and uses a pre-install snapshot if
 # the selected backup is a snapshot of Caelestia itself.
 UNDO_BACKUP="$SELECTED_BACKUP"
-if [[ -z "$UNDO_BACKUP" ]] || backup_looks_themed "$UNDO_BACKUP"; then
-    UNDO_BACKUP="$PREINSTALL_BACKUP"
-fi
 if [[ -n "$SELECTED_BACKUP" ]] && backup_looks_themed "$SELECTED_BACKUP"; then
     THEME_RESTORED_FROM_THEMED_BACKUP="true"
+    UNDO_BACKUP="$PREINSTALL_BACKUP"
+elif [[ -z "$SELECTED_BACKUP" ]]; then
+    UNDO_BACKUP="$PREINSTALL_BACKUP"
 fi
 
 ensure_konsave() {
@@ -241,91 +207,6 @@ ensure_konsave() {
     [[ -x "$KONSAVE_BIN" ]]
 }
 
-# Same checksum the deploy step stamps each deployed config with, so a directory that
-# still matches its stamp is Caelestia's own output and not the user's.
-path_checksum() {
-    local path="$1"
-    if [[ ! -e "$path" ]]; then
-        printf 'missing\n'
-        return
-    fi
-    if [[ -d "$path" ]]; then
-        (
-            cd "$path" || exit 1
-            find . -type f -print0 | sort -z | while IFS= read -r -d '' file; do
-                sha256sum "$file"
-            done
-        ) | sha256sum | awk '{print $1}'
-    else
-        sha256sum "$path" | awk '{print $1}'
-    fi
-}
-
-decoration_plugin_available() {
-    local lib="${1#@}" root dir
-    case "$lib" in
-        "" | org.kde.breeze)
-            return 0
-            ;;
-    esac
-    for root in /usr/lib/qt6/plugins /usr/lib64/qt6/plugins /usr/local/lib/qt6/plugins \
-        /usr/lib/x86_64-linux-gnu/qt6/plugins /usr/lib/aarch64-linux-gnu/qt6/plugins \
-        "${HOME}/.local/lib/qt6/plugins" "${HOME}/.local/lib64/qt6/plugins"; do
-        for dir in org.kde.kdecoration3 org.kde.kdecoration2; do
-            [[ -f "$root/$dir/$lib.so" ]] && return 0
-        done
-    done
-    return 1
-}
-
-konsole_state_value() {
-    local state_file="$1" key="$2"
-    [[ -f "$state_file" ]] || return 0
-    awk -F= -v k="$key" '$1 == k { print $2; exit }' "$state_file" 2>/dev/null
-}
-
-restore_konsole() {
-    local source_dir="${1:-}"
-    local state_file=""
-    local durable_state="${XDG_CONFIG_HOME:-$HOME/.config}/caelestia/konsole.state"
-    if [[ -n "$source_dir" && -f "$source_dir/konsole.state" ]]; then
-        state_file="$source_dir/konsole.state"
-    elif [[ -f "$durable_state" ]]; then
-        state_file="$durable_state"
-    fi
-
-    local pre_konsolerc pre_dir
-    pre_konsolerc="$(konsole_state_value "$state_file" konsolerc)"
-    pre_dir="$(konsole_state_value "$state_file" dir)"
-
-    if [[ -n "$source_dir" && -f "$source_dir/.config/konsolerc" ]]; then
-        if cp "$source_dir/.config/konsolerc" "$HOME/.config/konsolerc"; then
-            ok "Restored konsolerc from backup"
-        fi
-    elif [[ -z "$pre_konsolerc" || "$pre_konsolerc" == "missing" ]]; then
-        if [[ -f "$HOME/.config/konsolerc" ]] && grep -q '^DefaultProfile=Profile 1\.profile$' "$HOME/.config/konsolerc" 2>/dev/null; then
-            rm -f "$HOME/.config/konsolerc"
-            ok "Removed the installer-created ~/.config/konsolerc"
-        fi
-    fi
-
-    if [[ -n "$source_dir" && -d "$source_dir/local/konsole" ]]; then
-        rm -rf "$HOME/.local/share/konsole"
-        if cp -r "$source_dir/local/konsole" "$HOME/.local/share/konsole"; then
-            ok "Restored ~/.local/share/konsole from backup"
-        else
-            warn "Failed to restore ~/.local/share/konsole from backup"
-        fi
-    elif [[ -z "$pre_dir" || "$pre_dir" == "missing" ]] && [[ -n "$source_dir" || -f "$durable_state" ]]; then
-        local profile="$HOME/.local/share/konsole/Profile 1.profile"
-        if [[ -f "$profile" ]] && grep -q '^Name=Profile 1$' "$profile" 2>/dev/null; then
-            rm -f "$profile"
-            ok "Removed the installer-created Konsole profile"
-        fi
-        rmdir "$HOME/.local/share/konsole" 2>/dev/null || true
-    fi
-}
-
 restore_or_remove() {
     local name="$1"
     local target="$2"
@@ -339,10 +220,14 @@ restore_or_remove() {
 
     if [[ -z "$backup_path" && -d "$target" ]]; then
         local stamp="${XDG_CACHE_HOME:-$HOME/.cache}/caelestia-kde/deployed/$name.sha256"
-        if [[ -f "$stamp" ]] && [[ "$(path_checksum "$target")" == "$(cat "$stamp" 2>/dev/null)" ]]; then
-            rm -rf "$target"
-            ok "Removed $name (unmodified since install)"
-            return 0
+        if [[ -s "$stamp" ]]; then
+            local current
+            current="$(config_checksum "$target")"
+            if [[ -n "$current" && "$current" == "$(cat "$stamp")" ]]; then
+                rm -rf "$target"
+                ok "Removed $name (unmodified since install)"
+                return 0
+            fi
         fi
         skip "No backup for $name - left in place (remove $target manually if you want it gone)"
         return 0
@@ -364,8 +249,6 @@ restore_or_remove() {
 section "Step 0 - Put the Plasma Desktop Back"
 
 caelestia_restore_plasma_desktop() {
-    local qdbus_bin="$1"
-
     kwriteconfig6 --file plasmashellrc --group Shell --key ShellPackage --delete 2>/dev/null || true
 
     if systemctl --user restart plasma-plasmashell.service >/dev/null 2>&1; then
@@ -378,26 +261,12 @@ caelestia_restore_plasma_desktop() {
         ok "Started plasmashell on the stock Plasma shell"
     fi
 
-    if [[ -z "$qdbus_bin" ]]; then
-        skip "No qdbus found - cannot check for a default panel"
-        return 0
-    fi
-
-    local i
-    for i in {1..20}; do
-        "$qdbus_bin" org.kde.plasmashell /PlasmaShell evaluateScript "$(stock_panel_script)" 2>/dev/null && {
-            ok "Confirmed the Plasma desktop has a panel"
-            return 0
-        }
-        sleep 0.5
-    done
-
-    warn "Could not add a default panel. Add one via Edit Mode if the desktop is empty."
+    ensure_plasma_panel
 }
 
 if command -v plasmashell >/dev/null 2>&1 &&
    { systemctl --user is-active --quiet plasma-plasmashell.service 2>/dev/null || pgrep -x plasmashell >/dev/null 2>&1; }; then
-    caelestia_restore_plasma_desktop "$(command -v qdbus6 || command -v qdbus || true)"
+    caelestia_restore_plasma_desktop
 else
     skip "plasmashell is not running - nothing to put back"
 fi
@@ -775,25 +644,6 @@ if [[ -z "$SELECTED_KNSV" ]]; then
     fi
 fi
 
-ensure_plasma_panel() {
-    local qdbus_bin
-    qdbus_bin="$(command -v qdbus6 || command -v qdbus || true)"
-    if [[ -z "$qdbus_bin" ]]; then
-        skip "No qdbus found - cannot check for a default panel"
-        return 0
-    fi
-    pgrep -x plasmashell >/dev/null 2>&1 || return 0
-    local i
-    for i in {1..20}; do
-        if "$qdbus_bin" org.kde.plasmashell /PlasmaShell evaluateScript "$(stock_panel_script)" 2>/dev/null; then
-            ok "Confirmed the Plasma desktop has a panel"
-            return 0
-        fi
-        sleep 0.5
-    done
-    warn "Could not add a default panel. Add one via Edit Mode if the desktop is empty."
-}
-
 # A konsave or config restore can replace plasma-org.kde.plasma.desktop-appletsrc after
 # the panel Step 0 added, so check again once the restored settings are in place.
 ensure_plasma_panel
@@ -803,68 +653,12 @@ kwriteconfig6 --file kwinrc --group "Plugins" --key "krohnkiteEnabled"          
 kwriteconfig6 --file kwinrc --group "Plugins" --key "kwin_workspace_trackerEnabled" "false" 2>/dev/null || true
 ok "Disabled KWin plugins: quickshell-kde-bridge, krohnkite, kwin_workspace_tracker"
 
-# Plasma 6.7+ rewrites rules from the flat `noborder`/`rules` format into per-rule groups
-# indexed by `Order`, and renames some keys (noborder -> decorationpolicy). Delete every key
-# present in our groups, not just the names we wrote, so migrated keys cannot linger with
-# their match criteria stripped: a leftover decorationpolicy=none with no wmclass hides
-# every window's title bar.
-RULE_GROUPS_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/kwinrulesrc"
-for rule_entry in "${CAELESTIA_RULE_KEYS[@]}"; do
-    rule_group="${rule_entry%%|*}"
-    {
-        printf '%s\n' ${rule_entry#*|}
-        if [[ -f "$RULE_GROUPS_FILE" ]]; then
-            awk -v group="$rule_group" '
-                /^\[/ { in_group = ($0 == "[" group "]"); next }
-                in_group && /^[^#;[:space:]][^=]*=/ { sub(/[[:space:]]*=.*/, ""); print }
-            ' "$RULE_GROUPS_FILE"
-        fi
-    } | sort -u | while IFS= read -r rule_key; do
-        [[ -n "$rule_key" ]] || continue
-        kwriteconfig6 --file kwinrulesrc --group "$rule_group" --key "$rule_key" --delete 2>/dev/null || true
-    done
-done
-
-filter_rule_index() {
-    local kept_rule
-    while IFS= read -r kept_rule; do
-        kept_rule="${kept_rule#"${kept_rule%%[![:space:]]*}"}"
-        kept_rule="${kept_rule%"${kept_rule##*[![:space:]]}"}"
-        [[ -n "$kept_rule" ]] || continue
-        case " ${CAELESTIA_RULE_GROUPS[*]} " in
-            *" $kept_rule "*) continue ;;
-        esac
-        printf '%s\n' "$kept_rule"
-    done <<< "$(printf '%s' "$1" | tr ',' '\n')"
-}
-
-KEPT_RULE_COUNT=0
-RULES_INDEX_READABLE=0
-if command -v kreadconfig6 >/dev/null 2>&1; then
-    RULES_INDEX_READABLE=1
-    for index_key in rules Order; do
-        index_value="$(kreadconfig6 --file kwinrulesrc --group General --key "$index_key" 2>/dev/null || true)"
-        [[ -n "$index_value" ]] || continue
-        kept_value="$(filter_rule_index "$index_value" | paste -sd, -)"
-        if [[ -n "$kept_value" ]]; then
-            kwriteconfig6 --file kwinrulesrc --group General --key "$index_key" "$kept_value" 2>/dev/null || true
-            if [[ "$index_key" == "Order" || -z "$(kreadconfig6 --file kwinrulesrc --group General --key Order 2>/dev/null || true)" ]]; then
-                KEPT_RULE_COUNT="$(printf '%s' "$kept_value" | tr ',' '\n' | grep -c . || true)"
-            fi
-        else
-            kwriteconfig6 --file kwinrulesrc --group General --key "$index_key" --delete 2>/dev/null || true
-        fi
-    done
-fi
-
-if (( ! RULES_INDEX_READABLE )); then
+remove_caelestia_kwin_rules
+if (( $? == 2 )); then
     skip "kreadconfig6 is missing - the window rules list is left as it is"
-elif (( KEPT_RULE_COUNT > 0 )); then
-    kwriteconfig6 --file kwinrulesrc --group General --key count "$KEPT_RULE_COUNT" 2>/dev/null || true
 else
-    kwriteconfig6 --file kwinrulesrc --group General --key count --delete 2>/dev/null || true
+    ok "Removed the Caelestia window rules from kwinrulesrc"
 fi
-ok "Removed the Caelestia window rules from kwinrulesrc"
 
 kwriteconfig6 --file plasmashellrc --group "Shell" --key "ShellPackage" --delete 2>/dev/null || true
 kwriteconfig6 --file kscreenlockerrc --group "Greeter" --key "Theme" "org.kde.breeze.desktop" 2>/dev/null || true
@@ -902,15 +696,10 @@ if [[ "$THEME_RESTORED_FROM_BACKUP" != "true" ]]; then
     ok "Restored desktop count to 1"
 fi
 
-_bk_dir="$SELECTED_BACKUP"
-_shortcut_source="$SELECTED_BACKUP"
-if [[ -z "$_shortcut_source" ]] || backup_looks_themed "$_shortcut_source"; then
-    _shortcut_source="$UNDO_BACKUP"
-fi
-if [[ -n "$_shortcut_source" ]] && [[ -f "$_shortcut_source/.config/kglobalshortcutsrc" ]]; then
-    cp "$_shortcut_source/.config/kglobalshortcutsrc" "$HOME/.config/kglobalshortcutsrc"
+if [[ -n "$UNDO_BACKUP" ]] && [[ -f "$UNDO_BACKUP/.config/kglobalshortcutsrc" ]]; then
+    cp "$UNDO_BACKUP/.config/kglobalshortcutsrc" "$HOME/.config/kglobalshortcutsrc"
     ok "Restored kglobalshortcutsrc from backup"
-elif [[ -n "$_shortcut_source" ]]; then
+elif [[ -n "$UNDO_BACKUP" ]]; then
     for i in $(seq 1 5); do
         kwriteconfig6 --file kglobalshortcutsrc --group "kwin" \
             --key "Switch to Desktop $i"  "none,none,Switch to Desktop $i"      2>/dev/null || true
@@ -958,7 +747,9 @@ if [[ -f "$_GTK4_DIR/gtk-darkly.css" || -d "$_GTK4_DIR/darkly-gtk-assets" ]]; th
     ok "Removed Darkly GTK libadwaita files"
 fi
 
-restore_konsole "$UNDO_BACKUP"
+if restore_konsole "$UNDO_BACKUP"; then
+    rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/caelestia/konsole.state"
+fi
 
 section "Step 7 - Revert Shell Changes"
 
@@ -1021,7 +812,7 @@ fi
 
 _RESTORE_SHELL=""
 if [[ -n "$_PREV_SHELL" ]]; then
-    if grep -x -q -- "$_PREV_SHELL" /etc/shells 2>/dev/null; then
+    if grep -Fxq -- "$_PREV_SHELL" /etc/shells 2>/dev/null; then
         _RESTORE_SHELL="$_PREV_SHELL"
     else
         warn "Previous shell ($_PREV_SHELL) is not listed in /etc/shells. Falling back to bash."
@@ -1034,18 +825,23 @@ if [[ -n "$_PREV_SHELL" ]]; then
 fi
 
 current_shell="$(getent passwd "$(id -un)" | cut -d: -f7)"
+shell_reverted=false
 if [[ -n "$_RESTORE_SHELL" ]]; then
     if [[ "$current_shell" == "$_RESTORE_SHELL" ]]; then
         info "Login shell is already $_RESTORE_SHELL."
+        shell_reverted=true
     elif caelestia_sudo chsh -s "$_RESTORE_SHELL" "$(id -un)" 2>/dev/null; then
         ok "Login shell reverted to $_RESTORE_SHELL"
+        shell_reverted=true
     else
         warn "Could not change login shell to $_RESTORE_SHELL. Run: chsh -s $_RESTORE_SHELL"
     fi
 elif [[ -n "$current_shell" ]]; then
     info "No previous login shell was recorded, so the login shell ($current_shell) is left as it is."
 fi
-rm -f "$_durable_shell_record" "${XDG_CONFIG_HOME:-$HOME/.config}/caelestia/konsole.state"
+if [[ "$shell_reverted" == "true" ]]; then
+    rm -f "$_durable_shell_record"
+fi
 
 if [[ "$SHELL_RC_RESTORED" == "true" ]]; then
     info "Skipped shell rc line cleanup because original rc files were restored exactly from backup."
@@ -1448,13 +1244,13 @@ section "Step 11 - Reload KDE"
 
 _kdeco_library="$(kreadconfig6 --file kwinrc --group "org.kde.kdecoration2" --key "library" 2>/dev/null || true)"
 _deco_needs_reset=false
-if [[ -n "$_kdeco_library" ]] && ! decoration_plugin_available "$_kdeco_library"; then
-    _deco_needs_reset=true
-fi
-if [[ "$_kdeco_library" == "org.kde.darkly" ]] && {
-    [[ "$KWINRC_RESTORED" != "true" ]] || [[ "$THEME_RESTORED_FROM_THEMED_BACKUP" == "true" ]]
-}; then
-    _deco_needs_reset=true
+if [[ -n "$_kdeco_library" ]]; then
+    if ! decoration_plugin_available "$_kdeco_library"; then
+        _deco_needs_reset=true
+    elif [[ "$_kdeco_library" == "org.kde.darkly" ]] && \
+        [[ "$KWINRC_RESTORED" != "true" || "$THEME_RESTORED_FROM_THEMED_BACKUP" == "true" ]]; then
+        _deco_needs_reset=true
+    fi
 fi
 if [[ "$_deco_needs_reset" == "true" ]]; then
     warn "The configured window decoration (${_kdeco_library:-unset}) is not usable after the uninstall; resetting it to Breeze."

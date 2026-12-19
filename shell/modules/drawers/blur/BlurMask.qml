@@ -16,6 +16,8 @@ Region {
     property real blurOffsetBottom: 0
     property real blurOffsetLeft: 0
     property real blurOffsetRight: 0
+    property real tuckX: 0
+    property real tuckY: 0
     property matrix4x4 deformMatrix
     property real radius: (target && target["radius"] !== undefined) ? target["radius"] : Surface.panelRounding
     property real invertedRadius: 0
@@ -39,6 +41,8 @@ Region {
         blurOffsetBottom: root.blurOffsetBottom
         blurOffsetLeft: root.blurOffsetLeft
         blurOffsetRight: root.blurOffsetRight
+        tuckX: root.tuckX
+        tuckY: root.tuckY
         deformMatrix: root.deformMatrix
         radius: root.radius
         invertedRadius: root.invertedRadius
@@ -64,8 +68,8 @@ Region {
     }
 
     Region {
-        x: (!GlobalConfig.appearance.blurMask && root.offsets.isActive) ? (root.offsets.tX + root.offsets.deformOffsetX) : 0
-        y: (!GlobalConfig.appearance.blurMask && root.offsets.isActive) ? (root.offsets.tY + root.offsets.deformOffsetY) : 0
+        x: (!GlobalConfig.appearance.blurMask && root.offsets.isActive) ? (root.offsets.tX + root.offsets.deformOffsetX + root.offsets.tuckX) : 0
+        y: (!GlobalConfig.appearance.blurMask && root.offsets.isActive) ? (root.offsets.tY + root.offsets.deformOffsetY + root.offsets.tuckY) : 0
         width: (!GlobalConfig.appearance.blurMask && root.offsets.isActive) ? (root.offsets.tW * root.offsets.tScale) : 0
         height: (!GlobalConfig.appearance.blurMask && root.offsets.isActive) ? (root.offsets.tH * root.offsets.tScale) : 0
     }

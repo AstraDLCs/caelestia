@@ -296,25 +296,21 @@ opacityinactiverule=2
 EOF
 }
 
-# uninstall.sh runs from top to bottom and cannot be sourced, so its revert of the window
-# rules is cut out by its own first and last lines - the block that walks the shared table
-# through to the line that reports it - and run against the same stubs the installer step is
-# tested with. The table itself comes from the shared library, which is sourced alongside.
-extract_uninstall_revert() {
-    awk '
-        /^for rule_entry in/ { inside = 1 }
-        inside { print }
-        inside && /^ok "Removed the Caelestia window rules/ { exit }
-    ' "$UNINSTALL_SCRIPT"
-}
-
+# The revert lives in the shared rules library so both sides keep one table and one
+# prune implementation; run it against the same config-tool stubs as the installer step.
 run_uninstall_revert() {
     local revert="$SANDBOX/revert.sh"
     {
         printf 'set -uo pipefail\n'
         printf 'ok() { printf "  [OK]    %%s\\n" "$*"; }\n'
+        printf 'skip() { printf "  [WARN]  %%s\\n" "$*"; }\n'
         printf 'source %q\n' "$REPO_ROOT/scripts/lib/kwin-rules.sh"
-        extract_uninstall_revert
+        printf 'remove_caelestia_kwin_rules\n'
+        printf 'if (( $? == 2 )); then\n'
+        printf '    skip "kreadconfig6 is missing - the window rules list is left as it is"\n'
+        printf 'else\n'
+        printf '    ok "Removed the Caelestia window rules from kwinrulesrc"\n'
+        printf 'fi\n'
     } > "$revert"
     : > "$CALLS"
     OUTPUT="$(cd "$SANDBOX" && env PATH="$STUB_DIR:$PATH" XDG_CONFIG_HOME="$SANDBOX" KW_CALLS="$CALLS" KW_RULES="$FAKE" "$BASH_BIN" "$revert" 2>&1)"
