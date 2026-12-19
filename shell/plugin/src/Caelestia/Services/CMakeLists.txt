@@ -100,6 +100,10 @@ qml_module(caelestia-services
         krohnkiteconfig.hpp
         cursorthemebridge.cpp
         cursorthemebridge.hpp
+        windowroundingconfig.cpp
+        windowroundingconfig.hpp
+        windowroundingbridge.cpp
+        windowroundingbridge.hpp
         launcherentry.cpp
         launcherentry.hpp
         windowscreencast.cpp
@@ -131,6 +135,7 @@ qml_module(caelestia-services
         Qt::WaylandClient
         KF6::GlobalAccel
         KF6::ConfigCore
+        KF6::ConfigGui
         X11::X11
         PkgConfig::Pipewire
         PkgConfig::Aubio
@@ -202,4 +207,12 @@ if(CAELESTIA_BUILD_CURSOR_TESTS)
     target_link_libraries(caelestia-cursor-test PRIVATE caelestia-services Qt6::Test Qt6::Qml Qt6::Quick caelestia-cxx-flags)
     add_test(NAME cursor-theme-bridge COMMAND caelestia-cursor-test)
     set_tests_properties(cursor-theme-bridge PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()
+
+if(CAELESTIA_BUILD_WINDOW_ROUNDING_TESTS)
+    qt_add_executable(caelestia-window-rounding-test ../../../tests/windowrounding-test.cpp)
+    target_include_directories(caelestia-window-rounding-test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(caelestia-window-rounding-test PRIVATE caelestia-services KF6::ConfigCore KF6::ConfigGui Qt6::Gui Qt6::Test Qt6::Qml caelestia-cxx-flags)
+    add_test(NAME window-rounding-bridge COMMAND caelestia-window-rounding-test)
+    set_tests_properties(window-rounding-bridge PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()

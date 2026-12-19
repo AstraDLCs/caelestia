@@ -12,8 +12,9 @@ backup_looks_themed() {
     [[ -n "$bdir" && -d "$bdir" ]] || return 1
     [[ -f "$bdir/update-backup" ]] && return 0
     [[ -d "$bdir/.config/caelestia" ]] && return 0
-    grep -qE '^[[:space:]]*(library[[:space:]]*=[[:space:]]*org\.kde\.darkly|theme[[:space:]]*=[[:space:]]*@darkly)' \
+    grep -qE '^[[:space:]]*(library[[:space:]]*=[[:space:]]*org\.kde\.darkly|theme[[:space:]]*=[[:space:]]*@darkly|kwin4_effect_shapecornersEnabled[[:space:]]*=[[:space:]]*true)' \
         "$bdir/.config/kwinrc" 2>/dev/null && return 0
+    grep -qE '^[[:space:]]*\[Round-Corners\]' "$bdir/.config/kwinrc" 2>/dev/null && return 0
     grep -qE '^[[:space:]]*(widgetStyle[[:space:]]*=[[:space:]]*Darkly|ColorScheme[[:space:]]*=[[:space:]]*(Matugen|Darkly))' \
         "$bdir/.config/kdeglobals" 2>/dev/null && return 0
     grep -qE '^[[:space:]]*name[[:space:]]*=[[:space:]]*(darkly|caelestia)' \
@@ -71,7 +72,9 @@ decoration_plugin_available() {
             ;;
     esac
     for root in /usr/lib/qt6/plugins /usr/lib64/qt6/plugins /usr/local/lib/qt6/plugins \
+        /usr/local/lib64/qt6/plugins \
         /usr/lib/x86_64-linux-gnu/qt6/plugins /usr/lib/aarch64-linux-gnu/qt6/plugins \
+        /usr/lib/arm-linux-gnueabihf/qt6/plugins \
         "${HOME}/.local/lib/qt6/plugins" "${HOME}/.local/lib64/qt6/plugins"; do
         for dir in org.kde.kdecoration3 org.kde.kdecoration2; do
             [[ -f "$root/$dir/$lib.so" ]] && return 0

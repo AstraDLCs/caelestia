@@ -9,6 +9,28 @@ from ..context import Context
 from ..model import Outcome, doctor_check, explicit_fix, manual_fix
 
 
+def _kwin_plugin_dirs(ctx: Context) -> list[Path]:
+    directories: list[Path] = []
+    qtpaths = ctx.which("qtpaths6")
+    if qtpaths is not None:
+        result = ctx.run([qtpaths, "--query", "QT_INSTALL_PLUGINS"], timeout=2.0)
+        if result.returncode == 0 and result.stdout.strip():
+            directories.append(Path(result.stdout.strip()) / "kwin/effects/plugins")
+    for path in (
+        "/usr/lib/qt6/plugins",
+        "/usr/lib64/qt6/plugins",
+        "/usr/local/lib/qt6/plugins",
+        "/usr/local/lib64/qt6/plugins",
+        "/usr/lib/x86_64-linux-gnu/qt6/plugins",
+        "/usr/lib/aarch64-linux-gnu/qt6/plugins",
+        "/usr/lib/arm-linux-gnueabihf/qt6/plugins",
+    ):
+        candidate = Path(path) / "kwin/effects/plugins"
+        if candidate not in directories:
+            directories.append(candidate)
+    return directories
+
+
 @doctor_check("kde.workspace-tracker", fix_kinds=("manual",))
 def check_kde_workspace_tracker(ctx: Context) -> Outcome:
     if ctx.which("kreadconfig6") is None or ctx.which("qdbus6") is None:
@@ -37,10 +59,7 @@ def check_kde_workspace_tracker(ctx: Context) -> Outcome:
     detail = "not registered by KWin"
     evidence = ["effect is enabled in kwinrc"]
     plugin = None
-    for directory in (
-        Path("/usr/lib/qt6/plugins/kwin/effects/plugins"),
-        Path("/usr/lib64/qt6/plugins/kwin/effects/plugins"),
-    ):
+    for directory in _kwin_plugin_dirs(ctx):
         candidate = directory / "kwin_workspace_tracker.so"
         if candidate.is_file():
             plugin = candidate
@@ -78,6 +97,81 @@ def check_kde_workspace_tracker(ctx: Context) -> Outcome:
             ui_target="updates",
         ),
         docs="docs/TROUBLESHOOTING.md#38-workspace-tracker-effect-stops-loading-after-a-kde-update",
+    )
+
+
+@doctor_check("kde.rounded-corners", fix_kinds=("manual",))
+def check_kde_rounded_corners(ctx: Context) -> Outcome:
+    if ctx.which("kreadconfig6") is None or ctx.which("qdbus6") is None:
+        return Outcome("skipped", "KWin configuration tools are not available")
+    enabled = ctx.run(
+        [
+            "kreadconfig6",
+            "--file",
+            "kwinrc",
+            "--group",
+            "Plugins",
+            "--key",
+            "kwin4_effect_shapecornersEnabled",
+        ]
+    )
+    if enabled.returncode != 0:
+        return Outcome("skipped", "KWin configuration could not be read", enabled.stderr.strip())
+    if enabled.stdout.strip() != "true":
+        return Outcome("ok", "Rounded corners effect is not enabled")
+    loaded = ctx.run(
+        [
+            "qdbus6",
+            "org.kde.KWin",
+            "/Effects",
+            "org.kde.kwin.Effects.isEffectLoaded",
+            "kwin4_effect_shapecorners",
+        ],
+        timeout=2.0,
+    )
+    if loaded.returncode == 0 and loaded.stdout.strip() == "true":
+        return Outcome("ok", "Rounded corners effect is loaded")
+    detail = "not loaded by KWin"
+    evidence = ["effect is enabled in kwinrc"]
+    plugin = None
+    for directory in _kwin_plugin_dirs(ctx):
+        candidate = directory / "kwin4_effect_shapecorners.so"
+        if candidate.is_file():
+            plugin = candidate
+            evidence.append(f"plugin: {candidate}")
+            try:
+                blob = candidate.read_bytes().decode("latin-1", "ignore")
+                match = re.search(r"EffectPluginFactory([0-9.]+)", blob)
+            except OSError:
+                match = None
+            built = match.group(1) if match else ""
+            running = ""
+            kwin = ctx.which("kwin_wayland")
+            if kwin:
+                version = ctx.run([kwin, "--version"])
+                version_match = re.search(r"([0-9]+\.[0-9]+\.[0-9]+)", version.stdout + " " + version.stderr)
+                running = version_match.group(1) if version_match else ""
+            if built:
+                evidence.append(f"built for KWin {built}")
+            if running:
+                evidence.append(f"KWin {running} running")
+            if built and running and built != running:
+                detail = f"built for KWin {built}, KWin {running} running"
+            break
+    if plugin is None:
+        detail = "the effect plugin is not installed"
+    return Outcome(
+        "error",
+        "Rounded corners effect is not loaded",
+        detail,
+        evidence,
+        manual_fix(
+            "Update or rebuild Caelestia",
+            "caelestia update",
+            ui="open_page",
+            ui_target="updates",
+        ),
+        docs="docs/TROUBLESHOOTING.md#326-rounded-window-corners-stop-after-a-kde-update",
     )
 
 

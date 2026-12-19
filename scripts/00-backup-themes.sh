@@ -94,6 +94,7 @@ save:
             - kwinrc
             - kwinrulesrc
             - kcminputrc
+            - darklyrc
             - plasmanotifyrc
             - powerdevilrc
             - kglobalshortcutsrc

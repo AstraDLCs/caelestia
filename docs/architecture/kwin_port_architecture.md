@@ -16,6 +16,23 @@ The current plugin talks to KWin and Wayland in-process:
 - `KWinWorkspaceState` reads the virtual desktop manager over D-Bus and follows trackpad swipes through a `QLocalSocket` server (`caelestia-workspace-tracker`).
 - `GlobalShortcut` registers system-wide keys with `kglobalaccel` from C++.
 
+## Compiled KWin effects
+
+Two binary effects are installed into KWin's effect plugin directory, both built against
+the running KWin version and rebuilt when it changes:
+
+- `kwin_workspace_tracker`, built from `shell/kwin-effects/workspace-tracker`, exports the
+  per-output desktop state and swipe offset to the shell.
+- `kwin4_effect_shapecorners`, the upstream KDE-Rounded-Corners effect built from the pinned
+  revision in `scripts/kde-rounded-corners-revision`, rounds application windows. The shell
+  owns its configuration: `WindowRoundingBridge` writes `[Plugins]` and `[Round-Corners]` in
+  `kwinrc`, sets the active outline to `m3primary` and the inactive outline to
+  `m3outlineVariant`, follows the appearance rounding scale, keeps maximized and tiled
+  windows rounded, and leaves fullscreen windows square. While the effect is loaded the
+  bridge turns off Darkly's `RoundedCorners`, restoring its previous value when the effect
+  is disabled, fails to load, or is uninstalled. The Nexus toggle is
+  `GlobalConfig.appearance.windowRounding`.
+
 ## QML API
 
 The C++ singletons are exposed to QML as `Caelestia.*`.

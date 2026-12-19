@@ -12,7 +12,7 @@ backup_kde_configs() {
     mkdir -p "$dest/.config" || return 1
 
     for cfg in \
-        kdeglobals ksplashrc plasmarc kwinrc kwinrulesrc kcminputrc \
+        kdeglobals ksplashrc plasmarc kwinrc kwinrulesrc kcminputrc darklyrc \
         kglobalshortcutsrc plasmanotifyrc powerdevilrc kmixrc \
         plasma-org.kde.plasma.desktop-appletsrc
     do

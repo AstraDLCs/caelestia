@@ -10,6 +10,7 @@ Known failure modes, how to confirm the cause, and the command that repairs it.
    1. [The Desktop Wallpaper Goes Black](#323-the-desktop-wallpaper-goes-black)
    2. [The NVIDIA GPU Stays Awake on a Hybrid Laptop](#324-the-nvidia-gpu-stays-awake-on-a-hybrid-laptop)
    3. [app2unit Warns About an Invalid Slice Choice](#325-app2unit-warns-about-an-invalid-slice-choice)
+   4. [Rounded Window Corners Stop After a KDE Update](#326-rounded-window-corners-stop-after-a-kde-update)
 4. [Runtime Issues: Lock Screen](#4-runtime-issues-lock-screen)
 5. [Configuration Issues](#5-configuration-issues)
 6. [Network & Proxy Issues](#6-network--proxy-issues)
@@ -907,6 +908,29 @@ yay -S app2unit        # or your AUR helper
 If `APP2UNIT_SLICES` is set in the session (for example to UWSM's graphical slices), keep
 it: the shell passes a configured list through unchanged.
 
+### 3.26 Rounded Window Corners Stop After a KDE Update
+
+Run `caelestia doctor` and look at the `kde.rounded-corners` check.
+
+Application windows lose their rounded corners and accent outline after a KDE update, or
+Nexus → Theme & Effects shows the Rounded window corners toggle as unavailable. Caelestia's
+window corners are drawn by the compiled KDE-Rounded-Corners KWin effect
+(`kwin4_effect_shapecorners`), which is linked against KWin's internals and is only valid for
+the KWin version it was built against. After a KDE update KWin refuses the stale plugin; the
+shell leaves the effect off and restores Darkly's own corner rounding as a fallback.
+
+Rebuild the effect by re-running the installer or `update.sh`, then log out and back in:
+
+```bash
+bash update.sh                     # rebuilds and reinstalls the effect
+qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.isEffectLoaded kwin4_effect_shapecorners
+```
+
+The check prints `true` once the rebuilt binary loads. The shell owns the effect's settings:
+Nexus → Theme & Effects → Rounded window corners turns it off and on, Corner radius scale
+sets the window radius, and changing the color scheme updates the active outline
+(`m3primary`) and inactive outline (`m3outlineVariant`) live.
+
 ## 4. Runtime Issues: Lock Screen
 
 ### 4.1 Lock Screen Greeter Diagnostic
@@ -1052,6 +1076,11 @@ There are two classes of corner, and each has one owner:
 * **Cards and rows inside a surface** use `Tokens.rounding.*` (16 for a card, 28 for a
   grouped list, `full` for a pill). These follow the appearance rounding scale, so they
   move together when the scale changes.
+* **Application window corners** are drawn by the KDE-Rounded-Corners KWin effect in the same
+  rounding scale, using its `largeIncreased` token (20 by default). The effect's outline is
+  `m3primary` on the active window and `m3outlineVariant` on inactive windows. While the
+  effect is loaded, Darkly's own `RoundedCorners` is turned off so the two do not stack; it
+  returns when the effect is disabled, unavailable, or uninstalled.
 
 Anything that is its own surface (the bar island when *islands* is on) keeps a token
 radius, because there is no frame around it to line up with.

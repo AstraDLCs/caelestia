@@ -58,6 +58,7 @@ PACKAGE_GROUP="${PACKAGE_GROUP:-all}"
 
 CORE_PACKAGES=(
     cmake ninja ccache qt6-tools extra-cmake-modules gcc-libs glibc rsync
+    vulkan-headers
 
     wl-clipboard cliphist wl-clip-persist app2unit wireplumber jq
 

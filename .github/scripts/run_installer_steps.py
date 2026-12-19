@@ -83,7 +83,14 @@ def get_ci_environment() -> dict[str, str]:
 
 def is_workspace_tracker_error(ctx: str, line: str) -> bool:
     target = f"{ctx} {line}".lower()
-    return "workspace-tracker" in target or "workspace_tracker" in target
+    optional_effects = (
+        "workspace-tracker",
+        "workspace_tracker",
+        "rounded corners",
+        "rounded-corners",
+        "kwin4_effect_shapecorners",
+    )
+    return any(name in target for name in optional_effects)
 
 
 def is_build_error(line: str) -> bool:

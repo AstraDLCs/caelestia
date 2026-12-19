@@ -19,7 +19,22 @@ command -v qdbus6 >/dev/null 2>&1 || exit 0
 enabled="$(kreadconfig6 --file kwinrc --group Plugins --key kwin_workspace_trackerEnabled 2>/dev/null || true)"
 [[ "$enabled" == "true" ]] || exit 0
 
-PLUGIN_DIRS=(/usr/lib/qt6/plugins/kwin/effects/plugins /usr/lib64/qt6/plugins/kwin/effects/plugins)
+PLUGIN_DIRS=()
+if command -v qtpaths6 >/dev/null 2>&1; then
+    qt_plugin_root="$(qtpaths6 --query QT_INSTALL_PLUGINS 2>/dev/null || true)"
+    if [[ -n "$qt_plugin_root" ]]; then
+        PLUGIN_DIRS+=("${qt_plugin_root%/}/kwin/effects/plugins")
+    fi
+fi
+PLUGIN_DIRS+=(
+    /usr/lib/qt6/plugins/kwin/effects/plugins
+    /usr/lib64/qt6/plugins/kwin/effects/plugins
+    /usr/local/lib/qt6/plugins/kwin/effects/plugins
+    /usr/local/lib64/qt6/plugins/kwin/effects/plugins
+    /usr/lib/x86_64-linux-gnu/qt6/plugins/kwin/effects/plugins
+    /usr/lib/aarch64-linux-gnu/qt6/plugins/kwin/effects/plugins
+    /usr/lib/arm-linux-gnueabihf/qt6/plugins/kwin/effects/plugins
+)
 
 explain_not_loaded() {
     local dir plugin="" built="" running=""

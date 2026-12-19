@@ -8,6 +8,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/privileges.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/install-fs.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/packages.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/download.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/pinned-source.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/kwin-effect.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/toolchain.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/update-state.sh"
 
@@ -519,71 +521,18 @@ else
     prune_deployed_shell build/install_manifest.txt "$(dirname -- "$(install_shell_config)")"
 fi
 
-kwin_plugin_version() {
-    local ver=""
-    if [[ -f /usr/include/kwin/config-kwin.h ]]; then
-        ver="$(grep -oE 'KWIN_PLUGIN_VERSION_STRING "[^"]+"' /usr/include/kwin/config-kwin.h 2>/dev/null | cut -d'"' -f2 || true)"
-    fi
-    if [[ -z "$ver" ]] && command -v kwin_wayland >/dev/null 2>&1; then
-        ver="$(kwin_wayland --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n1 || true)"
-    fi
-    printf '%s\n' "${ver:-unknown}"
-}
-
-effect_kwin_version() {
-    local so="$1"
-    grep -aoE 'org\.kde\.kwin\.EffectPluginFactory[0-9]+\.[0-9]+\.[0-9]+' "$so" 2>/dev/null | head -n1 | sed 's/org\.kde\.kwin\.EffectPluginFactory//' || true
-}
-
 WS_STAMP="${XDG_CACHE_HOME:-$HOME/.cache}/caelestia-kde/workspace-tracker.installed"
 
 ws_built_effect() {
-    local built
-    shopt -s nullglob globstar
-    for built in kwin-effects/workspace-tracker/build/**/*.so; do
-        shopt -u nullglob globstar
-        printf '%s\n' "$built"
-        return 0
-    done
-    shopt -u nullglob globstar
-    return 1
+    kwin_effect_built_file kwin-effects/workspace-tracker/build kwin_workspace_tracker.so
 }
 
 ws_signature() {
-    local built="$1" installed="$2"
-    printf '%s %s %s\n' \
-        "$(kwin_plugin_version)" \
-        "$(file_sha256 "$built")" \
-        "$(stat -c '%s:%Y' "$installed" 2>/dev/null || echo missing)"
+    kwin_effect_signature "" "$1" "$2"
 }
 
 ws_installed_path() {
-    local base="$1" dir
-    for dir in /usr/lib/qt6/plugins/kwin/effects/plugins /usr/lib64/qt6/plugins/kwin/effects/plugins; do
-        [[ -f "$dir/$base" ]] && { printf '%s\n' "$dir/$base"; return 0; }
-    done
-    return 1
-}
-
-ws_effect_up_to_date() {
-    local built installed kwin_ver
-    built="$(ws_built_effect)" || return 1
-    installed="$(ws_installed_path "$(basename "$built")")" || return 1
-    kwin_ver="$(kwin_plugin_version)"
-    if [[ -n "$kwin_ver" && "$kwin_ver" != "unknown" ]]; then
-        [[ "$(effect_kwin_version "$installed")" == "$kwin_ver" ]] || return 1
-        [[ "$(effect_kwin_version "$built")" == "$kwin_ver" ]] || return 1
-    fi
-    [[ -f "$WS_STAMP" ]] || return 1
-    [[ "$(cat "$WS_STAMP")" == "$(ws_signature "$built" "$installed")" ]]
-}
-
-ws_record_install() {
-    local built installed
-    built="$(ws_built_effect)" || return 0
-    installed="$(ws_installed_path "$(basename "$built")")" || return 0
-    mkdir -p "$(dirname "$WS_STAMP")"
-    ws_signature "$built" "$installed" > "$WS_STAMP"
+    kwin_effect_installed_file "$(basename "$1")"
 }
 
 ws_leave_effect_off() {
@@ -598,37 +547,17 @@ ws_leave_effect_off() {
 }
 
 info "Building and installing workspace-tracker KWin Effect..."
-ws_target_kwin_ver="$(kwin_plugin_version)"
-if ws_prev_built="$(ws_built_effect 2>/dev/null)"; then
-    if [[ -n "$ws_target_kwin_ver" && "$ws_target_kwin_ver" != "unknown" ]] \
-        && [[ "$(effect_kwin_version "$ws_prev_built")" != "$ws_target_kwin_ver" ]]; then
-        info "KWin version changed ($ws_target_kwin_ver) — cleaning workspace-tracker build cache..."
-        rm -rf kwin-effects/workspace-tracker/build
-    fi
-fi
-prepare_build_dir kwin-effects/workspace-tracker/build
 WS_INSTALLED=0
 WS_RECONFIGURE=1
-if cmake -G "$CMAKE_GENERATOR" -B kwin-effects/workspace-tracker/build -S kwin-effects/workspace-tracker -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr >/dev/null; then
-    WS_BUILD_LOG="${XDG_CACHE_HOME:-$HOME/.cache}/caelestia-kde/workspace-tracker-build.log"
-    if ! caelestia_build cmake --build kwin-effects/workspace-tracker/build -j"$BUILD_JOBS" -- -l "$BUILD_LOAD" >"$WS_BUILD_LOG" 2>&1; then
-        warn "Workspace tracker build failed. Full log: $WS_BUILD_LOG"
-        show_build_errors "$WS_BUILD_LOG"
-    elif ws_effect_up_to_date; then
-        info "Workspace tracker already up to date; skipping system install."
-        WS_INSTALLED=1
-        WS_RECONFIGURE=0
-    elif ! install_staged_tree / \
-        --allow usr/lib/qt6/plugins/kwin/effects/plugins/kwin_workspace_tracker.so \
-        --allow usr/lib64/qt6/plugins/kwin/effects/plugins/kwin_workspace_tracker.so \
-        -- cmake --install "$PWD/kwin-effects/workspace-tracker/build"; then
-        warn "Workspace tracker system installation failed."
-    else
-        WS_INSTALLED=1
-        ws_record_install
-    fi
+if kwin_effect_build_and_install \
+    kwin-effects/workspace-tracker/build \
+    kwin-effects/workspace-tracker \
+    kwin_workspace_tracker.so \
+    "$WS_STAMP" "" workspace-tracker; then
+    WS_INSTALLED=1
+    WS_RECONFIGURE="$KWIN_EFFECT_RECONFIGURE"
 else
-    warn "Workspace tracker configuration failed; skipping KWin effect build."
+    ws_leave_effect_off
 fi
 
 if [[ $WS_INSTALLED -eq 1 ]]; then
@@ -642,6 +571,100 @@ if [[ $WS_INSTALLED -eq 1 ]]; then
     fi
 else
     ws_leave_effect_off
+fi
+
+ROUNDED_CORNERS_REV_FILE="$BUNDLE_DIR/scripts/kde-rounded-corners-revision"
+ROUNDED_CORNERS_URL="https://github.com/matinlotfali/KDE-Rounded-Corners.git"
+RC_STAMP="${XDG_CACHE_HOME:-$HOME/.cache}/caelestia-kde/rounded-corners.installed"
+
+rc_installed_path() {
+    kwin_effect_installed_file kwin4_effect_shapecorners.so
+}
+
+rc_restore_darkly_rounding() {
+    local state="${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/window-rounding-darkly" original
+    command -v kwriteconfig6 >/dev/null 2>&1 || return 0
+    [[ -f "$state" ]] || return 0
+    original="$(tr -d '[:space:]' < "$state" 2>/dev/null || true)"
+    [[ "$original" == "false" ]] || original="true"
+    kwriteconfig6 --file darklyrc --group "Windeco" --key "RoundedCorners" "$original" 2>/dev/null || true
+    rm -f "$state"
+}
+
+rc_installed_effect_usable() {
+    local installed kwin_ver
+    installed="$(rc_installed_path)" || return 1
+    kwin_ver="$(kwin_plugin_version)"
+    [[ -z "$kwin_ver" || "$kwin_ver" == "unknown" || "$(kwin_effect_plugin_version "$installed")" == "$kwin_ver" ]]
+}
+
+rc_leave_effect_off() {
+    rm -f "$RC_STAMP"
+    if rc_installed_effect_usable; then
+        return 0
+    fi
+
+    if command -v kwriteconfig6 >/dev/null 2>&1; then
+        kwriteconfig6 --file kwinrc --group Plugins --key kwin4_effect_shapecornersEnabled false 2>/dev/null || true
+    fi
+    if command -v qdbus6 >/dev/null 2>&1; then
+        qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect kwin4_effect_shapecorners 2>/dev/null || true
+        qdbus6 org.kde.KWin /KWin reconfigure 2>/dev/null || true
+    fi
+    rc_restore_darkly_rounding
+    info "Rounded window corners stay off until the effect can be installed."
+}
+
+info "Building and installing rounded corners KWin effect..."
+RC_INSTALLED=0
+RC_SOURCE=""
+RC_BUILD=""
+RC_REV=""
+if [[ ! -f "$ROUNDED_CORNERS_REV_FILE" ]]; then
+    warn "Missing KDE-Rounded-Corners revision file; skipping the rounded corners effect."
+    rc_leave_effect_off
+elif ! RC_REV="$(<"$ROUNDED_CORNERS_REV_FILE")" || [[ ! "$RC_REV" =~ ^[0-9a-f]{40}$ ]]; then
+    warn "Invalid KDE-Rounded-Corners revision; skipping the rounded corners effect."
+    RC_REV=""
+    rc_leave_effect_off
+elif ! RC_SOURCE="$(fetch_pinned_git_source kde-rounded-corners "$ROUNDED_CORNERS_URL" "$RC_REV" 2>/dev/null)"; then
+    warn "Could not fetch KDE-Rounded-Corners at $RC_REV; skipping the rounded corners effect."
+    rc_leave_effect_off
+else
+    RC_BUILD="${XDG_CACHE_HOME:-$HOME/.cache}/caelestia-kde/rounded-corners-build-${RC_REV}"
+    rc_extra_allows=()
+    while IFS= read -r rc_plugin_root; do
+        rc_extra_allows+=(--allow "${rc_plugin_root#/}/kwin/effects/configs/kwin_shapecorners_config.so")
+    done < <(kwin_plugin_roots)
+    rc_extra_allows+=(
+        --allow usr/share/kwin/shaders/shapecorners.frag
+        --allow usr/share/kwin/shaders/shapecorners_core.frag
+        --allow usr/share/locale/
+    )
+    if kwin_effect_build_and_install \
+        "$RC_BUILD" \
+        "$RC_SOURCE" \
+        kwin4_effect_shapecorners.so \
+        "$RC_STAMP" "$RC_REV" rounded-corners \
+        "${rc_extra_allows[@]}"; then
+        RC_INSTALLED=1
+    else
+        rc_leave_effect_off
+    fi
+fi
+
+if [[ $RC_INSTALLED -eq 1 ]]; then
+    # The shell owns enabling and configuring the effect; here we only reload an
+    # already-enabled instance after replacing its binary.
+    if command -v kreadconfig6 >/dev/null 2>&1 && command -v qdbus6 >/dev/null 2>&1; then
+        rc_enabled="$(kreadconfig6 --file kwinrc --group Plugins --key kwin4_effect_shapecornersEnabled 2>/dev/null || true)"
+        if [[ "$rc_enabled" == "true" ]]; then
+            qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect kwin4_effect_shapecorners 2>/dev/null || true
+            qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect kwin4_effect_shapecorners 2>/dev/null || true
+            qdbus6 org.kde.KWin /KWin reconfigure 2>/dev/null || true
+        fi
+    fi
+    ok "Installed rounded corners KWin effect."
 fi
 
 QML_BASE="$HOME/.local/lib/qt6/qml"
