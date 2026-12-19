@@ -158,6 +158,19 @@ Item {
     readonly property real barBottomOffset: bar.position === "bottom" ? (bar.visible ? bar.implicitHeight + (bar.isIsland ? bar.islandMargin : 0) : defaultBorder) : defaultBorder
     readonly property real dockBottomOffset: (dockPanel && dockPanel.position === "bottom" && !dockPanel.disabled && (dockPanel.visible || dockPanel.shouldBeVisible)) ? dockPanel.visualThickness : 0
 
+    function windowCentredX(itemWidth: real): real {
+        const centred = (root.width - itemWidth + root.rightMargin - root.leftMargin) / 2;
+        return Math.max(0, Math.min(root.width - itemWidth, centred));
+    }
+
+    function clearSideColumnX(baseX: real, itemWidth: real): real {
+        const column = root.sideColumnWidth;
+        if (column <= 0)
+            return baseX;
+        const gap = Tokens.spacing.extraLarge;
+        return root.sideColumnOnLeft ? Math.max(baseX, column + gap) : Math.min(baseX, root.width - column - itemWidth - gap);
+    }
+
     function updateOsLogoPos(): void {
         const item = root.bar?.osIconItem;
         if (!item)
@@ -182,10 +195,10 @@ Item {
     }
 
     anchors.fill: parent
-    anchors.leftMargin: barLeftOffset + dockLeftOffset
-    anchors.rightMargin: barRightOffset + dockRightOffset
-    anchors.topMargin: barTopOffset + dockTopOffset
-    anchors.bottomMargin: barBottomOffset + dockBottomOffset
+    anchors.leftMargin: dockLeftOffset > 0 ? (bar.position === "left" ? barLeftOffset + dockLeftOffset : dockLeftOffset) : barLeftOffset
+    anchors.rightMargin: dockRightOffset > 0 ? (bar.position === "right" ? barRightOffset + dockRightOffset : dockRightOffset) : barRightOffset
+    anchors.topMargin: dockTopOffset > 0 ? (bar.position === "top" ? barTopOffset + dockTopOffset : dockTopOffset) : barTopOffset
+    anchors.bottomMargin: dockBottomOffset > 0 ? (bar.position === "bottom" ? barBottomOffset + dockBottomOffset : dockBottomOffset) : barBottomOffset
 
     states: [
         State {
@@ -269,6 +282,22 @@ Item {
         target: root.bar
     }
 
+    Behavior on anchors.leftMargin {
+        Anim {}
+    }
+
+    Behavior on anchors.rightMargin {
+        Anim {}
+    }
+
+    Behavior on anchors.topMargin {
+        Anim {}
+    }
+
+    Behavior on anchors.bottomMargin {
+        Anim {}
+    }
+
     Item {
         id: osdWrapper
 
@@ -337,12 +366,12 @@ Item {
         anchoredToOsLogo: root.launcherAtOsLogo
         x: {
             if (!root.launcherAtOsLogo)
-                return (parent.width - width) / 2 + (!root.launcherDetached && launcher.isLampActive ? (launcher.edgePanelCenterX - launcher.screenCenterX) * launcher.offsetScale : 0);
+                return root.clearSideColumnX(root.windowCentredX(width), width) + (!root.launcherDetached && launcher.isLampActive ? (launcher.edgePanelCenterX - launcher.screenCenterX) * launcher.offsetScale : 0);
             if (bar.position === "left")
                 return -width * offsetScale;
             if (bar.position === "right")
                 return parent.width - width * (1 - offsetScale);
-            return Math.max(0, Math.min(parent.width - width, root.osLogoPos.x - width / 2));
+            return root.clearSideColumnX(Math.max(0, Math.min(parent.width - width, root.osLogoPos.x - width / 2)), width);
         }
         y: {
             if (!root.launcherAtOsLogo) {
@@ -354,7 +383,7 @@ Item {
             if (bar.position === "top")
                 return -height * offsetScale;
             if (bar.position === "bottom")
-                return parent.height - height * (1 - offsetScale);
+                return launcher.collapsesToBottom ? (parent.height - height) : (parent.height - height * (1 - offsetScale));
             return Math.max(0, Math.min(parent.height - height, root.osLogoPos.y - height / 2));
         }
     }
@@ -389,7 +418,7 @@ Item {
         // centred across them has its right edge under their cards. The anchor is written
         // out because the centre moves with that column while it slides in.
         x: {
-            const centred = Math.max(0, Math.min(parent.width - width, (parent.width - width + root.barRightOffset + root.dockRightOffset - root.barLeftOffset - root.dockLeftOffset) / 2));
+            const centred = root.windowCentredX(width);
             const column = root.sideColumnWidth;
             if (column <= 0)
                 return centred;

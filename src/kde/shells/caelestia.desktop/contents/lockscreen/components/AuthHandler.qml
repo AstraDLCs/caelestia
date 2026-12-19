@@ -384,9 +384,13 @@ Item {
         }
 
         function onLoginFailedDelayStarted(delay) {
-            if (delay > 0) {
-                root.lockoutSecondsRemaining = Math.ceil(delay / 1000000);
+            const seconds = Math.ceil(delay / 1000000);
+            if (seconds >= 60) {
+                root.lockoutSecondsRemaining = seconds;
                 lockoutCountdownTimer.restart();
+            } else {
+                root.lockoutSecondsRemaining = 0;
+                lockoutCountdownTimer.stop();
             }
         }
 

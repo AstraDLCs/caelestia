@@ -165,6 +165,8 @@ Column {
 
                 readonly property bool useDino: GlobalConfig.general.caelestiaMode && entryDelegate.modelData?.id === "gif" && !(entryDelegate.modelData?.media)
                 readonly property string mediaSource: useDino ? "root:/assets/dino.gif" : root.resolvedMedia(entryDelegate.modelData)
+                readonly property string mediaLabel: root.resolvedLabel(entryDelegate.modelData)
+                readonly property bool hasCustomLabel: mediaLabel.length > 0 && (entryDelegate.modelData?.label ?? "") !== "Session animation" && mediaLabel !== qsTr("Session animation")
 
                 implicitWidth: root.buttonWidth
                 implicitHeight: mediaColumn.implicitHeight
@@ -188,8 +190,8 @@ Column {
 
                     StyledText {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        visible: !mediaItem.useDino
-                        text: root.resolvedLabel(entryDelegate.modelData)
+                        visible: !mediaItem.useDino && mediaItem.hasCustomLabel
+                        text: mediaItem.mediaLabel
                         color: Colours.palette.m3onSurface
                         font: Tokens.font.body.small
                     }

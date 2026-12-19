@@ -490,6 +490,7 @@ Item {
                             if (popouts.hasCurrent && popouts.currentName === "osiconcontext") {
                                 popouts.hasCurrent = false;
                             } else {
+                                popouts.sourcePanel = "bar";
                                 popouts.currentName = "osiconcontext";
                                 popouts.currentCenter = root.bar.isHorizontal ? launcherItem.mapToItem(null, width / 2, 0).x : (launcherItem.mapToItem(null, 0, height / 2).y ?? 0);
                                 popouts.hasCurrent = true;

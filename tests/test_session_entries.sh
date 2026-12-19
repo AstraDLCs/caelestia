@@ -60,6 +60,8 @@ test_session_drawer_renders_dynamic_entries_and_all_media() {
 test_the_dinosaur_session_entry_has_no_caption() {
     assert_contains "$(cat "$SESSION_CONTENT")" 'visible: !mediaItem.useDino' \
         "the Caelestia mode dinosaur must not keep the session animation label underneath it"
+    assert_file_contains "$SESSION_CONTENT" 'visible: !mediaItem.useDino && mediaItem.hasCustomLabel' \
+        "session media entries hide the default Session animation label"
 }
 
 test_nexus_session_page_supports_rearrange_media_and_add_remove() {
@@ -79,6 +81,10 @@ test_nexus_session_page_supports_rearrange_media_and_add_remove() {
         "SessionEntryList reuses the shared ListEditor component"
     assert_file_contains "$ADD_BTN" "DialogRowButton" \
         "AddSessionEntryButton uses Nexus DialogRowButton"
+    assert_file_contains "$ADD_BTN" 'accessibleName: qsTr("Media label")' \
+        "AddSessionEntryButton allows setting a custom label for media entries"
+    assert_file_contains "$ENTRY_LIST" 'accessibleName: qsTr("Media label")' \
+        "SessionEntryList allows editing a custom label for media entries"
 }
 
 test_default_labels_follow_the_language() {
