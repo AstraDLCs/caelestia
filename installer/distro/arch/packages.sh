@@ -72,7 +72,7 @@ CORE_PACKAGES=(
 
 SHELL_PACKAGES=(
     quickshell matugen python
-    skwd-wall-v2-bin skwd-lens-bin skwd-paper-plasma
+    skwd-wall-v2-bin skwd-lens-bin skwd-drawing-model skwd-paper-plasma
     plasma6-applets-audio-visualizer
     foot eza fastfetch starship btop bash
     pciutils

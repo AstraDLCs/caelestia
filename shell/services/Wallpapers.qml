@@ -19,7 +19,6 @@ Searcher {
     readonly property string fallback: Quickshell.shellPath("assets/wallpaper.webp")
 
     property bool hasSkwd: false
-    property bool previousWallpaperEnabledState: false
     readonly property bool externalEngine: root.hasSkwd && root.actualCurrent !== "" && !GlobalConfig.background.wallpaperEnabled
     property int rendererMisses: 0
     property int repairAttempts: 0
@@ -220,11 +219,6 @@ Searcher {
     }
 
     function preview(path: string): void {
-        if (!previewing) {
-            previousWallpaperEnabledState = GlobalConfig.background.wallpaperEnabled;
-            GlobalConfig.background.wallpaperEnabled = true;
-        }
-
         previewPath = path;
         previewColourOf(path);
     }
@@ -236,10 +230,6 @@ Searcher {
     }
 
     function stopPreview(): void {
-        if (previewing) {
-            GlobalConfig.background.wallpaperEnabled = previousWallpaperEnabledState;
-        }
-
         previewPath = "";
         previewColoursState.stop();
     }

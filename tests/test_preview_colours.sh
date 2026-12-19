@@ -8,6 +8,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 COLOURS="$REPO_ROOT/shell/services/Colours.qml"
 PREVIEW_COLOURS="$REPO_ROOT/shell/services/PreviewColours.qml"
 WALLPAPERS="$REPO_ROOT/shell/services/Wallpapers.qml"
+WALLPAPER_QML="$REPO_ROOT/shell/modules/background/Wallpaper.qml"
 LAUNCHER="$REPO_ROOT/shell/modules/launcher/Content.qml"
 APPLIST="$REPO_ROOT/shell/modules/launcher/AppList.qml"
 M3VARIANTS="$REPO_ROOT/shell/modules/launcher/services/M3Variants.qml"
@@ -65,6 +66,13 @@ test_a_result_is_shown_only_when_it_loaded_and_is_still_wanted() {
 
 test_the_preview_ends_only_while_nothing_wants_it() {
     assert_contains "$PC_SRC" 'if (!active && !held)' "the preview is cleared only while nothing wants it"
+}
+
+test_previewing_never_changes_the_desktop_wallpaper() {
+    assert_not_contains "$WALL_SRC" 'previousWallpaperEnabledState' \
+        "previewing must not toggle the Quickshell wallpaper layer"
+    assert_contains "$(cat "$WALLPAPER_QML")" 'property string source: root.screenWallpaper || Wallpapers.actualCurrent' \
+        "the desktop wallpaper must follow the applied wallpaper, not the highlighted preview"
 }
 
 test_the_applied_scheme_ends_the_hold() {

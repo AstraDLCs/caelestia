@@ -22,6 +22,7 @@ Item {
     readonly property bool pluggedIn: PowerState.pluggedIn
     readonly property bool charging: UPower.displayDevice.state === UPowerDeviceState.Charging
     readonly property bool full: UPower.displayDevice.state === UPowerDeviceState.FullyCharged || (pluggedIn && Math.round(UPower.displayDevice.percentage * 100) === 100)
+    readonly property bool atChargeLimit: PowerState.atChargeLimit
     readonly property bool low: PowerState.onBattery && UPower.displayDevice.percentage <= lowThreshold
 
     readonly property color fillColour: pluggedIn ? Colours.palette.m3success : low ? Colours.palette.m3error : Colours.palette.m3secondary
@@ -43,8 +44,10 @@ Item {
             return "";
         if (full)
             return qsTr("Full");
+        if (pluggedIn && atChargeLimit)
+            return qsTr("Charged");
         if (pluggedIn && !charging)
-            return qsTr("Holding at %1").arg(Strings.percentOne(dev.percentage));
+            return qsTr("Not charging");
 
         const secs = PowerState.onBattery ? dev.timeToEmpty : dev.timeToFull;
         if (secs <= 0)

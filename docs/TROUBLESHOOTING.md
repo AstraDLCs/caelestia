@@ -1430,7 +1430,7 @@ Widgets**, then right-click the visualizer and choose **Configure**.
 
 ### 7.10 skwd-wall
 
-`skwd-wall-v2` renders animated and video wallpapers. Without it, the shell falls back to its own wallpaper engine and the skwd-specific settings (tags, filters, effect pipelines) are unavailable. Installation is automatic; if that fails, see [liixini/skwd-wall](https://github.com/liixini/skwd-wall).
+`skwd-wall-v2` renders animated and video wallpapers. Without it, the shell falls back to its own wallpaper engine and the skwd-specific settings (tags, filters, effect pipelines) are unavailable. Installation is automatic on Arch and Fedora; Debian has no upstream package and keeps the built-in wallpaper engine. If automatic installation fails, see [liixini/skwd-wall](https://github.com/liixini/skwd-wall).
 
 The shell treats the engine as present when the `skwd-walld` user service is active:
 
@@ -1448,6 +1448,28 @@ Each wallpaper is painted from a renderer process (`skwd-wall-still` for an imag
 `skwd-wall-vk` for a video) that the daemon starts and plasmashell reads frames from. Nothing
 restarts one that exits, so the shell watches for it while this engine owns the desktop and
 re-applies the wallpaper when it is gone; see [3.23](#323-the-desktop-wallpaper-goes-black).
+
+Drawing transitions are installed and enabled for the bundled `caelestia-digital`
+wallpaper pack by default: the installer adds `skwd-drawing-model` and the exported
+config enables automatic preparation for those files only (`drawing.autoPrepare` with
+per-wallpaper `drawing.wallpapers` entries). Preparation runs once per wallpaper in the
+background after the pack and daemon are ready; unprepared wallpapers use the ordinary
+transition. The exported defaults use a 1.2 s Drawing transition at 30 fps
+(`drawing.durationMs` and `transition.fps`) so the CPU-rendered prelude finishes on time.
+
+The exported config also installs `skwd-paper-v2-compat.sh` under
+`${XDG_CONFIG_HOME:-$HOME/.config}/caelestia/` and sets `paths.paperBin` to it. The wrapper
+routes static wallpapers through the CPU frame stream. On Intel Arc, the GPU stream path in
+`skwd-paper-plasma` 1.0.0-beta.29 renders a tiled mosaic because its tiled Vulkan memory
+layout is imported as linear; the CPU stream also trips over empty GPU UUID variables that
+the plugin passes when the stream is unused, which the wrapper removes. The wrapper caps
+static transition streams at a 768 px long edge (`SKWD_COMPAT_STREAM_MAX_EDGE` overrides
+it) so multi-monitor CPU frame uploads stay smooth; the settled still uses full resolution.
+Video wallpapers still use the GPU stream. If Drawing looks boxy or skips entirely, check
+that `paths.paperBin` still points at that wrapper.
+
+To change the style or disable it, open **skwd-wall Settings → Transitions → Drawing
+transitions**.
 
 ## 8. Post-Install Issues
 

@@ -19,7 +19,7 @@ Item {
             return "";
         return Wallpapers.screenPaths[root.screen.name] || "";
     }
-    property string source: root.screenWallpaper || Wallpapers.current
+    property string source: root.screenWallpaper || Wallpapers.actualCurrent
     property Item current: one
     property bool completed
     property bool skipTransition: false

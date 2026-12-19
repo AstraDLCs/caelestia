@@ -147,6 +147,8 @@ test_the_battery_reports_time_to_full_power_and_health() {
     assert_contains "$BATTERY_SRC" 'visible: contents.watts > 0' "power draw hides when the battery does not report it"
     assert_contains "$BATTERY_SRC" 'visible: contents.health > 0' "battery health hides when it is not reported"
     assert_contains "$BATTERY_SRC" 'if (contents.charging && s === 0)' "charging only says so when there is no time to full"
+    assert_contains "$BATTERY_SRC" 'if (PowerState.atChargeLimit)' "a capped battery reads as charged instead of charging"
+    assert_contains "$BATTERY_SRC" 'return qsTr("Not charging");' "a plugged-in battery that is not charging says so"
 }
 
 run_tests
