@@ -124,6 +124,8 @@ test_pam_messages_are_not_english_matched() {
         "PAM prompts must not be routed through handleMessage"
     assert_contains "$qml" 'function onLoginFailedDelayStarted(' \
         "lockout countdown should come from kscreenlocker's structured delay signal"
+    assert_contains "$qml" 'if (seconds >= 60)' \
+        "sub-minute PAM delays must not trigger the minute-based lockout banner"
     assert_contains "$handle" 'root.authMessage = msg;' \
         "handleMessage should display the PAM message verbatim"
 }
