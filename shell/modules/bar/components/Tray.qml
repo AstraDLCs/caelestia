@@ -66,7 +66,7 @@ Item {
             return barThickness;
         if (widgetItems.count === 0 && !root.showArrow)
             return 0;
-        return arrowSize + arrowGap + layout.implicitHeight + padding * 2;
+        return arrowInset + arrowSize + arrowGap + layout.implicitHeight + padding * 2;
     }
 
     readonly property real nonAnimWidth: {
@@ -74,7 +74,7 @@ Item {
             return barThickness;
         if (widgetItems.count === 0 && !root.showArrow)
             return 0;
-        return arrowSize + arrowGap + layout.implicitWidth + padding * 2;
+        return arrowInset + arrowSize + arrowGap + layout.implicitWidth + padding * 2;
     }
 
     readonly property real arrowSize: root.showArrow && expandIcon.item ? (root.isHorizontal ? expandIcon.item.implicitWidth : expandIcon.item.implicitHeight) : 0
@@ -331,6 +331,7 @@ Item {
     Loader {
         id: expandIcon
 
+        z: 1
         visible: root.showArrow
         active: root.showArrow
 
@@ -344,6 +345,7 @@ Item {
             id: arrowContainer
 
             readonly property real iconDimension: Math.max(arrowIcon.implicitWidth, arrowIcon.implicitHeight)
+            readonly property real hitMargin: Tokens.padding.extraSmall
             property bool hovered: false
 
             implicitWidth: iconDimension
@@ -371,7 +373,7 @@ Item {
             }
 
             TapHandler {
-                margin: root.Tokens.padding.extraSmall
+                margin: arrowContainer.hitMargin
                 cursorShape: Qt.PointingHandCursor
                 onTapped: root.toggleOverflow()
             }
@@ -408,12 +410,12 @@ Item {
         id: surface
 
         readonly property bool filled: root.hasBackground && widgetItems.count > 0
-        readonly property real availableWidth: Math.max(0, root.width - root.arrowSize - root.arrowGap)
+        readonly property real availableWidth: Math.max(0, root.width - root.arrowInset - root.arrowSize - root.arrowGap)
 
-        x: root.isHorizontal ? (root.inlineMode ? Math.max(0, availableWidth - width) : root.arrowSize + root.arrowGap) : 0
-        y: root.isHorizontal ? 0 : (root.inlineMode ? 0 : root.arrowSize + root.arrowGap)
+        x: root.isHorizontal ? (root.inlineMode ? Math.max(0, availableWidth - width) : root.arrowInset + root.arrowSize + root.arrowGap) : 0
+        y: root.isHorizontal ? 0 : (root.inlineMode ? 0 : root.arrowInset + root.arrowSize + root.arrowGap)
         width: root.isHorizontal ? (root.inlineMode ? Math.round(availableWidth * layout.reveal) : availableWidth) : root.width
-        height: root.isHorizontal ? root.height : Math.max(0, root.height - root.arrowSize - root.arrowGap)
+        height: root.isHorizontal ? root.height : Math.max(0, root.height - root.arrowInset - root.arrowSize - root.arrowGap)
         clip: true
 
         color: Qt.alpha(Colours.tPalette.m3surfaceContainer, surface.filled ? Config.bar.widgetBackgroundOpacity : 0)
