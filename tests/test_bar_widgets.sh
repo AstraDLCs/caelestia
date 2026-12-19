@@ -642,8 +642,10 @@ test_the_bar_row_is_as_tight_as_its_icons_allow() {
         "while the room between the three zones stays as it was"
     assert_file_contains "$TRAY" 'readonly property real arrowInset: root.showArrow ? Tokens.spacing.extraSmall : 0' \
         "the chevron steps into the air its wider glyph box leaves, by the same step"
-    assert_file_contains "$TRAY" '(root.inlineMode ? root.width - width : root.arrowInset)' \
+    assert_file_contains "$TRAY" '(root.inlineMode ? root.width - root.arrowSize : root.arrowInset)' \
         "and it is drawn from there rather than from the cell's own edge"
+    assert_file_not_contains "$TRAY" 'root.width - width' \
+        "the chevron is placed from the size the tray counts for it, not the Loader's own width, which loops through the item it is loading"
 }
 
 test_the_chevron_offers_the_same_hand_as_the_icons() {

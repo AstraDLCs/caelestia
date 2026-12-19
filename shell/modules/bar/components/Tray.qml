@@ -334,8 +334,11 @@ Item {
         visible: root.showArrow
         active: root.showArrow
 
-        x: root.isHorizontal ? (root.inlineMode ? root.width - width : root.arrowInset) : Math.round((root.width - width) / 2)
-        y: root.isHorizontal ? Math.round((root.height - height) / 2) : (root.inlineMode ? root.height - height : root.arrowInset)
+        // Placed from the size the tray already counts for it: reading the Loader's own
+        // width here made the binding depend on the item it sizes, so loading the arrow
+        // mid-evaluation tripped the loop guard and left it over the row's next icons.
+        x: root.isHorizontal ? (root.inlineMode ? root.width - root.arrowSize : root.arrowInset) : Math.round((root.width - root.arrowSize) / 2)
+        y: root.isHorizontal ? Math.round((root.height - root.arrowSize) / 2) : (root.inlineMode ? root.height - root.arrowSize : root.arrowInset)
 
         sourceComponent: Item {
             id: arrowContainer
