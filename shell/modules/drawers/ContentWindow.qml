@@ -1052,7 +1052,7 @@ StyledWindow {
             blurOffsetBottom: root.blurOffsetBottom
             blurOffsetLeft: root.blurOffsetLeft
             blurOffsetRight: root.blurOffsetRight
-            vAnchor: panels.notifications.vAnchor
+            vAnchor: panels.notifications.popoutInset > 0 ? "none" : panels.notifications.vAnchor
             hAnchor: panels.notifications.hAnchor
             invertedRadius: bar.isIsland ? 0 : Config.border.smoothing
             deformMatrix: notifsBg.deformMatrix
