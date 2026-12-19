@@ -25,18 +25,24 @@ if [[ -n "$last_tag" && "$last_tag" != "$VERSION" ]]; then
     git log "$last_tag..$GITHUB_SHA" --no-merges --invert-grep --grep='\[skip ci\]' --pretty='- %s (%h)' > "$commit_notes"
   fi
 
-  new_contributors="$(
+  if generated_notes="$(
     gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
       -f tag_name="$VERSION" \
+      -f target_commitish="$GITHUB_SHA" \
       -f previous_tag_name="$last_tag" \
-      --jq '.body' 2>/dev/null \
-    | awk '
-        { gsub(/\r/, "") }
-        /^## New Contributors$/ { in_section=1; next }
-        in_section && (/^## / || /^\*\*Full Changelog\*\*:/) { exit }
-        in_section && (/^- / || /^\* /) { sub(/^\* /, "- "); print }
-      ' || true
-  )"
+      --jq '.body' 2>/dev/null
+  )"; then
+    new_contributors="$(
+      printf '%s\n' "$generated_notes" | awk '
+          { gsub(/\r/, "") }
+          /^## New Contributors$/ { in_section=1; next }
+          in_section && (/^## / || /^\*\*Full Changelog\*\*:/) { exit }
+          in_section && (/^- / || /^\* /) { sub(/^\* /, "- "); print }
+        '
+    )"
+  else
+    echo "warning: could not fetch new contributors from GitHub; continuing without them" >&2
+  fi
 else
   git log origin/main -n 15 --no-merges --invert-grep --grep='\[skip ci\]' --pretty='- %s (%h)' > "$commit_notes"
 fi

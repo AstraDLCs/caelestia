@@ -7,6 +7,11 @@ on:
         description: Release tag being built
         required: true
         type: string
+      dry_run:
+        description: Build without creating provenance attestations
+        required: false
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -97,6 +102,7 @@ jobs:
           sha256sum "$ARTIFACT" | sed "s|$(dirname "$ARTIFACT")/||" > "$CHECKSUM"
 
       - name: Attest shell artifact provenance
+        if: ${{ !inputs.dry_run }}
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: dist/caelestia-kde-x86_64-qt*.tar.gz
@@ -160,6 +166,7 @@ jobs:
           sha256sum "$BINARY" > "$BINARY.sha256"
 
       - name: Attest installer provenance
+        if: ${{ !inputs.dry_run }}
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: caelestia-install-${{ matrix.arch }}-v*

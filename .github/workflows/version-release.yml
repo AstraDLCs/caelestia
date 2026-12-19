@@ -5,6 +5,11 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Validate, build, and render release notes without tagging or publishing
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -14,17 +19,33 @@ concurrency:
 
 jobs:
   guard:
-    name: Require main of the canonical repository
+    name: Check release run
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
+    outputs:
+      dry_run: ${{ steps.check.outputs.dry_run }}
     steps:
       - name: Check release ref
+        id: check
         env:
           REPOSITORY: ${{ github.repository }}
           REF: ${{ github.ref }}
+          EVENT_NAME: ${{ github.event_name }}
+          DRY_RUN_INPUT: ${{ inputs.dry_run }}
         run: |
           set -euo pipefail
+          dry_run=false
+          if [[ "$EVENT_NAME" == "workflow_dispatch" && "${DRY_RUN_INPUT:-false}" == "true" ]]; then
+            dry_run=true
+            echo "::notice::Dry run requested on ${REPOSITORY}@${REF}; skipping the canonical main guard."
+          fi
+          echo "dry_run=$dry_run" >> "$GITHUB_OUTPUT"
+
+          if [[ "$dry_run" == "true" ]]; then
+            exit 0
+          fi
+
           if [[ "$REPOSITORY" != "caelestia-kde/caelestia" || "$REF" != "refs/heads/main" ]]; then
             echo "::error::Version Release must run on refs/heads/main of caelestia-kde/caelestia (got ${REPOSITORY}@${REF})"
             exit 1
@@ -39,6 +60,7 @@ jobs:
       contents: read
     outputs:
       version: ${{ steps.version.outputs.version }}
+      dry_run: ${{ needs.guard.outputs.dry_run }}
     steps:
       - name: Checkout Repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -89,10 +111,12 @@ jobs:
     uses: ./.github/workflows/release-build.yml
     with:
       version: ${{ needs.prepare.outputs.version }}
+      dry_run: ${{ needs.prepare.outputs.dry_run == 'true' }}
 
   publish:
     name: Publish immutable release
     needs: [prepare, build]
+    if: needs.prepare.outputs.dry_run != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -110,83 +134,19 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
 
-      - name: Checkout Repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Prepare release
+        id: release
+        uses: ./.github/actions/release-prepare
         with:
+          version: ${{ needs.prepare.outputs.version }}
           token: ${{ steps.app-token.outputs.token }}
-          persist-credentials: false
-          fetch-depth: 0
-          fetch-tags: true
-
-      - name: Download release artifacts
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          pattern: release-*
-          path: dist
-          merge-multiple: true
-
-      - name: Verify release artifacts
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          checksums=(dist/*.sha256)
-          if [[ "${#checksums[@]}" -eq 0 ]]; then
-            echo "::error::no checksummed release artifacts were downloaded"
-            exit 1
-          fi
-          (cd dist && sha256sum -c ./*.sha256)
-
-      - name: Load Version from Config
-        env:
-          PREPARED_VERSION: ${{ needs.prepare.outputs.version }}
-        run: |
-          set -euo pipefail
-          source .github/version.env
-          if [[ "$VERSION" != "$PREPARED_VERSION" ]]; then
-            echo "::error::prepared version $PREPARED_VERSION does not match .github/version.env ($VERSION)"
-            exit 1
-          fi
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-
-      - name: Resolve release tag and previous tag
-        id: release_state
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-        run: |
-          set -euo pipefail
-          LAST_TAG="$(git describe --tags --abbrev=0 --match 'v*' --exclude "$VERSION" 2>/dev/null || true)"
-          echo "LAST_TAG=$LAST_TAG" >> "$GITHUB_ENV"
-
-          existing_tag_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$VERSION" --jq '.object.sha' 2>/dev/null || true)"
-          if [[ -n "$existing_tag_sha" ]]; then
-            if [[ "$existing_tag_sha" != "$GITHUB_SHA" ]]; then
-              echo "::error::tag $VERSION already points to $existing_tag_sha, not $GITHUB_SHA; refusing to move it"
-              exit 1
-            fi
-            echo "Tag $VERSION already exists at $GITHUB_SHA."
-          else
-            gh api "repos/$GITHUB_REPOSITORY/git/refs" \
-              -f ref="refs/tags/$VERSION" -f sha="$GITHUB_SHA" >/dev/null
-            echo "Created tag $VERSION at $GITHUB_SHA."
-          fi
-
-          if gh release view "$VERSION" >/dev/null 2>&1; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-            echo "Release $VERSION already exists; refusing to modify it."
-          else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Generate release notes
-        if: steps.release_state.outputs.exists != 'true'
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-        run: bash .github/scripts/generate_release_notes.sh release_notes.md
+          create_tag: true
 
       - name: Create Release
-        if: steps.release_state.outputs.exists != 'true'
+        if: steps.release.outputs.release_exists != 'true'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          VERSION: ${{ steps.release.outputs.version }}
         run: |
           set -euo pipefail
 
@@ -207,6 +167,7 @@ jobs:
       - name: Open Sync PR to dev
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          VERSION: ${{ steps.release.outputs.version }}
         run: |
           set -euo pipefail
 
@@ -222,3 +183,28 @@ jobs:
             --head main \
             --title "chore: sync main back to dev after $VERSION" \
             --body "This is an automated PR to sync the new release tags from \`main\` back into \`dev\`."
+
+  dry-run:
+    name: Dry run release verification
+    needs: [prepare, build]
+    if: needs.prepare.outputs.dry_run == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Prepare release
+        id: release
+        uses: ./.github/actions/release-prepare
+        with:
+          version: ${{ needs.prepare.outputs.version }}
+          token: ${{ github.token }}
+          create_tag: false
+
+      - name: Write dry run summary
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+          LAST_TAG: ${{ steps.release.outputs.last_tag }}
+          TAG_EXISTS: ${{ steps.release.outputs.tag_exists }}
+          RELEASE_EXISTS: ${{ steps.release.outputs.release_exists }}
+        run: bash .github/scripts/release_dry_run_summary.sh dist release_notes.md
