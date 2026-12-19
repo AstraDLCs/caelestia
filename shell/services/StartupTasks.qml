@@ -31,6 +31,7 @@ Item {
                 "06-kde-desktop-mode"
                 "07-export-plasma-config"
                 "08-skwd-wall-hook"
+                "09-skwd-drawing-pack"
             )
 
             for script_name in "\${TASKS[@]}"; do

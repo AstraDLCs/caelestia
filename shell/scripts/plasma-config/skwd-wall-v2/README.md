@@ -16,7 +16,7 @@ Following options are the most important changes done in our config.json
       "enabled": false
     }
     ```
-    The export helper also points `paths.paperBin` at `skwd-paper-v2-compat.sh`, which keeps static wallpapers on the CPU frame stream. This avoids tiled output from the GPU stream path on Intel Arc with `skwd-paper-plasma` 1.0.0-beta.29 and strips the plugin's empty GPU UUID variables when the CPU stream is used; video wallpapers still use the GPU stream.
+    The export helper installs `skwd-paper-v2-compat.sh` under `${XDG_CONFIG_HOME:-$HOME/.config}/caelestia/` and points `paths.paperBin` at it. The wrapper keeps static wallpapers on the CPU frame stream, avoiding tiled output from the GPU stream path on Intel Arc with `skwd-paper-plasma` 1.0.0-beta.29 and stripping the plugin's empty GPU UUID variables when the CPU stream is used; video wallpapers still use the GPU stream.
 - `transition.fps` is capped at 30 so CPU-rendered Drawing preludes stay light enough to finish on time:
     ```json
     "transition": {

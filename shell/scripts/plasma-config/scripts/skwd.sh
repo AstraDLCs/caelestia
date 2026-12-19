@@ -26,7 +26,8 @@ try:
     data = json.loads(Path(sys.argv[1]).read_text())
 except Exception:
     data = {}
-value = data.get('paths', {}).get('wallpaper', '')
+paths = data.get('paths') if isinstance(data, dict) else None
+value = paths.get('wallpaper', '') if isinstance(paths, dict) else ''
 if isinstance(value, str) and value.strip():
     print(os.path.expanduser(os.path.expandvars(value.strip())))
 " "$USER_CONFIG_DIR/skwd-wall-v2/config.json" 2>/dev/null || true)"
@@ -46,8 +47,8 @@ if isinstance(value, str) and value.strip():
     fi
 }
 
-resolve_skwd_paper_compat_wrapper() {
-    local base_dir="" candidate dir
+resolve_skwd_paper_compat_source() {
+    local base_dir="" candidate
     base_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." 2>/dev/null && pwd)" || base_dir=""
     for candidate in \
         "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/caelestia/scripts/skwd-paper-v2-compat.sh" \
@@ -56,39 +57,50 @@ resolve_skwd_paper_compat_wrapper() {
         "${SCRIPT_DIR:-}/skwd-paper-v2-compat.sh" \
         "$base_dir/skwd-paper-v2-compat.sh"; do
         if [[ -n "$candidate" && -f "$candidate" ]]; then
-            dir="$(cd "$(dirname "$candidate")" && pwd)" || return 1
-            printf '%s/%s\n' "$dir" "${candidate##*/}"
+            printf '%s\n' "$candidate"
             return 0
         fi
     done
 }
 
+install_skwd_paper_compat_wrapper() {
+    local source="$1"
+    local target="$USER_CONFIG_DIR/caelestia/skwd-paper-v2-compat.sh"
+    [[ -n "$source" ]] || return 1
+    if [[ -x "$target" ]] && cmp -s "$source" "$target" 2>/dev/null; then
+        printf '%s\n' "$target"
+        return 0
+    fi
+    local tmp="${target}.tmp.$$"
+    if mkdir -p "${target%/*}" 2>/dev/null && \
+       cp "$source" "$tmp" 2>/dev/null && \
+       chmod 755 "$tmp" 2>/dev/null && \
+       mv -f "$tmp" "$target" 2>/dev/null; then
+        printf '%s\n' "$target"
+        return 0
+    fi
+    rm -f "$tmp" 2>/dev/null || true
+    if [[ -x "$source" ]]; then
+        printf '%s\n' "$source"
+        return 0
+    fi
+    return 1
+}
+
 apply_skwd_drawing_defaults() {
     local config_file="$USER_CONFIG_DIR/skwd-wall-v2/config.json"
-    local walls_dir pack_dir wrapper
+    local walls_dir pack_dir source_wrapper wrapper
     [[ -f "$config_file" ]] || return 0
     command -v python3 >/dev/null 2>&1 || return 0
 
     walls_dir="$(resolve_skwd_wallpapers_dir)"
     pack_dir="$walls_dir/caelestia-digital"
-    wrapper="$(resolve_skwd_paper_compat_wrapper || true)"
-    if [[ -n "$wrapper" && ! -x "$wrapper" ]]; then
-        if [[ -w "$wrapper" ]]; then
-            chmod +x "$wrapper" 2>/dev/null || true
-        fi
-    fi
-    if [[ -n "$wrapper" && ! -x "$wrapper" ]]; then
-        local user_wrapper="$USER_CONFIG_DIR/caelestia/skwd-paper-v2-compat.sh"
-        if mkdir -p "${user_wrapper%/*}" 2>/dev/null && cp "$wrapper" "$user_wrapper" 2>/dev/null; then
-            chmod +x "$user_wrapper" 2>/dev/null || true
-            if [[ -x "$user_wrapper" ]]; then
-                wrapper="$user_wrapper"
-            fi
-        fi
-    fi
+    source_wrapper="$(resolve_skwd_paper_compat_source || true)"
+    wrapper="$(install_skwd_paper_compat_wrapper "$source_wrapper" || true)"
 
     python3 - "$config_file" "$pack_dir" "$wrapper" <<'PY'
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -100,6 +112,9 @@ extensions = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
 try:
     data = json.loads(config_path.read_text())
 except Exception:
+    sys.exit(0)
+
+if not isinstance(data, dict):
     sys.exit(0)
 
 drawing = data.get("drawing")
@@ -117,7 +132,7 @@ if not isinstance(wallpapers, dict):
 if pack_dir.is_dir():
     for entry in sorted(pack_dir.iterdir()):
         if entry.is_file() and entry.suffix.lower() in extensions:
-            wallpapers[f"static:caelestia-digital/{entry.name}"] = True
+            wallpapers.setdefault(f"static:caelestia-digital/{entry.name}", True)
 
 drawing["wallpapers"] = wallpapers
 
@@ -136,7 +151,13 @@ if wrapper:
     if not isinstance(paper_bin, str) or not paper_bin.strip():
         paths["paperBin"] = wrapper
 
-config_path.write_text(json.dumps(data, indent=2) + "\n")
+tmp_path = config_path.with_name(f"{config_path.name}.{os.getpid()}.tmp")
+try:
+    tmp_path.write_text(json.dumps(data, indent=2) + "\n")
+    tmp_path.replace(config_path)
+except Exception:
+    tmp_path.unlink(missing_ok=True)
+    raise
 PY
 }
 

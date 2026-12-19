@@ -10,34 +10,31 @@ SOCKET="${SKWD_WALL_V2_SOCK:-${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/skwd-wall-v2
 [[ -f "$CONFIG" && -f "$MANIFEST" && -S "$SOCKET" ]] || exit 0
 command -v python3 >/dev/null 2>&1 || exit 0
 
-python3 - "$CONFIG" <<'PY' || exit 0
+python3 - "$CONFIG" "$SOCKET" <<'PY' || exit 0
 import json
+import socket
 import sys
+import time
+from pathlib import Path
+
+config_path = Path(sys.argv[1])
+socket_path = sys.argv[2]
 
 try:
-    data = json.loads(open(sys.argv[1], encoding="utf-8").read())
+    data = json.loads(config_path.read_text(encoding="utf-8"))
 except Exception:
     sys.exit(1)
 
-drawing = data.get("drawing")
+drawing = data.get("drawing") if isinstance(data, dict) else None
 if not isinstance(drawing, dict):
     sys.exit(1)
-
 wallpapers = drawing.get("wallpapers")
 wallpaper_enabled = isinstance(wallpapers, dict) and any(value is True for value in wallpapers.values())
 if not (drawing.get("enabled") is True or wallpaper_enabled):
     sys.exit(1)
 if drawing.get("autoPrepare") is False:
     sys.exit(1)
-PY
 
-python3 - "$SOCKET" <<'PY' || exit 0
-import json
-import socket
-import sys
-import time
-
-socket_path = sys.argv[1]
 deadline = time.monotonic() + 90
 connection = None
 while time.monotonic() < deadline:
@@ -94,6 +91,8 @@ try:
         time.sleep(0.5)
 except Exception:
     sys.exit(1)
+finally:
+    connection.close()
 PY
 
 if command -v systemctl >/dev/null 2>&1; then

@@ -271,13 +271,17 @@ apply_skwd_wall_config() {
     fi
 }
 
+finish_skwd_wall_setup() {
+    enable_skwd_walld_service
+    apply_skwd_wall_config
+    if ! ensure_skwd_drawing_model; then
+        warn "skwd drawing model pack is unavailable; Drawing transitions stay disabled."
+    fi
+}
+
 ensure_skwd_wall() {
     if skwd_wall_present; then
-        enable_skwd_walld_service
-        apply_skwd_wall_config
-        if ! ensure_skwd_drawing_model; then
-            warn "skwd drawing model pack is unavailable; Drawing transitions stay disabled."
-        fi
+        finish_skwd_wall_setup
         ok "skwd-wall (picker + Plasma integration + daemon) is installed."
         return 0
     fi
@@ -301,11 +305,7 @@ ensure_skwd_wall() {
     esac
 
     if [[ "$status" -eq 0 ]] && skwd_wall_present; then
-        enable_skwd_walld_service
-        apply_skwd_wall_config
-        if ! ensure_skwd_drawing_model; then
-            warn "skwd drawing model pack is unavailable; Drawing transitions stay disabled."
-        fi
+        finish_skwd_wall_setup
         return 0
     fi
 

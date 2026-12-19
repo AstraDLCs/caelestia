@@ -8,7 +8,8 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 EXPORT_SCRIPT="$REPO_ROOT/shell/scripts/export-plasma-config.sh"
 ADOPT_SCRIPT="$REPO_ROOT/shell/scripts/adopt-skwd-drawing-pack.sh"
 COMPAT_WRAPPER="$REPO_ROOT/shell/scripts/skwd-paper-v2-compat.sh"
-SKWD_HOOK="$REPO_ROOT/shell/services/startuptasks/08-skwd-wall-hook.sh"
+ADOPT_TASK="$REPO_ROOT/shell/services/startuptasks/09-skwd-drawing-pack.sh"
+STARTUP_TASKS_QML="$REPO_ROOT/shell/services/StartupTasks.qml"
 
 test_export_enables_drawing_for_bundled_pack() {
     local tmp
@@ -26,12 +27,13 @@ test_export_enables_drawing_for_bundled_pack() {
         bash "$EXPORT_SCRIPT" skwd >/dev/null
     ) || fail "export-plasma-config.sh skwd failed"
 
-    python3 - "$tmp/user-config/skwd-wall-v2/config.json" <<'PY' || fail "exported config should enable Drawing for bundled wallpapers"
+    python3 - "$tmp/user-config/skwd-wall-v2/config.json" "$tmp/user-config" <<'PY' || fail "exported config should enable Drawing for bundled wallpapers"
 import json
 import os
 import sys
 
 data = json.load(open(sys.argv[1], encoding="utf-8"))
+user_config = sys.argv[2]
 drawing = data.get("drawing", {})
 assert drawing.get("autoPrepare") is True, drawing
 assert drawing.get("durationMs") == 1200, drawing
@@ -42,9 +44,40 @@ assert drawing.get("wallpapers") == {
 }, drawing.get("wallpapers")
 assert data.get("transition", {}).get("fps") == 30, data.get("transition")
 paper_bin = data.get("paths", {}).get("paperBin", "")
-assert paper_bin.endswith("/skwd-paper-v2-compat.sh"), paper_bin
+expected_paper_bin = os.path.join(user_config, "caelestia", "skwd-paper-v2-compat.sh")
+assert paper_bin == expected_paper_bin, paper_bin
 assert os.path.isfile(paper_bin), paper_bin
 assert os.access(paper_bin, os.X_OK), paper_bin
+PY
+}
+
+test_drawing_defaults_keep_per_wallpaper_opt_outs() {
+    local tmp
+    tmp="$(new_tmpdir)"
+    mkdir -p "$tmp/user-config/skwd-wall-v2" "$tmp/walls/caelestia-digital"
+    : > "$tmp/walls/caelestia-digital/a_house_in_the_snow.png"
+    : > "$tmp/walls/caelestia-digital/b_forest.webp"
+    cat > "$tmp/user-config/skwd-wall-v2/config.json" <<'EOF'
+{"drawing": {"enabled": false, "autoPrepare": true, "wallpapers": {"static:caelestia-digital/a_house_in_the_snow.png": false}}}
+EOF
+
+    (
+        export USER_CONFIG_DIR="$tmp/user-config"
+        export CAELESTIA_WALLPAPERS_DIR="$tmp/walls"
+        # shellcheck source=/dev/null
+        source "$REPO_ROOT/shell/scripts/plasma-config/scripts/skwd.sh"
+        apply_skwd_drawing_defaults
+    ) || fail "apply_skwd_drawing_defaults failed"
+
+    python3 - "$tmp/user-config/skwd-wall-v2/config.json" <<'PY' || fail "existing per-wallpaper opt-outs must be kept"
+import json
+import sys
+
+drawing = json.load(open(sys.argv[1], encoding="utf-8")).get("drawing", {})
+assert drawing.get("wallpapers") == {
+    "static:caelestia-digital/a_house_in_the_snow.png": False,
+    "static:caelestia-digital/b_forest.webp": True,
+}, drawing.get("wallpapers")
 PY
 }
 
@@ -147,7 +180,7 @@ PY
         "adoption should restart skwd-walld so autoPrepare scans and runs"
 }
 
-test_skwd_wall_hook_runs_drawing_adoption() {
+test_drawing_adoption_startup_task_runs_helper() {
     local tmp
     tmp="$(new_tmpdir)"
     mkdir -p "$tmp/config/skwd-wall-v2" "$tmp/scripts"
@@ -160,11 +193,16 @@ EOF
     (
         export XDG_CONFIG_HOME="$tmp/config"
         export SCRIPTS_DIR="$tmp/scripts"
-        bash "$SKWD_HOOK" >/dev/null
-    ) || fail "skwd-wall-hook startup task failed"
+        bash "$ADOPT_TASK" >/dev/null
+    ) || fail "Drawing adoption startup task failed"
 
     assert_file_contains "$tmp/adopt.log" "called" \
         "startup task should run the Drawing pack adoption helper"
+}
+
+test_startup_tasks_registers_drawing_adoption() {
+    assert_contains "$(cat "$STARTUP_TASKS_QML")" '"09-skwd-drawing-pack"' \
+        "StartupTasks.qml should register the Drawing adoption task"
 }
 
 run_tests
