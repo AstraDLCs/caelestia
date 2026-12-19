@@ -6,7 +6,7 @@
 # either a rule that never applies or a group a revert quietly leaves behind.
 CAELESTIA_RULE_KEYS=(
     "caelestia-shell-opacity|Description types wmclass wmclassmatch opacityinactive opacityinactiverule"
-    "caelestia-xwaylandvideobridge|Description wmclass wmclassmatch types opacityactive opacityactiverule opacityinactive opacityinactiverule placement placementrule below belowrule skiptaskbar skiptaskbarrule skippager skippagerrule skipswitcher skipswitcherrule noborder noborderrule"
+    "caelestia-xwaylandvideobridge|Description wmclass wmclassmatch types opacityactive opacityactiverule opacityinactive opacityinactiverule placement placementrule below belowrule skiptaskbar skiptaskbarrule skippager skippagerrule skipswitcher skipswitcherrule noborder noborderrule decorationpolicy decorationpolicyrule"
     "caelestia-pip|Description title titlematch above aboverule"
     "caelestia-dialogs|Description types placement placementrule"
     "caelestia-opacity|Description types opacityinactive opacityinactiverule"
