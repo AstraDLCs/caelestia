@@ -2,6 +2,7 @@
 
 set -euo pipefail
 
+source "$(dirname "${BASH_SOURCE[0]}")/lib/checksum.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/install-kind.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/kde-backup.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/log.sh"
@@ -12,6 +13,18 @@ DOTS_DIR="$SRC_DIR/dots"
 FISH_DIR="$SRC_DIR/dots-extra"
 CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/caelestia-kde"
 DEPLOYED_DIR="$CACHE_DIR/deployed"
+# State the uninstaller needs even when the user declines to restore a backup or the
+# backup directory is gone. Recorded on the first install and never overwritten by a
+# later install or update, which would capture the Caelestia state instead.
+DURABLE_STATE_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/caelestia"
+
+remember_preinstall_state() {
+    local source="$1" name="$2"
+    [[ "$BACKUP_IS_INSTALL" -eq 1 ]] || return 0
+    [[ ! -f "$DURABLE_STATE_DIR/$name" ]] || return 0
+    mkdir -p "$DURABLE_STATE_DIR"
+    cp "$source" "$DURABLE_STATE_DIR/$name" 2>/dev/null || true
+}
 # BACKUP_DIR is the caller's (caelestia-update names one per run); with none, every run
 # takes its own snapshot. A fresh install reuses the snapshot 00-backup-themes just made,
 # so the uninstaller has one complete pre-install restore point; an update takes its own.
@@ -85,6 +98,7 @@ fi
 
 info "Recording previous login shell..."
 getent passwd "$(id -un)" | cut -d: -f7 > "$BACKUP_DIR/previous_shell.txt"
+remember_preinstall_state "$BACKUP_DIR/previous_shell.txt" previous_shell.txt
 
 info "Backing up pre-install configs..."
 mkdir -p "$BACKUP_DIR/shellrc" "$BACKUP_DIR/.config" "$BACKUP_DIR/local"
@@ -102,6 +116,14 @@ if [[ -d "$HOME/.local/share/konsole" ]]; then
     cp -a "$HOME/.local/share/konsole" "$BACKUP_DIR/local/konsole" 2>/dev/null || true
 fi
 
+# Record whether the files the shell tweak may create existed before the install, so an
+# uninstall can remove the ones it created rather than leaving a fish/zsh-only profile.
+{
+    if [[ -f "$HOME/.config/konsolerc" ]]; then printf 'konsolerc=present\n'; else printf 'konsolerc=missing\n'; fi
+    if [[ -d "$HOME/.local/share/konsole" ]]; then printf 'dir=present\n'; else printf 'dir=missing\n'; fi
+} > "$BACKUP_DIR/konsole.state"
+remember_preinstall_state "$BACKUP_DIR/konsole.state" konsole.state
+
 backup_shell_rc() {
     local src="$1"
     local key="$2"
@@ -116,26 +138,6 @@ backup_shell_rc() {
 backup_shell_rc "$HOME/.bashrc" "bashrc"
 backup_shell_rc "$HOME/.zshrc" "zshrc"
 backup_shell_rc "$HOME/.config/fish/config.fish" "fish_config"
-
-config_checksum() {
-    local path="$1"
-
-    if [[ ! -e "$path" ]]; then
-        printf 'missing\n'
-        return
-    fi
-
-    if [[ -d "$path" ]]; then
-        (
-            cd "$path"
-            find . -type f -print0 | sort -z | while IFS= read -r -d '' file; do
-                sha256sum "$file"
-            done
-        ) | sha256sum | awk '{print $1}'
-    else
-        sha256sum "$path" | awk '{print $1}'
-    fi
-}
 
 deploy_config() {
     local config="$1"

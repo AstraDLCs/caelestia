@@ -40,6 +40,7 @@ run_step() {
 
     env "${opts[@]}" \
         HOME="$home" \
+        XDG_CONFIG_HOME="$home/.config" \
         XDG_CACHE_HOME="$home/.cache" \
         XDG_STATE_HOME="$home/.local/state" \
         BUNDLE_DIR="$root" \
@@ -104,6 +105,35 @@ test_a_fresh_install_adds_to_the_snapshot_it_was_handed() {
 
     snapshots="$(find "$root/bundle/backups" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l)"
     assert_eq "0" "$snapshots" "and no second snapshot is layered over it"
+}
+
+test_a_fresh_install_records_durable_state_that_an_update_keeps() {
+    local root home bin shared durable
+    root="$(new_tmpdir)"
+    home="$root/home"
+    bin="$root/bin"
+    shared="$root/install-backup"
+    durable="$home/.config/caelestia"
+    make_bundle "$root/bundle" "$home" "$bin"
+
+    mkdir -p "$shared/.config" "$home/.cache/caelestia-kde"
+    printf 'install\n' > "$shared/install-backup"
+    printf '%s\n' "$shared" > "$home/.cache/caelestia-kde/backup-dir.txt"
+
+    run_step "$root/bundle" "$home" "$bin" 1 > /dev/null
+    assert_file_exists "$durable/previous_shell.txt" \
+        "the first install should record the previous shell outside the backup"
+    assert_file_exists "$durable/konsole.state" \
+        "and whether Konsole's files existed before it ran"
+
+    printf '/usr/bin/zsh\n' > "$durable/previous_shell.txt"
+    printf 'konsolerc=present\ndir=present\n' > "$durable/konsole.state"
+
+    run_step "$root/bundle" "$home" "$bin" 0 > /dev/null
+    assert_contains "$(cat "$durable/previous_shell.txt")" "/usr/bin/zsh" \
+        "an update must not overwrite the shell the first install recorded"
+    assert_contains "$(cat "$durable/konsole.state")" "konsolerc=present" \
+        "an update must not overwrite the pre-install Konsole state"
 }
 
 run_tests

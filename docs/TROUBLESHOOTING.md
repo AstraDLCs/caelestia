@@ -1637,17 +1637,18 @@ asks for confirmation of its own. The button finds the script by looking where a
 checkout is expected, in this order:
 
 1. `$CAELESTIA_DIR/uninstall.sh`
-2. `~/caelestia-kde/uninstall.sh`
-3. `$(cat ~/.config/quickshell/caelestia/.checkout)/uninstall.sh`
+2. `$(cat ~/.config/quickshell/caelestia/.checkout)/uninstall.sh`
+3. `~/caelestia-kde/uninstall.sh`
 4. `~/.config/caelestia-update/repo/uninstall.sh`
 5. `~/.cache/caelestia-update-repo/uninstall.sh`
 
-The third is the checkout the running shell was installed from, recorded by the
-installer. It is what makes a clone that is not named `~/caelestia-kde` (a manual
-`git clone` anywhere else) still uninstallable from here; reinstall or update once
-for an install that predates that recording. It is tried after `~/caelestia-kde`
-because that is where an install's backups live, and the uninstaller restores from
-its own checkout's `backups/`.
+The second is the checkout the running shell was installed from, recorded by the
+installer, so the current script is used even after an update moved the install to the
+updater's clone. The uninstaller looks for backups in this checkout, `~/caelestia-kde`
+and the recorded checkout, so the pre-install snapshot is still found when the script
+runs from another checkout. Every candidate except `$CAELESTIA_DIR` must be a
+clone of this project; a package that owns the install takes precedence over any
+checkout, so a leftover clone cannot replace the package-manager command.
 
 A packaged install has no script, so the row names the command that removes it instead
 (`sudo pacman -Rns caelestia-kde`, or the `dnf`/`apt-get` equivalent).
@@ -1671,9 +1672,17 @@ The uninstaller uses state files (`shellrc/bashrc.state`, etc.) to determine whe
 
 ### 9.5 The Login Shell Is Not Changed Back
 
-The installer only changes the login shell to `fish` when it can record the previous one in `backups/YYYYMMDD_HHMMSS/previous_shell.txt`. The uninstaller only reverses that with the same file. With no backup there is no record that the shell was ever changed, so it is left exactly as it is and the run reports:
+The installer records the previous login shell in `backups/YYYYMMDD_HHMMSS/previous_shell.txt`
+and in `~/.config/caelestia/previous_shell.txt`. The uninstaller reverts the login shell
+even when you choose not to restore a backup, using the selected backup, the durable
+record, or a pre-install snapshot found in `~/caelestia-kde/backups`. Only when none of
+those holds a recorded shell is it left as it is, and the run reports:
 
-> *"No shell backup was recorded, so the login shell (/usr/bin/fish) is left as it is."*
+> *"No previous login shell was recorded, so the login shell (/usr/bin/zsh) is left as it is."*
+
+Konsole profiles the installer created or changed are undone the same way; a backup that
+was taken from an already themed desktop is marked `[caelestia state]` and is never chosen
+as the default restore point.
 
 ### 9.6 Package Removal Leaves Dependencies
 

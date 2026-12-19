@@ -60,6 +60,18 @@ test_the_service_searches_the_same_checkout_caelestia_uses() {
         "the CLI and the button should agree on the default checkout"
 }
 
+test_the_probe_script_escapes_template_interpolations() {
+    local probe bad
+    probe="$(extract_probe_command)" || {
+        fail "the probe command could not be read out of the service"
+        return
+    }
+
+    bad="$(printf '%s\n' "$probe" | grep -n -E '(^|[^\\])\$\{' || true)"
+    [[ -z "$bad" ]] || \
+        fail "the probe is a JS template literal, so \${...} must be escaped as \\\${...}: $bad"
+}
+
 test_the_service_offers_a_package_managers_command() {
     local service
     service="$(cat "$SERVICE")"
@@ -78,6 +90,8 @@ test_the_uninstaller_runs_in_a_terminal() {
         "the script should run through the canonical terminal launch helper"
     assert_contains "$(cat "$REPO_ROOT/shell/utils/Launch.qml")" "GlobalConfig.general.apps.terminal" \
         "which is where the configured terminal is picked up"
+    assert_contains "$(cat "$REPO_ROOT/shell/utils/Launch.qml")" "return root.terminalCommandFor" \
+        "the configured terminal falls back to konsole when it is not installed"
 }
 
 test_the_dialog_only_offers_to_run_a_script_that_exists() {
@@ -93,6 +107,8 @@ test_the_dialog_only_offers_to_run_a_script_that_exists() {
         "the frame reports confirmation rather than launching itself"
     assert_contains "$dialog" "confirmText: root.canRun" \
         "the run button should follow what was found"
+    assert_contains "$dialog" "Launch.terminalAvailable" \
+        "and that a terminal exists to run the uninstaller in"
     assert_contains "$frame" 'visible: root.confirmText !== ""' \
         "and the frame hides it when nothing can run"
 }
@@ -160,7 +176,7 @@ test_the_probe_finds_a_checkout_the_install_recorded() {
     assert_contains "$body" "UNKNOWN" "a stale recording must not be reported as a script"
 }
 
-test_the_probe_prefers_the_checkout_that_holds_the_backups() {
+test_the_probe_prefers_the_recorded_checkout_over_the_default_path() {
     local command tmp body
     command="$(extract_probe_command)" || {
         fail "the probe command could not be read out of the service"
@@ -175,8 +191,54 @@ test_the_probe_prefers_the_checkout_that_holds_the_backups() {
     printf '%s\n' "$tmp/cloned" > "$tmp/config/.checkout"
 
     body="$(sh -c "$command" -- "$tmp/home" "" "$tmp/config" pacman dnf apt-get 2>&1)"
+    assert_contains "$body" "SCRIPT $tmp/cloned/uninstall.sh" \
+        "the checkout the running shell came from has the current uninstaller and should win"
+    assert_not_contains "$body" "SCRIPT $tmp/home/caelestia-kde/uninstall.sh" \
+        "a stale ~/caelestia-kde must not shadow the recorded checkout"
+
+    rm -f "$tmp/config/.checkout"
+    body="$(sh -c "$command" -- "$tmp/home" "" "$tmp/config" pacman dnf apt-get 2>&1)"
     assert_contains "$body" "SCRIPT $tmp/home/caelestia-kde/uninstall.sh" \
-        "~/caelestia-kde should win, because the uninstaller restores from its own backups/"
+        "without a record the default checkout is still found"
+}
+
+test_the_probe_refuses_a_default_directory_that_is_not_this_project() {
+    local command tmp body
+    command="$(extract_probe_command)" || {
+        fail "the probe command could not be read out of the service"
+        return 0
+    }
+    require_git || return 0
+
+    tmp="$(new_tmpdir)"
+    mkdir -p "$tmp/home/caelestia-kde/scripts" "$tmp/config"
+    printf '#!/usr/bin/env bash\n' > "$tmp/home/caelestia-kde/uninstall.sh"
+    printf '#!/usr/bin/env bash\n' > "$tmp/home/caelestia-kde/scripts/setup.sh"
+
+    body="$(sh -c "$command" -- "$tmp/home" "" "$tmp/config" pacman dnf apt-get 2>&1)"
+    assert_contains "$body" "UNKNOWN" \
+        "the default caelestia-kde directory without a clone of this project behind it must not be run as root"
+}
+
+test_the_probe_prefers_the_package_manager_over_a_leftover_checkout() {
+    local command tmp body
+    command="$(extract_probe_command)" || {
+        fail "the probe command could not be read out of the service"
+        return 0
+    }
+    require_git || return 0
+
+    tmp="$(new_tmpdir)"
+    mkdir -p "$tmp/home/caelestia-kde" "$tmp/config" "$tmp/bin"
+    make_checkout "$tmp/home/caelestia-kde"
+    printf '%s\n' "$tmp/home/caelestia-kde" > "$tmp/config/.checkout"
+    stub_bin "$tmp/bin" pacman 'printf "caelestia-kde 1.0-1\n"; exit 0'
+
+    body="$(PATH="$tmp/bin:$PATH" sh -c "$command" -- "$tmp/home" "" "$tmp/config" pacman dnf apt-get 2>&1)"
+    assert_contains "$body" "PACKAGE pacman" \
+        "a package-owned install must not be uninstalled through a checkout's script"
+    assert_not_contains "$body" "SCRIPT" \
+        "and no script should be offered for a package-owned install"
 }
 
 test_the_probe_ignores_a_directory_that_is_not_this_project() {
