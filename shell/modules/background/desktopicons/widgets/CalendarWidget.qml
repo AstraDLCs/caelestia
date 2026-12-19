@@ -14,7 +14,8 @@ DesktopWidget {
 
     readonly property bool showEvents: cfg.showEvents
     readonly property bool agenda: root.showEvents && root.width > root.height * 1.25
-    readonly property real fontScale: Math.max(0.8, Math.min(1.25, root.height / 260))
+    readonly property real monthWidth: root.agenda ? root.width * 0.55 : root.width
+    readonly property real fontScale: root.fittedScale(root.monthWidth, root.height, month.naturalWidth, month.naturalHeight)
 
     property date viewDate: new Date()
     property date selectedDate: new Date()
@@ -49,6 +50,11 @@ DesktopWidget {
         return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
     }
 
+    function fittedScale(width: real, height: real, naturalWidth: real, naturalHeight: real): real {
+        const fit = Math.min(height / naturalHeight, width / naturalWidth);
+        return Math.max(0.6, Math.min(1.25, fit));
+    }
+
     Component.onCompleted: {
         root.previousToday = Time.date;
         CalendarEvents.refresh();
@@ -81,9 +87,12 @@ DesktopWidget {
         spacing: Tokens.spacing.large
 
         CalendarMonth {
+            id: month
+
             Layout.fillWidth: true
-            Layout.preferredWidth: root.agenda ? root.width * 0.55 : root.width
-            Layout.alignment: Qt.AlignTop
+            Layout.fillHeight: true
+            Layout.minimumWidth: root.agenda ? Math.min(root.monthWidth, month.naturalWidth * root.fontScale) : 0
+            Layout.preferredWidth: root.monthWidth
 
             viewDate: root.viewDate
             highlightedDate: root.selectedDate

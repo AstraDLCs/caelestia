@@ -202,6 +202,22 @@ test_the_calendar_shares_the_month_and_lists_the_day() {
     assert_file_contains "$WIDGETS/CalendarWidget.qml" 'cfg.showEvents' "the agenda must be switchable"
 }
 
+test_the_calendar_fits_the_card_it_is_given() {
+    local month="$REPO_ROOT/shell/components/CalendarMonth.qml"
+    assert_file_contains "$month" 'readonly property real naturalWidth' "the month must measure its own layout from the configured fonts"
+    assert_file_contains "$month" 'TextMetrics {' "the natural size must come from the fonts, not hard-coded pixels"
+    assert_file_contains "$month" 'Layout.minimumHeight: root.gridHeight' "six legible rows must be the grid's floor, so it cannot be compressed"
+    assert_eq "1" "$(grep -cF -- 'Layout.fillHeight: true' "$month")" "only the month grid may absorb spare height, not the navigation row"
+    check_qml_function "the scale fits the month inside the card and stays readable at the extremes" "$WIDGETS/CalendarWidget.qml" fittedScale '
+assert.ok(Math.abs(fittedScale(240, 312, 269, 268) - 240 / 269) < 1e-9);
+assert.ok(Math.abs(fittedScale(242, 312, 269, 268) - 242 / 269) < 1e-9);
+assert.ok(Math.abs(fittedScale(600, 200, 269, 268) - 200 / 268) < 1e-9);
+assert.strictEqual(fittedScale(120, 219, 269, 268), 0.6);
+assert.strictEqual(fittedScale(1200, 1200, 269, 268), 1.25);'
+    assert_file_contains "$WIDGETS/CalendarWidget.qml" 'month.naturalWidth, month.naturalHeight' "the widget must fit the month from its measured layout"
+    assert_file_contains "$WIDGETS/CalendarWidget.qml" 'Layout.minimumWidth:' "the agenda must not squeeze the month below its fitted width"
+}
+
 test_the_weather_widget_only_shows_the_days_that_fit() {
     assert_file_contains "$WIDGETS/WeatherWidget.qml" 'Math.floor((root.height - 96) / 24)' "the forecast must fit the card it is in"
     assert_file_contains "$WIDGETS/WeatherWidget.qml" 'cfg.showForecast' "the forecast must be switchable"
