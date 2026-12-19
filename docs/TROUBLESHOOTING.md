@@ -1483,15 +1483,21 @@ transition. The exported defaults use a 1.2 s Drawing transition at 30 fps
 (`drawing.durationMs` and `transition.fps`) so the CPU-rendered prelude finishes on time.
 
 The exported config also installs `skwd-paper-v2-compat.sh` under
-`${XDG_CONFIG_HOME:-$HOME/.config}/caelestia/` and sets `paths.paperBin` to it. The wrapper
-routes static wallpapers through the CPU frame stream. On Intel Arc, the GPU stream path in
-`skwd-paper-plasma` 1.0.0-beta.29 renders a tiled mosaic because its tiled Vulkan memory
-layout is imported as linear; the CPU stream also trips over empty GPU UUID variables that
-the plugin passes when the stream is unused, which the wrapper removes. The wrapper caps
-static transition streams at a 768 px long edge (`SKWD_COMPAT_STREAM_MAX_EDGE` overrides
-it) so multi-monitor CPU frame uploads stay smooth; the settled still uses full resolution.
-Video wallpapers still use the GPU stream. If Drawing looks boxy or skips entirely, check
-that `paths.paperBin` still points at that wrapper.
+`${XDG_CONFIG_HOME:-$HOME/.config}/caelestia/`, points `paths.paperBin` at it, and builds a
+small Vulkan layer under `caelestia/skwd-gpu-stream/` when a C compiler is available.
+`skwd-paper-plasma` 1.0.0-beta.29 exports its transition frames as OPAQUE_FD Vulkan images
+and imports them into OpenGL through `GL_EXT_memory_object_fd`. On Intel Gen20+ GPUs (Arc
+B-series and newer, `xe` driver) Mesa's Vulkan and OpenGL drivers choose different memory
+tilings for that image, which renders a block mosaic during the Drawing transition. The
+wrapper loads the layer for static wallpapers on those GPUs so the tilings match and keeps
+the GPU frame stream at full resolution. Everywhere else, or when the layer was not built,
+static wallpapers use the CPU frame stream: empty GPU UUID variables are stripped and shared
+multi-output transitions are capped at a 1280 px long edge (`SKWD_COMPAT_STREAM_MAX_EDGE`
+overrides it) so CPU frame uploads stay smooth at 30 fps, while single-output transitions
+and the settled still use full resolution. Video wallpapers keep the GPU stream.
+`SKWD_COMPAT_GPU_STREAM=0` forces the CPU fallback. If Drawing looks boxy or skips entirely,
+check that `paths.paperBin` still points at that wrapper and that
+`caelestia/skwd-gpu-stream/libskwd_gpu_stream.so` exists.
 
 To change the style or disable it, open **skwd-wall Settings → Transitions → Drawing
 transitions**.
