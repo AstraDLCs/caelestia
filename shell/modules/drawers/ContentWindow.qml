@@ -1128,7 +1128,11 @@ StyledWindow {
             hAnchor: popoutBg.isFloatingTray ? "none" : panels.popoutsWrapper.hAnchor
             offsetScale: panels.popoutsWrapper.offsetScale
             radius: Surface.panelRounding
-            invertedRadius: bar.isIsland ? 0 : Config.border.smoothing
+            invertedRadius: popoutBg.activePanel.isIsland ? 0 : Config.border.smoothing
+            filletClipLeft: popoutBg.activePanel === dockPanel ? dockPanel.x : -1e9
+            filletClipRight: popoutBg.activePanel === dockPanel ? dockPanel.x + dockPanel.width : 1e9
+            filletClipTop: popoutBg.activePanel === dockPanel ? dockPanel.y : -1e9
+            filletClipBottom: popoutBg.activePanel === dockPanel ? dockPanel.y + dockPanel.height : 1e9
             deformMatrix: popoutBg.deformMatrix
         }
         BlurMask {

@@ -13,17 +13,21 @@ Region {
     required property real bY
     required property real bW
     required property real bH
-    required property real ir
+    property real ir
+    property real clipLeft: -1e9
+    property real clipRight: 1e9
+    property real clipTop: -1e9
+    property real clipBottom: 1e9
 
     readonly property bool masked: GlobalConfig.appearance.blurMask && ir >= 1
-    readonly property bool hasTopLeft: masked && (vAnchor === "top" || vAnchor === "both") && hAnchor !== "left" && hAnchor !== "both"
-    readonly property bool hasTopRight: masked && (vAnchor === "top" || vAnchor === "both") && hAnchor !== "right" && hAnchor !== "both"
-    readonly property bool hasBottomLeft: masked && (vAnchor === "bottom" || vAnchor === "both") && hAnchor !== "left" && hAnchor !== "both"
-    readonly property bool hasBottomRight: masked && (vAnchor === "bottom" || vAnchor === "both") && hAnchor !== "right" && hAnchor !== "both"
-    readonly property bool hasLeftTop: masked && (hAnchor === "left" || hAnchor === "both") && vAnchor !== "top" && vAnchor !== "both"
-    readonly property bool hasLeftBottom: masked && (hAnchor === "left" || hAnchor === "both") && vAnchor !== "bottom" && vAnchor !== "both"
-    readonly property bool hasRightTop: masked && (hAnchor === "right" || hAnchor === "both") && vAnchor !== "top" && vAnchor !== "both"
-    readonly property bool hasRightBottom: masked && (hAnchor === "right" || hAnchor === "both") && vAnchor !== "bottom" && vAnchor !== "both"
+    readonly property bool hasTopLeft: masked && (vAnchor === "top" || vAnchor === "both") && hAnchor !== "left" && hAnchor !== "both" && Math.floor(bX - ir) >= clipLeft
+    readonly property bool hasTopRight: masked && (vAnchor === "top" || vAnchor === "both") && hAnchor !== "right" && hAnchor !== "both" && Math.ceil(right + ir) <= clipRight
+    readonly property bool hasBottomLeft: masked && (vAnchor === "bottom" || vAnchor === "both") && hAnchor !== "left" && hAnchor !== "both" && Math.floor(bX - ir) >= clipLeft
+    readonly property bool hasBottomRight: masked && (vAnchor === "bottom" || vAnchor === "both") && hAnchor !== "right" && hAnchor !== "both" && Math.ceil(right + ir) <= clipRight
+    readonly property bool hasLeftTop: masked && (hAnchor === "left" || hAnchor === "both") && vAnchor !== "top" && vAnchor !== "both" && Math.floor(bY - ir) >= clipTop
+    readonly property bool hasLeftBottom: masked && (hAnchor === "left" || hAnchor === "both") && vAnchor !== "bottom" && vAnchor !== "both" && Math.ceil(bottom + ir) <= clipBottom
+    readonly property bool hasRightTop: masked && (hAnchor === "right" || hAnchor === "both") && vAnchor !== "top" && vAnchor !== "both" && Math.floor(bY - ir) >= clipTop
+    readonly property bool hasRightBottom: masked && (hAnchor === "right" || hAnchor === "both") && vAnchor !== "bottom" && vAnchor !== "both" && Math.ceil(bottom + ir) <= clipBottom
 
     readonly property real bottom: bY + bH
     readonly property real right: bX + bW

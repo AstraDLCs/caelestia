@@ -94,7 +94,7 @@ test_content_window_blob_drawers_and_context_menu_blur_masks() {
     qml="$(cat "$CONTENT_WINDOW")"
 
     local inverted_count
-    inverted_count="$(printf '%s\n' "$qml" | grep -c 'invertedRadius: bar.isIsland ? 0 : Config.border.smoothing')"
+    inverted_count="$(printf '%s\n' "$qml" | grep -c 'invertedRadius: .*isIsland ? 0 : Config\.border\.smoothing')"
     assert_eq "9" "$inverted_count" "only the 9 blobGroup-attached drawers should set invertedRadius"
 
     local ctx_block

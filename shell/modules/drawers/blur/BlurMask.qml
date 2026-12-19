@@ -21,6 +21,10 @@ Region {
     property matrix4x4 deformMatrix
     property real radius: (target && target["radius"] !== undefined) ? target["radius"] : Surface.panelRounding
     property real invertedRadius: 0
+    property real filletClipLeft: -1e9
+    property real filletClipRight: 1e9
+    property real filletClipTop: -1e9
+    property real filletClipBottom: 1e9
     property bool live: true
 
     readonly property bool masked: GlobalConfig.appearance.blurMask
@@ -65,6 +69,10 @@ Region {
         bW: root.offsets.bW
         bH: root.offsets.bH
         ir: root.offsets.ir
+        clipLeft: root.filletClipLeft
+        clipRight: root.filletClipRight
+        clipTop: root.filletClipTop
+        clipBottom: root.filletClipBottom
     }
 
     Region {
