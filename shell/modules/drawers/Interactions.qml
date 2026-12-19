@@ -230,7 +230,7 @@ CustomMouseArea {
             if (Config.dashboard.showOnHover && !dashboardShortcutActive)
                 visibilities.dashboard = false;
 
-            if (Config.utilities.showOnHover && !utilitiesShortcutActive)
+            if (Config.utilities.showOnHover && !utilitiesShortcutActive && !panels.utilities.menuOpen)
                 visibilities.utilities = false;
 
             if (Config.sidebar.showOnHover && !sidebarShortcutActive && !Visibilities.sidebarPinned && !visibilities.sidebarHeld)
@@ -443,10 +443,11 @@ CustomMouseArea {
         const inUtilitiesAreaClosed = isUtilitiesOnLeft ? x <= (screen.width / 2) : (x >= (screen.width / 2) && (bar.position === "bottom" ? x <= (screen.width - 200) : true));
         const inUtilitiesAreaOpen = x >= 0 && x <= screen.width;
 
+        const utilitiesMenuOpen = panels.utilities.menuOpen;
         const inUtilitiesArea = bar.position === "bottom"
             ? inTopPanel(panels.utilities, x, y, Config.utilities.hoverThickness, Config.utilities.hoverWidth) && (root.visibilities.utilities ? inUtilitiesAreaOpen : inUtilitiesAreaClosed)
             : inBottomPanel(panels.utilities, x, y, true, Config.utilities.hoverThickness, Config.utilities.hoverWidth) && (root.visibilities.utilities ? inUtilitiesAreaOpen : inUtilitiesAreaClosed);
-        const showUtilities = Config.utilities.enabled && Config.utilities.showOnHover && !popouts.hasCurrent && panels.popoutsWrapper.offsetScale > 0.99 && inUtilitiesArea;
+        const showUtilities = Config.utilities.enabled && Config.utilities.showOnHover && !popouts.hasCurrent && panels.popoutsWrapper.offsetScale > 0.99 && (inUtilitiesArea || (root.visibilities.utilities && utilitiesMenuOpen));
 
         if (Config.utilities.enabled && Config.utilities.showOnHover) {
             if (!utilitiesShortcutActive) {
@@ -478,7 +479,7 @@ CustomMouseArea {
 
         if (utilitiesShortcutActive) {
             const inUtilitiesAreaOpen = x >= 0 && x <= screen.width;
-            const stillInUtilitiesArea = bar.position === "bottom" ? inTopPanel(panels.utilities, x, y, Config.utilities.hoverThickness, Config.utilities.hoverWidth) && inUtilitiesAreaOpen : inBottomPanel(panels.utilities, x, y, true, Config.utilities.hoverThickness, Config.utilities.hoverWidth) && inUtilitiesAreaOpen;
+            const stillInUtilitiesArea = utilitiesMenuOpen || (bar.position === "bottom" ? inTopPanel(panels.utilities, x, y, Config.utilities.hoverThickness, Config.utilities.hoverWidth) && inUtilitiesAreaOpen : inBottomPanel(panels.utilities, x, y, true, Config.utilities.hoverThickness, Config.utilities.hoverWidth) && inUtilitiesAreaOpen);
             if (!stillInUtilitiesArea) {
                 utilitiesShortcutActive = false;
             }

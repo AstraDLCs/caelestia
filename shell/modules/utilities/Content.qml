@@ -23,6 +23,8 @@ Item {
         return visible.reduce((total, card) => total + card.nonAnimHeight, 0) + layout.spacing * Math.max(0, visible.length - 1);
     }
 
+    readonly property bool menuOpen: capture.menuOpen
+
     implicitWidth: layout.implicitWidth
     implicitHeight: layout.implicitHeight
 

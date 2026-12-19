@@ -34,6 +34,7 @@ Item {
     readonly property real panelInset: Tokens.padding.large
     readonly property real totalPadding: root.panelInset * 2
     readonly property real nonAnimHeight: ((content.item as Content)?.nonAnimHeight ?? 0) + totalPadding
+    readonly property bool menuOpen: (content.item as Content)?.menuOpen ?? false
     property real offsetScale: shouldBeActive ? 0 : 1
     property real utilLerp: showUtils ? 0 : 1
     property real sidebarLerp

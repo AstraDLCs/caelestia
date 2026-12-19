@@ -18,6 +18,7 @@ StyledRect {
     required property DrawerVisibilities visibilities
     property bool expanded: false
     readonly property bool isExpanded: root.expanded || Recorder.running
+    readonly property bool menuOpen: recordSplitBtn.expanded || shotSplitBtn.expanded
     readonly property bool shotsAllowed: Config.bar.screencapture.showShots
     readonly property bool recordAllowed: Config.bar.screencapture.showRecord
     readonly property bool shotMode: root.shotsAllowed && (root.props.captureMode !== "record" || !root.recordAllowed)
