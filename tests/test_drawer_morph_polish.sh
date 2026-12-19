@@ -78,8 +78,11 @@ test_panel_bg_applies_uniform_tuck_and_deform() {
         'deformAmount: connectedToSidebar ? 0.03 : (panels.popouts.isDetached ? 0.05 : 0.1)' \
         "popoutBg uses consistent deformAmount 0.1 for standard popouts"
     assert_contains "$popout_block" \
-        'const tuck = panels.popouts.isDetached ? 0 : 5 * panels.popoutsWrapper.offsetScale;' \
-        "popoutBg computes shared 5px tuck for attached popouts"
+        'readonly property real closeTuck: (panels.popouts.isDetached ? 0 : ((activePanel === dockPanel || activePanel.isIsland) ? Config.border.smoothing + 5 : Config.border.smoothing / 4)) * panels.popoutsWrapper.offsetScale' \
+        "popoutBg scales tuck by host type (BlobRect vs BlobInvertedRect)"
+    assert_contains "$popout_block" \
+        'const tuck = popoutBg.closeTuck;' \
+        "popoutBg reuses closeTuck on x and y"
     assert_contains "$popout_block" \
         'return baseX - panels.popoutsWrapper.width * shift - tuck;' \
         "left popoutBg tucks left into the edge panel"

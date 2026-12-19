@@ -579,6 +579,7 @@ StyledWindow {
             property bool connectedToSidebar: activePanel === bar && (activePanel.position === "top" || activePanel.position === "bottom") && panels.popouts.sidebarOpen && panels.popouts.implicitWidth <= Visibilities.sidebarWidthFor(Tokens.sizes.sidebar.width) + 1 && !panels.popouts.isDockPopout
 
             readonly property bool shown: panel.visible && !popoutBg.ownsSurface
+            readonly property real closeTuck: (panels.popouts.isDetached ? 0 : ((activePanel === dockPanel || activePanel.isIsland) ? Config.border.smoothing + 5 : Config.border.smoothing / 4)) * panels.popoutsWrapper.offsetScale
 
             visible: popoutBg.shown
             group: popoutBg.shown ? blobGroup : null
@@ -589,7 +590,7 @@ StyledWindow {
             x: {
                 const shift = activePanel.isIsland ? 0 : (isFloatingTray ? extraShift * panels.popoutsWrapper.offsetScale : extraShift);
                 const baseX = panels.popoutsWrapper.x + panels.leftMargin + trayHInset;
-                const tuck = panels.popouts.isDetached ? 0 : 5 * panels.popoutsWrapper.offsetScale;
+                const tuck = popoutBg.closeTuck;
                 if (activePanel.position === "left")
                     return baseX - panels.popoutsWrapper.width * shift - tuck;
                 if (activePanel.position === "right")
@@ -610,7 +611,7 @@ StyledWindow {
             y: {
                 const shift = activePanel.isIsland ? 0 : (isFloatingTray ? extraShift * panels.popoutsWrapper.offsetScale : extraShift);
                 const baseY = panels.popoutsWrapper.y + panels.topMargin + trayVInset;
-                const tuck = panels.popouts.isDetached ? 0 : 5 * panels.popoutsWrapper.offsetScale;
+                const tuck = popoutBg.closeTuck;
                 if (activePanel.position === "top")
                     return baseY - panels.popoutsWrapper.height * shift - tuck;
                 if (activePanel.position === "bottom")
