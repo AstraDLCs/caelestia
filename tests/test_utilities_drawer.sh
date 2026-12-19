@@ -160,4 +160,24 @@ test_capture_and_lyrics_settings_reach_their_features() {
         "the dead lock-on-startup toggle is removed"
 }
 
+test_open_capture_menu_keeps_utilities_drawer_open() {
+    local capture="$REPO_ROOT/shell/modules/utilities/cards/CaptureCard.qml"
+    local content="$REPO_ROOT/shell/modules/utilities/Content.qml"
+    local wrapper="$REPO_ROOT/shell/modules/utilities/Wrapper.qml"
+    local interactions="$REPO_ROOT/shell/modules/drawers/Interactions.qml"
+
+    assert_file_contains "$capture" 'readonly property bool menuOpen: recordSplitBtn.expanded || shotSplitBtn.expanded' \
+        "CaptureCard reports when either split-button dropdown menu is open"
+    assert_file_contains "$content" 'readonly property bool menuOpen: capture.menuOpen' \
+        "utilities Content forwards the capture menu state"
+    assert_file_contains "$wrapper" 'readonly property bool menuOpen: (content.item as Content)?.menuOpen ?? false' \
+        "utilities Wrapper exposes menuOpen safely while loading"
+    assert_file_contains "$interactions" 'if (Config.utilities.showOnHover && !utilitiesShortcutActive && !panels.utilities.menuOpen)' \
+        "leaving the window does not close utilities while its capture menu is open"
+    assert_file_contains "$interactions" '(inUtilitiesArea || (root.visibilities.utilities && utilitiesMenuOpen))' \
+        "moving onto an overflowing capture menu keeps hover-opened utilities open"
+    assert_file_contains "$interactions" 'const stillInUtilitiesArea = utilitiesMenuOpen ||' \
+        "moving onto an overflowing capture menu does not clear shortcut hover lock"
+}
+
 run_tests
