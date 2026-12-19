@@ -282,6 +282,22 @@ Item {
         target: root.bar
     }
 
+    Behavior on anchors.leftMargin {
+        Anim {}
+    }
+
+    Behavior on anchors.rightMargin {
+        Anim {}
+    }
+
+    Behavior on anchors.topMargin {
+        Anim {}
+    }
+
+    Behavior on anchors.bottomMargin {
+        Anim {}
+    }
+
     Item {
         id: osdWrapper
 
