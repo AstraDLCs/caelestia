@@ -165,6 +165,19 @@ typedef VkResult (*PFN_CreateDevice)(VkPhysicalDevice, const void *, const void 
 typedef VkResult (*PFN_CreateImage)(VkDevice, const VkImageCreateInfo *, const void *, VkImage *);
 typedef void (*PFN_GetPhysicalDeviceProperties)(VkPhysicalDevice, void *);
 
+typedef struct VkPhysicalDevicePropertiesPrefix {
+    uint32_t apiVersion;
+    uint32_t driverVersion;
+    uint32_t vendorID;
+} VkPhysicalDevicePropertiesPrefix;
+
+EXPORT VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL layer_GetDeviceProcAddr(VkDevice device,
+        const char *name);
+EXPORT VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL layer_GetInstanceProcAddr(VkInstance instance,
+        const char *name);
+EXPORT VKAPI_ATTR VkResult VKAPI_CALL vkNegotiateLoaderLayerInterfaceVersion(
+        VkNegotiateLayerInterface *version);
+
 static PFN_vkGetInstanceProcAddr g_next_gipa = NULL;
 static PFN_vkGetDeviceProcAddr g_next_gdpa = NULL;
 static PFN_CreateImage g_next_create_image = NULL;
@@ -242,10 +255,12 @@ static VkResult create_device(VkPhysicalDevice gpu, const void *pCreateInfo,
             (PFN_GetPhysicalDeviceProperties)next_gipa(g_instance,
                                                        "vkGetPhysicalDeviceProperties");
         if (props_fn) {
-            uint32_t props[256];
-            memset(props, 0, sizeof(props));
-            props_fn(gpu, props);
-            g_intel_device = props[2] == VK_VENDOR_ID_INTEL;
+            unsigned char storage[1024];
+            memset(storage, 0, sizeof(storage));
+            props_fn(gpu, storage);
+            const VkPhysicalDevicePropertiesPrefix *props =
+                (const VkPhysicalDevicePropertiesPrefix *)storage;
+            g_intel_device = props->vendorID == VK_VENDOR_ID_INTEL;
         }
     }
     return result;
@@ -259,22 +274,15 @@ static VkResult create_image(VkDevice device, const VkImageCreateInfo *pCreateIn
     if (!g_intel_device || pCreateInfo->tiling != VK_IMAGE_TILING_OPTIMAL) {
         return g_next_create_image(device, pCreateInfo, pAllocator, pImage);
     }
-    const VkBaseInStructure *node = (const VkBaseInStructure *)pCreateInfo->pNext;
-    const VkBaseInStructure *previous = NULL;
-    const VkExternalMemoryImageCreateInfo *external = NULL;
-    while (node) {
-        if (node->sType == VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO) {
-            const VkExternalMemoryImageCreateInfo *candidate =
-                (const VkExternalMemoryImageCreateInfo *)node;
-            if (candidate->handleTypes & VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT) {
-                external = candidate;
-                break;
-            }
-        }
-        previous = node;
-        node = node->pNext;
+    // skwd-wall-vk chains the external-memory struct as the first pNext entry of
+    // its stream export images; leave any other shape untouched.
+    const VkBaseInStructure *head = (const VkBaseInStructure *)pCreateInfo->pNext;
+    if (!head || head->sType != VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO) {
+        return g_next_create_image(device, pCreateInfo, pAllocator, pImage);
     }
-    if (!external || previous) {
+    const VkExternalMemoryImageCreateInfo *external =
+        (const VkExternalMemoryImageCreateInfo *)head;
+    if (!(external->handleTypes & VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT)) {
         return g_next_create_image(device, pCreateInfo, pAllocator, pImage);
     }
     VkImageCreateInfo copy = *pCreateInfo;

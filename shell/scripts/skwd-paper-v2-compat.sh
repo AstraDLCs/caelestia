@@ -105,7 +105,7 @@ intel_xe_gpu() {
 }
 
 gpu_stream=0
-if [[ "$static_assignment" == 1 ]] && layer_ready; then
+if [[ "$static_assignment" == 1 && "${SKWD_PAPER_PLASMA_GPU_STREAM:-}" == 1 ]] && layer_ready; then
     case "${SKWD_COMPAT_GPU_STREAM:-auto}" in
         0|false|off) gpu_stream=0 ;;
         1|true|on) gpu_stream=1 ;;

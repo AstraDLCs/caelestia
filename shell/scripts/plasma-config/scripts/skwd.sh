@@ -47,20 +47,26 @@ if isinstance(value, str) and value.strip():
     fi
 }
 
-resolve_skwd_paper_compat_source() {
-    local base_dir="" candidate
+resolve_skwd_script_source() {
+    local relative="${1:-}" base_dir="" root
+    [[ -n "$relative" ]] || return 1
     base_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." 2>/dev/null && pwd)" || base_dir=""
-    for candidate in \
-        "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/caelestia/scripts/skwd-paper-v2-compat.sh" \
-        "$HOME/.config/quickshell/caelestia/scripts/skwd-paper-v2-compat.sh" \
-        "/etc/xdg/quickshell/caelestia/scripts/skwd-paper-v2-compat.sh" \
-        "${SCRIPT_DIR:-}/skwd-paper-v2-compat.sh" \
-        "$base_dir/skwd-paper-v2-compat.sh"; do
-        if [[ -n "$candidate" && -f "$candidate" ]]; then
-            printf '%s\n' "$candidate"
+    for root in \
+        "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/caelestia/scripts" \
+        "$HOME/.config/quickshell/caelestia/scripts" \
+        "/etc/xdg/quickshell/caelestia/scripts" \
+        "${SCRIPT_DIR:-}" \
+        "$base_dir"; do
+        if [[ -n "$root" && -f "$root/$relative" ]]; then
+            printf '%s\n' "$root/$relative"
             return 0
         fi
     done
+    return 1
+}
+
+resolve_skwd_paper_compat_source() {
+    resolve_skwd_script_source "skwd-paper-v2-compat.sh"
 }
 
 install_skwd_paper_compat_wrapper() {
@@ -87,29 +93,6 @@ install_skwd_paper_compat_wrapper() {
     return 1
 }
 
-resolve_skwd_gpu_layer_source() {
-    local wrapper_source="${1:-}" base_dir="" candidate
-    if [[ -n "$wrapper_source" ]]; then
-        candidate="$(dirname "$wrapper_source")/skwd-gpu-stream/layer.c"
-        if [[ -f "$candidate" ]]; then
-            printf '%s\n' "$candidate"
-            return 0
-        fi
-    fi
-    base_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." 2>/dev/null && pwd)" || base_dir=""
-    for candidate in \
-        "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/caelestia/scripts/skwd-gpu-stream/layer.c" \
-        "$HOME/.config/quickshell/caelestia/scripts/skwd-gpu-stream/layer.c" \
-        "/etc/xdg/quickshell/caelestia/scripts/skwd-gpu-stream/layer.c" \
-        "${SCRIPT_DIR:-}/skwd-gpu-stream/layer.c" \
-        "$base_dir/skwd-gpu-stream/layer.c"; do
-        if [[ -n "$candidate" && -f "$candidate" ]]; then
-            printf '%s\n' "$candidate"
-            return 0
-        fi
-    done
-}
-
 install_skwd_gpu_stream_layer() {
     local source="$1"
     local target_dir="$USER_CONFIG_DIR/caelestia/skwd-gpu-stream"
@@ -127,13 +110,8 @@ install_skwd_gpu_stream_layer() {
     done
     if [[ -n "$compiler" ]] && { [[ ! -f "$so" ]] || [[ "$source" -nt "$so" ]]; }; then
         local tmp_so="${so}.tmp.$$"
-        if "$compiler" -shared -fPIC -O2 -o "$tmp_so" "$source" 2>/dev/null; then
-            if chmod 755 "$tmp_so" 2>/dev/null && mv -f "$tmp_so" "$so" 2>/dev/null; then
-                :
-            else
-                rm -f "$tmp_so" 2>/dev/null || true
-            fi
-        else
+        if ! { "$compiler" -shared -fPIC -O2 -o "$tmp_so" "$source" 2>/dev/null &&
+               chmod 755 "$tmp_so" 2>/dev/null && mv -f "$tmp_so" "$so" 2>/dev/null; }; then
             rm -f "$tmp_so" 2>/dev/null || true
         fi
     fi
@@ -141,14 +119,14 @@ install_skwd_gpu_stream_layer() {
     local abs_dir
     abs_dir="$(cd "$target_dir" 2>/dev/null && pwd)" || abs_dir="$target_dir"
     local tmp_manifest="${manifest}.tmp.$$"
-    cat > "$tmp_manifest" <<EOF
+    if ! cat > "$tmp_manifest" <<EOF
 {
   "file_format_version": "1.0.0",
   "layer": {
     "name": "VK_LAYER_SKWD_gpu_stream",
     "type": "GLOBAL",
     "library_path": "$abs_dir/libskwd_gpu_stream.so",
-    "api_version": "1.4.0",
+    "api_version": "1.3.0",
     "implementation_version": "1",
     "description": "Match Intel iris GL memory layout for SKWD GPU stream exports",
     "functions": {
@@ -158,6 +136,10 @@ install_skwd_gpu_stream_layer() {
   }
 }
 EOF
+    then
+        rm -f "$tmp_manifest" 2>/dev/null || true
+        return 1
+    fi
     if mv -f "$tmp_manifest" "$manifest" 2>/dev/null; then
         printf '%s\n' "$target_dir"
         return 0
@@ -168,7 +150,7 @@ EOF
 
 apply_skwd_drawing_defaults() {
     local config_file="$USER_CONFIG_DIR/skwd-wall-v2/config.json"
-    local walls_dir pack_dir source_wrapper wrapper
+    local walls_dir pack_dir source_wrapper wrapper layer_source
     [[ -f "$config_file" ]] || return 0
     command -v python3 >/dev/null 2>&1 || return 0
 
@@ -176,7 +158,7 @@ apply_skwd_drawing_defaults() {
     pack_dir="$walls_dir/caelestia-digital"
     source_wrapper="$(resolve_skwd_paper_compat_source || true)"
     wrapper="$(install_skwd_paper_compat_wrapper "$source_wrapper" || true)"
-    layer_source="$(resolve_skwd_gpu_layer_source "$source_wrapper" || true)"
+    layer_source="$(resolve_skwd_script_source "skwd-gpu-stream/layer.c" || true)"
     install_skwd_gpu_stream_layer "$layer_source" >/dev/null 2>&1 || true
 
     python3 - "$config_file" "$pack_dir" "$wrapper" <<'PY'

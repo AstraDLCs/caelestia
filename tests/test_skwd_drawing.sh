@@ -259,6 +259,20 @@ EOF
 
     output="$(
         SKWD_PAPER_REAL_BIN="$fake_bin" \
+        SKWD_PAPER_PLASMA_GPU_STREAM=0 \
+        SKWD_COMPAT_LAYER_DIR="$tmp/layer" \
+        SKWD_COMPAT_DRM_ROOT="$tmp/drm" \
+        bash "$COMPAT_WRAPPER" \
+        --assignment '{"kind":"static","source":"caelestia-digital/a.png","transition":{"effect":"drawing"}}' \
+        --stream 'fd=3,size=2880x1920,fps=30,output=eDP-1,frame_fd=4' \
+        --stream 'fd=5,size=2560x1440,fps=30,output=DP-1,frame_fd=6'
+    )" || fail "compat wrapper failed when the plugin disables the GPU stream"
+    assert_contains "$output" "gpu=0" "plugin GPU stream opt-out must keep the CPU stream"
+    assert_contains "$output" "size=1280x852,fps=30" \
+        "plugin GPU stream opt-out must still cap shared transitions"
+
+    output="$(
+        SKWD_PAPER_REAL_BIN="$fake_bin" \
         SKWD_PAPER_PLASMA_GPU_STREAM=1 \
         SKWD_COMPAT_LAYER_DIR="$tmp/missing-layer" \
         SKWD_COMPAT_DRM_ROOT="$tmp/drm" \
