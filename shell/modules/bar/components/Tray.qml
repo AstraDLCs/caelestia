@@ -59,6 +59,7 @@ Item {
     readonly property int barThickness: BarWidgets.barThickness
 
     readonly property bool hasOverflow: (root.showTrayIcons && TrayRegistry.overflowCount > 0) || BarWidgets.overflowWidgets(GlobalConfig.bar).length > 0
+    readonly property bool overflowOpen: Boolean(root.popouts && root.popouts.hasCurrent && root.popouts.currentName === "trayOverflow")
     readonly property bool showArrow: Config.bar.tray.compact && root.hasOverflow
 
     readonly property real nonAnimHeight: {
@@ -397,7 +398,8 @@ Item {
                             return root.expanded ? 90 : 270;
                         return root.expanded ? 180 : 0;
                     }
-                    return Config.bar.position === "top" ? 180 : Config.bar.position === "left" ? 90 : Config.bar.position === "right" ? 270 : 0;
+                    const base = Config.bar.position === "top" ? 180 : Config.bar.position === "left" ? 90 : Config.bar.position === "right" ? 270 : 0;
+                    return root.overflowOpen ? (base + 180) % 360 : base;
                 }
 
                 Behavior on rotation {

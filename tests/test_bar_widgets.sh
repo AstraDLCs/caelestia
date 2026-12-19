@@ -937,6 +937,10 @@ test_inline_tray_arrow_stays_fixed_while_resizing() {
         "the inline icons surface follows the animated tray width instead of a separate reveal animation"
     assert_file_not_contains "$TRAY" 'layoutSlide' \
         "no separate layoutSlide animation fights BarZone width animation"
+    assert_file_contains "$TRAY" 'readonly property bool overflowOpen: Boolean(root.popouts && root.popouts.hasCurrent && root.popouts.currentName === "trayOverflow")' \
+        "modern tray tracks whether its overflow popout is open"
+    assert_file_contains "$TRAY" 'return root.overflowOpen ? (base + 180) % 360 : base;' \
+        "modern tray arrow flips 180 degrees when its overflow popout opens"
 }
 
 test_appmenu_and_pinned_popouts_stay_open_until_dismissed() {
