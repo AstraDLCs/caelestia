@@ -72,7 +72,9 @@ decoration_plugin_available() {
             ;;
     esac
     for root in /usr/lib/qt6/plugins /usr/lib64/qt6/plugins /usr/local/lib/qt6/plugins \
+        /usr/local/lib64/qt6/plugins \
         /usr/lib/x86_64-linux-gnu/qt6/plugins /usr/lib/aarch64-linux-gnu/qt6/plugins \
+        /usr/lib/arm-linux-gnueabihf/qt6/plugins \
         "${HOME}/.local/lib/qt6/plugins" "${HOME}/.local/lib64/qt6/plugins"; do
         for dir in org.kde.kdecoration3 org.kde.kdecoration2; do
             [[ -f "$root/$dir/$lib.so" ]] && return 0

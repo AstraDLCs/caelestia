@@ -13,6 +13,7 @@ source "$LIB_DIR/panels.sh"
 source "$LIB_DIR/privileges.sh"
 source "$LIB_DIR/install-fs.sh"
 source "$BUNDLE_DIR/scripts/lib/kwin-rules.sh"
+source "$LIB_DIR/kwin-paths.sh"
 source "$LIB_DIR/selection.sh"
 source "$LIB_DIR/uninstall-state.sh"
 
@@ -658,17 +659,7 @@ if command -v qdbus6 >/dev/null 2>&1; then
 fi
 ok "Disabled KWin plugins: quickshell-kde-bridge, krohnkite, kwin_workspace_tracker, kwin4_effect_shapecorners"
 
-for rounded_corner_key in \
-    Size InactiveCornerRadius \
-    DisableRoundMaximize DisableOutlineMaximize DisableRoundTile DisableOutlineTile \
-    DisableRoundFullScreen DisableOutlineFullScreen UseNativeDecorationShadows \
-    ActiveOutlineUseCustom InactiveOutlineUseCustom ActiveOutlineUsePalette InactiveOutlineUsePalette \
-    OutlineColor InactiveOutlineColor ActiveOutlineAlpha InactiveOutlineAlpha \
-    OutlineThickness InactiveOutlineThickness OutlineIsGradient InactiveOutlineIsGradient \
-    SecondOutlineThickness InactiveSecondOutlineThickness SecondOutlineIsGradient InactiveSecondOutlineIsGradient \
-    OuterOutlineThickness InactiveOuterOutlineThickness OuterOutlineIsGradient InactiveOuterOutlineIsGradient; do
-    kwriteconfig6 --file kwinrc --group "Round-Corners" --key "$rounded_corner_key" --delete 2>/dev/null || true
-done
+kwin_remove_config_group kwinrc "Round-Corners"
 ok "Removed the Caelestia rounded corners settings from kwinrc"
 
 DARKLY_ROUNDING_STATE="${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/window-rounding-darkly"
@@ -1096,18 +1087,18 @@ for link in /usr/local/bin/sass /usr/local/bin/qdbus6 /usr/local/bin/caelestia /
     fi
 done
 
-for effect_lib in \
-    /usr/lib/qt6/plugins/kwin/effects/plugins/kwin_workspace_tracker.so \
-    /usr/lib64/qt6/plugins/kwin/effects/plugins/kwin_workspace_tracker.so \
-    /usr/lib/qt6/plugins/kwin/effects/plugins/kwin4_effect_shapecorners.so \
-    /usr/lib64/qt6/plugins/kwin/effects/plugins/kwin4_effect_shapecorners.so \
-    /usr/lib/qt6/plugins/kwin/effects/configs/kwin_shapecorners_config.so \
-    /usr/lib64/qt6/plugins/kwin/effects/configs/kwin_shapecorners_config.so; do
-    if [[ -f "$effect_lib" ]]; then
-        caelestia_sudo rm -f "$effect_lib"
-        ok "Removed system KWin effect: $effect_lib"
-    fi
-done
+while IFS= read -r plugin_root; do
+    for effect_rel in \
+        kwin/effects/plugins/kwin_workspace_tracker.so \
+        kwin/effects/plugins/kwin4_effect_shapecorners.so \
+        kwin/effects/configs/kwin_shapecorners_config.so; do
+        effect_lib="$plugin_root/$effect_rel"
+        if [[ -f "$effect_lib" ]]; then
+            caelestia_sudo rm -f "$effect_lib"
+            ok "Removed system KWin effect: $effect_lib"
+        fi
+    done
+done < <(kwin_plugin_roots)
 for rounded_corner_mo in /usr/share/locale/*/LC_MESSAGES/kcmcorners.mo; do
     if [[ -f "$rounded_corner_mo" ]]; then
         caelestia_sudo rm -f "$rounded_corner_mo"

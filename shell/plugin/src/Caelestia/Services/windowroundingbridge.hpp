@@ -4,22 +4,28 @@
 #include <QObject>
 #include <QQmlEngine>
 
+class QTimer;
+
 namespace caelestia::services {
 
-/// Writes the KDE-Rounded-Corners effect's kwinrc settings from the shell's applied
-/// palette and appearance config, and loads or unloads the effect through KWin.
+/// Keeps the KDE-Rounded-Corners effect in step with the shell's requested state
+/// over KWin's D-Bus interface. Configuration writing lives in WindowRoundingConfig.
 class WindowRoundingBridge : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool available READ available NOTIFY availabilityChanged)
     Q_PROPERTY(bool loaded READ loaded NOTIFY loadedChanged)
+    Q_PROPERTY(bool failed READ failed NOTIFY failedChanged)
     QML_ELEMENT
     QML_SINGLETON
 
 public:
     explicit WindowRoundingBridge(QObject* parent = nullptr);
 
-    [[nodiscard]] bool available() const;
+    [[nodiscard]] bool available() const { return m_available; }
+
     [[nodiscard]] bool loaded() const { return m_loaded; }
+
+    [[nodiscard]] bool failed() const { return m_failed; }
 
     Q_INVOKABLE bool apply(bool enabled, int radius, const QColor& activeOutline, const QColor& inactiveOutline);
     Q_INVOKABLE void refresh();
@@ -27,21 +33,34 @@ public:
 signals:
     void availabilityChanged();
     void loadedChanged();
+    void failedChanged();
 
 private:
+    struct AppliedState {
+        bool enabled = false;
+        int radius = 0;
+        QColor activeOutline;
+        QColor inactiveOutline;
+    };
+
+    void refreshAvailability();
     void setLoaded(bool loaded);
-    bool writeConfig(bool enabled, int radius, const QColor& activeOutline, const QColor& inactiveOutline);
-    bool setPluginEnabled(bool enabled);
-    bool writeDarklyRoundedCorners(bool rounded);
-    bool restoreDarklyRoundedCorners();
-    bool kwinEffectLoaded() const;
-    bool callEffectMethod(const QString& method, bool* result = nullptr) const;
+    void setFailed(bool failed);
+    void requestEnable(quint64 generation);
+    void loadEffect(quint64 generation);
+    void failEnable();
     void reconfigureKwin() const;
     void reconfigureEffect() const;
-    void saveDarklyOriginal(bool original);
+    void unloadEffect() const;
 
+    QTimer* m_availabilityTimer = nullptr;
+    quint64 m_generation = 0;
     bool m_available = false;
     bool m_loaded = false;
+    bool m_failed = false;
+    bool m_loading = false;
+    bool m_hasApplied = false;
+    AppliedState m_applied;
 };
 
 } // namespace caelestia::services

@@ -42,6 +42,8 @@ jobs:
           install_cava_sdk arch
 
       - name: Prepare Pinned Build Dependencies
+        env:
+          CAELESTIA_FETCH_KWIN_EFFECTS: "0"
         run: |
           set -euo pipefail
           rm -rf shell/build

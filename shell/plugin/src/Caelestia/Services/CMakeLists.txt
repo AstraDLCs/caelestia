@@ -100,6 +100,8 @@ qml_module(caelestia-services
         krohnkiteconfig.hpp
         cursorthemebridge.cpp
         cursorthemebridge.hpp
+        windowroundingconfig.cpp
+        windowroundingconfig.hpp
         windowroundingbridge.cpp
         windowroundingbridge.hpp
         launcherentry.cpp
