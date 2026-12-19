@@ -14,6 +14,8 @@ Item {
     property real blurOffsetBottom: 0
     property real blurOffsetLeft: 0
     property real blurOffsetRight: 0
+    property real tuckX: 0
+    property real tuckY: 0
     property bool live: true
     property bool isActive: live && target && target.visible && target.opacity > 0 && GlobalConfig.appearance.transparency.enabled && GlobalConfig.appearance.blur
     property matrix4x4 deformMatrix
@@ -42,8 +44,8 @@ Item {
     property real dm22: (useMasks && deformMatrix.m22 > 0) ? deformMatrix.m22 : 1
     property real deformOffsetX: useMasks ? (tW / 2) * (1 - tScale * dm11) : (tW / 2) * (1 - tScale)
     property real deformOffsetY: useMasks ? (tH / 2) * (1 - tScale * dm22) : (tH / 2) * (1 - tScale)
-    property real rawBX: useMasks ? tX + deformOffsetX + sLeft * dm11 : 0
-    property real rawBY: useMasks ? tY + deformOffsetY + sTop * dm22 : 0
+    property real rawBX: useMasks ? tX + deformOffsetX + sLeft * dm11 + tuckX : 0
+    property real rawBY: useMasks ? tY + deformOffsetY + sTop * dm22 + tuckY : 0
     property real rawBW: (isActive && useMasks) ? Math.max(0, tW * tScale * dm11 - sLeft * dm11 - sRight * dm11) : 0
     property real rawBH: (isActive && useMasks) ? Math.max(0, tH * tScale * dm22 - sTop * dm22 - sBottom * dm22) : 0
     property real bX: (isActive && useMasks) ? Math.floor(rawBX) : 0
