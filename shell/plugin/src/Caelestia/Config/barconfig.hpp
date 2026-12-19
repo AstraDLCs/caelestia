@@ -26,7 +26,7 @@ class BarPopouts : public settings::ObjectNode {
     CONFIG_NODE(BarPopouts, settings::ObjectNode)
 
     CONFIG_PROPERTY(bool, greeter, false)
-    CONFIG_PROPERTY(bool, tray, true)
+    CONFIG_PROPERTY(bool, tray, false)
     CONFIG_PROPERTY(bool, clock, true)
     CONFIG_PROPERTY(bool, appmenu, true)
 };
