@@ -109,7 +109,7 @@ Lead development by [ladybug-me](https://github.com/ladybug-me) and [0xSolanacea
 
 Caelestia is a community port of [caelestia-dots/shell](https://github.com/caelestia-dots/shell), by soramanew and the Caelestia contributors.
 
-Thank you to all of our contributors who have helped us make this project the best it can be!
+Thank you to all of our contributors who help make this project the best it can be!
 
 <p align="center">
   <a href="https://github.com/caelestia-kde/caelestia/graphs/contributors">
