@@ -2,6 +2,10 @@
 # Run the Drawing pack adoption helper after skwd-wall-hook updates the config.
 set -euo pipefail
 
+if command -v systemctl >/dev/null 2>&1; then
+    systemctl --user enable --now skwd-walld.service >/dev/null 2>&1 || true
+fi
+
 ADOPT_SCRIPT=""
 for candidate in \
     "${SCRIPTS_DIR:-}/adopt-skwd-drawing-pack.sh" \

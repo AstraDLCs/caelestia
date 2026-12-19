@@ -51,33 +51,40 @@ assert os.access(paper_bin, os.X_OK), paper_bin
 PY
 }
 
-test_drawing_defaults_keep_per_wallpaper_opt_outs() {
+test_export_keeps_user_settings_and_opt_outs() {
     local tmp
     tmp="$(new_tmpdir)"
     mkdir -p "$tmp/user-config/skwd-wall-v2" "$tmp/walls/caelestia-digital"
     : > "$tmp/walls/caelestia-digital/a_house_in_the_snow.png"
     : > "$tmp/walls/caelestia-digital/b_forest.webp"
     cat > "$tmp/user-config/skwd-wall-v2/config.json" <<'EOF'
-{"drawing": {"enabled": false, "autoPrepare": true, "wallpapers": {"static:caelestia-digital/a_house_in_the_snow.png": false}}}
+{"drawing": {"enabled": false, "autoPrepare": true, "wallpapers": {"static:caelestia-digital/a_house_in_the_snow.png": false}}, "general": {"uiScale": 2.0}}
 EOF
 
     (
-        export USER_CONFIG_DIR="$tmp/user-config"
+        export CAELESTIA_CONFIG_DIR="$REPO_ROOT/shell/scripts/plasma-config"
+        export CAELESTIA_USER_CONFIG_DIR="$tmp/user-config"
         export CAELESTIA_WALLPAPERS_DIR="$tmp/walls"
-        # shellcheck source=/dev/null
-        source "$REPO_ROOT/shell/scripts/plasma-config/scripts/skwd.sh"
-        apply_skwd_drawing_defaults
-    ) || fail "apply_skwd_drawing_defaults failed"
+        export CAELESTIA_TEST_MODE=1
+        bash "$EXPORT_SCRIPT" skwd >/dev/null
+    ) || fail "export-plasma-config.sh skwd failed"
 
-    python3 - "$tmp/user-config/skwd-wall-v2/config.json" <<'PY' || fail "existing per-wallpaper opt-outs must be kept"
+    python3 - "$tmp/user-config/skwd-wall-v2/config.json" "$tmp/user-config" <<'PY' || fail "export must keep user settings and per-wallpaper opt-outs"
 import json
+import os
 import sys
 
-drawing = json.load(open(sys.argv[1], encoding="utf-8")).get("drawing", {})
+data = json.load(open(sys.argv[1], encoding="utf-8"))
+drawing = data.get("drawing", {})
 assert drawing.get("wallpapers") == {
     "static:caelestia-digital/a_house_in_the_snow.png": False,
     "static:caelestia-digital/b_forest.webp": True,
 }, drawing.get("wallpapers")
+assert data.get("general", {}).get("uiScale") == 2.0, data.get("general")
+paper_bin = data.get("paths", {}).get("paperBin", "")
+expected_paper_bin = os.path.join(sys.argv[2], "caelestia", "skwd-paper-v2-compat.sh")
+assert paper_bin == expected_paper_bin, paper_bin
+assert data.get("components", {}).get("wallpaperSelector", {}).get("enabled") is True
 PY
 }
 
@@ -99,26 +106,44 @@ EOF
         SKWD_PAPER_PLASMA_GPU_STREAM=1 \
         SKWD_PAPER_PLASMA_DEVICE_UUID='' \
         SKWD_PAPER_PLASMA_DRIVER_UUID='' \
-        sh "$COMPAT_WRAPPER" --assignment '{"kind":"static","source":"caelestia-digital/a.png"}'
+        bash "$COMPAT_WRAPPER" --assignment '{"kind":"static","source":"caelestia-digital/a.png"}' \
+        --stream 'fd=3,size=2880x1920,fps=30,output=eDP-1,frame_fd=4'
     )" || fail "compat wrapper failed for static assignment"
     assert_contains "$output" "gpu=0" "static wallpapers must use the CPU stream"
     assert_contains "$output" "device=unset" "empty device UUID must be removed"
     assert_contains "$output" "driver=unset" "empty driver UUID must be removed"
-    assert_contains "$output" 'args=--assignment {"kind":"static","source":"caelestia-digital/a.png"}' \
-        "compat wrapper must pass arguments through"
+    assert_contains "$output" 'args=--assignment {"kind":"static","source":"caelestia-digital/a.png"} --stream fd=3,size=2880x1920,fps=30,output=eDP-1,frame_fd=4' \
+        "compat wrapper must leave non-transition full-size streams alone"
+
+    output="$(
+        SKWD_PAPER_REAL_BIN="$fake_bin" \
+        SKWD_PAPER_PLASMA_GPU_STREAM=1 \
+        SKWD_PAPER_PLASMA_DEVICE_UUID='' \
+        SKWD_PAPER_PLASMA_DRIVER_UUID='' \
+        bash "$COMPAT_WRAPPER" \
+        --assignment '{"kind":"static","source":"caelestia-digital/a.png","transition":{"effect":"drawing"}}' \
+        --stream 'fd=3,size=2880x1920,fps=30,output=eDP-1,frame_fd=4' \
+        --stream 'fd=5,size=2560x1440,fps=30,output=DP-1,frame_fd=6'
+    )" || fail "compat wrapper failed for static transition"
+    assert_contains "$output" "size=1920x1280,fps=30" \
+        "static transitions must cap the 2880x1920 stream"
+    assert_contains "$output" "size=1920x1080,fps=30" \
+        "static transitions must cap the 2560x1440 stream"
 
     output="$(
         SKWD_PAPER_REAL_BIN="$fake_bin" \
         SKWD_PAPER_PLASMA_GPU_STREAM=1 \
         SKWD_PAPER_PLASMA_DEVICE_UUID=0123456789abcdef0123456789abcdef \
         SKWD_PAPER_PLASMA_DRIVER_UUID=abcdef0123456789abcdef0123456789 \
-        sh "$COMPAT_WRAPPER" --assignment '{"kind":"video","source":"clip.mp4"}'
+        bash "$COMPAT_WRAPPER" --assignment '{"kind":"video","source":"clip.mp4","transition":{"effect":"drawing"}}' \
+        --stream 'fd=3,size=2560x1440,fps=30,output=DP-1'
     )" || fail "compat wrapper failed for video assignment"
     assert_contains "$output" "gpu=1" "video wallpapers must keep the GPU stream"
     assert_contains "$output" "device=0123456789abcdef0123456789abcdef" \
         "non-empty device UUID must be preserved"
     assert_contains "$output" "driver=abcdef0123456789abcdef0123456789" \
         "non-empty driver UUID must be preserved"
+    assert_contains "$output" "size=2560x1440" "video streams must keep their resolution"
 }
 
 test_adopt_script_registers_pack_and_restarts_daemon() {
@@ -200,9 +225,50 @@ EOF
         "startup task should run the Drawing pack adoption helper"
 }
 
+test_adopt_script_asks_for_retry_when_socket_missing() {
+    local tmp rc
+    tmp="$(new_tmpdir)"
+    mkdir -p "$tmp/config/skwd-wall-v2" "$tmp/models" "$tmp/runtime"
+    cat > "$tmp/config/skwd-wall-v2/config.json" <<'EOF'
+{"drawing": {"enabled": false, "autoPrepare": true, "wallpapers": {"static:caelestia-digital/a.png": true}}}
+EOF
+    printf '{}\n' > "$tmp/models/pack.json"
+
+    rc=0
+    (
+        export XDG_CONFIG_HOME="$tmp/config"
+        export SKWD_DRAWING_HOME="$tmp/models"
+        export SKWD_WALL_V2_SOCK="$tmp/runtime/missing.sock"
+        export SKWD_ADOPT_TIMEOUT=0.1
+        bash "$ADOPT_SCRIPT"
+    ) || rc=$?
+
+    assert_eq 2 "$rc" "adoption should exit 2 so the startup task retries when the daemon is not ready"
+}
+
+test_drawing_adoption_startup_task_enables_daemon() {
+    local tmp
+    tmp="$(new_tmpdir)"
+    mkdir -p "$tmp/bin" "$tmp/config/skwd-wall-v2" "$tmp/scripts"
+    echo '{}' > "$tmp/config/skwd-wall-v2/config.json"
+    stub_bin "$tmp/bin" systemctl "printf '%s\\n' \"\$*\" >> \"$tmp/systemctl.log\""
+
+    (
+        export XDG_CONFIG_HOME="$tmp/config"
+        export SCRIPTS_DIR="$tmp/scripts"
+        export PATH="$tmp/bin:$PATH"
+        bash "$ADOPT_TASK" >/dev/null
+    ) || fail "Drawing adoption startup task failed"
+
+    assert_file_contains "$tmp/systemctl.log" "enable --now skwd-walld.service" \
+        "startup task should enable the skwd-walld user service"
+}
+
 test_startup_tasks_registers_drawing_adoption() {
     assert_contains "$(cat "$STARTUP_TASKS_QML")" '"09-skwd-drawing-pack"' \
         "StartupTasks.qml should register the Drawing adoption task"
+    assert_contains "$(cat "$STARTUP_TASKS_QML")" 'if [[ "$rc" -ne 2 ]]' \
+        "StartupTasks.qml should retry tasks that exit 2"
 }
 
 run_tests

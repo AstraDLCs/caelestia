@@ -7,11 +7,13 @@ CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/skwd-wall-v2/config.json"
 MANIFEST="${SKWD_DRAWING_HOME:-/usr/share/skwd-deck/models/drawing}/pack.json"
 SOCKET="${SKWD_WALL_V2_SOCK:-${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/skwd-wall-v2/wall.sock}"
 
-[[ -f "$CONFIG" && -f "$MANIFEST" && -S "$SOCKET" ]] || exit 0
+[[ -f "$CONFIG" && -f "$MANIFEST" ]] || exit 0
 command -v python3 >/dev/null 2>&1 || exit 0
 
-python3 - "$CONFIG" "$SOCKET" <<'PY' || exit 0
+adopt_rc=0
+python3 - "$CONFIG" "$SOCKET" <<'PY' || adopt_rc=$?
 import json
+import os
 import socket
 import sys
 import time
@@ -23,19 +25,24 @@ socket_path = sys.argv[2]
 try:
     data = json.loads(config_path.read_text(encoding="utf-8"))
 except Exception:
-    sys.exit(1)
+    sys.exit(0)
 
 drawing = data.get("drawing") if isinstance(data, dict) else None
 if not isinstance(drawing, dict):
-    sys.exit(1)
+    sys.exit(0)
 wallpapers = drawing.get("wallpapers")
 wallpaper_enabled = isinstance(wallpapers, dict) and any(value is True for value in wallpapers.values())
 if not (drawing.get("enabled") is True or wallpaper_enabled):
-    sys.exit(1)
+    sys.exit(0)
 if drawing.get("autoPrepare") is False:
-    sys.exit(1)
+    sys.exit(0)
 
-deadline = time.monotonic() + 90
+try:
+    wait = float(os.environ.get("SKWD_ADOPT_TIMEOUT", "90"))
+except ValueError:
+    wait = 90.0
+
+deadline = time.monotonic() + wait
 connection = None
 while time.monotonic() < deadline:
     try:
@@ -47,9 +54,9 @@ while time.monotonic() < deadline:
         if connection is not None:
             connection.close()
         connection = None
-        time.sleep(0.5)
+        time.sleep(0.2)
 if connection is None:
-    sys.exit(1)
+    sys.exit(2)
 
 request_id = 0
 pending = b""
@@ -77,23 +84,28 @@ def call(method, params):
                 raise RuntimeError(message["error"].get("message", "rpc error"))
             return message.get("result") or {}
 
+status_deadline = time.monotonic() + wait
 try:
     while True:
         status = call("drawing.status", {"key": ""})
         pack = status.get("pack")
         phase = status.get("phase")
         if pack == "invalid":
-            sys.exit(1)
+            sys.exit(0)
         if pack == "available" and phase != "checking":
             break
-        if time.monotonic() >= deadline:
-            sys.exit(1)
+        if time.monotonic() >= status_deadline:
+            sys.exit(2)
         time.sleep(0.5)
 except Exception:
-    sys.exit(1)
+    sys.exit(2)
 finally:
     connection.close()
 PY
+
+if [[ "$adopt_rc" -ne 0 ]]; then
+    exit "$adopt_rc"
+fi
 
 if command -v systemctl >/dev/null 2>&1; then
     systemctl --user try-restart skwd-walld.service >/dev/null 2>&1 || true

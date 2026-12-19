@@ -148,7 +148,12 @@ if wrapper:
         paths = {}
         data["paths"] = paths
     paper_bin = paths.get("paperBin")
-    if not isinstance(paper_bin, str) or not paper_bin.strip():
+    if (
+        not isinstance(paper_bin, str)
+        or not paper_bin.strip()
+        or not os.path.isfile(paper_bin)
+        or not os.access(paper_bin, os.X_OK)
+    ):
         paths["paperBin"] = wrapper
 
 tmp_path = config_path.with_name(f"{config_path.name}.{os.getpid()}.tmp")
@@ -161,10 +166,66 @@ except Exception:
 PY
 }
 
+merge_skwd_config() {
+    local default_config="$1" target_config="$2"
+    if [[ ! -f "$target_config" ]]; then
+        cp "$default_config" "$target_config"
+        return 0
+    fi
+    command -v python3 >/dev/null 2>&1 || return 0
+    python3 - "$default_config" "$target_config" <<'PY'
+import json
+import os
+import sys
+from pathlib import Path
+
+default_path = Path(sys.argv[1])
+target_path = Path(sys.argv[2])
+
+try:
+    defaults = json.loads(default_path.read_text())
+except Exception:
+    sys.exit(0)
+
+if not isinstance(defaults, dict):
+    sys.exit(0)
+
+try:
+    current = json.loads(target_path.read_text())
+except Exception:
+    current = {}
+
+if not isinstance(current, dict):
+    current = {}
+
+def merge(default, value):
+    if isinstance(default, dict):
+        if not isinstance(value, dict):
+            value = {}
+        for key, child in default.items():
+            if key in value:
+                value[key] = merge(child, value[key])
+            else:
+                value[key] = child
+        return value
+    return value
+
+merge(defaults, current)
+
+tmp_path = target_path.with_name(f"{target_path.name}.{os.getpid()}.tmp")
+try:
+    tmp_path.write_text(json.dumps(current, indent=2) + "\n")
+    tmp_path.replace(target_path)
+except Exception:
+    tmp_path.unlink(missing_ok=True)
+    raise
+PY
+}
+
 export_skwd() {
     echo "Exporting skwd-wall-v2 configuration..."
     mkdir -p "$USER_CONFIG_DIR/skwd-wall-v2"
-    cp "$CONFIG_DIR/skwd-wall-v2/config.json" "$USER_CONFIG_DIR/skwd-wall-v2/config.json"
+    merge_skwd_config "$CONFIG_DIR/skwd-wall-v2/config.json" "$USER_CONFIG_DIR/skwd-wall-v2/config.json"
     apply_skwd_drawing_defaults
     echo "✓ skwd-wall-v2 config exported to $USER_CONFIG_DIR/skwd-wall-v2/config.json"
 }

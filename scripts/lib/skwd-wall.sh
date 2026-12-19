@@ -7,12 +7,11 @@ source "${BUNDLE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}/scrip
 source "${BUNDLE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}/scripts/lib/packages.sh" 2>/dev/null || true
 source "${BUNDLE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}/scripts/lib/install-fs.sh" 2>/dev/null || true
 
-SKWD_PAPER_PLASMA_REF="v1.0.0-beta.27"
-SKWD_PAPER_PLASMA_COMMIT="45dc81ed6b690ab9552e46188238ff18cc02945b"
+SKWD_PAPER_PLASMA_REF="v1.0.0-beta.29"
+SKWD_PAPER_PLASMA_COMMIT="9c51c4a9c823fbd9534c6f6dd06d0268e14d1338"
 
 skwd_wall_binary_present() {
     command -v skwd-wall-v2 >/dev/null 2>&1 || \
-    command -v skwd-wall >/dev/null 2>&1 || \
     package_present "skwd-wall-v2" 2>/dev/null || \
     package_present "skwd-wall-v2-bin" 2>/dev/null
 }
@@ -22,7 +21,10 @@ skwd_paper_plasma_present() {
     [[ -d "${SKWD_PLASMA_DIR:-/usr/share}/plasma/wallpapers/org.skwd.wall.plasma" ]] || \
     [[ -d "${XDG_DATA_HOME:-$HOME/.local/share}/plasma/wallpapers/org.skwd.wall.plasma" ]] || \
     [[ -f "${SKWD_QML_DIR:-/usr/lib/qt6/qml}/org/skwd/wallpaper/libskwdwallpaperplugin.so" ]] || \
-    [[ -f "$HOME/.local/lib/qml/org/skwd/wallpaper/libskwdwallpaperplugin.so" ]]
+    [[ -f "/usr/lib64/qt6/qml/org/skwd/wallpaper/libskwdwallpaperplugin.so" ]] || \
+    [[ -f "/usr/lib/x86_64-linux-gnu/qt6/qml/org/skwd/wallpaper/libskwdwallpaperplugin.so" ]] || \
+    [[ -f "/usr/lib/aarch64-linux-gnu/qt6/qml/org/skwd/wallpaper/libskwdwallpaperplugin.so" ]] || \
+    [[ -f "$HOME/.local/lib/qt6/qml/org/skwd/wallpaper/libskwdwallpaperplugin.so" ]]
 }
 
 skwd_wall_present() {
@@ -104,9 +106,10 @@ install_skwd_paper_plasma_source() {
             rm -rf "$tmp_dir"
             return 1
         fi
-        if cmake -B "$tmp_dir/build" -S "$tmp_dir" -DCMAKE_INSTALL_PREFIX="${XDG_DATA_HOME:-$HOME/.local}" >/dev/null 2>&1 && \
+        if cmake -B "$tmp_dir/build" -S "$tmp_dir" -DCMAKE_INSTALL_PREFIX="$HOME/.local" >/dev/null 2>&1 && \
            cmake --build "$tmp_dir/build" >/dev/null 2>&1 && \
-           cmake --install "$tmp_dir/build" >/dev/null 2>&1; then
+           cmake --install "$tmp_dir/build" >/dev/null 2>&1 && \
+           skwd_paper_plasma_present; then
             rm -rf "$tmp_dir"
             return 0
         fi
@@ -119,44 +122,13 @@ install_skwd_paper_plasma_source() {
                --allow usr/lib/aarch64-linux-gnu/qt6/qml/org/skwd/wallpaper/ \
                --allow usr/share/plasma/wallpapers/org.skwd.wall.plasma/ \
                --allow usr/share/licenses/skwd-paper-plasma/ \
-               -- cmake --install "$tmp_dir/build-sys"; then
+               -- cmake --install "$tmp_dir/build-sys" && \
+           skwd_paper_plasma_present; then
             rm -rf "$tmp_dir"
             return 0
         fi
     fi
     rm -rf "$tmp_dir"
-    return 1
-}
-
-install_skwd_wall_source() {
-    info "Attempting to build skwd-wall from source..."
-    local src_dir="${BUNDLE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}/wallpaper-selector"
-    local built=false
-
-    if [[ -d "$src_dir" ]] && command -v cargo >/dev/null 2>&1; then
-        if cargo install --path "$src_dir" --bin skwd-wall 2>/dev/null || \
-           cargo build --release --manifest-path "$src_dir/Cargo.toml" 2>/dev/null; then
-            if regular_file "$src_dir/target/release/skwd-wall"; then
-                privileged_copy_file "$src_dir/target/release/skwd-wall" /usr/local/bin/skwd-wall-v2 0755 2>/dev/null || {
-                    mkdir -p "$HOME/.local/bin"
-                    install -m 755 "$src_dir/target/release/skwd-wall" "$HOME/.local/bin/skwd-wall-v2"
-                }
-                built=true
-            else
-                warn "Refusing to install a symlinked skwd-wall build artifact."
-            fi
-        fi
-    fi
-
-    install_skwd_paper_plasma_source || true
-
-    if [[ "$built" == "true" ]] || skwd_wall_binary_present; then
-        enable_skwd_walld_service
-        apply_skwd_wall_config
-        ok "skwd-wall built and installed successfully from source."
-        return 0
-    fi
-
     return 1
 }
 
@@ -202,9 +174,8 @@ install_skwd_wall_arch() {
         fi
     fi
 
-    warn "AUR installation failed or helper unavailable; falling back to source build for Arch (Priority 3)..."
-    caelestia_sudo pacman -S --needed --noconfirm rust cargo cmake extra-cmake-modules libplasma 2>/dev/null || true
-    install_skwd_wall_source
+    warn "AUR installation failed or helper unavailable for skwd-wall."
+    return 1
 }
 
 install_skwd_wall_fedora() {
@@ -213,12 +184,16 @@ install_skwd_wall_fedora() {
     if command -v rpm-ostree >/dev/null 2>&1; then
         if caelestia_sudo dnf5 copr enable -y piixini/skwd-wall-v2 2>/dev/null || \
            caelestia_sudo dnf copr enable -y piixini/skwd-wall-v2 2>/dev/null; then
-            if caelestia_sudo rpm-ostree install --apply-live -y skwd-wall-v2 skwd-deck skwd-paper skwd-lens skwd-lens-model skwd-drawing-model skwd-paper-plasma 2>/dev/null || \
-               caelestia_sudo rpm-ostree install -y skwd-wall-v2 skwd-paper-plasma 2>/dev/null; then
+            if caelestia_sudo rpm-ostree install --apply-live -y skwd-wall-v2 skwd-deck skwd-paper skwd-lens skwd-lens-model skwd-drawing-model skwd-paper-plasma 2>/dev/null && \
+               skwd_wall_present; then
                 enable_skwd_walld_service
                 apply_skwd_wall_config
                 ok "skwd-wall installed successfully via rpm-ostree."
                 return 0
+            fi
+            if caelestia_sudo rpm-ostree install -y skwd-wall-v2 skwd-deck skwd-paper skwd-lens skwd-lens-model skwd-drawing-model skwd-paper-plasma 2>/dev/null; then
+                warn "skwd-wall is layered with rpm-ostree and becomes available after a reboot."
+                return 3
             fi
         fi
     fi
@@ -228,6 +203,9 @@ install_skwd_wall_fedora() {
            (caelestia_sudo dnf install -y skwd-wall-v2 2>/dev/null && caelestia_sudo dnf install -y skwd-paper-plasma 2>/dev/null); then
             enable_skwd_walld_service
             if skwd_wall_present; then
+                if ! package_present "skwd-lens" 2>/dev/null; then
+                    caelestia_sudo dnf install -y skwd-lens 2>/dev/null || warn "skwd-lens could not be installed."
+                fi
                 apply_skwd_wall_config
                 ok "skwd-wall is installed via dnf (piixini/skwd-wall-v2)."
                 return 0
@@ -235,21 +213,13 @@ install_skwd_wall_fedora() {
         fi
     fi
 
-    warn "COPR installation failed; falling back to source build for Fedora (Priority 2)..."
-    caelestia_sudo dnf install -y cargo rust cmake extra-cmake-modules libplasma-devel 2>/dev/null || true
-    install_skwd_wall_source
+    warn "COPR installation failed for skwd-wall."
+    return 1
 }
 
 install_skwd_wall_debian() {
-    info "Installing skwd-wall on Debian (Priority 1: Source build)..."
-    caelestia_sudo apt-get update 2>/dev/null || true
-    caelestia_sudo apt-get install -y cargo rustc cmake extra-cmake-modules libplasma-dev build-essential 2>/dev/null || true
-    if install_skwd_wall_source; then
-        return 0
-    fi
-
-    warn "skwd-wall Debian packaging is WIP upstream and local build did not complete."
-    return 1
+    info "skwd-wall has no Debian package upstream; the built-in wallpaper engine will be used."
+    return 2
 }
 
 apply_skwd_wall_config() {
@@ -289,20 +259,35 @@ ensure_skwd_wall() {
     local status=1
     case "${BASE_DISTRO:-unknown}" in
         fedora)
-            install_skwd_wall_fedora && status=0
+            status=0
+            install_skwd_wall_fedora || status=$?
             ;;
         arch)
-            install_skwd_wall_arch && status=0
+            status=0
+            install_skwd_wall_arch || status=$?
             ;;
         debian)
-            install_skwd_wall_debian && status=0
+            status=0
+            install_skwd_wall_debian || status=$?
             ;;
         *)
-            if install_skwd_wall_arch || install_skwd_wall_fedora || install_skwd_wall_debian; then
+            status=0
+            install_skwd_wall_arch || status=$?
+            if [[ "$status" -ne 0 && "$status" -ne 3 ]]; then
                 status=0
+                install_skwd_wall_fedora || status=$?
             fi
             ;;
     esac
+
+    if [[ "$status" -eq 3 ]]; then
+        warn "skwd-wall is layered with rpm-ostree; reboot to finish the installation."
+        return 3
+    fi
+    if [[ "$status" -eq 2 ]]; then
+        warn "skwd-wall is not available on this distribution; using the built-in wallpaper engine."
+        return 2
+    fi
 
     if [[ "$status" -eq 0 ]] && skwd_wall_present; then
         finish_skwd_wall_setup

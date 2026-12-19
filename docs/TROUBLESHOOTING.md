@@ -1430,7 +1430,7 @@ Widgets**, then right-click the visualizer and choose **Configure**.
 
 ### 7.10 skwd-wall
 
-`skwd-wall-v2` renders animated and video wallpapers. Without it, the shell falls back to its own wallpaper engine and the skwd-specific settings (tags, filters, effect pipelines) are unavailable. Installation is automatic; if that fails, see [liixini/skwd-wall](https://github.com/liixini/skwd-wall).
+`skwd-wall-v2` renders animated and video wallpapers. Without it, the shell falls back to its own wallpaper engine and the skwd-specific settings (tags, filters, effect pipelines) are unavailable. Installation is automatic on Arch and Fedora; Debian has no upstream package and keeps the built-in wallpaper engine. If automatic installation fails, see [liixini/skwd-wall](https://github.com/liixini/skwd-wall).
 
 The shell treats the engine as present when the `skwd-walld` user service is active:
 
