@@ -19,6 +19,10 @@ if [[ -z "${INSTALL_ZSH+x}" ]]; then
 fi
 CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/caelestia-kde"
 DEPLOYED_DIR="$CACHE_DIR/deployed"
+# State the uninstaller needs even when the user declines to restore a backup or the
+# backup directory is gone. Recorded on the first install and never overwritten by a
+# later install or update, which would capture the Caelestia state instead.
+DURABLE_STATE_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/caelestia"
 # BACKUP_DIR is the caller's (caelestia-update names one per run); with none, every run
 # takes its own snapshot. A fresh install reuses the snapshot 00-backup-themes just made,
 # so the uninstaller has one complete pre-install restore point; an update takes its own.
@@ -92,6 +96,10 @@ fi
 
 info "Recording previous login shell..."
 getent passwd "$(id -un)" | cut -d: -f7 > "$BACKUP_DIR/previous_shell.txt"
+if [[ "$BACKUP_IS_INSTALL" -eq 1 ]] && [[ ! -f "$DURABLE_STATE_DIR/previous_shell.txt" ]]; then
+    mkdir -p "$DURABLE_STATE_DIR"
+    cp "$BACKUP_DIR/previous_shell.txt" "$DURABLE_STATE_DIR/previous_shell.txt" 2>/dev/null || true
+fi
 
 info "Backing up pre-install configs..."
 mkdir -p "$BACKUP_DIR/shellrc" "$BACKUP_DIR/.config" "$BACKUP_DIR/local"
@@ -107,6 +115,17 @@ if [[ -f "$HOME/.config/konsolerc" ]]; then
 fi
 if [[ -d "$HOME/.local/share/konsole" ]]; then
     cp -a "$HOME/.local/share/konsole" "$BACKUP_DIR/local/konsole" 2>/dev/null || true
+fi
+
+# Record whether the files the shell tweak may create existed before the install, so an
+# uninstall can remove the ones it created rather than leaving a fish/zsh-only profile.
+{
+    if [[ -f "$HOME/.config/konsolerc" ]]; then printf 'konsolerc=present\n'; else printf 'konsolerc=missing\n'; fi
+    if [[ -d "$HOME/.local/share/konsole" ]]; then printf 'dir=present\n'; else printf 'dir=missing\n'; fi
+} > "$BACKUP_DIR/konsole.state"
+if [[ "$BACKUP_IS_INSTALL" -eq 1 ]] && [[ ! -f "$DURABLE_STATE_DIR/konsole.state" ]]; then
+    mkdir -p "$DURABLE_STATE_DIR"
+    cp "$BACKUP_DIR/konsole.state" "$DURABLE_STATE_DIR/konsole.state" 2>/dev/null || true
 fi
 
 backup_shell_rc() {

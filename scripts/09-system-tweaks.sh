@@ -184,6 +184,11 @@ tweak_default_shell() {
         if [[ "$current_shell" == "$shell_path" ]]; then
             info "Shell is already set to $shell_path. Skipping chsh."
         elif fresh_install_only "the login shell"; then
+            local shell_state="${XDG_CONFIG_HOME:-$HOME/.config}/caelestia/previous_shell.txt"
+            if [[ -n "$current_shell" && ! -f "$shell_state" ]]; then
+                mkdir -p "$(dirname -- "$shell_state")"
+                printf '%s\n' "$current_shell" > "$shell_state" 2>/dev/null || true
+            fi
             caelestia_sudo_quiet chsh -s "$shell_path" "$(id -un)" 2>/dev/null || warn "Failed to change shell without prompting. You may need to run 'sudo chsh -s $shell_path $(id -un)' manually."
         fi
 

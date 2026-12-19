@@ -74,7 +74,7 @@ Singleton {
     }
 
     function terminalCommand(command: list<string>): list<string> {
-        return [...GlobalConfig.general.apps.terminal, `${Quickshell.shellDir}/assets/wrap_term_launch.sh`, ...command];
+        return root.terminalCommandFor([`${Quickshell.shellDir}/assets/wrap_term_launch.sh`, ...command]);
     }
 
     function launchInTerminal(command: list<string>, workingDirectory: string): void {
