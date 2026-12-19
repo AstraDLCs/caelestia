@@ -8,6 +8,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/privileges.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/install-fs.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/packages.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/download.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/pinned-source.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/toolchain.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/update-state.sh"
 
@@ -642,6 +643,167 @@ if [[ $WS_INSTALLED -eq 1 ]]; then
     fi
 else
     ws_leave_effect_off
+fi
+
+ROUNDED_CORNERS_REV_FILE="$BUNDLE_DIR/scripts/kde-rounded-corners-revision"
+ROUNDED_CORNERS_URL="https://github.com/matinlotfali/KDE-Rounded-Corners.git"
+RC_STAMP="${XDG_CACHE_HOME:-$HOME/.cache}/caelestia-kde/rounded-corners.installed"
+
+rc_installed_path() {
+    local dir
+    for dir in /usr/lib/qt6/plugins/kwin/effects/plugins /usr/lib64/qt6/plugins/kwin/effects/plugins; do
+        [[ -f "$dir/kwin4_effect_shapecorners.so" ]] && {
+            printf '%s\n' "$dir/kwin4_effect_shapecorners.so"
+            return 0
+        }
+    done
+    return 1
+}
+
+rc_built_effect() {
+    local build_dir="$1" built
+    shopt -s nullglob globstar
+    for built in "$build_dir"/**/kwin4_effect_shapecorners.so; do
+        shopt -u nullglob globstar
+        printf '%s\n' "$built"
+        return 0
+    done
+    shopt -u nullglob globstar
+    return 1
+}
+
+rc_signature() {
+    local built="$1" installed="$2"
+    printf '%s %s %s %s\n' \
+        "$(kwin_plugin_version)" \
+        "$RC_REV" \
+        "$(file_sha256 "$built")" \
+        "$(stat -c '%s:%Y' "$installed" 2>/dev/null || echo missing)"
+}
+
+rc_effect_up_to_date() {
+    local built installed kwin_ver
+    built="$(rc_built_effect "$RC_BUILD")" || return 1
+    installed="$(rc_installed_path)" || return 1
+    kwin_ver="$(kwin_plugin_version)"
+    if [[ -n "$kwin_ver" && "$kwin_ver" != "unknown" ]]; then
+        [[ "$(effect_kwin_version "$installed")" == "$kwin_ver" ]] || return 1
+        [[ "$(effect_kwin_version "$built")" == "$kwin_ver" ]] || return 1
+    fi
+    [[ -f "$RC_STAMP" ]] || return 1
+    [[ "$(cat "$RC_STAMP")" == "$(rc_signature "$built" "$installed")" ]]
+}
+
+rc_record_install() {
+    local built installed
+    built="$(rc_built_effect "$RC_BUILD")" || return 0
+    installed="$(rc_installed_path)" || return 0
+    mkdir -p "$(dirname "$RC_STAMP")"
+    rc_signature "$built" "$installed" > "$RC_STAMP"
+}
+
+rc_restore_darkly_rounding() {
+    local state="${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/window-rounding-darkly" original
+    command -v kwriteconfig6 >/dev/null 2>&1 || return 0
+    [[ -f "$state" ]] || return 0
+    original="$(tr -d '[:space:]' < "$state" 2>/dev/null || true)"
+    [[ "$original" == "false" ]] || original="true"
+    kwriteconfig6 --file darklyrc --group "Windeco" --key "RoundedCorners" "$original" 2>/dev/null || true
+    rm -f "$state"
+}
+
+rc_installed_effect_usable() {
+    local installed kwin_ver
+    installed="$(rc_installed_path)" || return 1
+    kwin_ver="$(kwin_plugin_version)"
+    [[ -z "$kwin_ver" || "$kwin_ver" == "unknown" || "$(effect_kwin_version "$installed")" == "$kwin_ver" ]]
+}
+
+rc_leave_effect_off() {
+    rm -f "$RC_STAMP"
+    if rc_installed_effect_usable; then
+        return 0
+    fi
+
+    if command -v kwriteconfig6 >/dev/null 2>&1; then
+        kwriteconfig6 --file kwinrc --group Plugins --key kwin4_effect_shapecornersEnabled false 2>/dev/null || true
+    fi
+    if command -v qdbus6 >/dev/null 2>&1; then
+        qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect kwin4_effect_shapecorners 2>/dev/null || true
+        qdbus6 org.kde.KWin /KWin reconfigure 2>/dev/null || true
+    fi
+    rc_restore_darkly_rounding
+    info "Rounded window corners stay off until the effect can be installed."
+}
+
+info "Building and installing rounded corners KWin effect..."
+RC_INSTALLED=0
+RC_SOURCE=""
+RC_BUILD=""
+RC_REV=""
+if [[ ! -f "$ROUNDED_CORNERS_REV_FILE" ]]; then
+    warn "Missing KDE-Rounded-Corners revision file; skipping the rounded corners effect."
+    rc_leave_effect_off
+elif ! RC_REV="$(<"$ROUNDED_CORNERS_REV_FILE")" || [[ ! "$RC_REV" =~ ^[0-9a-f]{40}$ ]]; then
+    warn "Invalid KDE-Rounded-Corners revision; skipping the rounded corners effect."
+    RC_REV=""
+    rc_leave_effect_off
+elif ! RC_SOURCE="$(fetch_pinned_git_source kde-rounded-corners "$ROUNDED_CORNERS_URL" "$RC_REV" 2>/dev/null)"; then
+    warn "Could not fetch KDE-Rounded-Corners at $RC_REV; skipping the rounded corners effect."
+    rc_leave_effect_off
+else
+    RC_BUILD="${XDG_CACHE_HOME:-$HOME/.cache}/caelestia-kde/rounded-corners-build-${RC_REV}"
+    rc_target_kwin_ver="$(kwin_plugin_version)"
+    if rc_prev_built="$(rc_built_effect "$RC_BUILD" 2>/dev/null)"; then
+        if [[ -n "$rc_target_kwin_ver" && "$rc_target_kwin_ver" != "unknown" ]] \
+            && [[ "$(effect_kwin_version "$rc_prev_built")" != "$rc_target_kwin_ver" ]]; then
+            info "KWin version changed ($rc_target_kwin_ver) — cleaning rounded corners build cache..."
+            rm -rf "$RC_BUILD"
+        fi
+    fi
+    prepare_build_dir "$RC_BUILD"
+    if cmake -G "$CMAKE_GENERATOR" -B "$RC_BUILD" -S "$RC_SOURCE" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr >/dev/null; then
+        RC_BUILD_LOG="${XDG_CACHE_HOME:-$HOME/.cache}/caelestia-kde/rounded-corners-build.log"
+        if ! caelestia_build cmake --build "$RC_BUILD" -j"$BUILD_JOBS" -- -l "$BUILD_LOAD" >"$RC_BUILD_LOG" 2>&1; then
+            warn "Rounded corners effect build failed. Full log: $RC_BUILD_LOG"
+            show_build_errors "$RC_BUILD_LOG"
+            rc_leave_effect_off
+        elif rc_effect_up_to_date; then
+            info "Rounded corners effect already up to date; skipping system install."
+            RC_INSTALLED=1
+        elif ! install_staged_tree / \
+            --allow usr/lib/qt6/plugins/kwin/effects/plugins/kwin4_effect_shapecorners.so \
+            --allow usr/lib64/qt6/plugins/kwin/effects/plugins/kwin4_effect_shapecorners.so \
+            --allow usr/lib/qt6/plugins/kwin/effects/configs/kwin_shapecorners_config.so \
+            --allow usr/lib64/qt6/plugins/kwin/effects/configs/kwin_shapecorners_config.so \
+            --allow usr/share/kwin/shaders/shapecorners.frag \
+            --allow usr/share/kwin/shaders/shapecorners_core.frag \
+            --allow usr/share/locale/ \
+            -- cmake --install "$RC_BUILD"; then
+            warn "Rounded corners effect system installation failed."
+            rc_leave_effect_off
+        else
+            RC_INSTALLED=1
+            rc_record_install
+        fi
+    else
+        warn "Rounded corners effect configuration failed; skipping KWin effect build."
+        rc_leave_effect_off
+    fi
+fi
+
+if [[ $RC_INSTALLED -eq 1 ]]; then
+    # The shell owns enabling and configuring the effect; here we only reload an
+    # already-enabled instance after replacing its binary.
+    if command -v kreadconfig6 >/dev/null 2>&1 && command -v qdbus6 >/dev/null 2>&1; then
+        rc_enabled="$(kreadconfig6 --file kwinrc --group Plugins --key kwin4_effect_shapecornersEnabled 2>/dev/null || true)"
+        if [[ "$rc_enabled" == "true" ]]; then
+            qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect kwin4_effect_shapecorners 2>/dev/null || true
+            qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect kwin4_effect_shapecorners 2>/dev/null || true
+            qdbus6 org.kde.KWin /KWin reconfigure 2>/dev/null || true
+        fi
+    fi
+    ok "Installed rounded corners KWin effect."
 fi
 
 QML_BASE="$HOME/.local/lib/qt6/qml"

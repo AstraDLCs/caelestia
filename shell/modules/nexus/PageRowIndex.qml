@@ -314,7 +314,13 @@ QtObject {
         },
         {
             label: qsTr("Corner radius scale"),
-            description: qsTr("Multiplies the shell's corner rounding"),
+            description: qsTr("Multiplies the shell and window corner rounding"),
+            section: qsTr("Theme & Effects"),
+            pageIdx: 0,
+            subPage: "appearance"
+        },
+        {
+            label: qsTr("Rounded window corners"),
             section: qsTr("Theme & Effects"),
             pageIdx: 0,
             subPage: "appearance"

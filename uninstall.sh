@@ -616,7 +616,7 @@ if [[ -z "$SELECTED_KNSV" ]]; then
     if [[ -n "$SELECTED_BACKUP" ]]; then
         info "Restoring core KDE configuration files from backup..."
         for kde_cfg in \
-            kdeglobals ksplashrc plasmarc kwinrc kwinrulesrc kcminputrc \
+            kdeglobals ksplashrc plasmarc kwinrc kwinrulesrc kcminputrc darklyrc \
             plasma-org.kde.plasma.desktop-appletsrc; do
             if [[ -f "$SELECTED_BACKUP/.config/$kde_cfg" ]]; then
                 if cp "$SELECTED_BACKUP/.config/$kde_cfg" "$HOME/.config/$kde_cfg"; then
@@ -652,7 +652,33 @@ ensure_plasma_panel
 kwriteconfig6 --file kwinrc --group "Plugins" --key "quickshell-kde-bridgeEnabled" "false" 2>/dev/null || true
 kwriteconfig6 --file kwinrc --group "Plugins" --key "krohnkiteEnabled"             "false" 2>/dev/null || true
 kwriteconfig6 --file kwinrc --group "Plugins" --key "kwin_workspace_trackerEnabled" "false" 2>/dev/null || true
-ok "Disabled KWin plugins: quickshell-kde-bridge, krohnkite, kwin_workspace_tracker"
+kwriteconfig6 --file kwinrc --group "Plugins" --key "kwin4_effect_shapecornersEnabled" "false" 2>/dev/null || true
+if command -v qdbus6 >/dev/null 2>&1; then
+    qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect kwin4_effect_shapecorners >/dev/null 2>&1 || true
+fi
+ok "Disabled KWin plugins: quickshell-kde-bridge, krohnkite, kwin_workspace_tracker, kwin4_effect_shapecorners"
+
+for rounded_corner_key in \
+    Size InactiveCornerRadius \
+    DisableRoundMaximize DisableOutlineMaximize DisableRoundTile DisableOutlineTile \
+    DisableRoundFullScreen DisableOutlineFullScreen UseNativeDecorationShadows \
+    ActiveOutlineUseCustom InactiveOutlineUseCustom ActiveOutlineUsePalette InactiveOutlineUsePalette \
+    OutlineColor InactiveOutlineColor ActiveOutlineAlpha InactiveOutlineAlpha \
+    OutlineThickness InactiveOutlineThickness OutlineIsGradient InactiveOutlineIsGradient \
+    SecondOutlineThickness InactiveSecondOutlineThickness SecondOutlineIsGradient InactiveSecondOutlineIsGradient \
+    OuterOutlineThickness InactiveOuterOutlineThickness OuterOutlineIsGradient InactiveOuterOutlineIsGradient; do
+    kwriteconfig6 --file kwinrc --group "Round-Corners" --key "$rounded_corner_key" --delete 2>/dev/null || true
+done
+ok "Removed the Caelestia rounded corners settings from kwinrc"
+
+DARKLY_ROUNDING_STATE="${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/window-rounding-darkly"
+if [[ -f "$DARKLY_ROUNDING_STATE" ]]; then
+    original_rounded="$(tr -d '[:space:]' < "$DARKLY_ROUNDING_STATE" 2>/dev/null || true)"
+    [[ "$original_rounded" == "false" ]] || original_rounded="true"
+    kwriteconfig6 --file darklyrc --group "Windeco" --key "RoundedCorners" "$original_rounded" 2>/dev/null || true
+    rm -f "$DARKLY_ROUNDING_STATE"
+    ok "Restored Darkly corner rounding."
+fi
 
 remove_caelestia_kwin_rules
 if (( $? == 2 )); then
@@ -1070,10 +1096,28 @@ for link in /usr/local/bin/sass /usr/local/bin/qdbus6 /usr/local/bin/caelestia /
     fi
 done
 
-for effect_lib in /usr/lib/qt6/plugins/kwin/effects/plugins/kwin_workspace_tracker.so /usr/lib64/qt6/plugins/kwin/effects/plugins/kwin_workspace_tracker.so; do
+for effect_lib in \
+    /usr/lib/qt6/plugins/kwin/effects/plugins/kwin_workspace_tracker.so \
+    /usr/lib64/qt6/plugins/kwin/effects/plugins/kwin_workspace_tracker.so \
+    /usr/lib/qt6/plugins/kwin/effects/plugins/kwin4_effect_shapecorners.so \
+    /usr/lib64/qt6/plugins/kwin/effects/plugins/kwin4_effect_shapecorners.so \
+    /usr/lib/qt6/plugins/kwin/effects/configs/kwin_shapecorners_config.so \
+    /usr/lib64/qt6/plugins/kwin/effects/configs/kwin_shapecorners_config.so; do
     if [[ -f "$effect_lib" ]]; then
         caelestia_sudo rm -f "$effect_lib"
         ok "Removed system KWin effect: $effect_lib"
+    fi
+done
+for rounded_corner_mo in /usr/share/locale/*/LC_MESSAGES/kcmcorners.mo; do
+    if [[ -f "$rounded_corner_mo" ]]; then
+        caelestia_sudo rm -f "$rounded_corner_mo"
+        ok "Removed rounded corners translation: $rounded_corner_mo"
+    fi
+done
+for rounded_corner_shader in /usr/share/kwin/shaders/shapecorners.frag /usr/share/kwin/shaders/shapecorners_core.frag; do
+    if [[ -f "$rounded_corner_shader" ]]; then
+        caelestia_sudo rm -f "$rounded_corner_shader"
+        ok "Removed rounded corners shader: $rounded_corner_shader"
     fi
 done
 

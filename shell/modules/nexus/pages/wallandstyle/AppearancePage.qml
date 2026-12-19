@@ -258,12 +258,21 @@ PageBase {
             StepperRow {
                 reset: ({ node: GlobalConfig.appearance.rounding, setting: "scale" })
                 label: qsTr("Corner radius scale")
-                subtext: qsTr("Multiplies the shell's corner rounding")
+                subtext: qsTr("Multiplies the shell and window corner rounding")
                 value: GlobalConfig.appearance.rounding.scale
                 from: 0.5
                 to: 2.0
                 stepSize: 0.1
                 onMoved: v => GlobalConfig.appearance.rounding.scale = v
+            }
+
+            ToggleRow {
+                reset: ({ node: GlobalConfig.appearance, setting: "windowRounding" })
+                text: qsTr("Rounded window corners")
+                subtext: !WindowRounding.available ? qsTr("The rounded corners effect is not installed") : WindowRounding.failed ? qsTr("The rounded corners effect could not be loaded") : qsTr("Round the corners of application windows")
+                checked: WindowRounding.available && GlobalConfig.appearance.windowRounding
+                enabled: WindowRounding.available
+                onToggled: GlobalConfig.appearance.windowRounding = checked
             }
 
             StepperRow {

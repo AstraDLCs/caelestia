@@ -120,6 +120,7 @@ CORE_PACKAGES=(
     libkf6globalaccel-dev libkf6windowsystem-dev libkf6guiaddons-dev
     libkf6coreaddons-dev kwin-dev libkf6pulseaudioqt-dev libpulse-dev
     libkf6config-dev libkf6networkmanagerqt-dev libkpipewire-dev
+    libkf6kcmutils-dev libkf6configwidgets-dev libkf6i18n-dev
     libepoxy-dev libdrm-dev
 
     libkf6runner-dev baloo6

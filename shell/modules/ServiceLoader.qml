@@ -8,6 +8,7 @@ Scope {
         ConfigMigrations;
         Notifs;
         Cursors;
+        WindowRounding;
     }
 
     Timer {
