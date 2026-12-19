@@ -85,10 +85,13 @@ test_the_session_icon_fields_show_what_they_change() {
     local session="$REPO_ROOT/shell/modules/nexus/pages/SessionPage.qml"
     local list="$REPO_ROOT/shell/modules/nexus/common/SessionEntryList.qml"
     local add_btn="$REPO_ROOT/shell/modules/nexus/common/AddSessionEntryButton.qml"
+    local field_row="$REPO_ROOT/shell/modules/nexus/common/FormTextFieldRow.qml"
     assert_file_contains "$session" 'SessionEntryList' \
         "session page embeds the reorderable entry list"
-    assert_file_contains "$list" 'text: iconField.text.length > 0 ? iconField.text : "help"' \
+    assert_file_contains "$list" 'previewIcon: iconRow.field.text.length > 0 ? iconRow.field.text : "help"' \
         "the entry editor previews the Material icon live"
+    assert_file_contains "$field_row" 'text: root.previewIcon.length > 0 ? root.previewIcon : "help"' \
+        "FormTextFieldRow renders the live Material icon preview"
     assert_file_contains "$list" 'qsTr("Material icon name")' \
         "the icon field says what kind of name it wants"
     assert_file_contains "$add_btn" 'qsTr("Material icon name")' \
