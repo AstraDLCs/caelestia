@@ -7,7 +7,7 @@ import re
 import sys
 
 TITLE_RE = re.compile(
-    r"^(major|feat|fix|perf|docs|refactor|test|build|ci|chore|style|revert|i18n)"
+    r"^(major|feat|fix|perf|docs|refactor|test|build|ci|chore|style|revert)"
     r"(\([a-z0-9][a-z0-9-]*\))?: .+$"
 )
 ISSUE_REF_RE = re.compile(
