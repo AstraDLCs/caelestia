@@ -167,7 +167,7 @@ Item {
             id: avatarClip
 
             anchors.fill: parent
-            layer.enabled: avatarClip.visible && root.visible
+            layer.enabled: avatar.visible && root.visible
             layer.smooth: true
             layer.effect: Mask {
                 maskSource: avatarMask
@@ -191,12 +191,12 @@ Item {
                     id: face
 
                     anchors.fill: parent
-                    path: Style.avatarPath !== "" ? Style.avatarPath : `${Paths.home}/.face`
+                    path: (avatar.visible && root.visible) ? (Style.avatarPath !== "" ? Style.avatarPath : `${Paths.home}/.face`) : ""
                 }
 
                 Loader {
                     anchors.centerIn: parent
-                    active: face.status !== Image.Ready
+                    active: avatar.visible && root.visible && face.status !== Image.Ready
 
                     sourceComponent: MaterialIcon {
                         text: "person"
@@ -212,7 +212,7 @@ Item {
 
             anchors.fill: parent
             visible: false
-            layer.enabled: avatarClip.visible && root.visible
+            layer.enabled: avatar.visible && root.visible
 
             Rectangle {
                 anchors.fill: parent
