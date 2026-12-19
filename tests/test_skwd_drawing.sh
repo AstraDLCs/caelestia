@@ -88,7 +88,7 @@ assert data.get("components", {}).get("wallpaperSelector", {}).get("enabled") is
 PY
 }
 
-test_compat_wrapper_uses_cpu_stream_for_static_assignments() {
+test_compat_wrapper_handles_static_streams() {
     local tmp fake_bin output
     tmp="$(new_tmpdir)"
     fake_bin="$tmp/fake-paper-v2"
@@ -97,6 +97,9 @@ test_compat_wrapper_uses_cpu_stream_for_static_assignments() {
 printf 'gpu=%s\n' "${SKWD_PAPER_PLASMA_GPU_STREAM-unset}"
 printf 'device=%s\n' "${SKWD_PAPER_PLASMA_DEVICE_UUID-unset}"
 printf 'driver=%s\n' "${SKWD_PAPER_PLASMA_DRIVER_UUID-unset}"
+printf 'intel_debug=%s\n' "${INTEL_DEBUG-unset}"
+printf 'vk_layer_path=%s\n' "${VK_LAYER_PATH-unset}"
+printf 'vk_instance_layers=%s\n' "${VK_INSTANCE_LAYERS-unset}"
 printf 'args=%s\n' "$*"
 EOF
     chmod +x "$fake_bin"
@@ -106,6 +109,7 @@ EOF
         SKWD_PAPER_PLASMA_GPU_STREAM=1 \
         SKWD_PAPER_PLASMA_DEVICE_UUID='' \
         SKWD_PAPER_PLASMA_DRIVER_UUID='' \
+        SKWD_COMPAT_LAYER_DIR="$tmp/no-layer" \
         bash "$COMPAT_WRAPPER" --assignment '{"kind":"static","source":"caelestia-digital/a.png"}' \
         --stream 'fd=3,size=2880x1920,fps=30,output=eDP-1,frame_fd=4'
     )" || fail "compat wrapper failed for static assignment"
@@ -120,15 +124,48 @@ EOF
         SKWD_PAPER_PLASMA_GPU_STREAM=1 \
         SKWD_PAPER_PLASMA_DEVICE_UUID='' \
         SKWD_PAPER_PLASMA_DRIVER_UUID='' \
+        SKWD_COMPAT_LAYER_DIR="$tmp/no-layer" \
         bash "$COMPAT_WRAPPER" \
         --assignment '{"kind":"static","source":"caelestia-digital/a.png","transition":{"effect":"drawing"}}' \
         --stream 'fd=3,size=2880x1920,fps=30,output=eDP-1,frame_fd=4' \
         --stream 'fd=5,size=2560x1440,fps=30,output=DP-1,frame_fd=6'
-    )" || fail "compat wrapper failed for static transition"
-    assert_contains "$output" "size=768x512,fps=30" \
-        "static transitions must cap the 2880x1920 stream"
-    assert_contains "$output" "size=768x432,fps=30" \
-        "static transitions must cap the 2560x1440 stream"
+    )" || fail "compat wrapper failed for shared static transition"
+    assert_contains "$output" "gpu=0" "shared static transitions must use the CPU stream"
+    assert_contains "$output" "size=1280x852,fps=30" \
+        "shared static transitions must cap the 2880x1920 stream"
+    assert_contains "$output" "size=1280x720,fps=30" \
+        "shared static transitions must cap the 2560x1440 stream"
+
+    output="$(
+        SKWD_PAPER_REAL_BIN="$fake_bin" \
+        SKWD_PAPER_PLASMA_GPU_STREAM=1 \
+        SKWD_PAPER_PLASMA_DEVICE_UUID='' \
+        SKWD_PAPER_PLASMA_DRIVER_UUID='' \
+        SKWD_COMPAT_LAYER_DIR="$tmp/no-layer" \
+        bash "$COMPAT_WRAPPER" \
+        --assignment '{"kind":"static","source":"caelestia-digital/a.png","transition":{"effect":"drawing"}}' \
+        --stream 'fd=3,size=2880x1920,fps=30,output=eDP-1,frame_fd=4'
+    )" || fail "compat wrapper failed for single-output static transition"
+    assert_contains "$output" "gpu=0" "single-output static transitions must use the CPU stream"
+    assert_contains "$output" "size=2880x1920,fps=30" \
+        "single-output static transitions must keep full resolution"
+
+    output="$(
+        SKWD_PAPER_REAL_BIN="$fake_bin" \
+        SKWD_PAPER_PLASMA_GPU_STREAM=1 \
+        SKWD_PAPER_PLASMA_DEVICE_UUID='' \
+        SKWD_PAPER_PLASMA_DRIVER_UUID='' \
+        SKWD_COMPAT_LAYER_DIR="$tmp/no-layer" \
+        bash "$COMPAT_WRAPPER" \
+        --assignment '{"kind":"static","source":"caelestia-digital/a.png","transition":{"effect":"drawing"}}' \
+        --stream=fd=3,size=2880x1920,fps=30,output=eDP-1,frame_fd=4 \
+        --stream=fd=5,size=2560x1440,fps=30,output=DP-1,frame_fd=6
+    )" || fail "compat wrapper failed for inline shared static transition"
+    assert_contains "$output" "gpu=0" "inline shared static transitions must use the CPU stream"
+    assert_contains "$output" "size=1280x852,fps=30" \
+        "inline shared static transitions must cap the 2880x1920 stream"
+    assert_contains "$output" "size=1280x720,fps=30" \
+        "inline shared static transitions must cap the 2560x1440 stream"
 
     output="$(
         SKWD_PAPER_REAL_BIN="$fake_bin" \
@@ -144,6 +181,157 @@ EOF
     assert_contains "$output" "driver=abcdef0123456789abcdef0123456789" \
         "non-empty driver UUID must be preserved"
     assert_contains "$output" "size=2560x1440" "video streams must keep their resolution"
+}
+
+test_compat_wrapper_enables_gpu_stream_with_layer() {
+    local tmp fake_bin output
+    tmp="$(new_tmpdir)"
+    fake_bin="$tmp/fake-paper-v2"
+    cat > "$fake_bin" <<'EOF'
+#!/bin/sh
+printf 'gpu=%s\n' "${SKWD_PAPER_PLASMA_GPU_STREAM-unset}"
+printf 'intel_debug=%s\n' "${INTEL_DEBUG-unset}"
+printf 'vk_layer_path=%s\n' "${VK_LAYER_PATH-unset}"
+printf 'vk_instance_layers=%s\n' "${VK_INSTANCE_LAYERS-unset}"
+printf 'args=%s\n' "$*"
+EOF
+    chmod +x "$fake_bin"
+    mkdir -p "$tmp/layer" "$tmp/drm/renderD128/device" "$tmp/drivers/xe" \
+        "$tmp/drm-i915/renderD128/device" "$tmp/drivers/i915"
+    : > "$tmp/layer/libskwd_gpu_stream.so"
+    printf '{}\n' > "$tmp/layer/VK_LAYER_SKWD_gpu_stream.json"
+    printf '0x8086\n' > "$tmp/drm/renderD128/device/vendor"
+    ln -s "$tmp/drivers/xe" "$tmp/drm/renderD128/device/driver"
+    printf '0x8086\n' > "$tmp/drm-i915/renderD128/device/vendor"
+    ln -s "$tmp/drivers/i915" "$tmp/drm-i915/renderD128/device/driver"
+
+    output="$(
+        SKWD_PAPER_REAL_BIN="$fake_bin" \
+        SKWD_PAPER_PLASMA_GPU_STREAM=1 \
+        SKWD_COMPAT_LAYER_DIR="$tmp/layer" \
+        SKWD_COMPAT_DRM_ROOT="$tmp/drm" \
+        bash "$COMPAT_WRAPPER" \
+        --assignment '{"kind":"static","source":"caelestia-digital/a.png","transition":{"effect":"drawing"}}' \
+        --stream 'fd=3,size=2880x1920,fps=30,output=eDP-1,frame_fd=4' \
+        --stream 'fd=5,size=2560x1440,fps=30,output=DP-1,frame_fd=6'
+    )" || fail "compat wrapper failed for Intel xe GPU stream"
+    assert_contains "$output" "gpu=1" "Intel xe with the layer must keep the GPU stream"
+    assert_contains "$output" "intel_debug=noccs" \
+        "GPU stream workaround must disable Intel color compression"
+    assert_contains "$output" "vk_layer_path=$tmp/layer" \
+        "GPU stream workaround must expose the layer directory"
+    assert_contains "$output" "vk_instance_layers=VK_LAYER_SKWD_gpu_stream" \
+        "GPU stream workaround must force the layer"
+    assert_contains "$output" "size=2880x1920,fps=30" \
+        "GPU stream transitions must keep the 2880x1920 stream full size"
+    assert_contains "$output" "size=2560x1440,fps=30" \
+        "GPU stream transitions must keep the 2560x1440 stream full size"
+    assert_not_contains "$output" "size=1280" "GPU stream transitions must not be downscaled"
+
+    output="$(
+        SKWD_PAPER_REAL_BIN="$fake_bin" \
+        SKWD_PAPER_PLASMA_GPU_STREAM=1 \
+        SKWD_COMPAT_LAYER_DIR="$tmp/layer" \
+        SKWD_COMPAT_DRM_ROOT="$tmp/drm-i915" \
+        bash "$COMPAT_WRAPPER" \
+        --assignment '{"kind":"static","source":"caelestia-digital/a.png","transition":{"effect":"drawing"}}' \
+        --stream 'fd=3,size=2880x1920,fps=30,output=eDP-1,frame_fd=4' \
+        --stream 'fd=5,size=2560x1440,fps=30,output=DP-1,frame_fd=6'
+    )" || fail "compat wrapper failed for i915 GPU stream"
+    assert_contains "$output" "gpu=0" "i915 Intel GPUs must keep the CPU fallback"
+    assert_contains "$output" "size=1280x852,fps=30" \
+        "CPU fallback must still cap shared transitions"
+
+    output="$(
+        SKWD_PAPER_REAL_BIN="$fake_bin" \
+        SKWD_PAPER_PLASMA_GPU_STREAM=1 \
+        SKWD_COMPAT_GPU_STREAM=0 \
+        SKWD_COMPAT_LAYER_DIR="$tmp/layer" \
+        SKWD_COMPAT_DRM_ROOT="$tmp/drm" \
+        bash "$COMPAT_WRAPPER" \
+        --assignment '{"kind":"static","source":"caelestia-digital/a.png","transition":{"effect":"drawing"}}' \
+        --stream 'fd=3,size=2880x1920,fps=30,output=eDP-1,frame_fd=4' \
+        --stream 'fd=5,size=2560x1440,fps=30,output=DP-1,frame_fd=6'
+    )" || fail "compat wrapper failed with GPU stream disabled"
+    assert_contains "$output" "gpu=0" "SKWD_COMPAT_GPU_STREAM=0 must force the CPU stream"
+    assert_contains "$output" "size=1280x852,fps=30" \
+        "explicit CPU fallback must still cap shared transitions"
+
+    output="$(
+        SKWD_PAPER_REAL_BIN="$fake_bin" \
+        SKWD_PAPER_PLASMA_GPU_STREAM=1 \
+        SKWD_COMPAT_LAYER_DIR="$tmp/missing-layer" \
+        SKWD_COMPAT_DRM_ROOT="$tmp/drm" \
+        bash "$COMPAT_WRAPPER" \
+        --assignment '{"kind":"static","source":"caelestia-digital/a.png","transition":{"effect":"drawing"}}' \
+        --stream 'fd=3,size=2880x1920,fps=30,output=eDP-1,frame_fd=4' \
+        --stream 'fd=5,size=2560x1440,fps=30,output=DP-1,frame_fd=6'
+    )" || fail "compat wrapper failed without a layer"
+    assert_contains "$output" "gpu=0" "missing GPU stream layer must keep the CPU fallback"
+    assert_not_contains "$output" "VK_LAYER_SKWD_gpu_stream" \
+        "missing layer must not force the GPU stream layer"
+}
+
+test_export_installs_gpu_stream_layer() {
+    local tmp
+    tmp="$(new_tmpdir)"
+    mkdir -p "$tmp/user-config" "$tmp/walls/caelestia-digital" "$tmp/bin"
+    : > "$tmp/walls/caelestia-digital/a_house_in_the_snow.png"
+    cat > "$tmp/bin/cc" <<'EOF'
+#!/bin/bash
+out=""
+prev=""
+for arg in "$@"; do
+    if [[ "$prev" == "-o" ]]; then
+        out="$arg"
+    fi
+    prev="$arg"
+done
+[[ -n "$out" ]] || exit 1
+printf 'fake layer\n' > "$out"
+EOF
+    chmod +x "$tmp/bin/cc"
+
+    (
+        export CAELESTIA_CONFIG_DIR="$REPO_ROOT/shell/scripts/plasma-config"
+        export CAELESTIA_USER_CONFIG_DIR="$tmp/user-config"
+        export CAELESTIA_WALLPAPERS_DIR="$tmp/walls"
+        export CAELESTIA_TEST_MODE=1
+        export PATH="$tmp/bin:$PATH"
+        export CC=cc
+        bash "$EXPORT_SCRIPT" skwd >/dev/null
+    ) || fail "export-plasma-config.sh skwd failed to install GPU stream layer"
+
+    python3 - "$tmp/user-config" <<'PY' || fail "export should install the GPU stream layer manifest"
+import json
+import os
+import sys
+
+layer_dir = os.path.join(sys.argv[1], "caelestia", "skwd-gpu-stream")
+so = os.path.join(layer_dir, "libskwd_gpu_stream.so")
+manifest = os.path.join(layer_dir, "VK_LAYER_SKWD_gpu_stream.json")
+assert os.path.isfile(so), so
+data = json.load(open(manifest, encoding="utf-8"))
+layer = data.get("layer", {})
+assert layer.get("name") == "VK_LAYER_SKWD_gpu_stream", layer
+assert layer.get("library_path") == so, layer
+assert os.path.isabs(layer["library_path"]), layer
+PY
+}
+
+test_gpu_stream_layer_source_compiles() {
+    local tmp compiler
+    tmp="$(new_tmpdir)"
+    for compiler in "${CC:-}" cc gcc clang; do
+        [[ -n "$compiler" ]] || continue
+        command -v "$compiler" >/dev/null 2>&1 || continue
+        if ! "$compiler" -Wall -Wextra -Werror -shared -fPIC -o "$tmp/libskwd_gpu_stream.so" \
+            "$REPO_ROOT/shell/scripts/skwd-gpu-stream/layer.c" 2>"$tmp/err"; then
+            fail "GPU stream layer must compile standalone: $(cat "$tmp/err")"
+        fi
+        return 0
+    done
+    skip_test "no C compiler available"
 }
 
 test_adopt_script_registers_pack_and_restarts_daemon() {
