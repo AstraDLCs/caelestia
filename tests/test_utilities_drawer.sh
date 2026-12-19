@@ -63,6 +63,14 @@ test_a_centred_panel_keeps_out_of_the_side_column() {
         "and the column is only as wide as the part of it that is showing"
     assert_contains "$panels" 'Math.min(centred, parent.width - column - width - gap)' \
         "the dashboard is centred on the room the column leaves, or its right edge ends up under the cards"
+    assert_contains "$panels" 'function windowCentredX(itemWidth: real): real' \
+        "centred panels target the full window centre instead of shifting when bar or dock offsets change"
+    assert_contains "$panels" 'root.barRightOffset + root.dockRightOffset - root.barLeftOffset - root.dockLeftOffset' \
+        "windowCentredX compensates for bar and dock side offsets while clamping inside Panels"
+    assert_contains "$panels" 'return root.clearSideColumnX(root.windowCentredX(width), width)' \
+        "the centred launcher also clears the side column without shifting for bar/dock offsets"
+    assert_contains "$panels" 'return root.clearSideColumnX(Math.max(0, Math.min(parent.width - width, root.osLogoPos.x - width / 2)), width);' \
+        "horizontal OS-logo launcher positioning also clears the side column"
 }
 
 test_a_popout_in_the_stack_s_corner_pushes_it_aside() {
