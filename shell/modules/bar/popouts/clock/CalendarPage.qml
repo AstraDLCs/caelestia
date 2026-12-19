@@ -637,7 +637,7 @@ ColumnLayout {
 
             IconButton {
                 isRound: true
-                icon: "event"
+                icon: "add"
                 type: IconButton.Text
                 font: Tokens.font.icon.builders.small.size(Tokens.font.icon.small.pointSize * root.fontScale).build()
                 padding: Tokens.padding.extraSmall
