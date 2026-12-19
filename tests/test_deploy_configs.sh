@@ -85,6 +85,29 @@ test_an_update_snapshot_is_marked_as_one() {
     assert_file_missing "$snapshot/install-backup"
 }
 
+test_zsh_config_is_deployed_and_local_edits_are_kept() {
+    local root home bin out
+    root="$(new_tmpdir)"
+    home="$root/home"
+    bin="$root/bin"
+    make_bundle "$root/bundle" "$home" "$bin"
+    mkdir -p "$root/bundle/src/dots-extra/zsh" "$root/bundle/src/dots-extra/fish"
+    printf '# caelestia zsh\n' > "$root/bundle/src/dots-extra/zsh/.zshrc"
+    printf '# caelestia fish\n' > "$root/bundle/src/dots-extra/fish/config.fish"
+
+    out="$(run_step "$root/bundle" "$home" "$bin" 0)"
+    assert_status 0 $? "the config step should succeed"
+    assert_file_contains "$home/.zshrc" "# caelestia zsh" \
+        "zsh is the default shell, so its config is deployed to ~/.zshrc"
+    assert_file_missing "$home/.config/fish/config.fish" \
+        "the fish config is left out unless fish is the chosen shell"
+
+    printf 'mine\n' >> "$home/.zshrc"
+    run_step "$root/bundle" "$home" "$bin" 0 > /dev/null
+    assert_contains "$(cat "$home/.zshrc")" "mine" \
+        "a locally edited zshrc is preserved on the next deployment"
+}
+
 test_a_fresh_install_adds_to_the_snapshot_it_was_handed() {
     local root home bin shared out snapshots
     root="$(new_tmpdir)"

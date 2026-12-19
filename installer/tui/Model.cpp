@@ -220,7 +220,8 @@ void apply_preset(const Menu& menu, const std::string& preset,
     if (preset != "minimal")
         return;
     static const std::set<std::string> off = {
-        "INSTALL_FISH",        "INSTALL_PAPIRUS", "INSTALL_DARKLY",   "INSTALL_KVANTUM",
+        "INSTALL_FISH",        "INSTALL_ZSH",     "INSTALL_PAPIRUS",  "INSTALL_DARKLY",
+        "INSTALL_KVANTUM",
         "INSTALL_THUNAR",      "INSTALL_VSCODE",  "INSTALL_ZED",      "INSTALL_SPICETIFY",
         "INSTALL_DISCORD",     "INSTALL_TODOIST", "INSTALL_FIREFOX_THEME",
         "APPLY_DARKLY",        "APPLY_FONTS",     "APPLY_LOCKSCREEN", "INSTALL_SDDM",
@@ -242,11 +243,12 @@ void apply_preset(const Menu& menu, const std::string& preset,
 void normalize_answers(const Menu& menu, std::map<std::string, std::string>& answers) {
     const Choice* shell = menu.find("DEFAULT_SHELL");
     if (shell) {
-        std::string value = answers.count("DEFAULT_SHELL") ? answers["DEFAULT_SHELL"] : "fish";
+        std::string value = answers.count("DEFAULT_SHELL") ? answers["DEFAULT_SHELL"] : "zsh";
         if (std::find(shell->options.begin(), shell->options.end(), value) == shell->options.end())
             value = shell->default_value;
         answers["DEFAULT_SHELL"] = value;
         answers["INSTALL_FISH"] = value == "fish" ? "true" : "false";
+        answers["INSTALL_ZSH"] = value == "zsh" ? "true" : "false";
     }
     const Choice* sddm = menu.find("SDDM_THEME_VARIANT");
     if (sddm && answers.count("SDDM_THEME_VARIANT")) {
@@ -302,7 +304,7 @@ bool validate_answer_values(const Menu& menu, const std::map<std::string, std::s
 
 RowState row_state(const Choice& choice, const std::map<std::string, std::string>& answers) {
     RowState state;
-    if (choice.id == "INSTALL_FISH") {
+    if (choice.id == "INSTALL_FISH" || choice.id == "INSTALL_ZSH") {
         state.show = false;
         return state;
     }
@@ -409,7 +411,7 @@ Plan build_plan(Action action, const Menu& menu, const Answers& answers, const F
         plan.run_count = 1;
     }
 
-    std::set<std::string> hidden = {"INSTALL_FISH"};
+    std::set<std::string> hidden = {"INSTALL_FISH", "INSTALL_ZSH"};
     for (const auto& choice : menu.flat()) {
         if (choice.type == "action" || hidden.count(choice.id))
             continue;

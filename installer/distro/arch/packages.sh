@@ -24,7 +24,13 @@ APP2UNIT_REF="v1.5.3"
 APP2UNIT_COMMIT="78519f3ab22bee2721e25a11e25f5c3b71be1fd9"
 TTF_RUBIK_VF_COMMIT="e337a5f69a9bea30e58d05bd40184d79cc099628"
 
-INSTALL_FISH="${INSTALL_FISH:-true}"
+DEFAULT_SHELL="${DEFAULT_SHELL:-zsh}"
+if [[ -z "${INSTALL_FISH+x}" ]]; then
+    if [[ "$DEFAULT_SHELL" == "fish" ]]; then INSTALL_FISH=true; else INSTALL_FISH=false; fi
+fi
+if [[ -z "${INSTALL_ZSH+x}" ]]; then
+    if [[ "$DEFAULT_SHELL" == "zsh" ]]; then INSTALL_ZSH=true; else INSTALL_ZSH=false; fi
+fi
 INSTALL_PAPIRUS="${INSTALL_PAPIRUS:-true}"
 INSTALL_DARKLY="${INSTALL_DARKLY:-true}"
 
@@ -74,7 +80,7 @@ SHELL_PACKAGES=(
     quickshell matugen python
     skwd-wall-v2-bin skwd-lens-bin skwd-drawing-model skwd-paper-plasma
     plasma6-applets-audio-visualizer
-    foot eza fastfetch starship btop bash
+    konsole eza fastfetch starship btop bash
     pciutils
 )
 
@@ -100,6 +106,11 @@ case "$PACKAGE_GROUP" in
 esac
 
 if [[ "$PACKAGE_GROUP" == "all" || "$PACKAGE_GROUP" == "shell" ]]; then
+    if [[ "$INSTALL_ZSH" == "true" ]]; then
+        PACKAGES+=(zsh)
+    else
+        info "Skipping Zsh installation by user choice."
+    fi
     if [[ "$INSTALL_FISH" == "true" ]]; then
         PACKAGES+=(fish)
     else

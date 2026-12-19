@@ -324,7 +324,7 @@ Scope {
         onPressed: Visibilities.toggleLauncher("keybinds")
     }
     CustomShortcut {
-        name: "foot"
+        name: "konsole"
         description: qsTr("Launch Terminal")
         onPressed: Launch.exec([...GlobalConfig.general.apps.terminal])
     }

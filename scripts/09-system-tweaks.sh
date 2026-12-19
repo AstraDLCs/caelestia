@@ -168,7 +168,7 @@ tweak_default_scheme() {
 
 
 tweak_default_shell() {
-    local target_shell="${DEFAULT_SHELL:-fish}"
+    local target_shell="${DEFAULT_SHELL:-zsh}"
     info "Setting default shell to $target_shell..."
 
     if command -v "$target_shell" >/dev/null 2>&1; then
@@ -215,6 +215,14 @@ tweak_default_shell() {
     ok "Shell configuration applied."
 }
 
+tweak_default_terminal() {
+    fresh_install_only "the default terminal" || return 0
+    info "Setting Konsole as the default terminal..."
+    kwriteconfig6 --file kdeglobals --group General --key TerminalApplication "konsole" 2>/dev/null || true
+    kwriteconfig6 --file kdeglobals --group General --key TerminalService "org.kde.konsole.desktop" 2>/dev/null || true
+    ok "Konsole set as the default terminal."
+}
+
 tweak_user_avatar_symlinks() {
     if [[ -e "$HOME/.face.icon" || -L "$HOME/.face.icon" ]]; then
         # shellcheck disable=SC2088
@@ -257,6 +265,7 @@ tweak_five_desktops
 tweak_remove_panels
 tweak_no_splash_screen
 tweak_default_shell
+tweak_default_terminal
 tweak_default_scheme
 tweak_user_avatar_symlinks
 tweak_reload_kde
