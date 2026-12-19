@@ -15,7 +15,7 @@ Variants {
         id: win
 
         required property ShellScreen modelData
-        readonly property bool shown: Displays.identifyTarget === win.modelData.name
+        readonly property bool shown: Displays.identifyTarget !== "" && Displays.identifyTarget === win.modelData?.name
 
         screen: win.modelData
         name: "identify-overlay"
