@@ -70,6 +70,7 @@ void main() {
     // Phase 1: compute per-rect SDF, track owner. We can't smin yet because excluded
     // pairs need to skip the smooth blend, which requires pairwise pass below.
     float dArr[16];
+    float kArr[16];
     int owner = -2;
     float minDist = 1e10;
 
@@ -87,6 +88,7 @@ void main() {
         vec2 extent = sh.xy + vec2(smoothFactor * 1.5);
         if (abs(pixel.x - center.x) > extent.x || abs(pixel.y - center.y) > extent.y) {
             dArr[i] = 1e10;
+            kArr[i] = 0.0;
             continue;
         }
 
@@ -144,6 +146,9 @@ void main() {
         }
 
         dArr[i] = d;
+        // Clamp each rect's blend radius to its thinnest dimension so closing panels
+        // flatten their fillets smoothly into the edge/bar instead of popping.
+        kArr[i] = clamp(min(sh.x, sh.y) * 2.0, 0.0, smoothFactor);
         if (d < smoothFactor && d < minDist) {
             minDist = d;
             owner = i;
@@ -167,10 +172,10 @@ void main() {
                 continue;
             if ((excludeMask & (1 << j)) != 0)
                 continue;
-            // Circular smin deviates from min only where BOTH dArr are < smoothFactor.
-            if (max(dArr[i], dArr[j]) >= smoothFactor)
+            float kPair = min(kArr[i], kArr[j]);
+            if (kPair <= 0.001 || max(dArr[i], dArr[j]) >= kPair)
                 continue;
-            mergedSdf = min(mergedSdf, smin(dArr[i], dArr[j], smoothFactor));
+            mergedSdf = min(mergedSdf, smin(dArr[i], dArr[j], kPair));
         }
     }
 
@@ -250,7 +255,15 @@ void main() {
         float kFrame = clamp(min(smoothFactor, minThick - 1.0), 1.0, smoothFactor);
         float dFrame = smaxSharpA(dOuter, -dInner, kFrame);
 
-        mergedSdf = smin(mergedSdf, dFrame, smoothFactor);
+        float frameMerged = min(mergedSdf, dFrame);
+        if (dFrame < smoothFactor) {
+            for (int i = 0; i < rectCount; i++) {
+                float kRect = kArr[i];
+                if (kRect > 0.001 && max(dArr[i], dFrame) < kRect)
+                    frameMerged = min(frameMerged, smin(dArr[i], dFrame, kRect));
+            }
+        }
+        mergedSdf = frameMerged;
         if (dFrame < minDist) {
             owner = -1;
         }
