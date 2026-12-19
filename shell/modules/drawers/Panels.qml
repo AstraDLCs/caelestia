@@ -159,7 +159,7 @@ Item {
     readonly property real dockBottomOffset: (dockPanel && dockPanel.position === "bottom" && !dockPanel.disabled && (dockPanel.visible || dockPanel.shouldBeVisible)) ? dockPanel.visualThickness : 0
 
     function windowCentredX(itemWidth: real): real {
-        const centred = (root.width - itemWidth + root.barRightOffset + root.dockRightOffset - root.barLeftOffset - root.dockLeftOffset) / 2;
+        const centred = (root.width - itemWidth + root.rightMargin - root.leftMargin) / 2;
         return Math.max(0, Math.min(root.width - itemWidth, centred));
     }
 
