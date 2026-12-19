@@ -1099,12 +1099,12 @@ export ALL_PROXY=http://proxy:port
 
 ### 6.4 The Wi-Fi Icon Never Shows Full Strength
 
-The bar reads the link's signal from the driver (`iw dev <interface> link`), not from
+The bar reads the link's signal from the kernel's `/proc/net/wireless` table, not from
 NetworkManager, because the two disagree:
 
 ```bash
 nmcli -t -f IN-USE,SIGNAL,SSID device wifi list | grep '^\*'   # NetworkManager's view
-iw dev wlan0 link | grep signal                                 # the driver's view
+cat /proc/net/wireless                                          # the driver's view
 ```
 
 NetworkManager publishes the strength of the *associated* access point as a snapshot
@@ -1118,14 +1118,8 @@ empty, linear in between. If the driver cannot answer, the shell falls back to
 NetworkManager's percentage; that is also what the first second after the shell starts
 shows, before the first reading lands.
 
-The installer ships `iw` with the other utility packages, so a fresh install needs
-nothing. An install made before it did keeps working, on the old percentage:
-
-```bash
-sudo pacman -S iw      # Arch
-sudo dnf install iw    # Fedora
-sudo apt install iw    # Debian / Ubuntu
-```
+The shell reads the proc table directly, so no extra tool is needed for a fresh or
+existing install.
 
 A connection whose link quality is genuinely poor still shows fewer bars, and so does a
 roaming client sitting on a weak radio of a strong network.

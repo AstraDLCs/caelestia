@@ -53,7 +53,7 @@ PACKAGE_GROUP="${PACKAGE_GROUP:-all}"
 CORE_PACKAGES=(
     cmake ninja ccache qt6-tools extra-cmake-modules gcc-libs glibc rsync
 
-    wl-clipboard cliphist wl-clip-persist inotify-tools app2unit wireplumber trash-cli jq
+    wl-clipboard cliphist wl-clip-persist app2unit wireplumber jq
 
     aubio lm_sensors libpipewire pulseaudio-qt libpulse fftw
 
@@ -65,7 +65,7 @@ CORE_PACKAGES=(
 
     krunner baloo
 
-    ffmpeg libqalculate libsecret ksshaskpass libx11 vulkan-headers
+    ffmpeg libqalculate libsecret ksshaskpass libx11
 
     protobuf openssl avahi icu
 )
@@ -84,9 +84,9 @@ THEME_PACKAGES=(
 )
 
 UTILITY_PACKAGES=(
-    fuzzel swappy ddcutil networkmanager iw imagemagick tesseract tesseract-data-eng
-    satty spectacle gpu-screen-recorder slurp grim brightnessctl power-profiles-daemon
-    xdg-utils sassc bat ripgrep lazygit xdg-user-dirs
+    swappy ddcutil networkmanager imagemagick tesseract tesseract-data-eng
+    spectacle gpu-screen-recorder power-profiles-daemon
+    xdg-utils sassc lazygit xdg-user-dirs
     print-manager plasma-keyboard
 )
 

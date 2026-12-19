@@ -68,7 +68,7 @@ JETBRAINS_MONO_SHA256="1fa397478bfca4917dba796eeeb5a428c0834e760b1d96caffff633d6
 CORE_PACKAGES=(
     cmake ninja-build ccache qt6-qttools-devel extra-cmake-modules libgcc glibc
 
-    wl-clipboard cliphist wl-clip-persist inotify-tools wireplumber trash-cli jq
+    wl-clipboard cliphist wl-clip-persist wireplumber jq
 
     aubio aubio-devel lm_sensors lm_sensors-devel pipewire-devel
     pulseaudio-qt-qt6-devel pulseaudio-libs-devel fftw-devel
@@ -84,7 +84,7 @@ CORE_PACKAGES=(
 
     kf6-krunner-devel kf6-baloo
 
-    libqalculate libqalculate-devel libsecret vulkan-headers ksshaskpass libX11-devel
+    libqalculate libqalculate-devel libsecret ksshaskpass libX11-devel
 
     protobuf-devel protobuf-compiler openssl-devel avahi libicu-devel
 )
@@ -100,10 +100,10 @@ THEME_PACKAGES=(
 )
 
 UTILITY_PACKAGES=(
-    fuzzel swappy ddcutil NetworkManager iw ImageMagick
+    swappy ddcutil NetworkManager ImageMagick
     tesseract tesseract-langpack-eng spectacle gpu-screen-recorder
-    slurp grim brightnessctl power-profiles-daemon
-    xdg-utils sassc bat ripgrep xdg-user-dirs
+    power-profiles-daemon
+    xdg-utils sassc xdg-user-dirs
     plasma-print-manager plasma-keyboard
 )
 

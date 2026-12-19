@@ -104,9 +104,9 @@ JETBRAINS_MONO_SHA256="1fa397478bfca4917dba796eeeb5a428c0834e760b1d96caffff633d6
 CORE_PACKAGES=(
     cmake ninja-build ccache g++ build-essential qt6-l10n-tools qt6-tools-dev extra-cmake-modules
 
-    wl-clipboard cliphist inotify-tools wireplumber trash-cli jq yq libc6
+    wl-clipboard cliphist wireplumber jq yq libc6
 
-    libaubio-dev aubio-tools lm-sensors libsensors-dev libpipewire-0.3-dev pipewire libfftw3-dev
+    libaubio-dev lm-sensors libsensors-dev libpipewire-0.3-dev pipewire libfftw3-dev
 
     qt6-base-dev qt6-base-private-dev qt6-declarative-dev qml6-module-qtquick qt6-wayland qt6-wayland-dev
     qt6-svg-dev qt6-shadertools-dev qt6-multimedia-dev qt6-5compat-dev qt6-image-formats-plugins
@@ -119,7 +119,7 @@ CORE_PACKAGES=(
     libkf6runner-dev baloo6
 
     ffmpeg libavcodec-dev libavformat-dev libavutil-dev libswscale-dev
-    libqalculate-dev qalc libvulkan-dev libsecret-1-dev ksshaskpass libx11-dev
+    libqalculate-dev qalc libsecret-1-dev ksshaskpass libx11-dev
     libsecret-tools
 
     libprotobuf-dev protobuf-compiler libssl-dev avahi-daemon libicu-dev
@@ -135,15 +135,15 @@ THEME_PACKAGES=(
 )
 
 UTILITY_PACKAGES=(
-    fuzzel swappy ddcutil network-manager iw imagemagick
-    tesseract-ocr tesseract-ocr-eng kde-spectacle slurp grim
-    brightnessctl power-profiles-daemon
+    swappy ddcutil network-manager imagemagick
+    tesseract-ocr tesseract-ocr-eng kde-spectacle
+    power-profiles-daemon
     xdg-utils sassc python3-venv uv konsave
     print-manager plasma-keyboard
 )
 
 FALLBACK_PKGS=(
-    quickshell starship libcava app2unit gpu-screen-recorder cliphist wl-clip-persist satty adw-gtk3 uv konsave matugen plasma-audio-visualizer
+    quickshell starship libcava app2unit gpu-screen-recorder cliphist wl-clip-persist adw-gtk3 uv konsave matugen plasma-audio-visualizer
 )
 
 PACKAGES=()
@@ -152,9 +152,9 @@ case "$PACKAGE_GROUP" in
     core)   PACKAGES=("${CORE_PACKAGES[@]}");   FALLBACK_TARGETS=("libcava" "app2unit" "cliphist" "matugen") ;;
     shell)  PACKAGES=("${SHELL_PACKAGES[@]}");  FALLBACK_TARGETS=("quickshell" "starship" "plasma-audio-visualizer") ;;
     themes) PACKAGES=("${THEME_PACKAGES[@]}");  FALLBACK_TARGETS=("adw-gtk3") ;;
-    utils)  PACKAGES=("${UTILITY_PACKAGES[@]}"); FALLBACK_TARGETS=("gpu-screen-recorder" "cliphist" "wl-clip-persist" "satty" "uv" "konsave") ;;
+    utils)  PACKAGES=("${UTILITY_PACKAGES[@]}"); FALLBACK_TARGETS=("gpu-screen-recorder" "cliphist" "wl-clip-persist" "uv" "konsave") ;;
     all|*)  PACKAGES=("${CORE_PACKAGES[@]}" "${SHELL_PACKAGES[@]}" "${THEME_PACKAGES[@]}" "${UTILITY_PACKAGES[@]}")
-            FALLBACK_TARGETS=("quickshell" "starship" "libcava" "app2unit" "gpu-screen-recorder" "cliphist" "wl-clip-persist" "satty" "adw-gtk3" "uv" "konsave" "matugen" "plasma-audio-visualizer") ;;
+            FALLBACK_TARGETS=("quickshell" "starship" "libcava" "app2unit" "gpu-screen-recorder" "cliphist" "wl-clip-persist" "adw-gtk3" "uv" "konsave" "matugen" "plasma-audio-visualizer") ;;
 esac
 
 info "Installing packages (group: $PACKAGE_GROUP)..."
@@ -399,35 +399,6 @@ for pkg in "${FALLBACK_TARGETS[@]}"; do
                 rm -rf "$tmpdir"
             else
                 err "Cargo not available to build $pkg."
-                FAILED_PKGS+=("$pkg")
-            fi
-            ;;
-        satty)
-            if ! command -v cargo-binstall >/dev/null 2>&1; then
-                _installer="$(mktemp)"
-                if fetch_asset https://raw.githubusercontent.com/cargo-bins/cargo-binstall/main/install-from-binstall-release.sh "$_installer" --proto '=https' --tlsv1.2 2>/dev/null; then
-                    info "cargo-binstall installer SHA-256: $(file_sha256 "$_installer")"
-                    bash < "$_installer" || true
-                else
-                    warn "Could not download the cargo-binstall installer; install it yourself from https://github.com/cargo-bins/cargo-binstall and re-run the installer."
-                fi
-                rm -f "$_installer"
-                export PATH="$PATH:$HOME/.cargo/bin"
-                for rc in "$HOME/.bashrc" "$HOME/.zshrc" "$HOME/.profile"; do
-                    touch "$rc" 2>/dev/null || true
-                    grep -q 'export PATH="$HOME/.cargo/bin:$PATH"' "$rc" 2>/dev/null || echo 'export PATH="$HOME/.cargo/bin:$PATH"' >> "$rc" 2>/dev/null || true
-                done
-                if command -v fish >/dev/null 2>&1; then
-                    fish -c 'fish_add_path ~/.cargo/bin' >/dev/null 2>&1 || true
-                fi
-            fi
-            if command -v cargo-binstall >/dev/null 2>&1; then
-                cargo-binstall -y satty || {
-                    err "cargo-binstall could not install $pkg; install it yourself with 'cargo-binstall -y $pkg' and re-run the installer."
-                    FAILED_PKGS+=("$pkg")
-                }
-            else
-                err "cargo-binstall not available to install $pkg."
                 FAILED_PKGS+=("$pkg")
             fi
             ;;

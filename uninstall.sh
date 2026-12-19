@@ -1066,10 +1066,10 @@ if [[ "$REMOVE_PACKAGES" == "true" ]]; then
     ARCH_PACKAGES=(
         quickshell matugen
         foot eza fastfetch starship btop
-        fuzzel swappy satty gpu-screen-recorder slurp grim
+        swappy gpu-screen-recorder
         wl-clipboard cliphist wl-clip-persist app2unit libcava
-        brightnessctl ddcutil tesseract tesseract-data-eng
-        bat ripgrep lazygit jq trash-cli inotify-tools
+        ddcutil tesseract tesseract-data-eng
+        lazygit jq
         imagemagick sassc xdg-utils xdg-user-dirs spectacle
         adw-gtk-theme papirus-icon-theme darkly darkly-bin
         ttf-jetbrains-mono-nerd ttf-material-symbols-variable
@@ -1079,10 +1079,10 @@ if [[ "$REMOVE_PACKAGES" == "true" ]]; then
     FEDORA_PACKAGES=(
         quickshell-git matugen
         foot eza fastfetch starship btop
-        fuzzel swappy satty gpu-screen-recorder gpu-screen-recorder-ui slurp grim
+        swappy gpu-screen-recorder gpu-screen-recorder-ui
         wl-clipboard cliphist wl-clip-persist app2unit libcava libcava-devel
-        brightnessctl ddcutil tesseract tesseract-langpack-eng
-        bat ripgrep jq trash-cli inotify-tools
+        ddcutil tesseract tesseract-langpack-eng
+        jq
         ImageMagick sassc xdg-utils xdg-user-dirs spectacle
         adw-gtk3-theme papirus-icon-theme darkly
         google-rubik-fonts
@@ -1091,10 +1091,10 @@ if [[ "$REMOVE_PACKAGES" == "true" ]]; then
     DEBIAN_PACKAGES=(
         quickshell matugen
         foot eza fastfetch starship btop
-        fuzzel swappy satty gpu-screen-recorder slurp grim
+        swappy gpu-screen-recorder
         wl-clipboard cliphist wl-clip-persist app2unit cava libcava
-        brightnessctl ddcutil tesseract-ocr tesseract-ocr-eng
-        jq yq trash-cli inotify-tools
+        ddcutil tesseract-ocr tesseract-ocr-eng
+        jq yq
         imagemagick sassc xdg-utils kde-spectacle
         adw-gtk3 adw-gtk3-theme papirus-icon-theme darkly
     )

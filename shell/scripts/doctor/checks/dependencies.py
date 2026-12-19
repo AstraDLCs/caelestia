@@ -14,7 +14,6 @@ TOOL_REQUIREMENTS = (
     ("cliphist", ("cliphist",), ("cliphist", "cliphist", "cliphist"), "clipboard history", False),
     ("wl-copy", ("wl-copy",), ("wl-clipboard", "wl-clipboard", "wl-clipboard"), "clipboard copy", False),
     ("wl-paste", ("wl-paste",), ("wl-clipboard", "wl-clipboard", "wl-clipboard"), "clipboard history and paste", False),
-    ("inotifywait", ("inotifywait",), ("inotify-tools", "inotify-tools", "inotify-tools"), "file watching", False),
     ("ffmpeg", ("ffmpeg",), ("ffmpeg", "ffmpeg", "ffmpeg"), "screen recording", False),
     ("gpu-screen-recorder", ("gpu-screen-recorder",), ("gpu-screen-recorder", "gpu-screen-recorder", "gpu-screen-recorder"),
      "GPU screen recording", False),
