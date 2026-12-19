@@ -117,7 +117,7 @@ restore_konsole() {
 
     if [[ -n "$source_dir" && -d "$source_dir/local/konsole" ]]; then
         rm -rf "$HOME/.local/share/konsole"
-        if cp -r "$source_dir/local/konsole" "$HOME/.local/share/konsole"; then
+        if cp -R "$source_dir/local/konsole" "$HOME/.local/share/konsole"; then
             ok "Restored ~/.local/share/konsole from backup"
         else
             warn "Failed to restore ~/.local/share/konsole from backup"

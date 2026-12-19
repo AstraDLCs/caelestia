@@ -40,6 +40,7 @@ run_step() {
 
     env "${opts[@]}" \
         HOME="$home" \
+        XDG_CONFIG_HOME="$home/.config" \
         XDG_CACHE_HOME="$home/.cache" \
         XDG_STATE_HOME="$home/.local/state" \
         BUNDLE_DIR="$root" \
