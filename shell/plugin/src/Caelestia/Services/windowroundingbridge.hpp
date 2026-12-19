@@ -1,8 +1,8 @@
 #pragma once
 
-#include <QColor>
-#include <QObject>
-#include <QQmlEngine>
+#include <qcolor.h>
+#include <qobject.h>
+#include <qqmlintegration.h>
 
 class QTimer;
 
@@ -49,9 +49,6 @@ private:
     void requestEnable(quint64 generation);
     void loadEffect(quint64 generation);
     void failEnable();
-    void reconfigureKwin() const;
-    void reconfigureEffect() const;
-    void unloadEffect() const;
 
     QTimer* m_availabilityTimer = nullptr;
     quint64 m_generation = 0;

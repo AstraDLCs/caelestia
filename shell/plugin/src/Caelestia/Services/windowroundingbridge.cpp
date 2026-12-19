@@ -1,11 +1,13 @@
 #include "windowroundingbridge.hpp"
 
-#include <QDBusConnection>
-#include <QDBusMessage>
-#include <QDBusPendingCallWatcher>
-#include <QDBusPendingReply>
-#include <QTimer>
-#include <QtGlobal>
+#include <qdbusconnection.h>
+#include <qdbusmessage.h>
+#include <qdbuspendingcall.h>
+#include <qdbuspendingreply.h>
+#include <qdebug.h>
+#include <qtimer.h>
+
+#include <algorithm>
 
 #include "windowroundingconfig.hpp"
 
@@ -16,6 +18,41 @@ namespace {
 constexpr auto kEffectName = "kwin4_effect_shapecorners";
 constexpr int kAvailabilityPollMs = 3000;
 constexpr int kDBusTimeoutMs = 1000;
+
+void unloadEffect() {
+    const QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected())
+        return;
+    QDBusMessage message = QDBusMessage::createMethodCall(QStringLiteral("org.kde.KWin"), QStringLiteral("/Effects"),
+        QStringLiteral("org.kde.kwin.Effects"), QStringLiteral("unloadEffect"));
+    message << QLatin1String(kEffectName);
+    bus.send(message);
+}
+
+void reconfigureKwin() {
+    const QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected())
+        return;
+    bus.send(QDBusMessage::createMethodCall(QStringLiteral("org.kde.KWin"), QStringLiteral("/KWin"),
+        QStringLiteral("org.kde.KWin"), QStringLiteral("reconfigure")));
+}
+
+void reconfigureEffect() {
+    const QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected())
+        return;
+    QDBusMessage message = QDBusMessage::createMethodCall(QStringLiteral("org.kde.KWin"), QStringLiteral("/Effects"),
+        QStringLiteral("org.kde.kwin.Effects"), QStringLiteral("reconfigureEffect"));
+    message << QLatin1String(kEffectName);
+    bus.send(message);
+}
+
+void applyDarklyRounding(bool disable) {
+    const bool ok =
+        disable ? WindowRoundingConfig::disableDarklyRounding() : WindowRoundingConfig::restoreDarklyRoundedCorners();
+    if (!ok)
+        qWarning("WindowRoundingBridge: could not update Darkly corner state");
+}
 
 } // namespace
 
@@ -54,46 +91,18 @@ void WindowRoundingBridge::setFailed(bool failed) {
     emit failedChanged();
 }
 
-void WindowRoundingBridge::unloadEffect() const {
-    QDBusConnection bus = QDBusConnection::sessionBus();
-    if (!bus.isConnected())
-        return;
-    QDBusMessage message = QDBusMessage::createMethodCall(QStringLiteral("org.kde.KWin"), QStringLiteral("/Effects"),
-        QStringLiteral("org.kde.kwin.Effects"), QStringLiteral("unloadEffect"));
-    message << QLatin1String(kEffectName);
-    bus.send(message);
-}
-
-void WindowRoundingBridge::reconfigureKwin() const {
-    QDBusConnection bus = QDBusConnection::sessionBus();
-    if (!bus.isConnected())
-        return;
-    bus.send(QDBusMessage::createMethodCall(QStringLiteral("org.kde.KWin"), QStringLiteral("/KWin"),
-        QStringLiteral("org.kde.KWin"), QStringLiteral("reconfigure")));
-}
-
-void WindowRoundingBridge::reconfigureEffect() const {
-    QDBusConnection bus = QDBusConnection::sessionBus();
-    if (!bus.isConnected())
-        return;
-    QDBusMessage message = QDBusMessage::createMethodCall(QStringLiteral("org.kde.KWin"), QStringLiteral("/Effects"),
-        QStringLiteral("org.kde.kwin.Effects"), QStringLiteral("reconfigureEffect"));
-    message << QLatin1String(kEffectName);
-    bus.send(message);
-}
-
 void WindowRoundingBridge::failEnable() {
     m_loading = false;
     WindowRoundingConfig::setPluginEnabled(false);
     setLoaded(false);
     setFailed(true);
-    WindowRoundingConfig::restoreDarklyRoundedCorners();
+    applyDarklyRounding(false);
     reconfigureKwin();
 }
 
 void WindowRoundingBridge::requestEnable(quint64 generation) {
     setFailed(false);
-    QDBusConnection bus = QDBusConnection::sessionBus();
+    const QDBusConnection bus = QDBusConnection::sessionBus();
     if (!bus.isConnected()) {
         failEnable();
         return;
@@ -101,7 +110,7 @@ void WindowRoundingBridge::requestEnable(quint64 generation) {
     QDBusMessage message = QDBusMessage::createMethodCall(QStringLiteral("org.kde.KWin"), QStringLiteral("/Effects"),
         QStringLiteral("org.kde.kwin.Effects"), QStringLiteral("isEffectLoaded"));
     message << QLatin1String(kEffectName);
-    auto* watcher = new QDBusPendingCallWatcher(bus.asyncCall(message, kDBusTimeoutMs), this);
+    const auto* watcher = new QDBusPendingCallWatcher(bus.asyncCall(message, kDBusTimeoutMs), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, generation](QDBusPendingCallWatcher* finished) {
         finished->deleteLater();
         const QDBusPendingReply<bool> reply = *finished;
@@ -113,16 +122,16 @@ void WindowRoundingBridge::requestEnable(quint64 generation) {
         if (!reply.isError() && reply.value()) {
             m_loading = false;
             setLoaded(true);
-            if (!WindowRoundingConfig::disableDarklyRounding())
-                qWarning("WindowRoundingBridge: could not save Darkly corner state");
+            applyDarklyRounding(true);
             return;
         }
         loadEffect(generation);
     });
+    // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks): the watcher is parented to this object.
 }
 
 void WindowRoundingBridge::loadEffect(quint64 generation) {
-    QDBusConnection bus = QDBusConnection::sessionBus();
+    const QDBusConnection bus = QDBusConnection::sessionBus();
     if (!bus.isConnected()) {
         failEnable();
         return;
@@ -130,7 +139,7 @@ void WindowRoundingBridge::loadEffect(quint64 generation) {
     QDBusMessage message = QDBusMessage::createMethodCall(QStringLiteral("org.kde.KWin"), QStringLiteral("/Effects"),
         QStringLiteral("org.kde.kwin.Effects"), QStringLiteral("loadEffect"));
     message << QLatin1String(kEffectName);
-    auto* watcher = new QDBusPendingCallWatcher(bus.asyncCall(message, kDBusTimeoutMs), this);
+    const auto* watcher = new QDBusPendingCallWatcher(bus.asyncCall(message, kDBusTimeoutMs), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, generation](QDBusPendingCallWatcher* finished) {
         finished->deleteLater();
         if (generation != m_generation) {
@@ -145,8 +154,7 @@ void WindowRoundingBridge::loadEffect(quint64 generation) {
             return;
         }
         setLoaded(true);
-        if (!WindowRoundingConfig::disableDarklyRounding())
-            qWarning("WindowRoundingBridge: could not save Darkly corner state");
+        applyDarklyRounding(true);
         reconfigureKwin();
     });
 }
@@ -155,7 +163,7 @@ bool WindowRoundingBridge::apply(bool enabled, int radius, const QColor& activeO
     refreshAvailability();
 
     const bool usable = enabled && m_available;
-    const int clamped = qBound(0, radius, WindowRoundingConfig::kMaxRadius);
+    const int clamped = std::clamp(radius, 0, WindowRoundingConfig::kMaxRadius);
     const QColor normalizedActive = WindowRoundingConfig::normalizedOutline(activeOutline);
     const QColor normalizedInactive = WindowRoundingConfig::normalizedOutline(inactiveOutline);
 
@@ -164,7 +172,7 @@ bool WindowRoundingBridge::apply(bool enabled, int radius, const QColor& activeO
         if (!usable)
             return true;
         if (m_loaded) {
-            WindowRoundingConfig::disableDarklyRounding();
+            applyDarklyRounding(true);
             return true;
         }
         if (!m_loading)
@@ -174,7 +182,10 @@ bool WindowRoundingBridge::apply(bool enabled, int radius, const QColor& activeO
 
     m_hasApplied = true;
     m_applied = {
-        .enabled = usable, .radius = clamped, .activeOutline = normalizedActive, .inactiveOutline = normalizedInactive
+        .enabled = usable,
+        .radius = clamped,
+        .activeOutline = normalizedActive,
+        .inactiveOutline = normalizedInactive,
     };
     const bool configChanged =
         WindowRoundingConfig::writeEffectConfig(usable, clamped, normalizedActive, normalizedInactive);
@@ -185,7 +196,7 @@ bool WindowRoundingBridge::apply(bool enabled, int radius, const QColor& activeO
         setFailed(false);
         unloadEffect();
         setLoaded(false);
-        WindowRoundingConfig::restoreDarklyRoundedCorners();
+        applyDarklyRounding(false);
         if (configChanged)
             reconfigureKwin();
         return !enabled;
@@ -195,12 +206,12 @@ bool WindowRoundingBridge::apply(bool enabled, int radius, const QColor& activeO
     if (m_loaded) {
         if (configChanged)
             reconfigureEffect();
-        if (!WindowRoundingConfig::disableDarklyRounding())
-            qWarning("WindowRoundingBridge: could not save Darkly corner state");
+        applyDarklyRounding(true);
         return true;
     }
 
-    if (!QDBusConnection::sessionBus().isConnected()) {
+    const QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected()) {
         failEnable();
         return false;
     }

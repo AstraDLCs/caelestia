@@ -1,8 +1,8 @@
 #pragma once
 
-#include <QColor>
-#include <QString>
-#include <QStringList>
+#include <qcolor.h>
+#include <qstring.h>
+#include <qstringlist.h>
 
 namespace caelestia::services {
 

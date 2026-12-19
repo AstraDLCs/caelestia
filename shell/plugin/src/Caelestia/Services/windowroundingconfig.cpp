@@ -1,14 +1,15 @@
 #include "windowroundingconfig.hpp"
 
+#include <qdir.h>
+#include <qfile.h>
+#include <qfileinfo.h>
+#include <qlibraryinfo.h>
+
 #include <KConfig>
 #include <KConfigGroup>
 #include <KSharedConfig>
-#include <QDir>
-#include <QFile>
-#include <QFileInfo>
-#include <QLibraryInfo>
-#include <QtGlobal>
-#include <QtMath>
+#include <algorithm>
+#include <cmath>
 
 namespace caelestia::services {
 
@@ -48,11 +49,10 @@ QStringList WindowRoundingConfig::effectPluginDirs() {
 }
 
 bool WindowRoundingConfig::pluginInstalled() {
-    for (const QString& dir : effectPluginDirs()) {
-        if (QFileInfo::exists(dir + QLatin1Char('/') + QLatin1String(kEffectPluginFile)))
-            return true;
-    }
-    return false;
+    const QStringList dirs = effectPluginDirs();
+    return std::ranges::any_of(dirs, [](const QString& dir) {
+        return QFileInfo::exists(dir + QLatin1Char('/') + QLatin1String(kEffectPluginFile));
+    });
 }
 
 QColor WindowRoundingConfig::normalizedOutline(const QColor& color) {
@@ -63,7 +63,7 @@ QColor WindowRoundingConfig::normalizedOutline(const QColor& color) {
 
 bool WindowRoundingConfig::writeEffectConfig(
     bool enabled, int radius, const QColor& activeOutline, const QColor& inactiveOutline) {
-    const int clamped = qBound(0, radius, kMaxRadius);
+    const int clamped = std::clamp(radius, 0, kMaxRadius);
     auto config = KSharedConfig::openConfig(QStringLiteral("kwinrc"), KConfig::NoGlobals);
     config->reparseConfiguration();
 
@@ -84,7 +84,7 @@ bool WindowRoundingConfig::writeEffectConfig(
         changed = true;
     };
     const auto setDouble = [&changed](KConfigGroup& group, const QString& key, double value) {
-        if (qAbs(group.readEntry(key, -1.0) - value) < 0.0001)
+        if (std::abs(group.readEntry(key, -1.0) - value) < 0.0001)
             return;
         group.writeEntry(key, value);
         changed = true;
