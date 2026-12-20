@@ -179,10 +179,10 @@ Changes to `.github/`, `scripts/`, `installer/`, `src/bin/`,
 pushed, and review threads must be resolved before merging.
 
 Releases are promoted from a `Release/*` branch created from `dev` into `main`.
-Release pull requests need both maintainers to approve. Because GitHub does not
-allow an author to approve their own pull request, the maintainer who opened the
-release merges it after the other maintainer approves, using the maintainer
-bypass when necessary.
+Release pull requests need one approving review from a maintainer other than the
+author. Because GitHub does not allow an author to approve their own pull
+request, the maintainer who opened the release merges it once the other
+maintainer approves.
 
 ## CI checks
 
