@@ -349,8 +349,14 @@ int run_mediated_command(const vector<string>& args, const int client_fds[3]) {
     bool passwordless = false;
     if (g_password.empty()) {
         passwordless = sudo_without_password(sudo_path);
-        if (!passwordless)
+        if (!passwordless) {
+            if (client_fds[2] >= 0) {
+                const char msg[] =
+                    "  [ERR]   Cached sudo authorization is no longer valid; re-run the installer to re-authorize.\n";
+                (void)write_all(client_fds[2], msg, sizeof(msg) - 1);
+            }
             return 1;
+        }
     } else {
         invalidate_sudo_cache();
         passwordless = sudo_without_password(sudo_path);
@@ -394,7 +400,8 @@ int run_mediated_command(const vector<string>& args, const int client_fds[3]) {
                 break;
             }
         }
-        invalidate_sudo_cache();
+        if (!g_password.empty())
+            invalidate_sudo_cache();
         return wait_status_to_exit(status);
     }
 
