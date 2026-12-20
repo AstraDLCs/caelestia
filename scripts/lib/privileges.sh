@@ -113,6 +113,9 @@ caelestia_sudo_run() {
             pkexec_bin="$(caelestia_pkexec_bin)" || return 1
             "$pkexec_bin" "$@"
             ;;
+        *)
+            return 1
+            ;;
     esac
 }
 

@@ -59,6 +59,8 @@ protected:
     void tick() override;
 
 private:
+    void tickGeneric();
+    void tickNvidia();
     void detectGpu();
     void finishLspciProbe(const QByteArray& out);
     void probeNvidiaCapability();

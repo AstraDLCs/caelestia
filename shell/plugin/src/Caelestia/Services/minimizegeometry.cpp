@@ -37,7 +37,7 @@ void MinimizeGeometry::setGeometry(QQuickItem* anchor, const QString& uuid, int 
         return;
     }
 
-    const quintptr surfaceKey = reinterpret_cast<quintptr>(surface);
+    const auto surfaceKey = reinterpret_cast<quintptr>(surface);
     if (win && !m_watchedWindows.contains(win)) {
         m_watchedWindows.insert(win);
         connect(win, &QWindow::visibleChanged, this, [this, win, surfaceKey](bool visible) {
@@ -47,7 +47,7 @@ void MinimizeGeometry::setGeometry(QQuickItem* anchor, const QString& uuid, int 
                 purgeSurface(surfaceKey);
             }
         });
-        connect(win, &QObject::destroyed, this, [this, win, surfaceKey]() {
+        connect(win, &QObject::destroyed, this, [this, win, surfaceKey] {
             m_watchedWindows.remove(win);
             purgeSurface(surfaceKey);
         });
