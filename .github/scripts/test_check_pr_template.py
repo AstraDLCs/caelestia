@@ -101,5 +101,17 @@ class CrowdinWorkflowMetadataTests(unittest.TestCase):
         self.assertEqual([], errors)
 
 
+class ReleaseSyncWorkflowMetadataTests(unittest.TestCase):
+    def test_release_sync_pr_passes_template_checks(self) -> None:
+        workflow = yaml.safe_load(
+            (ROOT / ".github" / "workflows" / "version-release.yml").read_text(encoding="utf-8")
+        )
+        steps = workflow["jobs"]["publish"]["steps"]
+        sync = next(step for step in steps if step.get("name") == "Open Sync PR to dev")
+        env = sync["env"]
+        errors = check_pr_template.check_pr(env["PR_TITLE"], env["PR_BODY"], "dev")
+        self.assertEqual([], errors)
+
+
 if __name__ == "__main__":
     unittest.main()

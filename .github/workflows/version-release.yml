@@ -167,7 +167,23 @@ jobs:
       - name: Open Sync PR to dev
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          VERSION: ${{ steps.release.outputs.version }}
+          PR_TITLE: "chore: sync main back to dev after ${{ steps.release.outputs.version }}"
+          PR_BODY: |
+            ## What does this change?
+
+            Syncs the release tags from `main` back into `dev` after ${{ steps.release.outputs.version }}.
+
+            ## Related issue
+
+            - [x] No issue applies (small fix or maintenance)
+
+            ## How did you test it?
+
+            Opened by the Version Release workflow after the release was published.
+
+            ## Type
+
+            - [x] Build / CI (`build`, `ci`, `test`, `chore`)
         run: |
           set -euo pipefail
 
@@ -181,8 +197,8 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --base dev \
             --head main \
-            --title "chore: sync main back to dev after $VERSION" \
-            --body "This is an automated PR to sync the new release tags from \`main\` back into \`dev\`."
+            --title "$PR_TITLE" \
+            --body "$PR_BODY"
 
   dry-run:
     name: Dry run release verification
