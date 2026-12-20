@@ -18,6 +18,10 @@ ISSUE_URL_RE = re.compile(r"https://github\.com/[^\s/]+/[^\s/]+/issues/\d+\b")
 NO_ISSUE_RE = re.compile(r"(?im)^\s*[-*]\s*\[[xX]\]\s*No issue applies\b")
 CHECKED_RE = re.compile(r"(?im)^\s*[-*]\s*\[[xX]\]\s+\S")
 
+DEPENDABOT_AUTHORS = frozenset(
+    {"app/dependabot", "dependabot[bot]", "dependabot-preview[bot]"}
+)
+
 PLACEHOLDERS = (
     "a sentence or two about what this pr does",
     "briefly describe what this pr changes",
@@ -30,7 +34,7 @@ PLACEHOLDERS = (
 
 
 def section(body: str, header: str) -> str:
-    pattern = r"#{1,3}[ \t]+" + re.escape(header) + r"[ \t]*\n(.*?)(?=\n#{1,3}[ \t]+|\Z)"
+    pattern = r"#{1,3}[ \t]+" + re.escape(header) + r"[ \t]*\r?\n(.*?)(?=\r?\n#{1,3}[ \t]+|\Z)"
     match = re.search(pattern, body, re.DOTALL | re.IGNORECASE)
     return match.group(1).strip() if match else ""
 
@@ -83,7 +87,10 @@ def validate_body(body: str) -> list[str]:
     return errors
 
 
-def check_pr(title: str, body: str, base_ref: str) -> list[str]:
+def check_pr(title: str, body: str, base_ref: str, author: str = "") -> list[str]:
+    if author in DEPENDABOT_AUTHORS:
+        return validate_title(title)
+
     if base_ref == "main":
         if len(body.strip()) < 20:
             return ["PR description is empty - please add a sentence about what this changes"]
@@ -111,8 +118,9 @@ def main() -> int:
     title = pull_request.get("title", "") or ""
     body = pull_request.get("body", "") or ""
     base_ref = (pull_request.get("base") or {}).get("ref", "") or os.environ.get("BASE_REF", "")
+    author = (pull_request.get("user") or {}).get("login", "") or ""
 
-    errors = check_pr(title, body, base_ref)
+    errors = check_pr(title, body, base_ref, author)
     if errors:
         for error in errors:
             print(f"::error::{error}")

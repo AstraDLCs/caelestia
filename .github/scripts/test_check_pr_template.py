@@ -39,6 +39,12 @@ class CheckPrTemplateTests(unittest.TestCase):
     def test_scoped_conventional_title_is_accepted(self) -> None:
         self.assertEqual([], check_pr_template.check_pr("feat(launcher): add filter", body(), "dev"))
 
+    def test_crlf_body_is_accepted(self) -> None:
+        self.assertEqual(
+            [],
+            check_pr_template.check_pr("fix(bar): stop flicker", body().replace("\n", "\r\n"), "dev"),
+        )
+
     def test_issue_reference_is_required(self) -> None:
         errors = check_pr_template.check_pr("fix: stop flicker", body(issue=""), "dev")
         self.assertTrue(any("Link the related issue" in error for error in errors))
@@ -82,6 +88,26 @@ class CheckPrTemplateTests(unittest.TestCase):
     def test_release_pr_still_needs_a_description(self) -> None:
         errors = check_pr_template.check_pr("Release/2.8.0", "", "main")
         self.assertEqual(1, len(errors))
+
+    def test_dependabot_pr_skips_body_checks(self) -> None:
+        for author in ("app/dependabot", "dependabot[bot]"):
+            with self.subTest(author=author):
+                errors = check_pr_template.check_pr(
+                    "chore(deps): bump clang-format from 22.1.8 to 23.1.8 in the python-ci group",
+                    "Bumps the python-ci group with 1 update: clang-format.",
+                    "dev",
+                    author,
+                )
+                self.assertEqual([], errors)
+
+    def test_dependabot_pr_still_needs_a_conventional_title(self) -> None:
+        errors = check_pr_template.check_pr(
+            "Bump clang-format from 22.1.8 to 23.1.8",
+            "Bumps the python-ci group with 1 update: clang-format.",
+            "dev",
+            "dependabot[bot]",
+        )
+        self.assertTrue(any("conventional prefix" in error for error in errors))
 
 
 class CrowdinWorkflowMetadataTests(unittest.TestCase):
