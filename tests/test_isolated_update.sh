@@ -181,4 +181,99 @@ test_each_update_step_failure_stops_before_the_next_step() {
     done
 }
 
+# The installer TUI runs this script with stderr pointed at its error log, so a prompt
+# written there is invisible. The branch choice has to be shown on the terminal, and
+# Enter has to select main instead of asking again.
+test_the_branch_prompt_is_visible_on_the_terminal_and_enter_takes_main() {
+    local root home status
+    root="$(new_tmpdir)"
+    make_update_bundle "$root" "$root/steps.log"
+    home="$(make_update_home "$root")"
+    mkdir -p "$root/bin" "$root/.git"
+    local command
+    for command in git cmake make caelestia; do
+        stub_bin "$root/bin" "$command" 'exit 0'
+    done
+
+    HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_STATE_HOME="$home/.local/state" \
+        XDG_RUNTIME_DIR="$home/.runtime" PATH="$root/bin:$PATH" \
+        UPDATE_SH="$root/update.sh" ERR_LOG="$root/err.log" \
+        python3 -c '
+import fcntl, os, pty, select, sys, termios, time
+
+master, slave = pty.openpty()
+pid = os.fork()
+if pid == 0:
+    os.close(master)
+    os.setsid()
+    fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
+    os.dup2(slave, 0)
+    os.dup2(slave, 1)
+    err_fd = os.open(os.environ["ERR_LOG"], os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
+    os.dup2(err_fd, 2)
+    os.close(err_fd)
+    os.close(slave)
+    os.execvpe("bash", ["bash", os.environ["UPDATE_SH"]], os.environ)
+os.close(slave)
+fcntl.fcntl(master, fcntl.F_SETFL, fcntl.fcntl(master, fcntl.F_GETFL) | os.O_NONBLOCK)
+
+output = b""
+sent = False
+prompt_deadline = None
+exit_deadline = None
+overall_deadline = time.time() + 20.0
+waited = None
+while True:
+    now = time.time()
+    if now > overall_deadline:
+        break
+    if prompt_deadline is not None and not sent and now > prompt_deadline:
+        break
+    if exit_deadline is not None and sent and now > exit_deadline:
+        break
+    ready, _, _ = select.select([master], [], [], 0.1)
+    if ready:
+        try:
+            chunk = os.read(master, 65536)
+        except OSError:
+            chunk = b""
+        if not chunk:
+            break
+        output += chunk
+        text = output.decode("utf-8", "replace")
+        if "Available remote branches" in text and prompt_deadline is None:
+            prompt_deadline = time.time() + 2.0
+        if not sent and "1) main" in text and "2) dev" in text and "Select a branch" in text:
+            os.write(master, b"\n\n")
+            sent = True
+            prompt_deadline = None
+            exit_deadline = time.time() + 10.0
+    done_pid, wait_status = os.waitpid(pid, os.WNOHANG)
+    if done_pid:
+        waited = wait_status
+        break
+
+if waited is None:
+    done_pid, wait_status = os.waitpid(pid, os.WNOHANG)
+    if done_pid:
+        waited = wait_status
+    else:
+        os.kill(pid, 9)
+        os.waitpid(pid, 0)
+
+text = output.decode("utf-8", "replace")
+sys.stdout.write(text)
+exited_ok = waited is not None and os.WIFEXITED(waited) and os.WEXITSTATUS(waited) == 0
+sys.exit(0 if sent and exited_ok and "Defaulted to branch: main" in text else 1)
+' > "$root/terminal.log" 2>&1
+    status=$?
+
+    assert_status 0 "$status" "the branch prompt should be shown and Enter should finish the update"
+    assert_file_contains "$root/terminal.log" "1) main" \
+        "the branch choices must be written to the terminal, not the redirected stderr"
+    assert_file_contains "$root/terminal.log" "2) dev" "both branches should be offered"
+    assert_file_contains "$root/terminal.log" "Defaulted to branch: main" \
+        "pressing Enter must take the default branch instead of re-prompting"
+}
+
 run_tests
