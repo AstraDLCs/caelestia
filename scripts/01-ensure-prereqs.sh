@@ -28,11 +28,27 @@ if [[ "$BASE_DISTRO" == "arch" ]]; then
 
         local tmpdir
         tmpdir="$(mktemp -d)"
-        git clone --depth 1 https://aur.archlinux.org/yay-bin.git "$tmpdir"
-        (
+        if ! git clone --depth 1 https://aur.archlinux.org/yay-bin.git "$tmpdir"; then
+            rm -rf "$tmpdir"
+            return 1
+        fi
+        if ! (
             cd "$tmpdir" || exit 1
-            makepkg -si --noconfirm
-        )
+            PKGDEST="$tmpdir" makepkg -s --noconfirm
+        ); then
+            rm -rf "$tmpdir"
+            return 1
+        fi
+        local -a built_pkgs=()
+        mapfile -d '' -t built_pkgs < <(find "$tmpdir" -maxdepth 1 -type f -name '*.pkg.tar.*' ! -name '*-debug-*' ! -name '*.sig' -print0)
+        if [[ ${#built_pkgs[@]} -eq 0 ]]; then
+            rm -rf "$tmpdir"
+            die "makepkg did not produce a yay-bin package."
+        fi
+        if ! caelestia_sudo pacman -U --noconfirm "${built_pkgs[@]}"; then
+            rm -rf "$tmpdir"
+            return 1
+        fi
         rm -rf "$tmpdir"
         ok "yay installed."
     }
