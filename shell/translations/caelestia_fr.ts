@@ -1917,11 +1917,31 @@
     </message>
     <message>
       <location line="+1"/>
-      <source>Multiplies the shell&apos;s corner rounding</source>
-      <translation>Multiplie l&apos;arrondi des coins du shell</translation>
+      <source>Multiplies the shell and window corner rounding</source>
+      <translation type="unfinished"/>
     </message>
     <message>
       <location line="+10"/>
+      <source>Rounded window corners</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>The rounded corners effect is not installed</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+0"/>
+      <source>The rounded corners effect could not be loaded</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+0"/>
+      <source>Round the corners of application windows</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+8"/>
       <source>Blur deform</source>
       <translation>Déformation du flou</translation>
     </message>
@@ -4116,6 +4136,21 @@
       <source>Unknown reason</source>
       <translation>Raison inconnue</translation>
     </message>
+    <message>
+      <location line="+197"/>
+      <source>Performance degraded</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+193"/>
+      <source>Battery</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+0"/>
+      <source>Power</source>
+      <translation type="unfinished"/>
+    </message>
   </context>
   <context>
     <name>BatteryMonitor</name>
@@ -4339,7 +4374,7 @@
   <context>
     <name>Brightness</name>
     <message>
-      <location filename="../services/Brightness.qml" line="+133"/>
+      <location filename="../services/Brightness.qml" line="+108"/>
       <source>Increase brightness</source>
       <translation>Augmenter la luminosité</translation>
     </message>
@@ -4491,7 +4526,7 @@
   <context>
     <name>CalcItem</name>
     <message>
-      <location filename="../modules/launcher/items/CalcItem.qml" line="+60"/>
+      <location filename="../modules/launcher/items/CalcItem.qml" line="+61"/>
       <source>Calculating...</source>
       <translation>Calcul en cours…</translation>
     </message>
@@ -5726,6 +5761,14 @@
       <location line="-51"/>
       <source>Icon</source>
       <translation>Icône</translation>
+    </message>
+  </context>
+  <context>
+    <name>CurrentItem</name>
+    <message>
+      <location filename="../components/filedialog/CurrentItem.qml" line="+85"/>
+      <source>&quot;%1&quot; selected</source>
+      <translation type="unfinished"/>
     </message>
   </context>
   <context>
@@ -11231,6 +11274,14 @@ Cliquez pour continuer</translation>
     </message>
   </context>
   <context>
+    <name>Menu</name>
+    <message>
+      <location filename="../components/controls/Menu.qml" line="+145"/>
+      <source>(Recommended)</source>
+      <translation type="unfinished"/>
+    </message>
+  </context>
+  <context>
     <name>MultiTabRow</name>
     <message>
       <location filename="../modules/nexus/common/MultiTabRow.qml" line="+22"/>
@@ -14236,12 +14287,12 @@ Cliquez pour continuer</translation>
     </message>
     <message>
       <location line="+6"/>
-      <location line="+456"/>
+      <location line="+462"/>
       <source>Mode</source>
       <translation>Mode</translation>
     </message>
     <message>
-      <location line="-450"/>
+      <location line="-456"/>
       <source>Color intensity</source>
       <translation>Intensité des couleurs</translation>
     </message>
@@ -14452,17 +14503,18 @@ Cliquez pour continuer</translation>
       <location line="+6"/>
       <location line="+7"/>
       <location line="+6"/>
+      <location line="+6"/>
       <source>Theme &amp; Effects</source>
       <translation>Thème &amp; Effets</translation>
     </message>
     <message>
-      <location line="-80"/>
-      <location line="+3248"/>
+      <location line="-86"/>
+      <location line="+3254"/>
       <source>Transparency</source>
       <translation>Transparence</translation>
     </message>
     <message>
-      <location line="-3247"/>
+      <location line="-3253"/>
       <source>Enable transparency across the shell</source>
       <translation>Activer la transparence sur le shell</translation>
     </message>
@@ -14513,12 +14565,12 @@ Cliquez pour continuer</translation>
     </message>
     <message>
       <location line="+6"/>
-      <location line="+2559"/>
+      <location line="+2565"/>
       <source>Animation speed</source>
       <translation>Vitesse des animations</translation>
     </message>
     <message>
-      <location line="-2558"/>
+      <location line="-2564"/>
       <source>Multiplier applied to every animation duration</source>
       <translation>Multiplicateur appliqué à toutes les durées d&apos;animation</translation>
     </message>
@@ -14549,8 +14601,13 @@ Cliquez pour continuer</translation>
     </message>
     <message>
       <location line="+1"/>
-      <source>Multiplies the shell&apos;s corner rounding</source>
-      <translation>Multiplie l&apos;arrondi des coins du shell</translation>
+      <source>Multiplies the shell and window corner rounding</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+6"/>
+      <source>Rounded window corners</source>
+      <translation type="unfinished"/>
     </message>
     <message>
       <location line="+6"/>
@@ -21004,24 +21061,9 @@ Check that %1 shows this code before accepting: %2</source>
   <context>
     <name>S:</name>
     <message>
-      <location filename="../modules/bar/popouts/Battery.qml" line="+196"/>
+      <location filename="../modules/bar/popouts/Battery.qml" line="-194"/>
       <source/>
       <comment>charger or thermal warning: the battery cannot draw full power</comment>
-      <translation type="unfinished"/>
-    </message>
-    <message>
-      <location line="+1"/>
-      <source>Performance degraded</source>
-      <translation type="unfinished"/>
-    </message>
-    <message>
-      <location line="+193"/>
-      <source>Battery</source>
-      <translation type="unfinished"/>
-    </message>
-    <message>
-      <location line="+0"/>
-      <source>Power</source>
       <translation type="unfinished"/>
     </message>
   </context>
@@ -21500,7 +21542,22 @@ Check that %1 shows this code before accepting: %2</source>
       <translation>Entrée sans titre</translation>
     </message>
     <message>
-      <location line="+108"/>
+      <location line="+5"/>
+      <source>Animation</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+3"/>
+      <source>Predefined</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+1"/>
+      <source>Custom</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+99"/>
       <location line="+66"/>
       <source>Label</source>
       <translation>Libellé</translation>
@@ -24295,7 +24352,7 @@ Check that %1 shows this code before accepting: %2</source>
       <translation type="unfinished"/>
     </message>
     <message>
-      <location line="+97"/>
+      <location line="+99"/>
       <source>Nothing to place yet</source>
       <translation>Rien à placer pour l&apos;instant</translation>
     </message>
@@ -24457,7 +24514,7 @@ Check that %1 shows this code before accepting: %2</source>
   <context>
     <name>UninstallDialog</name>
     <message>
-      <location filename="../modules/nexus/common/UninstallDialog.qml" line="+15"/>
+      <location filename="../modules/nexus/common/UninstallDialog.qml" line="+16"/>
       <source>Uninstall Caelestia?</source>
       <translation>Désinstaller Caelestia ?</translation>
     </message>
@@ -24465,6 +24522,11 @@ Check that %1 shows this code before accepting: %2</source>
       <location line="+3"/>
       <source>Still looking for the uninstaller. Try again in a moment.</source>
       <translation>Recherche du désinstallateur toujours en cours. Réessayez dans un instant.</translation>
+    </message>
+    <message>
+      <location line="+2"/>
+      <source>No terminal was found to run the uninstaller. Install Konsole or pick a terminal in the shell settings, then try again.</source>
+      <translation type="unfinished"/>
     </message>
     <message>
       <location line="+2"/>
