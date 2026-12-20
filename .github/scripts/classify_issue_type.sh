@@ -2,9 +2,9 @@
 
 set -euo pipefail
 
-TYPE_BUG="Bug"
-TYPE_FEATURE="Feature"
-TYPE_TASK="Task"
+TYPE_BUG="bug"
+TYPE_FEATURE="feature"
+TYPE_TASK="task"
 TYPE_FALLBACK="$TYPE_TASK"
 
 title_tag() {

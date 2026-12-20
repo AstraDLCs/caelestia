@@ -14,7 +14,7 @@ classify() {
     printf '%s\n' "$body" | bash "$CLASSIFY" "$title" 2>/dev/null
 }
 
-TYPED_TYPES=("Bug" "Feature" "Task")
+TYPED_TYPES=("bug" "feature" "task")
 
 assert_typed() {
     local type="$1" title="$2"
@@ -55,9 +55,9 @@ test_old_combined_template_is_removed() {
 }
 
 test_title_prefix_is_case_insensitive() {
-    assert_eq "Bug" "$(classify "[BUG] Lock screen stays black" "")" "[BUG] should match"
-    assert_eq "Feature" "$(classify "[Feature] Add Russian language support" "")" "[Feature] should match"
-    assert_eq "Task" "$(classify "[HELP] KDE native shortcuts editing" "")" "[HELP] should match"
+    assert_eq "bug" "$(classify "[BUG] Lock screen stays black" "")" "[BUG] should match"
+    assert_eq "feature" "$(classify "[Feature] Add Russian language support" "")" "[Feature] should match"
+    assert_eq "task" "$(classify "[HELP] KDE native shortcuts editing" "")" "[HELP] should match"
 }
 
 test_free_form_bug_report_with_a_title_prefix_is_given_the_bug_type() {
@@ -72,31 +72,31 @@ The Show Desktop button in the bar intermittently does nothing.
 `ShowDesktop.qml` triggers it through a subprocess.'
 
     type="$(classify "[Bug] Show Desktop bar button unreliable" "$body")"
-    assert_eq "Bug" "$type" "a [Bug] title should be enough without the form"
+    assert_eq "bug" "$type" "a [Bug] title should be enough without the form"
 }
 
 test_feature_request_title_prefix_gives_the_feature_type() {
-    assert_eq "Feature" "$(classify "[Feature request] lock.enableWeather config toggle" "")" \
+    assert_eq "feature" "$(classify "[Feature request] lock.enableWeather config toggle" "")" \
         "[Feature request] should match"
-    assert_eq "Feature" "$(classify "[Enhancement] Per monitor task bar position" "")" \
+    assert_eq "feature" "$(classify "[Enhancement] Per monitor task bar position" "")" \
         "[Enhancement] should match"
 }
 
 test_conventional_commit_prefixes_are_recognized() {
-    assert_eq "Bug" "$(classify "fix: dock icon leaves the window hidden" "")" "fix: should match"
-    assert_eq "Feature" "$(classify "feat: add a YAML config exporter" "")" "feat: should match"
-    assert_eq "Feature" "$(classify "feat(bar): per monitor positioning" "")" "feat(scope): should match"
+    assert_eq "bug" "$(classify "fix: dock icon leaves the window hidden" "")" "fix: should match"
+    assert_eq "feature" "$(classify "feat: add a YAML config exporter" "")" "feat: should match"
+    assert_eq "feature" "$(classify "feat(bar): per monitor positioning" "")" "feat(scope): should match"
 }
 
 test_unmappable_title_tag_falls_through_to_keywords() {
-    assert_eq "Bug" "$(classify "[CRITICAL] Shell crashes on login" "")" \
+    assert_eq "bug" "$(classify "[CRITICAL] Shell crashes on login" "")" \
         "an unmapped tag should fall through to the keyword pass"
 }
 
 test_bug_keywords_in_the_title_give_the_bug_type() {
     local title
     while IFS= read -r title; do
-        assert_eq "Bug" "$(classify "$title" "")" "expected Bug for: $title"
+        assert_eq "bug" "$(classify "$title" "")" "expected bug for: $title"
     done <<'TITLES'
 The launcher freezes when I type "terminal"
 Update fails halfway through the download
@@ -114,7 +114,7 @@ error: the module crashed while loading
 this is broken and it fails')"
 
     assert_typed "$type" "Ambient color mode"
-    assert_ne "Bug" "$type" "a body full of error text should not decide the type"
+    assert_ne "bug" "$type" "a body full of error text should not decide the type"
 }
 
 test_every_issue_gets_a_type() {
@@ -195,21 +195,21 @@ STUB
 }
 
 test_editing_a_triaged_issue_does_not_restore_needs_triage() {
-    run_issue_workflow '{"action":"edited","issue":{"number":7,"title":"Launcher freezes","body":"","type":{"name":"Bug"},"labels":[{"name":"needs triage"}]}}'
+    run_issue_workflow '{"action":"edited","issue":{"number":7,"title":"Launcher freezes","body":"","type":{"name":"bug"},"labels":[{"name":"needs triage"}]}}'
 
     assert_eq "0" "$WORKFLOW_STATUS" "edited issue workflow failed: $WORKFLOW_OUTPUT"
     assert_eq "" "$WORKFLOW_CALLS" "an edit must not put needs triage back"
 }
 
 test_editing_a_typed_issue_does_not_overwrite_its_type() {
-    run_issue_workflow '{"action":"edited","issue":{"number":7,"title":"Launcher freezes","body":"","type":{"name":"Task"},"labels":[]}}'
+    run_issue_workflow '{"action":"edited","issue":{"number":7,"title":"Launcher freezes","body":"","type":{"name":"task"},"labels":[]}}'
 
     assert_eq "0" "$WORKFLOW_STATUS" "edited issue workflow failed: $WORKFLOW_OUTPUT"
     assert_eq "" "$WORKFLOW_CALLS" "an edit must leave the issue type to the maintainers"
 }
 
 test_opened_issue_with_type_still_gets_needs_triage() {
-    run_issue_workflow '{"action":"opened","issue":{"number":7,"title":"Launcher freezes","body":"","type":{"name":"Bug"},"labels":[]}}'
+    run_issue_workflow '{"action":"opened","issue":{"number":7,"title":"Launcher freezes","body":"","type":{"name":"bug"},"labels":[]}}'
 
     assert_eq "0" "$WORKFLOW_STATUS" "opened issue workflow failed: $WORKFLOW_OUTPUT"
     assert_eq "issue edit 7 --repo owner/repo --add-label needs triage" "$WORKFLOW_CALLS" \
@@ -220,7 +220,7 @@ test_edited_untyped_issue_only_gets_a_type() {
     run_issue_workflow '{"action":"edited","issue":{"number":7,"title":"fix: dock icon left behind","body":"","type":null,"labels":[]}}'
 
     assert_eq "0" "$WORKFLOW_STATUS" "edited issue workflow failed: $WORKFLOW_OUTPUT"
-    assert_eq "issue edit 7 --repo owner/repo --type Bug" "$WORKFLOW_CALLS" \
+    assert_eq "issue edit 7 --repo owner/repo --type bug" "$WORKFLOW_CALLS" \
         "an edited untyped issue should get a type without needs triage"
 }
 
@@ -228,12 +228,12 @@ test_opened_untyped_issue_gets_type_and_needs_triage() {
     run_issue_workflow '{"action":"opened","issue":{"number":7,"title":"crash on login","body":"","type":null,"labels":[]}}'
 
     assert_eq "0" "$WORKFLOW_STATUS" "opened issue workflow failed: $WORKFLOW_OUTPUT"
-    assert_eq "issue edit 7 --repo owner/repo --type Bug --add-label needs triage" "$WORKFLOW_CALLS" \
+    assert_eq "issue edit 7 --repo owner/repo --type bug --add-label needs triage" "$WORKFLOW_CALLS" \
         "a newly opened untyped issue should get a type and needs triage"
 }
 
 test_opened_issue_with_type_and_needs_triage_is_left_alone() {
-    run_issue_workflow '{"action":"opened","issue":{"number":7,"title":"[Bug]: Launcher freezes","body":"","type":{"name":"Bug"},"labels":[{"name":"needs triage"}]}}'
+    run_issue_workflow '{"action":"opened","issue":{"number":7,"title":"[Bug]: Launcher freezes","body":"","type":{"name":"bug"},"labels":[{"name":"needs triage"}]}}'
 
     assert_eq "0" "$WORKFLOW_STATUS" "opened issue workflow failed: $WORKFLOW_OUTPUT"
     assert_eq "" "$WORKFLOW_CALLS" "a form-filed issue that already has its type should not be edited"

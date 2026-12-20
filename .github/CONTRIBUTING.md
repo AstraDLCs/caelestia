@@ -36,9 +36,9 @@ Issue types are set automatically from the form or title:
 
 | Type | Meaning |
 | --- | --- |
-| `Bug` | Something isn't working |
-| `Feature` | New feature or request |
-| `Task` | Help and support requests, or anything the classifier cannot place |
+| `bug` | Something isn't working |
+| `feature` | New feature or request |
+| `task` | Help and support requests, or anything the classifier cannot place |
 
 Labels:
 
