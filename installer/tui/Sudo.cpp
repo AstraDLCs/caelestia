@@ -72,9 +72,22 @@ string self_exe_path() {
     return string(buf);
 }
 
+bool executable_is_trusted(const string& path) {
+    if (path.empty() || path[0] != '/')
+        return false;
+    struct stat st {};
+    if (stat(path.c_str(), &st) != 0)
+        return false;
+    if (!S_ISREG(st.st_mode) || st.st_uid != 0)
+        return false;
+    if ((st.st_mode & 0022) != 0)
+        return false;
+    return access(path.c_str(), X_OK) == 0;
+}
+
 string find_sudo_path() {
     for (const char* candidate : {"/usr/bin/sudo", "/bin/sudo"}) {
-        if (access(candidate, X_OK) == 0)
+        if (executable_is_trusted(candidate))
             return candidate;
     }
     return "";
@@ -497,31 +510,42 @@ bool read_fd_to_string(int fd, string& out) {
     }
 }
 
+int open_scratch_fd() {
+    char tmpl[] = "/tmp/caelestia-root.XXXXXX";
+    int fd = mkstemp(tmpl);
+    if (fd < 0)
+        return -1;
+    unlink(tmpl);
+    return fd;
+}
+
 bool run_root_command(const vector<string>& args, string* out_text) {
     int in_fd = open("/dev/null", O_RDONLY | O_CLOEXEC);
     if (in_fd < 0)
         return false;
-    int out_pipe[2] = {-1, -1};
-    int err_pipe[2] = {-1, -1};
-    if (pipe(out_pipe) != 0 || pipe(err_pipe) != 0) {
+    // Scratch files instead of pipes: the child finishes before the output is
+    // read, so pipes could fill and deadlock it.
+    int out_fd = open_scratch_fd();
+    int err_fd = open_scratch_fd();
+    if (out_fd < 0 || err_fd < 0) {
         close(in_fd);
-        if (out_pipe[0] >= 0) close(out_pipe[0]);
-        if (out_pipe[1] >= 0) close(out_pipe[1]);
-        if (err_pipe[0] >= 0) close(err_pipe[0]);
-        if (err_pipe[1] >= 0) close(err_pipe[1]);
+        if (out_fd >= 0)
+            close(out_fd);
+        if (err_fd >= 0)
+            close(err_fd);
         return false;
     }
-    int fds[3] = {in_fd, out_pipe[1], err_pipe[1]};
+    int fds[3] = {in_fd, out_fd, err_fd};
     int rc = run_mediated_command(args, fds);
     close(in_fd);
-    close(out_pipe[1]);
-    close(err_pipe[1]);
     string output;
     string errtext;
-    read_fd_to_string(out_pipe[0], output);
-    read_fd_to_string(err_pipe[0], errtext);
-    close(out_pipe[0]);
-    close(err_pipe[0]);
+    if (lseek(out_fd, 0, SEEK_SET) >= 0)
+        read_fd_to_string(out_fd, output);
+    if (lseek(err_fd, 0, SEEK_SET) >= 0)
+        read_fd_to_string(err_fd, errtext);
+    close(out_fd);
+    close(err_fd);
     if (out_text)
         *out_text = output;
     return rc == 0;
@@ -688,12 +712,7 @@ string process_exe_name(pid_t pid) {
 
 bool process_exe_is_trusted(pid_t pid) {
     string path = process_exe_path(pid);
-    if (path.empty())
-        return false;
-    struct stat st {};
-    if (stat(path.c_str(), &st) != 0)
-        return false;
-    return st.st_uid == 0 && (st.st_mode & 0022) == 0;
+    return !path.empty() && executable_is_trusted(path);
 }
 
 bool token_matches(const string& supplied) {
@@ -756,28 +775,26 @@ bool request_is_authorized(pid_t peer_pid, bool token_ok) {
     auto is_step_subshell = [&](pid_t pid) {
         return is_shell(process_exe_name(pid)) && process_cmdline(pid) == process_cmdline(step_pid);
     };
-    auto is_trusted_script_shell = [&](pid_t pid) {
-        if (!is_shell(process_exe_name(pid)))
-            return false;
-        string args = process_cmdline(pid);
-        size_t first_end = args.find('\0');
-        if (first_end == string::npos)
-            return false;
-        size_t second_start = first_end + 1;
-        if (second_start >= args.size())
-            return false;
-        size_t second_end = args.find('\0', second_start);
-        string script = second_end == string::npos ? args.substr(second_start)
-                                                   : args.substr(second_start, second_end - second_start);
-        if (script.empty() || script[0] != '/')
-            return false;
-        string base = g_trusted_dir.empty() ? g_bundle_dir : g_trusted_dir;
-        while (base.size() > 1 && base.back() == '/')
-            base.pop_back();
-        if (base.empty())
+    string base = g_trusted_dir.empty() ? g_bundle_dir : g_trusted_dir;
+    while (base.size() > 1 && base.back() == '/')
+        base.pop_back();
+    auto is_trusted_script_path = [&](const string& script) {
+        if (script.empty() || script[0] != '/' || base.empty())
             return false;
         return script.rfind(base + "/scripts/", 0) == 0 ||
                script.rfind(base + "/installer/distro/", 0) == 0;
+    };
+    auto is_trusted_script_shell = [&](pid_t pid) {
+        if (!is_shell(process_exe_name(pid)))
+            return false;
+        vector<string> args = process_args(pid);
+        if (args.size() < 2)
+            return false;
+        // caelestia_run_trusted_script runs nested scripts through the trusted
+        // "step" wrapper, so the script path is the wrapper's argv[2].
+        if (args[1] == base + "/step")
+            return args.size() >= 3 && is_trusted_script_path(args[2]);
+        return is_trusted_script_path(args[1]);
     };
     auto trusted_chain = [&](pid_t start) {
         pid_t chain_cur = start;
@@ -1018,22 +1035,28 @@ bool take_idle_inhibitor() {
 int Sudo::shim_main(const char* socket_path, int argc, char** argv) {
     string token;
     bool token_read_ok = true;
-    for (;;) {
-        char buf[256];
-        ssize_t n = read(9, buf, sizeof(buf));
-        if (n < 0) {
-            if (errno == EINTR)
-                continue;
-            token_read_ok = false;
-            break;
+    struct stat token_fd {};
+    // Only the token pipe set up by the step wrapper or caelestia_real_sudo is
+    // read here. Processes that call sudo directly (yay, paru) have no token
+    // channel; they still connect so the server can authorize their chain.
+    if (fstat(9, &token_fd) == 0 && S_ISFIFO(token_fd.st_mode)) {
+        for (;;) {
+            char buf[256];
+            ssize_t n = read(9, buf, sizeof(buf));
+            if (n < 0) {
+                if (errno == EINTR)
+                    continue;
+                token_read_ok = false;
+                break;
+            }
+            if (n == 0)
+                break;
+            if (token.size() + static_cast<size_t>(n) > 256) {
+                token_read_ok = false;
+                break;
+            }
+            token.append(buf, static_cast<size_t>(n));
         }
-        if (n == 0)
-            break;
-        if (token.size() + static_cast<size_t>(n) > 256) {
-            token_read_ok = false;
-            break;
-        }
-        token.append(buf, static_cast<size_t>(n));
     }
     close(9);
     unsetenv("CAELESTIA_SUDO_TOKEN");

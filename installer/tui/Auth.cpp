@@ -18,6 +18,19 @@
 
 namespace Auth {
 namespace {
+bool trusted_executable(const std::string& path) {
+    if (path.empty() || path[0] != '/')
+        return false;
+    struct stat st {};
+    if (stat(path.c_str(), &st) != 0)
+        return false;
+    if (!S_ISREG(st.st_mode) || st.st_uid != 0)
+        return false;
+    if ((st.st_mode & 0022) != 0)
+        return false;
+    return access(path.c_str(), X_OK) == 0;
+}
+
 bool wait_for_child(pid_t child, int timeout_ms) {
     if (child < 0)
         return false;
@@ -59,7 +72,7 @@ void secure_wipe(std::string& value) {
 
 std::string find_sudo() {
     for (const char* candidate : {"/usr/bin/sudo", "/bin/sudo"})
-        if (access(candidate, X_OK) == 0)
+        if (trusted_executable(candidate))
             return candidate;
     return "";
 }
@@ -142,13 +155,13 @@ bool verify_password(const std::string& password) {
 
 std::string find_askpass() {
     if (const char* env = std::getenv("SUDO_ASKPASS")) {
-        if (*env && access(env, X_OK) == 0)
+        if (*env && trusted_executable(env))
             return env;
     }
     for (const char* candidate : {"/usr/bin/ksshaskpass", "/usr/lib/ssh/ksshaskpass",
                                   "/usr/libexec/ksshaskpass", "/usr/bin/lxqt-openssh-askpass",
                                   "/usr/bin/x11-ssh-askpass", "/usr/bin/ssh-askpass"}) {
-        if (access(candidate, X_OK) == 0)
+        if (trusted_executable(candidate))
             return candidate;
     }
     return "";
