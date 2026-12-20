@@ -32,11 +32,19 @@ Choose the issue form that matches the request: **Bug report**, **Help and suppo
 
 Use [Discussions](https://github.com/caelestia-kde/caelestia/discussions) for open-ended questions or early ideas. Report security vulnerabilities privately through [SECURITY.md](SECURITY.md), not in a public issue.
 
-Issue labels:
+Issue types are set automatically from the form or title:
+
+| Type | Meaning |
+| --- | --- |
+| `Bug` | Something isn't working |
+| `Feature` | New feature or request |
+| `Task` | Help and support requests, or anything the classifier cannot place |
+
+Labels:
 
 | Label | Meaning |
 | --- | --- |
-| `bug`, `feature`, `help me` | Issue type, applied automatically from the form or title |
+| `bug`, `feature`, `docs` | Pull request type, applied automatically from the PR title prefix (pull requests do not have issue types) |
 | `needs triage` | Not yet reviewed by a maintainer; removed once triaged |
 | `priority: high`, `priority: normal`, `priority: low` | Maintainer-assigned priority |
 | `need more info`, `blocked` | Waiting on the reporter or another change |

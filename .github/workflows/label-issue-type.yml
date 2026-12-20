@@ -22,7 +22,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Apply a type label
+      - name: Apply an issue type
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
@@ -42,10 +42,8 @@ jobs:
             triage_args=(--add-label "needs triage")
           fi
 
-          if jq -e '.issue.labels[]
-                   | select(.name == "bug" or .name == "feature" or .name == "help me")' \
-               "$EVENT_PATH" > /dev/null; then
-            echo "issue already carries a type label, leaving it alone"
+          if [[ -n "$(jq -r '.issue.type.name // ""' "$EVENT_PATH")" ]]; then
+            echo "issue already has a type, leaving it alone"
             if [[ "$action" == "opened" ]] &&
                ! jq -e '.issue.labels[] | select(.name == "needs triage")' "$EVENT_PATH" > /dev/null; then
               gh issue edit "$ISSUE_NUMBER" --repo "$REPO" "${triage_args[@]}"
@@ -53,6 +51,6 @@ jobs:
             exit 0
           fi
 
-          label="$(bash .github/scripts/classify_issue_type.sh "$title" < "$body_file")"
-          echo "applying type label: ${label}"
-          gh issue edit "$ISSUE_NUMBER" --repo "$REPO" --add-label "$label" "${triage_args[@]}"
+          type_name="$(bash .github/scripts/classify_issue_type.sh "$title" < "$body_file")"
+          echo "applying issue type: ${type_name}"
+          gh issue edit "$ISSUE_NUMBER" --repo "$REPO" --type "$type_name" "${triage_args[@]}"

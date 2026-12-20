@@ -1,7 +1,8 @@
 name: Help and support
 description: Get help with configuration, setup or usage
 title: "[Help]: "
-labels: ["help me", "needs triage"]
+labels: ["needs triage"]
+type: task
 body:
   - type: markdown
     attributes:
