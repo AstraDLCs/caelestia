@@ -197,56 +197,64 @@ void Gpu::onStopped() {
 void Gpu::tick() {
     const Type t = type();
     if (t == Generic) {
-        if (m_nvidiaSource) {
-            m_nvidiaSource->stop();
-        }
-        m_nvidiaPendingUsage.reset();
-        m_nvidiaPendingTemperature.reset();
-        if (m_generic.xePmu) {
-            ensureXeSource();
-            m_xeSource->start();
-            if (m_xeSource->isRunning()) {
-                if (m_xePendingUsage) {
-                    setPercentage(*m_xePendingUsage);
-                }
-            } else {
-                m_xePendingUsage.reset();
-                readGenericUsage();
-            }
-        } else {
-            stopXeSource();
-            m_xePendingUsage.reset();
-            readGenericUsage();
-        }
-        readGpuTemperature();
+        tickGeneric();
         return;
     }
 
     stopXeSource();
     m_xePendingUsage.reset();
     if (t == Nvidia) {
-        if (gpu::pciPowerState(m_nvidiaPciPath) == gpu::PciPower::Active) {
-            if (m_nvidiaSource) {
-                m_nvidiaSource->start();
-                m_nvidiaSource->poll();
-                if (m_nvidiaPendingUsage) {
-                    setPercentage(*m_nvidiaPendingUsage);
-                }
-                if (m_nvidiaPendingTemperature) {
-                    setTemperature(*m_nvidiaPendingTemperature);
-                }
-            }
-        } else {
-            if (m_nvidiaSource) {
-                m_nvidiaSource->stop();
-            }
-            resetReadings();
+        tickNvidia();
+        return;
+    }
+
+    if (m_nvidiaSource) {
+        m_nvidiaSource->stop();
+    }
+    resetReadings();
+}
+
+void Gpu::tickGeneric() {
+    if (m_nvidiaSource) {
+        m_nvidiaSource->stop();
+    }
+    m_nvidiaPendingUsage.reset();
+    m_nvidiaPendingTemperature.reset();
+    if (m_generic.xePmu) {
+        ensureXeSource();
+        m_xeSource->start();
+        if (!m_xeSource->isRunning()) {
+            m_xePendingUsage.reset();
+            readGenericUsage();
+        } else if (m_xePendingUsage) {
+            setPercentage(*m_xePendingUsage);
         }
     } else {
+        stopXeSource();
+        m_xePendingUsage.reset();
+        readGenericUsage();
+    }
+    readGpuTemperature();
+}
+
+void Gpu::tickNvidia() {
+    if (gpu::pciPowerState(m_nvidiaPciPath) != gpu::PciPower::Active) {
         if (m_nvidiaSource) {
             m_nvidiaSource->stop();
         }
         resetReadings();
+        return;
+    }
+    if (!m_nvidiaSource) {
+        return;
+    }
+    m_nvidiaSource->start();
+    m_nvidiaSource->poll();
+    if (m_nvidiaPendingUsage) {
+        setPercentage(*m_nvidiaPendingUsage);
+    }
+    if (m_nvidiaPendingTemperature) {
+        setTemperature(*m_nvidiaPendingTemperature);
     }
 }
 

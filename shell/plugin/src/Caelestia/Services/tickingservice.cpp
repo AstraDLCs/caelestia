@@ -32,7 +32,9 @@ ResourceTicker* ResourceTicker::instance() {
     return s_instance;
 }
 
-ResourceTicker* ResourceTicker::create(QQmlEngine*, QJSEngine*) {
+ResourceTicker* ResourceTicker::create(QQmlEngine* engine, QJSEngine* jsEngine) {
+    Q_UNUSED(engine);
+    Q_UNUSED(jsEngine);
     QQmlEngine::setObjectOwnership(instance(), QQmlEngine::CppOwnership);
     return instance();
 }
