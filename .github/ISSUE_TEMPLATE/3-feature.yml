@@ -1,7 +1,7 @@
 name: Feature request
 description: Got an idea? We'd love to hear it
 title: "[Feature]: "
-labels: ["feature", "needs triage"]
+labels: ["needs triage"]
 type: feature
 body:
   - type: markdown
@@ -9,7 +9,7 @@ body:
       value: |
         Thanks for the idea!
 
-        Search [existing requests](https://github.com/caelestia-kde/caelestia/issues?q=is%3Aissue+label%3Afeature) first and give an existing one a thumbs up if it covers your idea. Big ideas are easier to discuss in an issue before writing code.
+        Search [existing requests](https://github.com/caelestia-kde/caelestia/issues?q=is%3Aissue+type%3A%22Feature%22) first and give an existing one a thumbs up if it covers your idea. Big ideas are easier to discuss in an issue before writing code.
 
   - type: checkboxes
     attributes:

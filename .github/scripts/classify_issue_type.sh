@@ -2,10 +2,10 @@
 
 set -euo pipefail
 
-LABEL_BUG="bug"
-LABEL_FEATURE="feature"
-LABEL_HELP="help me"
-LABEL_FALLBACK="$LABEL_HELP"
+TYPE_BUG="Bug"
+TYPE_FEATURE="Feature"
+TYPE_TASK="Task"
+TYPE_FALLBACK="$TYPE_TASK"
 
 title_tag() {
     local title="$1" head
@@ -28,16 +28,16 @@ title_tag() {
     return 1
 }
 
-label_for_tag() {
+type_for_tag() {
     case "$1" in
         bug | bugs | bugfix | defect | fix | fixes | regression | crash)
-            printf '%s\n' "$LABEL_BUG"
+            printf '%s\n' "$TYPE_BUG"
             ;;
         feature | features | feat | enhancement | fr | request | "feature request")
-            printf '%s\n' "$LABEL_FEATURE"
+            printf '%s\n' "$TYPE_FEATURE"
             ;;
         help | "help needed" | "help wanted" | question | support | assistance | "how to" | howto)
-            printf '%s\n' "$LABEL_HELP"
+            printf '%s\n' "$TYPE_TASK"
             ;;
         *)
             return 1
@@ -45,19 +45,19 @@ label_for_tag() {
     esac
 }
 
-label_for_title_keywords() {
+type_for_title_keywords() {
     case "$1" in
         *crash* | *broken* | *broke* | *"not working"* | *"doesn't work"* | *"does not work"* | *"won't work"* | \
             *freeze* | *frozen* | *hang* | *fail* | *error* | *regression* | *stuck* | *"no longer"* | \
             *silently* | *flicker* | *unresponsive* | *segfault*)
-            printf '%s\n' "$LABEL_BUG"
+            printf '%s\n' "$TYPE_BUG"
             ;;
         *"feature request"* | *enhancement* | *"please add"* | *"add support"* | *"support for"* | \
             *"would be nice"* | *"ability to"* | *"add a "* | *"add an "*)
-            printf '%s\n' "$LABEL_FEATURE"
+            printf '%s\n' "$TYPE_FEATURE"
             ;;
         *"how do i"* | *"how to"* | *question* | *help*)
-            printf '%s\n' "$LABEL_HELP"
+            printf '%s\n' "$TYPE_TASK"
             ;;
         *)
             return 1
@@ -71,20 +71,20 @@ main() {
         return 2
     fi
 
-    local title="${1,,}" tag label
+    local title="${1,,}" tag type_name
     cat >/dev/null
 
-    if tag="$(title_tag "$title")" && label="$(label_for_tag "$tag")"; then
-        printf '%s\n' "$label"
+    if tag="$(title_tag "$title")" && type_name="$(type_for_tag "$tag")"; then
+        printf '%s\n' "$type_name"
         return 0
     fi
 
-    if label="$(label_for_title_keywords "$title")"; then
-        printf '%s\n' "$label"
+    if type_name="$(type_for_title_keywords "$title")"; then
+        printf '%s\n' "$type_name"
         return 0
     fi
 
-    printf '%s\n' "$LABEL_FALLBACK"
+    printf '%s\n' "$TYPE_FALLBACK"
 }
 
 main "$@"
