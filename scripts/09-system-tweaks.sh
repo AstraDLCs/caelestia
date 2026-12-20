@@ -167,13 +167,48 @@ tweak_default_scheme() {
 }
 
 
+login_shell_entry() {
+    local candidate="$1"
+    local shells_file="${CAELESTIA_SHELLS_FILE:-/etc/shells}"
+    local entry canonical_candidate canonical_entry
+
+    canonical_candidate="$(readlink -f -- "$candidate" 2>/dev/null || printf '%s\n' "$candidate")"
+    if [[ ! -r "$shells_file" ]]; then
+        printf '%s\n' "$canonical_candidate"
+        return 0
+    fi
+
+    # pam_shells compares the passwd shell literally against /etc/shells, so never hand it a
+    # symlinked path such as /usr/sbin/zsh when the list only names /usr/bin/zsh.
+    while IFS= read -r entry || [[ -n "$entry" ]]; do
+        [[ -z "$entry" || "$entry" == \#* ]] && continue
+        if [[ "$entry" == "$candidate" || "$entry" == "$canonical_candidate" ]]; then
+            printf '%s\n' "$entry"
+            return 0
+        fi
+        canonical_entry="$(readlink -f -- "$entry" 2>/dev/null || printf '%s\n' "$entry")"
+        if [[ "$canonical_entry" == "$canonical_candidate" ]]; then
+            printf '%s\n' "$entry"
+            return 0
+        fi
+    done < "$shells_file"
+
+    return 1
+}
+
 tweak_default_shell() {
     local target_shell="${DEFAULT_SHELL:-zsh}"
     info "Setting default shell to $target_shell..."
 
     if command -v "$target_shell" >/dev/null 2>&1; then
-        local shell_path
+        local shell_path login_shell
         shell_path="$(command -v "$target_shell")"
+        if login_shell="$(login_shell_entry "$shell_path")"; then
+            shell_path="$login_shell"
+        else
+            warn "$shell_path is not listed in /etc/shells. Skipping login shell change."
+            login_shell=""
+        fi
 
         local current_shell
         current_shell="$(getent passwd "$(id -un)" | cut -d: -f7)"
@@ -181,7 +216,9 @@ tweak_default_shell() {
             current_shell="$SHELL"
         fi
 
-        if [[ "$current_shell" == "$shell_path" ]]; then
+        if [[ -z "$login_shell" ]]; then
+            :
+        elif [[ "$current_shell" == "$login_shell" ]]; then
             info "Shell is already set to $shell_path. Skipping chsh."
         elif fresh_install_only "the login shell"; then
             local shell_state="${XDG_CONFIG_HOME:-$HOME/.config}/caelestia/previous_shell.txt"
@@ -189,7 +226,7 @@ tweak_default_shell() {
                 mkdir -p "$(dirname -- "$shell_state")"
                 printf '%s\n' "$current_shell" > "$shell_state" 2>/dev/null || true
             fi
-            caelestia_sudo_quiet chsh -s "$shell_path" "$(id -un)" 2>/dev/null || warn "Failed to change shell without prompting. You may need to run 'sudo chsh -s $shell_path $(id -un)' manually."
+            caelestia_sudo_quiet chsh -s "$login_shell" "$(id -un)" 2>/dev/null || warn "Failed to change shell without prompting. You may need to run 'sudo chsh -s $login_shell $(id -un)' manually."
         fi
 
         local konsole_profile_dir="$HOME/.local/share/konsole"
