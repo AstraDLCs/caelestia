@@ -6,6 +6,11 @@
       "startPosition": "applied"
     }
   },
+  "drawing": {
+    "autoPrepare": true,
+    "durationMs": 1200,
+    "enabled": false
+  },
   "general": {
     "closeOnSelection": true,
     "notifyOnWallpaperChange": false,
@@ -29,5 +34,8 @@
   "theme": {
     "authority": "skwd",
     "policy": "wallpaper"
+  },
+  "transition": {
+    "fps": 30
   }
 }

@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
 import qs.components
+import qs.components.controls
 import qs.components.containers
 import qs.services
 import qs.modules.nexus
@@ -13,69 +14,121 @@ VerticalFadeFlickable {
     id: root
 
     required property NexusState nState
-    readonly property var filteredPages: PageRegistry.allPages
+    readonly property var categories: PageCompRegistry.categories
+    readonly property var sections: categories.filter(c => !c.singlePage)
+    readonly property var footer: categories.filter(c => c.singlePage)
     property int selectedIndex: 0
     property bool selectionActive: false
 
+    // The page changed because a row was clicked; the window uses this to move
+    // the keyboard focus into the content, the way a list-detail pane does.
+    signal pageOpened
+
+    function isPageCurrent(pageIdx: int, pageData: var): bool {
+        if (root.nState.currentPageIdx !== pageIdx)
+            return false;
+        const activeKey = root.nState.activeSubPageKey;
+        if (activeKey === pageData.key)
+            return true;
+        const subs = pageData.subPages || [];
+        for (let i = 0; i < subs.length; i++) {
+            if (subs[i].key === activeKey)
+                return true;
+        }
+        return false;
+    }
+
+    function pageRows(): var {
+        const rows = [];
+        collect(contentColumn, rows);
+        return rows;
+    }
+
+    function collect(item: var, out: var): void {
+        if (!item || !item.children)
+            return;
+
+        for (let i = 0; i < item.children.length; i++) {
+            const child = item.children[i];
+            if (!child)
+                continue;
+            if (child.pageKey !== undefined && child.visible)
+                out.push(child);
+            else if (child.children && child.children.length > 0)
+                collect(child, out);
+        }
+    }
+
+    function syncSelection(): void {
+        const rows = root.pageRows();
+        for (let i = 0; i < rows.length; i++)
+            rows[i].isSelected = root.selectionActive && i === root.selectedIndex;
+        if (root.selectionActive && rows[root.selectedIndex])
+            root.ensureVisible(rows[root.selectedIndex]);
+    }
+
     function moveUp(): void {
-        const pages = root.filteredPages;
-        if (!pages || pages.length === 0)
+        const rows = root.pageRows();
+        if (rows.length === 0)
             return;
         root.selectionActive = true;
-        root.selectedIndex = root.selectedIndex > 0 ? root.selectedIndex - 1 : pages.length - 1;
-        ensureVisible(list.itemAt(root.selectedIndex));
+        root.selectedIndex = root.selectedIndex > 0 ? root.selectedIndex - 1 : rows.length - 1;
+        root.syncSelection();
     }
 
     function moveDown(): void {
-        const pages = root.filteredPages;
-        if (!pages || pages.length === 0)
+        const rows = root.pageRows();
+        if (rows.length === 0)
             return;
         root.selectionActive = true;
-        root.selectedIndex = (root.selectedIndex >= 0 && root.selectedIndex < pages.length - 1) ? root.selectedIndex + 1 : 0;
-        ensureVisible(list.itemAt(root.selectedIndex));
+        root.selectedIndex = root.selectedIndex < rows.length - 1 ? root.selectedIndex + 1 : 0;
+        root.syncSelection();
     }
 
     function activateSelected(): void {
         if (!root.selectionActive)
             return;
-        const pages = root.filteredPages;
-        if (!pages || root.selectedIndex < 0 || root.selectedIndex >= pages.length)
+        const rows = root.pageRows();
+        const row = rows[root.selectedIndex];
+        if (!row)
             return;
         root.selectionActive = false;
-        root.nState.goToPage(pages[root.selectedIndex].pageIdx);
-        if (root.nState.compact)
-            root.nState.enterCompactPage();
+        root.syncSelection();
+        root.nState.goToSubPage(row.pageIdx, row.pageKey);
     }
 
     function clearSelection(): void {
         root.selectionActive = false;
+        root.syncSelection();
     }
 
     function selectCurrentOrFirst(): void {
-        root.selectionActive = true;
-        const pages = root.filteredPages;
-        if (!pages || pages.length === 0)
+        const rows = root.pageRows();
+        if (rows.length === 0)
             return;
-        const idx = pages.findIndex(p => p.pageIdx === root.nState.currentPageIdx);
+        root.selectionActive = true;
+        const idx = rows.findIndex(r => r.pageIdx === root.nState.currentPageIdx && r.pageKey === root.nState.activeSubPageKey);
         root.selectedIndex = idx >= 0 ? idx : 0;
-        ensureVisible(list.itemAt(root.selectedIndex));
+        root.syncSelection();
     }
 
     function ensureVisible(item: Item): void {
         if (!item)
             return;
-        const top = item.y;
-        const bottom = item.y + item.height;
-        if (top < root.contentY) {
-            root.contentY = top;
-        } else if (bottom > root.contentY + root.height) {
-            root.contentY = bottom - root.height;
-        }
+        try {
+            const pt = item.mapToItem(root.contentItem, 0, 0);
+            const top = pt.y;
+            const bottom = pt.y + item.height;
+            if (top < root.contentY)
+                root.contentY = Math.max(0, top - Tokens.padding.medium);
+            else if (bottom > root.contentY + root.height)
+                root.contentY = bottom - root.height + Tokens.padding.medium;
+        } catch (e) {}
     }
 
     topMargin: 0
     bottomMargin: Tokens.padding.large
-    contentHeight: content.implicitHeight
+    contentHeight: contentColumn.implicitHeight
     focus: true
 
     Keys.onUpPressed: moveUp()
@@ -84,25 +137,14 @@ VerticalFadeFlickable {
     Keys.onEnterPressed: activateSelected()
     Keys.onRightPressed: activateSelected()
 
-    Component.onCompleted: {
-        root.selectionActive = false;
-        const pages = root.filteredPages;
-        if (!pages)
-            return;
-        const idx = pages.findIndex(p => p.pageIdx === root.nState.currentPageIdx);
-        if (idx >= 0)
-            root.selectedIndex = idx;
-    }
-
     Connections {
         function onCurrentPageIdxChanged(): void {
             root.selectionActive = false;
-            const pages = root.filteredPages;
-            if (!pages)
-                return;
-            const idx = pages.findIndex(p => p.pageIdx === root.nState.currentPageIdx);
-            if (idx >= 0)
-                root.selectedIndex = idx;
+            root.syncSelection();
+        }
+
+        function onActiveSubPageKeyChanged(): void {
+            root.syncSelection();
         }
 
         target: root.nState
@@ -110,142 +152,88 @@ VerticalFadeFlickable {
 
     TapHandler {
         onTapped: {
-            root.selectionActive = false;
+            root.clearSelection();
             root.focus = true;
         }
     }
 
     ColumnLayout {
-        id: content
+        id: contentColumn
 
         anchors.left: parent.left
         anchors.right: parent.right
-        spacing: Tokens.spacing.small
+        spacing: Tokens.spacing.large
 
         Repeater {
-            id: list
+            model: root.sections
 
-            model: root.filteredPages
-
-            StyledRect {
-                id: item
+            SettingsSection {
+                id: section
 
                 required property var modelData
                 required property int index
-                readonly property var page: modelData.page
-                readonly property int pageIdx: modelData.pageIdx
 
-                readonly property bool isCurrentPage: pageIdx === root.nState.currentPageIdx
-                readonly property bool isSelected: root.selectionActive && index === root.selectedIndex
+                readonly property var category: section.modelData
 
                 Layout.fillWidth: true
-                implicitHeight: 66
+                firstGroup: section.index === 0
+                title: section.category.label
 
-                color: isCurrentPage
-                    ? Colours.palette.m3secondaryContainer
-                    : isSelected
-                        ? Colours.layer(Colours.palette.m3surfaceContainerHigh, 4)
-                        : Colours.layer(Colours.palette.m3surfaceContainerHigh, 2)
+                Repeater {
+                    model: section.category.pages
 
-                border.width: isSelected ? 2 : 0
-                border.color: Colours.palette.m3primary
-                radius: stateLayer.pressed ? Tokens.rounding.medium : Tokens.rounding.large
+                    NavRow {
+                        id: row
 
-                Behavior on radius {
-                    Anim {
-                        type: Anim.DefaultEffects
-                    }
-                }
+                        required property var modelData
 
-                StateLayer {
-                    id: stateLayer
+                        readonly property int pageIdx: section.category.categoryIdx
 
-                    anchors.fill: parent
-                    radius: parent.radius
-                    manualHoverOverride: item.isSelected
+                        pageKey: row.modelData.key
+                        icon: row.modelData.icon
+                        label: row.modelData.label
+                        status: row.modelData.status
+                        isCurrent: root.isPageCurrent(row.pageIdx, row.modelData)
+                        enabled: row.modelData.enabled
+                        opacity: row.modelData.enabled ? 1 : 0.5
 
-                    onClicked: {
-                        root.selectionActive = false;
-                        root.selectedIndex = item.index;
-                        root.nState.goToPage(item.pageIdx);
-                        if (root.nState.compact)
-                            root.nState.enterCompactPage();
-                    }
-                }
-
-                StyledRect {
-                    visible: item.isCurrentPage
-
-                    anchors.left: parent.left
-                    anchors.leftMargin: Tokens.padding.extraSmall
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 3
-                    height: 22
-                    radius: Tokens.rounding.full
-                    color: Colours.palette.m3primary
-                }
-
-                RowLayout {
-                    id: layout
-
-                    anchors.fill: parent
-                    anchors.leftMargin: Tokens.padding.medium
-                    anchors.rightMargin: Tokens.padding.medium
-                    anchors.topMargin: Tokens.padding.small
-                    anchors.bottomMargin: Tokens.padding.small
-                    spacing: Tokens.spacing.medium
-
-                    StyledRect {
-                        Layout.preferredWidth: 34
-                        Layout.preferredHeight: 34
-                        Layout.alignment: Qt.AlignVCenter
-                        implicitWidth: 34
-                        implicitHeight: 34
-
-                        radius: Tokens.rounding.full
-                        color: item.isCurrentPage ? Colours.palette.m3primary : Colours.palette.m3secondaryContainer
-
-                        MaterialIcon {
-                            anchors.centerIn: parent
-                            anchors.verticalCenterOffset: 1
-
-                            text: item.page.icon
-                            color: item.isCurrentPage ? Colours.palette.m3onPrimary : Colours.palette.m3onSecondaryContainer
-                            fontStyle: Tokens.font.icon.small
-                            grade: 25
-                            fill: item.page.noFill ? 0 : 1
-                        }
-                    }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        Layout.alignment: Qt.AlignVCenter
-                        spacing: 1
-
-                        StyledText {
-                            Layout.fillWidth: true
-                            text: item.page.label
-                            font: Tokens.font.body.builders.medium.size(Math.round(Tokens.font.body.medium.pointSize * 0.92)).build()
-                            color: item.isCurrentPage ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
-                            elide: Text.ElideRight
-                        }
-
-                        StyledText {
-                            Layout.fillWidth: true
-                            text: item.page.description
-                            color: item.isCurrentPage ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurfaceVariant
-                            font: Tokens.font.label.builders.small.size(9).build()
-                            elide: Text.ElideRight
+                        onClicked: {
+                            root.clearSelection();
+                            root.nState.goToSubPage(row.pageIdx, row.pageKey);
+                            root.pageOpened();
                         }
                     }
                 }
             }
         }
-    }
 
-    component RadiusBehavior: Behavior {
-        Anim {
-            type: Anim.DefaultEffects
+        SettingsSection {
+            Layout.fillWidth: true
+
+            Repeater {
+                model: root.footer
+
+                NavRow {
+                    id: footerRow
+
+                    required property var modelData
+
+                    readonly property int pageIdx: footerRow.modelData.categoryIdx
+                    readonly property var page: footerRow.modelData.pages[0]
+
+                    pageKey: footerRow.page.key
+                    icon: footerRow.page.icon
+                    label: footerRow.page.label
+                    status: footerRow.page.status
+                    isCurrent: root.nState.currentPageIdx === footerRow.pageIdx
+
+                    onClicked: {
+                        root.clearSelection();
+                        root.nState.goToSubPage(footerRow.pageIdx, footerRow.pageKey);
+                        root.pageOpened();
+                    }
+                }
+            }
         }
     }
 }

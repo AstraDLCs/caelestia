@@ -4,8 +4,6 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-/// The disks the Storage page can mount, unmount and eject.
-///
 /// Deciding what is worth showing belongs to `scripts/disks.py`, which reads the same
 /// `lsblk` data udisks does. Mounting goes through `udisksctl` rather than mounting
 /// ourselves: it is the polkit-checked path, so the answer is a prompt or a refusal

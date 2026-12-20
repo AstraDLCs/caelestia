@@ -13,7 +13,6 @@ StackView {
     property var pages: []
     readonly property int animMovement: Tokens.padding.extraExtraLarge * 2
     readonly property var pageMap: ({})
-    // set by Pages so the outgoing page ignores the nav signals of the page that replaces it
     property int pageIdx: -1
 
     function buildPageMap(): void {
@@ -54,23 +53,9 @@ StackView {
             pages = root.pageIdx >= 0 ? PageCompRegistry.collectAllPagesForCategory(root.pageIdx) : [];
         }
         root.buildPageMap();
-        const baseKey = nState.activeSubPageKey !== ""
-            ? nState.activeSubPageKey
-            : nState.defaultPageForCategory(root.pageIdx);
-        root.openSubPage(baseKey, true);
-        if (nState.pendingSubPageKey !== "") {
-            const pending = nState.pendingSubPageKey;
-            nState.pendingSubPageKey = "";
-            if (pending !== baseKey && nState.subPageKeyStack.indexOf(pending) < 0) {
-                nState.subPageKeyStack.push(pending);
-            }
-        }
-        for (let i = 0; i < nState.subPageKeyStack.length; i++) {
-            const pageKey = nState.subPageKeyStack[i];
-            if (pageKey !== baseKey) {
-                root.openSubPage(pageKey, true);
-            }
-        }
+        root.openSubPage(nState.rootPageKey, true);
+        for (let i = 0; i < nState.openPages.length; i++)
+            root.openSubPage(nState.openPages[i], true);
     }
 
     pushEnter: Transition {
@@ -147,27 +132,22 @@ StackView {
     }
 
     Connections {
-        function onSubCategorySelected(target: string): void {
-            // read the live value: a cached binding is stale while currentPageIdx is still notifying
-            if (root.pageIdx >= 0 && root.pageIdx !== root.nState.currentPageIdx)
+        function onPageSelected(pageIdx: int, pageKey: string): void {
+            if (root.pageIdx >= 0 && root.pageIdx !== pageIdx)
                 return;
-            root.switchToPage(target);
+            root.switchToPage(pageKey);
         }
 
-        function onSubPageOpened(target: string): void {
-            root.openSubPage(target, false);
+        function onSubPageOpened(pageKey: string): void {
+            root.openSubPage(pageKey, false);
         }
 
         function onSubPageClosed(): void {
-            if (root.depth < root.nState.subPageKeyStack.length) {
+            if (root.depth < root.nState.openPages.length) {
                 console.log(logCat, "Attempted to close page while depth < stack depth. Ignoring.");
                 return;
             }
             root.pop();
-        }
-
-        function onSubPagesCleared(): void {
-            root.popToIndex(0, StackView.Immediate);
         }
 
         target: root.nState

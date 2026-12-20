@@ -31,17 +31,21 @@ Item {
                 "06-kde-desktop-mode"
                 "07-export-plasma-config"
                 "08-skwd-wall-hook"
+                "09-skwd-drawing-pack"
             )
 
             for script_name in "\${TASKS[@]}"; do
                 script="$TASKS_DIR/$script_name.sh"
                 if [[ -f "$script" ]]; then
                     if ! grep -q "^\${script_name}$" "$STATE_FILE"; then
-                        bash "$script"
-                        if [[ $? -eq 1 ]]; then
+                        rc=0
+                        bash "$script" || rc=$?
+                        if [[ "$rc" -eq 1 ]]; then
                             MODIFIED=true
                         fi
-                        echo "$script_name" >> "$STATE_FILE"
+                        if [[ "$rc" -ne 2 ]]; then
+                            echo "$script_name" >> "$STATE_FILE"
+                        fi
                     fi
                 fi
             done

@@ -52,6 +52,16 @@ runs:
         cmake --build build-runtime --parallel
         cmake --install build-runtime
 
+    - name: Check resource polling across shell reloads
+      shell: bash
+      env:
+        INSTALL_ROOT: ${{ inputs.install-root }}
+      run: |
+        set -euo pipefail
+        export CAELESTIA_QML_IMPORT_PATH="$PWD/$INSTALL_ROOT/usr/lib/qt6/qml"
+        test -r "$CAELESTIA_QML_IMPORT_PATH/Caelestia/Services/qmldir"
+        bash tests/test_ticking_service.sh
+
     - name: Run installed runtime and lifecycle smoke
       shell: bash
       run: |
@@ -68,8 +78,9 @@ runs:
 
     - name: Upload runtime diagnostics
       if: always()
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
       with:
         name: runtime-smoke-diagnostics
         path: ${{ inputs.log-dir }}
+        retention-days: 7
         if-no-files-found: ignore

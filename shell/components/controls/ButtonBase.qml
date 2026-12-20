@@ -17,8 +17,6 @@ StyledRect {
     property bool isToggle
     property bool isRound
 
-    // Screen readers announce this; a caller overrides it with a clearer name when
-    // the visible content is an icon or a glyph.
     property string accessibleName
 
     property bool radiusMorph: true
@@ -100,7 +98,8 @@ StyledRect {
         radius: root.radius
         color: "transparent"
         border.width: 2
-        border.color: Colours.palette.m3primary
+        // A filled button is drawn with the primary colour, so a primary ring is invisible on it.
+        border.color: root.type === ButtonBase.Filled ? Colours.palette.m3onPrimary : Colours.palette.m3primary
         visible: root.activeFocus
         z: 1
     }

@@ -50,41 +50,13 @@ PageBase {
         width: root.cappedWidth
         spacing: Tokens.spacing.large
 
-        StyledRect {
-            id: dynamicCard
-
-            readonly property bool isSelected: Colours.scheme === "dynamic"
-
-            Layout.fillWidth: true
+        ToggleCard {
             Layout.topMargin: Tokens.spacing.medium
-            implicitHeight: dynamicRow.implicitHeight + Tokens.padding.large * 2
-            radius: Tokens.rounding.large
-            color: isSelected ? Colours.palette.m3secondaryContainer : Colours.tPalette.m3surfaceContainer
-            border.width: isSelected ? 2 : 1
-            border.color: isSelected ? Colours.palette.m3secondary : Colours.palette.m3surfaceVariant
-
-            StateLayer {
-                radius: parent.radius
-                onClicked: {
-                    const wall = Wallpapers.actualCurrent || Wallpapers.fallback;
-                    const smartArg = Colours.smartArg.join(" ");
-                    Quickshell.execDetached(["sh", "-c",
-                        `caelestia wallpaper -f "$1" ${smartArg} >/dev/null 2>&1; caelestia scheme set ${smartArg} -n dynamic`,
-                        "--", wall]);
-                }
-            }
-
-            RowLayout {
-                id: dynamicRow
-
-                anchors.fill: parent
-                anchors.margins: Tokens.padding.large
-                spacing: Tokens.spacing.large
-
+            title: qsTr("Dynamic")
+            subtitle: qsTr("Colors that follow your wallpaper")
+            active: Colours.scheme === "dynamic"
+            leading: Component {
                 StyledRect {
-                    Layout.preferredWidth: Tokens.sizes.launcher.itemHeight
-                    Layout.preferredHeight: Tokens.sizes.launcher.itemHeight
-
                     border.width: 1
                     border.color: Qt.alpha(Colours.palette.m3outline, 0.5)
                     color: Colours.palette.m3surface
@@ -94,7 +66,6 @@ PageBase {
                         anchors.top: parent.top
                         anchors.bottom: parent.bottom
                         anchors.right: parent.right
-
                         width: parent.width / 2
                         clip: true
 
@@ -102,48 +73,28 @@ PageBase {
                             anchors.top: parent.top
                             anchors.bottom: parent.bottom
                             anchors.right: parent.right
-
                             width: parent.width
                             color: Colours.palette.m3primary
                             radius: Tokens.rounding.full
                         }
                     }
                 }
+            }
+            onToggled: {
+                const wall = Wallpapers.actualCurrent || Wallpapers.fallback;
+                const smartArg = Colours.smartArg.join(" ");
+                Quickshell.execDetached(["sh", "-c",
+                    `caelestia wallpaper -f "$1" ${smartArg} >/dev/null 2>&1; caelestia scheme set ${smartArg} -n dynamic`,
+                    "--", wall]);
+            }
 
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: Tokens.spacing.extraSmall
+            IconButton {
+                id: settingsBtn
 
-                    StyledText {
-                        Layout.fillWidth: true
-                        text: qsTr("Dynamic")
-                        font: Tokens.font.title.small
-                        color: dynamicCard.isSelected ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
-                    }
-                    StyledText {
-                        Layout.fillWidth: true
-                        text: qsTr("Colors that follow your wallpaper")
-                        font: Tokens.font.body.medium
-                        color: dynamicCard.isSelected ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurfaceVariant
-                    }
-                }
-
-                MaterialIcon {
-                    Layout.alignment: Qt.AlignVCenter
-                    visible: dynamicCard.isSelected
-                    text: "check"
-                    color: Colours.palette.m3onSecondaryContainer
-                    fontStyle: Tokens.font.icon.large
-                }
-
-                IconButton {
-                    id: settingsBtn
-
-                    Layout.alignment: Qt.AlignVCenter
-                    icon: "settings"
-                    type: IconButton.Tonal
-                    onClicked: root.nState.openSubPage("advancedColors")
-                }
+                Layout.alignment: Qt.AlignVCenter
+                icon: "settings"
+                type: IconButton.Tonal
+                onClicked: root.nState.openSubPage("advancedColors")
             }
         }
 

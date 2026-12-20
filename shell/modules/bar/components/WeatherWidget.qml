@@ -7,7 +7,6 @@ import qs.components
 import qs.services
 import qs.modules.bar
 
-// Compact weather entry: icon plus temperature. Hover opens the popout.
 StyledRect {
     id: root
 
@@ -20,7 +19,7 @@ StyledRect {
     implicitHeight: isHorizontal ? root.barThickness : contentLayout.implicitHeight + Tokens.padding.medium * 2
 
     color: Qt.alpha(Colours.tPalette.m3surfaceContainer, 0)
-    radius: Tokens.rounding.full
+    radius: Config.bar.roundedWidgets ? Tokens.rounding.small : Tokens.rounding.full
 
     visible: enabled && Weather.temp !== ""
 

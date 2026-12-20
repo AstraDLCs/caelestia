@@ -20,12 +20,22 @@ Item {
     readonly property color cOnSurface: Colours.palette.m3onSurface
     readonly property color cOnSurfaceVariant: Colours.palette.m3onSurfaceVariant
     readonly property color cError: Colours.palette.m3error
+    readonly property string newsTitle: {
+        switch (root._distroId) {
+        case "fedora":
+            return qsTr("Fedora News");
+        case "ubuntu":
+            return qsTr("Ubuntu News");
+        case "debian":
+            return qsTr("Debian News");
+        case "opensuse":
+            return qsTr("openSUSE News");
+        default:
+            return qsTr("Arch Linux News");
+        }
+    }
 
     Component.onCompleted: fetchNews()
-
-    // ── Distro-aware news feed ────────────────────────────────────
-    // The feed URL is chosen based on the running distribution so Fedora
-    // users see Fedora news rather than an irrelevant Arch Linux feed.
 
     function newsFeedUrl() {
         var process = Qt.createQmlObject(
@@ -65,8 +75,6 @@ Item {
 
     function doFetch(distroId) {
         var feedUrl = "https://archlinux.org/feeds/news/";
-        // Map known distro IDs to their news/blog feeds. Falls back to
-        // Arch Linux news for unrecognised distributions.
         var feedMap = {
             "fedora": "https://fedoramagazine.org/feed/",
             "arch": "https://archlinux.org/feeds/news/",
@@ -147,7 +155,7 @@ Item {
 
             StyledText {
                 Layout.fillWidth: true
-                text: qsTr("Arch Linux News")
+                text: root.newsTitle
                 font: Tokens.font.title.medium
                 color: root.cOnSurface
             }
@@ -205,9 +213,6 @@ Item {
 
                 StateLayer {
                     radius: parent.radius
-                    // The link comes from a feed, not from the shell: another scheme
-                    // (`file://`, `smb://`, an application's own handler) would turn one
-                    // click into whatever the feed named.
                     onClicked: Launch.openUrl(delegateItem.link)
                 }
 

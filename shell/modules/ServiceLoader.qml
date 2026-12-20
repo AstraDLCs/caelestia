@@ -7,6 +7,8 @@ Scope {
     Component.onCompleted: {
         ConfigMigrations;
         Notifs;
+        Cursors;
+        WindowRounding;
     }
 
     Timer {
@@ -18,7 +20,7 @@ Scope {
 
         onTriggered: {
             IdleInhibitor;
-            Timers;
+            Chrono;
             GameMode;
             Players;
             Brightness;
@@ -26,6 +28,7 @@ Scope {
             WorkspaceTrackerGuard;
             PlasmaWidgets;
             TrayRegistry;
+            WindowPlacement;
 
             if (GlobalConfig.utilities.vpn.enabled)
                 VPN;

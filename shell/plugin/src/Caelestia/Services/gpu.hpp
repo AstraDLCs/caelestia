@@ -3,9 +3,16 @@
 #include <qprocess.h>
 #include <qqmlintegration.h>
 
+#include <functional>
+#include <optional>
+
+#include "gpuprobe.hpp"
 #include "tickingservice.hpp"
 
 namespace caelestia::services {
+
+class NvidiaUsageSource;
+class XeUsageSource;
 
 class Gpu : public TickingService {
     Q_OBJECT
@@ -48,16 +55,20 @@ signals:
     void temperatureChanged();
 
 protected:
+    void onStopped() override;
     void tick() override;
 
 private:
+    void tickGeneric();
+    void tickNvidia();
     void detectGpu();
     void finishLspciProbe(const QByteArray& out);
     void probeNvidiaCapability();
     void tryNameSource(int index);
     void finishNameSource(int index, QString name);
     void readGenericUsage();
-    void startNvidiaUsage();
+    void ensureXeSource();
+    void stopXeSource();
     void readGpuTemperature();
     void resetReadings();
 
@@ -66,6 +77,9 @@ private:
     void setUserType(Type value);
     void setAutoType(Type value);
     void setName(QString value);
+    void setPercentage(qreal value);
+    void setTemperature(qreal value);
+    [[nodiscard]] Type fallbackType() const;
 
     [[nodiscard]] static Type parseType(const QString& s);
 
@@ -75,14 +89,18 @@ private:
     qreal m_percentage = 0.0;
     qreal m_temperature = 0.0;
 
-    QStringList m_busyFiles;
-
+    bool m_hasBusyCounter = false;
+    gpu::GenericTarget m_generic;
     QString m_nvidiaPciPath;
 
-    int m_nvidiaFailures = 0;
+    XeUsageSource* m_xeSource = nullptr;
+    NvidiaUsageSource* m_nvidiaSource = nullptr;
+
+    std::optional<qreal> m_xePendingUsage;
+    std::optional<qreal> m_nvidiaPendingUsage;
+    std::optional<qreal> m_nvidiaPendingTemperature;
 
     bool m_detecting = false;
-    bool m_nvidiaQuerying = false;
 };
 
 } // namespace caelestia::services

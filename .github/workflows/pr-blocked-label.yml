@@ -1,0 +1,31 @@
+name: Blocked label
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+    branches: ["main", "dev"]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  blocked-label:
+    name: blocked-label
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Check for blocked label
+        env:
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          set -euo pipefail
+          blocking="$(printf '%s' "$LABELS" | jq -r '[.[] | select(. == "blocked" or . == "blocked: dependency")] | join(", ")')"
+          if [[ -n "$blocking" ]]; then
+            echo "::error::This pull request has a blocking label: ${blocking}. Remove 'blocked' when ready, or merge/close the dependency PR to clear 'blocked: dependency' automatically."
+            exit 1
+          fi
+          echo "No blocking label."

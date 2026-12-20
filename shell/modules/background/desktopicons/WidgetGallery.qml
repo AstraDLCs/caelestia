@@ -8,7 +8,6 @@ import qs.components
 import qs.components.controls
 import qs.services
 
-// "Add Widget" panel: pick a widget and it lands where the menu was opened.
 Item {
     id: root
 
@@ -46,8 +45,6 @@ Item {
             font: Tokens.font.title.medium
         }
 
-        // The catalogue has more types than fit on a short screen, so the grid
-        // scrolls instead of running off the panel.
         Flickable {
             id: galleryScroll
 

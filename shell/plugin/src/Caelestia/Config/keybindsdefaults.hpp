@@ -24,9 +24,11 @@ inline QJsonObject defaultKeybinds() {
         { QStringLiteral("clipboard"), QStringLiteral("Meta+V") },
         { QStringLiteral("windowSwitcher"), QStringLiteral("Alt+Tab") },
         { QStringLiteral("windowSwitcherReverse"), QStringLiteral("Alt+Shift+Tab") },
+        { QStringLiteral("windowSwitcherCurrentApp"), QString() },
+        { QStringLiteral("windowSwitcherApplications"), QString() },
         { QStringLiteral("wallpaper"), QStringLiteral("Meta+Ctrl+T") },
         { QStringLiteral("keybinds"), QStringLiteral("Meta+/") }, { QStringLiteral("whatsnew"), QStringLiteral("") },
-        { QStringLiteral("foot"), QStringLiteral("Meta+Return") },
+        { QStringLiteral("terminal"), QStringLiteral("Meta+Return") },
         { QStringLiteral("firefox"), QStringLiteral("Meta+W") }, { QStringLiteral("code"), QStringLiteral("Meta+C") },
         { QStringLiteral("github-desktop"), QStringLiteral("Meta+G") },
         { QStringLiteral("nemo"), QStringLiteral("Meta+Alt+E") },
@@ -90,7 +92,11 @@ inline QJsonObject defaultKeybinds() {
         { QStringLiteral("workspace7"), QStringLiteral("Meta+7") },
         { QStringLiteral("workspace8"), QStringLiteral("Meta+8") },
         { QStringLiteral("workspace9"), QStringLiteral("Meta+9") },
-        { QStringLiteral("workspace10"), QStringLiteral("Meta+0") } };
+        { QStringLiteral("workspace10"), QStringLiteral("Meta+0") },
+        { QStringLiteral("clockCalendar"), QStringLiteral("") }, { QStringLiteral("clockTimer"), QStringLiteral("") },
+        { QStringLiteral("clockFocus"), QStringLiteral("") }, { QStringLiteral("clockStopwatch"), QStringLiteral("") },
+        { QStringLiteral("clockWorld"), QStringLiteral("") }, { QStringLiteral("focusToggle"), QStringLiteral("") },
+        { QStringLiteral("clockPause"), QStringLiteral("") } };
 }
 
 } // namespace caelestia::config

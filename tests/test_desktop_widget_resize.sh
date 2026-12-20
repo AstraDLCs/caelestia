@@ -28,8 +28,6 @@ count_in() {
 
 test_dragging_the_left_edge_keeps_the_right_one_in_place() {
     have_node || { skip_test "node is not installed"; return 0; }
-    # A 2x2 widget at column 4 grows one cell to the left without moving the
-    # right edge, which stays at column 6.
     check_engine_js "a left edge resize must move the item and keep its right edge" '
 const positions = { "w/a": { col: 4, row: 1 } };
 const next = Engine.planMove(positions, ["w/a"], "w/a", { col: 3, row: 1 }, 10, 6, { "w/a": { w: 3, h: 2 } });
@@ -50,8 +48,6 @@ assert.strictEqual(next["w/a"].col, 4);'
 
 test_items_under_a_growing_edge_step_aside() {
     have_node || { skip_test "node is not installed"; return 0; }
-    # Growing two cells to the left covers an icon that was sitting there, so it
-    # has to land somewhere else.
     check_engine_js "a left edge resize must not leave an item under the widget" '
 const positions = { "w/a": { col: 4, row: 0 }, "f/note": { col: 3, row: 0 } };
 const next = Engine.planMove(positions, ["w/a"], "w/a", { col: 2, row: 0 }, 10, 6, { "w/a": { w: 4, h: 2 } });

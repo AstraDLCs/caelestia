@@ -20,8 +20,6 @@ BASH_BIN="$(command -v bash)"
 FIRST_INSTALLER='exit 0'
 CHANGED_INSTALLER='exit 0 # a later upstream release'
 
-# The transfer writes whatever STUB_BODY says, so a test can stand in for a different
-# upstream release without touching the script under test.
 stub_environment() {
     local tmp="$1"
     mkdir -p "$tmp/bin"
@@ -51,8 +49,6 @@ hash_of() {
     printf '%s\n' "$1" | sha256sum | cut -d' ' -f1
 }
 
-# Runs the installer with the stub on PATH and the accepted installer recorded inside the
-# temporary tree, so nothing is written outside it.
 run_install() {
     local tmp="$1"
     shift

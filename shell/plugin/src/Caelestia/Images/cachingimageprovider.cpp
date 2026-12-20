@@ -17,8 +17,6 @@ namespace caelestia::images {
 
 namespace {
 
-// Cache entries are stored at a quantised size, so scale the decoded image back
-// to exactly what the item asked for before handing it to the texture factory.
 QImage atRequestedSize(QImage image, const QSize& requestedSize) {
     if (image.isNull() || requestedSize.isEmpty() || image.size() == requestedSize)
         return image;
@@ -97,7 +95,6 @@ QImage decodeCold(const QString& path, const QSize& size, ImageCacher::FillMode 
     return reader.read();
 }
 
-// Runs on a thread-pool thread. It only touches its arguments, never the response:
 // Qt owns the response and deletes it as soon as the requesting Image goes away or
 // changes source, which can happen while this is still running.
 LoadResult loadImage(const QString& id, const QSize& requestedSize, ImageCacher::FillMode fillMode) {
@@ -147,10 +144,6 @@ LoadResult loadImage(const QString& id, const QSize& requestedSize, ImageCacher:
 
 class CachingImageResponse;
 
-// The worker's only way back to its response. The response clears `response` in its
-// destructor while holding `mutex`, so the worker either posts its result before
-// destruction begins (and ~QObject then discards that pending event) or finds null and
-// drops the result. It never posts to, or writes into, a deleted response.
 struct ResponseLink {
     QMutex mutex;
     CachingImageResponse* response = nullptr;

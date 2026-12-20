@@ -35,6 +35,7 @@ Item {
     readonly property bool windowHidesLyrics: Kwin.windowHidesDesktopWidgets(root.screen ? root.screen.name : "", false)
     readonly property bool allWindowsFloating: !windowHidesLyrics
     readonly property bool shouldHide: autoHide && windowHidesLyrics
+    readonly property bool gameModeHidden: GameMode.enabled && GlobalConfig.utilities.gameMode.disableDesktopLyrics
     readonly property bool isPlaying: Players.active?.isPlaying ?? false
 
     readonly property bool hasLyrics: Lyrics.hasLyrics
@@ -110,7 +111,7 @@ Item {
     width: frame ? frame.width : implicitWidth
     height: frame ? frame.height : implicitHeight
 
-    opacity: (root.isPlaying && root.hasLyrics && !root.shouldHide) ? 1 : 0
+    opacity: (root.isPlaying && root.hasLyrics && !root.shouldHide && !root.gameModeHidden) ? 1 : 0
     visible: opacity > 0
 
     Behavior on opacity {
@@ -198,7 +199,6 @@ Item {
             root.reloadTrack();
         }
 
-        // Browser track fields may arrive after the track-change notification.
         function onTrackTitleChanged() { root.reloadTrack(); }
         function onTrackArtistChanged() { root.reloadTrack(); }
         function onTrackAlbumChanged() { root.reloadTrack(); }
@@ -283,7 +283,7 @@ Item {
             clip: true
             opacity: root.hasLyrics ? 1 : 0
 
-            layer.enabled: true
+            layer.enabled: fadeContainer.opacity > 0
             layer.effect: Mask {
                 maskSource: fadeMask
             }
@@ -297,7 +297,7 @@ Item {
             Rectangle {
                 id: fadeMask
 
-                layer.enabled: true
+                layer.enabled: fadeContainer.opacity > 0
                 visible: false
                 implicitWidth: fadeContainer.width
                 implicitHeight: fadeContainer.height

@@ -4,22 +4,14 @@ import QtQuick
 import Caelestia.Config
 import qs.services
 
-// The desktop's own chrome, drawn above every background layer: the edge of each card
-// and the box a drag selects with. A plugin may repaint the wallpaper over the widgets
-// -- the wallpaper depth one redraws its foreground above them -- so anything drawn
-// inside the icons layer disappears wherever that foreground covers it.
 Item {
     id: root
 
-    // Typed, so the three things this draws stay the icons layer's business: the cards
-    // (not every tile) and the two rectangles it measures.
     property DesktopIcons icons: null
 
     readonly property var cards: root.icons ? root.icons.cardTiles : []
     readonly property point origin: root.icons ? root.icons.widgetOrigin : Qt.point(0, 0)
 
-    // The icons layer hides itself (the Plasma widget editor, a screen with the desktop
-    // turned off); the chrome goes with it rather than staying over the bare wallpaper.
     visible: root.icons !== null && root.icons.visible
 
     Repeater {
@@ -61,8 +53,6 @@ Item {
     Rectangle {
         readonly property rect band: root.icons ? root.icons.bandRect : Qt.rect(0, 0, 0, 0)
 
-        // The icons item hands the box over in window coordinates, unlike the cards: it
-        // measures from its own corner rather than from the grid.
         visible: root.icons ? root.icons.bandShown : false
         x: band.x
         y: band.y

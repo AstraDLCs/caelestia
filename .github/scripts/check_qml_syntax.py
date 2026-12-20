@@ -70,7 +70,7 @@ def skip_template(text: str, i: int, line: int) -> tuple[int, int]:
     just past the closing backtick and the updated line number.
     """
     n = len(text)
-    i += 1  # opening backtick
+    i += 1
     while i < n:
         c = text[i]
         if c == "\\":
@@ -84,7 +84,7 @@ def skip_template(text: str, i: int, line: int) -> tuple[int, int]:
         if c == "\n":
             line += 1
         i += 1
-    return i, line  # unterminated literal - stop where we are
+    return i, line
 
 
 def _skip_template_expr(text: str, i: int, line: int) -> tuple[int, int]:
@@ -149,7 +149,7 @@ def _is_regex_start(text: str, i: int) -> bool:
 def _skip_regex(text: str, i: int, line: int) -> tuple[int, int]:
     """Skip a JS regex literal starting at text[i] == '/'. Returns (i, line)."""
     n = len(text)
-    i += 1  # opening '/'
+    i += 1
     in_class = False
     while i < n:
         c = text[i]
@@ -165,7 +165,7 @@ def _skip_regex(text: str, i: int, line: int) -> tuple[int, int]:
         elif c == "/" and not in_class:
             i += 1
             while i < n and text[i].isalpha():
-                i += 1  # flags
+                i += 1
             return i, line
         i += 1
     return i, line

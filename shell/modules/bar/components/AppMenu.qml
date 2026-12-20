@@ -28,7 +28,6 @@ StyledRect {
     readonly property int textSize: Math.round(effectiveThickness * 0.32)
 
     readonly property color colour: Colours.palette.m3onSurface
-    // Read by the tooltip, which shows on its target's hovered.
     readonly property bool hovered: appLayer.containsMouse
     readonly property int padding: Tokens.padding.small
 
@@ -41,30 +40,9 @@ StyledRect {
     readonly property string appName: {
         if (!root.hasActiveWindow)
             return qsTr("Desktop");
-        if (root.desktopEntry?.name)
-            return root.desktopEntry.name;
-        if (root.appClass) {
-            const base = root.appClass.split('.').pop() || root.appClass;
-            return base.charAt(0).toUpperCase() + base.slice(1);
-        }
-        return qsTr("App Menu");
+        return DockManager.appDisplayName(root.appClass) || qsTr("App Menu");
     }
-
-    readonly property string iconSource: {
-        if (!root.hasActiveWindow)
-            return "";
-        if (root.desktopEntry) {
-            const src = WinIcons.sourceFor(root.desktopEntry, root.appClass, root.activeWindow?.iconName ?? "", root.activeWindow?.pid ?? 0);
-            if (src)
-                return src;
-        }
-        if (root.activeWindow) {
-            const src = WinIcons.sourceForClient(root.activeWindow);
-            if (src)
-                return src;
-        }
-        return Icons.getAppIcon(root.appClass, "application-x-executable");
-    }
+    readonly property string iconSource: root.hasActiveWindow ? DockManager.appIconSource(root.appClass, root.activeWindow) : ""
 
     readonly property bool isCompact: Config.bar.appmenu.compact || !root.isHorizontal
     readonly property bool showTitle: Config.bar.appmenu.showTitle && !root.isCompact
@@ -104,8 +82,8 @@ StyledRect {
     }
 
     visible: enabled && (!Config.bar.appmenu.autoHide || root.hasActiveWindow)
-    radius: Tokens.rounding.full
-    color: Qt.alpha(Colours.tPalette.m3surfaceContainer, 0.45)
+    color: Qt.alpha(Colours.tPalette.m3surfaceContainer, Config.bar.widgetBackgroundOpacity)
+    radius: Config.bar.roundedWidgets ? Tokens.rounding.small : Tokens.rounding.full
     implicitWidth: isHorizontal
         ? Math.max(root.effectiveThickness, (contentLayout.implicitWidth + root.padding * 2))
         : root.barThickness

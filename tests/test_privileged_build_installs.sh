@@ -20,7 +20,6 @@ path_tools() {
     system_tool() { printf '%s\n' "$1"; }
 }
 
-# Every file that either runs a build system or escalates on its behalf.
 BUILDERS=(
     scripts/08-build-shell.sh
     scripts/lib/matugen.sh
@@ -31,8 +30,6 @@ BUILDERS=(
     installer/distro/fedora/packages.sh
 )
 
-# The post-install steps of the distro scripts, where binaries downloaded from the network
-# are put in place as root.
 DISTRO_SCRIPTS=(
     installer/distro/arch/packages.sh
     installer/distro/debian/packages.sh
@@ -173,9 +170,6 @@ test_the_darkly_package_is_resolved_from_a_pinned_release() {
         "by a version constant of its own"
 }
 
-# One policy, one home: an artifact fetched from elsewhere is measured against what its
-# release published, and a release that published nothing is the user's decision. Every
-# caller used to spell that out, which is how the same rule ends up with five spellings.
 test_the_verification_policy_has_one_home() {
     local helper="$REPO_ROOT/scripts/lib/download.sh"
     local file
@@ -271,8 +265,6 @@ test_the_cliphist_binary_is_checked_against_the_release_digest() {
         "not downloaded and installed without looking at it"
 }
 
-# The asset is picked by the names the release published, so a fixture of that release drives
-# the real function.
 test_the_cliphist_asset_is_resolved_from_the_pinned_tag() {
     local tmp out version asset digest
     tmp="$(new_tmpdir)"
@@ -363,9 +355,6 @@ test_upstream_installer_scripts_are_not_piped_straight_into_a_shell() {
     done
 }
 
-# The asset is picked by matching the names the release published, so a fixture of that
-# release drives the real function. The function reads this machine's os-release, but every
-# asset below is one the tag really shipped, so the answer does not depend on the host.
 test_the_darkly_deb_asset_is_resolved_from_the_pinned_tag() {
     local tmp log out version
     tmp="$(new_tmpdir)"

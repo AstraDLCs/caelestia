@@ -16,9 +16,12 @@ StyledRect {
 
     readonly property bool isHorizontal: Config.bar.position === "top" || Config.bar.position === "bottom"
     readonly property int barThickness: BarWidgets.barThickness
-    readonly property int padding: Tokens.padding.large
-    readonly property int spacing: Tokens.spacing.small
-    readonly property bool dropTargetActive: TrayDrag.active && TrayDrag.kind !== "icon" && BarWidgets.isContainerAllowed(TrayDrag.widgetId)
+    // The icons are drawn bare unless the tray asks for a background: the surface around
+    // them is what the retired status pill looked like, and the bar's own widgets are
+    // plain icons now.
+    readonly property bool showPill: Config.bar.tray.background
+    readonly property int padding: root.showPill ? Tokens.padding.large : 0
+    readonly property int spacing: root.showPill ? Tokens.spacing.small : Tokens.spacing.extraSmall
 
     function widgetAt(barItem: var, x: real, y: real): var {
         const p = layout.mapFromItem(barItem, x, y);
@@ -94,13 +97,11 @@ StyledRect {
         });
     }
 
-    visible: widgetItems.count > 0 || root.dropTargetActive
-    implicitWidth: root.isHorizontal ? (widgetItems.count > 0 ? layout.implicitWidth + root.padding * 2 : (root.dropTargetActive ? root.barThickness : 0)) : root.barThickness
-    implicitHeight: root.isHorizontal ? root.barThickness : (widgetItems.count > 0 ? layout.implicitHeight + root.padding * 2 : (root.dropTargetActive ? root.barThickness : 0))
-    color: Colours.tPalette.m3surfaceContainer
-    border.width: root.dropTargetActive && widgetItems.count === 0 ? 1 : 0
-    border.color: Colours.palette.m3primary
-    radius: Tokens.rounding.full
+    visible: widgetItems.count > 0
+    implicitWidth: root.isHorizontal ? (widgetItems.count > 0 ? layout.implicitWidth + root.padding * 2 : 0) : root.barThickness
+    implicitHeight: root.isHorizontal ? root.barThickness : (widgetItems.count > 0 ? layout.implicitHeight + root.padding * 2 : 0)
+    color: Qt.alpha(Colours.tPalette.m3surfaceContainer, root.showPill ? Config.bar.widgetBackgroundOpacity : 0)
+    radius: Config.bar.roundedWidgets ? Tokens.rounding.small : Tokens.rounding.full
     clip: true
 
     Component.onCompleted: TrayDrag.register(root)
@@ -129,14 +130,15 @@ StyledRect {
     StyledRect {
         id: dropMarker
 
-        readonly property var slot: TrayDrag.active && root.trayDropAt(TrayDrag.window, TrayDrag.pos.x, TrayDrag.pos.y) ? root.dropTarget(TrayDrag.pos.x, TrayDrag.pos.y) : null
+        readonly property bool active: TrayDrag.active && root.trayDropAt(TrayDrag.window, TrayDrag.pos.x, TrayDrag.pos.y)
+        readonly property var slot: dropMarker.active ? root.dropTarget(TrayDrag.pos.x, TrayDrag.pos.y) : null
 
-        visible: root.isHorizontal && dropMarker.slot !== null
+        visible: root.isHorizontal && dropMarker.active
         width: Tokens.padding.extraSmall
         height: Math.round(root.barThickness * 0.6)
-        radius: Tokens.rounding.full
+        radius: Config.bar.roundedWidgets ? Tokens.rounding.small : Tokens.rounding.full
         color: Colours.palette.m3primary
-        x: dropMarker.slot ? Math.round(dropMarker.slot.mapToItem(root, 0, 0).x - root.spacing / 2 - width / 2) : 0
+        x: dropMarker.slot ? Math.round(dropMarker.slot.mapToItem(root, 0, 0).x - root.spacing / 2 - width / 2) : Math.round(root.width / 2 - width / 2)
         y: Math.round((root.height - height) / 2)
     }
 }

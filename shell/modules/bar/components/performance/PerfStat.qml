@@ -17,12 +17,8 @@ StyledRect {
     property real widthFactor: 1.9
     property string maxText: "100"
     property bool showText: typeof Config.bar.performance !== "undefined" && Config.bar.performance.showText !== undefined ? Config.bar.performance.showText : true
-    // "classic" keeps the current full pills, "compact" is smaller with
-    // rounded corners so it sits in line with the other bar icons.
     property string pillStyle: typeof Config.bar.performance !== "undefined" && Config.bar.performance.pillStyle !== undefined ? Config.bar.performance.pillStyle : "classic"
     property bool compact: root.pillStyle === "compact"
-    // Optional: set when hosted directly in the bar; the PerformanceWidget
-    // pills leave it unset and use the widget's own context menu instead.
     property var popouts
 
     readonly property bool isHorizontal: Config.bar.position === "top" || Config.bar.position === "bottom"

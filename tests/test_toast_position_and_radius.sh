@@ -13,8 +13,6 @@ PAGE="$REPO_ROOT/shell/modules/nexus/pages/services/ToastPreferencesPage.qml"
 SCHEMA="$REPO_ROOT/shell/plugin/src/Caelestia/Config/utilitiesconfig.hpp"
 WINDOW="$REPO_ROOT/shell/modules/drawers/ContentWindow.qml"
 
-# The corner vocabulary is pure, so it is executed rather than grepped: each script
-# below runs against corner.js with node's assert.
 check_corner() { check_js "$1" "$CORNER" Corner "$2"; }
 
 test_the_corner_is_a_setting_with_a_corner_for_every_taste() {
@@ -28,8 +26,6 @@ test_the_corner_is_a_setting_with_a_corner_for_every_taste() {
         "which are written down once"
 }
 
-# `auto` must keep the spot the shell has always used, and a value nobody recognises has
-# to land where the row that shows it says it will.
 test_automatic_keeps_the_corner_the_shell_always_used() {
     check_corner "automatic has to follow the bar, the way the shell always has" '
 assert.strictEqual(Corner.resolve("auto", "bottom"), "bottom-left", "a bottom bar leaves the toasts on the left");
@@ -49,8 +45,6 @@ assert.strictEqual(Corner.index("bottom-right"), 4, "and the last corner is the 
 '
 }
 
-# The stack has always grown upwards from the bottom; a top corner has to grow the other
-# way, which is why both margins and both edges exist.
 test_the_stack_grows_from_the_corner_it_was_given() {
     assert_file_contains "$TOASTS" 'required property bool fromTop' "the stack is told which way to grow"
     assert_file_contains "$TOASTS" 'required property bool fromLeft' "and which side to hang from"
@@ -86,8 +80,6 @@ test_a_chosen_corner_owns_the_edge_and_no_state_moves_it() {
         "and the stack carries no side anchors nobody reads"
 }
 
-# The drawer's frame and the surface drawn inside it are one number, not two: a frame
-# rounding that disagrees with the panel leaves a sliver of wallpaper at every corner.
 test_the_drawer_frame_and_its_surface_share_one_radius() {
     assert_file_contains "$WINDOW" 'readonly property real borderRounding: Config.border.rounding' \
         "the radius has a single owner"
@@ -95,8 +87,6 @@ test_the_drawer_frame_and_its_surface_share_one_radius() {
         "and it is defined once"
     assert_eq "yes" "$([[ "$(find "$WINDOW" -type f -exec grep -c 'radius: root.borderRounding' {} \;)" -ge 2 ]] && echo yes || echo no)" \
         "the frame and the surface both read it, so they cannot disagree"
-    # What is left on a token is the bar island: a surface of its own, with no frame
-    # around it to line up with.
     assert_file_contains "$WINDOW" 'radius: Tokens.rounding.extraLarge' \
         "the island keeps the corner of an island"
 }

@@ -1,25 +1,12 @@
 #!/usr/bin/env bash
-# Helper for ensuring plasma-audio-visualizer (plasmoid + C++ plugin) is installed
-# across different distributions and visible in KDE Plasma's widget list.
 if [[ -z "${CAELESTIA_PLASMA_AUDIO_VISUALIZER_SOURCED:-}" ]]; then
 CAELESTIA_PLASMA_AUDIO_VISUALIZER_SOURCED=1
 
-# shellcheck source=scripts/lib/log.sh
 source "${BUNDLE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}/scripts/lib/log.sh" 2>/dev/null || true
-# shellcheck source=scripts/lib/privileges.sh
 source "${BUNDLE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}/scripts/lib/privileges.sh" 2>/dev/null || true
-# shellcheck source=scripts/lib/packages.sh
 source "${BUNDLE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}/scripts/lib/packages.sh" 2>/dev/null || true
-# shellcheck source=scripts/lib/install-fs.sh
 source "${BUNDLE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}/scripts/lib/install-fs.sh" 2>/dev/null || true
 
-# The revision the fallback build comes from. The clone's own cmake runs here and the C++
-# plugin is installed as root, so the tree has to be one this project chose rather than
-# whatever the default branch holds on the day the installer runs. It is an upstream tag,
-# which `git clone --depth 1 --branch` accepts, and a tag can be moved: the commit beside it
-# is what the checkout has to be, so a moved tag fails closed. To update, list the tags with
-#   git ls-remote --tags https://github.com/luisbocanegra/plasma-audio-visualizer
-# bump both values from that listing, and build the new one before shipping the bump.
 PLASMA_AUDIO_VISUALIZER_REF="v3.6.1"
 PLASMA_AUDIO_VISUALIZER_COMMIT="6896fe95500002cfaf716593750f2f9bdd9d9880"
 
@@ -78,7 +65,6 @@ install_plasma_audio_visualizer_source() {
         src_dir="$tmp_dir"
     fi
 
-    # Compile translations if kpac is available
     if [[ -x "$src_dir/kpac" ]] && command -v python3 >/dev/null 2>&1; then
         (cd "$src_dir" && python3 ./kpac i18n --no-merge >/dev/null 2>&1 || true)
     fi
@@ -89,7 +75,6 @@ install_plasma_audio_visualizer_source() {
 
     local plasmoid_ok=false plugin_ok=false
 
-    # 1. Build and install plasmoid for user
     if cmake -B "$build_dir/plasmoid" -S "$src_dir" -DINSTALL_PLASMOID=ON -DCMAKE_INSTALL_PREFIX="${XDG_DATA_HOME:-$HOME/.local}" >/dev/null 2>&1 && \
        cmake --build "$build_dir/plasmoid" >/dev/null 2>&1 && \
        cmake --install "$build_dir/plasmoid" >/dev/null 2>&1; then
@@ -101,15 +86,18 @@ install_plasma_audio_visualizer_source() {
         fi
     fi
 
-    # 2. Build and install C++ plugin system-wide (preferred)
     if cmake -B "$build_dir/plugin" -S "$src_dir" -DBUILD_PLUGIN=ON -DCMAKE_INSTALL_PREFIX=/usr >/dev/null 2>&1 && \
        cmake --build "$build_dir/plugin" >/dev/null 2>&1; then
-        if install_staged_tree / cmake --install "$build_dir/plugin"; then
+        if install_staged_tree / \
+            --allow usr/lib/qt6/qml/com/github/luisbocanegra/audiovisualizer/process/ \
+            --allow usr/lib64/qt6/qml/com/github/luisbocanegra/audiovisualizer/process/ \
+            --allow usr/lib/x86_64-linux-gnu/qt6/qml/com/github/luisbocanegra/audiovisualizer/process/ \
+            --allow usr/lib/aarch64-linux-gnu/qt6/qml/com/github/luisbocanegra/audiovisualizer/process/ \
+            -- cmake --install "$build_dir/plugin"; then
             plugin_ok=true
         fi
     fi
 
-    # Fallback: install C++ plugin to user prefix and configure QML_IMPORT_PATH if system install failed
     if [[ "$plugin_ok" != "true" ]]; then
         local user_prefix="$HOME/.local"
         if cmake -B "$build_dir/plugin-user" -S "$src_dir" -DBUILD_PLUGIN=ON -DCMAKE_INSTALL_PREFIX="$user_prefix" >/dev/null 2>&1 && \
@@ -163,27 +151,29 @@ install_plasma_audio_visualizer_arch() {
 
 install_plasma_audio_visualizer_fedora() {
     info "Installing plasma-audio-visualizer on Fedora (Priority 1: OBS RPM package)..."
-    local fedora_ver repo_url
+    local fedora_ver repo_url gpgkey repo_content
     fedora_ver="$(rpm -E %fedora 2>/dev/null | tr -d '[:space:]')"
-    [[ -n "$fedora_ver" ]] || fedora_ver="41"
-    repo_url="https://download.opensuse.org/repositories/home:/luisbocanegra/Fedora_${fedora_ver}/home:luisbocanegra.repo"
-
-    local tmp_repo
-    tmp_repo="$(mktemp)"
-    if curl -fsSL "$repo_url" -o "$tmp_repo" 2>/dev/null; then
-        if caelestia_sudo cp "$tmp_repo" /etc/yum.repos.d/home:luisbocanegra.repo 2>/dev/null; then
-            rm -f "$tmp_repo"
-            if caelestia_sudo dnf install -y plasma-audio-visualizer 2>/dev/null; then
-                ensure_plasma_audio_visualizer_permissions
-                if plasma_audio_visualizer_present; then
-                    apply_plasma_audio_visualizer_config
-                    ok "plasma-audio-visualizer installed successfully via dnf (OBS)."
-                    return 0
-                fi
+    case "$fedora_ver" in ''|*[!0-9]*) fedora_ver="41" ;; esac
+    repo_url="https://download.opensuse.org/repositories/home:/luisbocanegra/Fedora_${fedora_ver}/"
+    gpgkey="${repo_url}repodata/repomd.xml.key"
+    repo_content="[home_luisbocanegra]
+name=home:luisbocanegra (Fedora_${fedora_ver})
+type=rpm-md
+baseurl=${repo_url}
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=${gpgkey}
+enabled=1"
+    if privileged_write_file /etc/yum.repos.d/home:luisbocanegra.repo 0644 "$repo_content" 2>/dev/null; then
+        if caelestia_sudo dnf install -y plasma-audio-visualizer 2>/dev/null; then
+            ensure_plasma_audio_visualizer_permissions
+            if plasma_audio_visualizer_present; then
+                apply_plasma_audio_visualizer_config
+                ok "plasma-audio-visualizer installed successfully via dnf (OBS)."
+                return 0
             fi
         fi
     fi
-    rm -f "$tmp_repo"
 
     warn "OBS RPM installation failed; falling back to source build for Fedora (Priority 2)..."
     caelestia_sudo dnf install -y git gcc-c++ cmake extra-cmake-modules libplasma-devel cava qt6-qtwebsockets-devel python3-websockets 2>/dev/null || true

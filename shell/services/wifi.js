@@ -1,24 +1,28 @@
 .pragma library
 
-// The link's own signal, as the wireless driver reports it.
-//
-// NetworkManager publishes the strength of the *associated* access point as a snapshot
-// taken when that BSS was last scanned, and on a 6 GHz link that snapshot reads far lower
-// than the link really is: -45 dBm at the router was published as 73 %, which is a
-// three-bar icon next to a router. The driver knows better, and `iw` will say so.
+/// Signal level in dBm for `interfaceName` from `/proc/net/wireless`, or null when
+/// there is no usable reading. Layout after the colon: status, link quality, level,
+/// noise, then counters.
+function levelOf(procText, interfaceName) {
+    const iface = String(interfaceName ?? "").trim();
+    if (!iface)
+        return null;
 
-/// The signal in dBm from `iw dev <interface> link`, or null when there is no link. A
-/// multi-link (MLO) connection prints one `signal:` line for the aggregate.
-function signalOf(iwLinkOutput) {
-    var match = /^[\t ]*signal:[\t ]*(-?\d+(?:\.\d+)?)[\t ]*dBm/m.exec(String(iwLinkOutput ?? ""));
-    return match ? Number(match[1]) : null;
+    for (const raw of String(procText ?? "").split("\n")) {
+        const fields = raw.trim().split(/\s+/);
+        if (fields.length < 4 || fields[0] !== iface + ":")
+            continue;
+
+        const level = Number(fields[3]);
+        if (!isFinite(level) || level >= 0 || level <= -255)
+            return null;
+        return level;
+    }
+    return null;
 }
 
-/// dBm to the 0-100 scale the network icons are bucketed in: -50 dBm and better is a full
-/// signal, -100 dBm and worse is none, and it is linear in between. That is the classic
-/// wireless-extension mapping, so the number means what the old icon meant.
 function qualityOf(dbm) {
-    var value = Number(dbm);
+    const value = Number(dbm);
     if (dbm === null || dbm === undefined || !isFinite(value))
         return null;
 
@@ -28,7 +32,7 @@ function qualityOf(dbm) {
 /// The whole reading in one step: the link's quality, or -1 when there was nothing to
 /// read. One number and one "unknown", rather than a null a caller has to remember to
 /// handle before it becomes a zero that looks like a dead link.
-function qualityFromLink(iwLinkOutput) {
-    var quality = qualityOf(signalOf(iwLinkOutput));
+function qualityFromProc(procText, interfaceName) {
+    const quality = qualityOf(levelOf(procText, interfaceName));
     return quality === null ? -1 : quality;
 }

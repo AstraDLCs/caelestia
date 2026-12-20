@@ -7,6 +7,7 @@ import M3Shapes
 import Caelestia.Config
 import qs.components
 import qs.components.controls
+import qs.components.filedialog
 import qs.services
 import qs.utils
 import qs.modules.nexus.common
@@ -77,6 +78,29 @@ PageBase {
         }
     ]
 
+    readonly property list<MenuItem> mediaVisualItems: [
+        MenuItem {
+            property int value: DashboardMediaVisual.None
+
+            text: qsTr("None")
+        },
+        MenuItem {
+            property int value: DashboardMediaVisual.Media
+
+            text: qsTr("Custom media")
+        },
+        MenuItem {
+            property int value: DashboardMediaVisual.Shapes
+
+            text: qsTr("Shapes")
+        },
+        MenuItem {
+            property int value: DashboardMediaVisual.Vinyl
+
+            text: qsTr("Vinyl")
+        }
+    ]
+
     title: qsTr("Dashboard")
     isSubPage: true
 
@@ -84,272 +108,301 @@ PageBase {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.extraSmall / 2
+        spacing: Tokens.spacing.large
 
-        SectionHeader {
-            first: true
-            text: qsTr("General")
-        }
-
-        ToggleRow {
-            first: true
-            text: qsTr("Enabled")
-            reset: ({ node: GlobalConfig.dashboard, setting: "enabled" })
-            checked: Config.dashboard.enabled
-            onToggled: GlobalConfig.dashboard.enabled = checked
-        }
-
-        ToggleRow {
+        ColumnLayout {
             Layout.fillWidth: true
-            text: qsTr("Show on hover")
-            subtext: qsTr("Reveal when the cursor reaches the screen edge")
-            reset: ({ node: GlobalConfig.dashboard, setting: "showOnHover" })
-            checked: Config.dashboard.showOnHover
-            onToggled: GlobalConfig.dashboard.showOnHover = checked
-        }
+            Layout.topMargin: Tokens.spacing.medium
+            spacing: Tokens.spacing.medium
 
-        SelectRow {
-            Layout.fillWidth: true
-            label: qsTr("Dashboard profile picture shape")
-            subtext: qsTr("Choose the shape of the profile picture on the dashboard")
-            fallbackIcon: "person"
-            fallbackText: qsTr("Pill")
-            active: {
-                for (let i = 0; i < dashboardShapeItems.length; i++) {
-                    if (dashboardShapeItems[i].value === GlobalConfig.dashboard.profilePicShape)
-                        return dashboardShapeItems[i];
+            ToggleCard {
+                icon: "dashboard"
+                title: qsTr("Dashboard")
+                subtitle: qsTr("Top-edge drawer with clock, media, performance, and utilities")
+                active: Config.dashboard.enabled
+                onToggled: GlobalConfig.dashboard.enabled = !Config.dashboard.enabled
+
+                IconButton {
+                    id: dashboardSettingsBtn
+
+                    Layout.alignment: Qt.AlignVCenter
+                    icon: "settings"
+                    type: IconButton.Tonal
+                    onClicked: root.nState.openSubPage("dashboardSettings")
+
+                    Tooltip {
+                        target: dashboardSettingsBtn
+                        text: qsTr("Dashboard settings")
+                    }
                 }
-                return dashboardShapeItems[0];
-            }
-            menuItems: dashboardShapeItems
-            onSelected: item => {
-                GlobalConfig.dashboard.profilePicShape = item.value
             }
         }
-        ToggleRow {
-            Layout.fillWidth: true
-            last: true
-            text: qsTr("Show clock seconds")
-            subtext: qsTr("Display seconds below the clock in the dashboard")
-            reset: ({ node: GlobalConfig.dashboard, setting: "showClockSeconds" })
-            checked: Config.dashboard.showClockSeconds
-            onToggled: GlobalConfig.dashboard.showClockSeconds = checked
-        }
-        SectionHeader {
-            text: qsTr("Tabs")
-        }
 
-        ToggleRow {
-            first: true
-            text: qsTr("Dashboard")
-            reset: ({ node: GlobalConfig.dashboard, setting: "showDashboard" })
-            checked: Config.dashboard.showDashboard
-            onToggled: GlobalConfig.dashboard.showDashboard = checked
-        }
+        SettingsSection {
+            title: qsTr("Tabs")
+            enabled: Config.dashboard.enabled
+            disabledReason: qsTr("Turn on Dashboard above to change these.")
 
-        ToggleRow {
-            text: qsTr("Media")
-            reset: ({ node: GlobalConfig.dashboard, setting: "showMedia" })
-            checked: Config.dashboard.showMedia
-            onToggled: GlobalConfig.dashboard.showMedia = checked
-        }
+            MultiTabRow {
+                id: tabsRow
 
-        ToggleRow {
-            text: qsTr("Performance")
-            reset: ({ node: GlobalConfig.dashboard, setting: "showPerformance" })
-            checked: Config.dashboard.showPerformance
-            onToggled: GlobalConfig.dashboard.showPerformance = checked
-        }
+                icon: "tab"
+                label: qsTr("Tab settings")
+                subtext: qsTr("Visibility and options for configurable dashboard tabs")
+                showReset: true
+                tabs: [
+                    { id: "dash", label: qsTr("Dash"), icon: "dashboard", config: Config.dashboard, globalConfig: GlobalConfig.dashboard },
+                    { id: "media", label: qsTr("Media"), icon: "music_note", config: Config.dashboard, globalConfig: GlobalConfig.dashboard },
+                    { id: "performance", label: qsTr("Performance"), icon: "monitoring", config: Config.dashboard, globalConfig: GlobalConfig.dashboard }
+                ]
+                resetProperties: [
+                    { dash: "showDashboard", media: "showMedia", performance: "showPerformance" },
+                    { tab: "dash", prop: "profilePicShape" },
+                    { tab: "dash", prop: "showClockSeconds" },
+                    { tab: "dash", prop: "mediaVisual" },
+                    { tab: "dash", prop: "colorizeMediaGif" },
+                    { tab: "dash", node: Config.paths, globalNode: GlobalConfig.paths, prop: "mediaGif" },
+                    { tab: "media", prop: "ambientColor" },
+                    { tab: "media", prop: "ambientOpacity" },
+                    { tab: "media", prop: "mediaUpdateInterval" },
+                    { tab: "performance", node: Config.dashboard.performance, globalNode: GlobalConfig.dashboard.performance, prop: "showBattery" },
+                    { tab: "performance", node: Config.dashboard.performance, globalNode: GlobalConfig.dashboard.performance, prop: "showGpu" },
+                    { tab: "performance", node: Config.dashboard.performance, globalNode: GlobalConfig.dashboard.performance, prop: "showCpu" },
+                    { tab: "performance", node: Config.dashboard.performance, globalNode: GlobalConfig.dashboard.performance, prop: "showMemory" },
+                    { tab: "performance", node: Config.dashboard.performance, globalNode: GlobalConfig.dashboard.performance, prop: "showStorage" },
+                    { tab: "performance", node: Config.dashboard.performance, globalNode: GlobalConfig.dashboard.performance, prop: "showNetwork" },
+                    { tab: "performance", prop: "resourceUpdateInterval" }
+                ]
 
-        ToggleRow {
-            Layout.fillWidth: true
-            text: qsTr("Weather")
-            reset: ({ node: GlobalConfig.dashboard, setting: "showWeather" })
-            checked: Config.dashboard.showWeather
-            onToggled: GlobalConfig.dashboard.showWeather = checked
-        }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    visible: tabsRow.activeTab === "dash"
+                    spacing: Tokens.spacing.extraSmall
 
-        ToggleRow {
-            Layout.fillWidth: true
-            text: qsTr("Notes")
-            reset: ({ node: GlobalConfig.dashboard, setting: "showNotes" })
-            checked: Config.dashboard.showNotes
-            onToggled: GlobalConfig.dashboard.showNotes = checked
-        }
+                    ToggleRow {
+                        Layout.fillWidth: true
+                        text: qsTr("Enable Tab")
+                        reset: ({ node: GlobalConfig.dashboard, setting: "showDashboard" })
+                        checked: Config.dashboard.showDashboard
+                        onToggled: GlobalConfig.dashboard.showDashboard = checked
+                    }
 
-        ToggleRow {
-            Layout.fillWidth: true
-            text: qsTr("Terminal")
-            reset: ({ node: GlobalConfig.dashboard, setting: "showTerminal" })
-            checked: Config.dashboard.showTerminal
-            onToggled: GlobalConfig.dashboard.showTerminal = checked
-        }
+                    SelectRow {
+                        Layout.fillWidth: true
+                        label: qsTr("Profile picture shape")
+                        fallbackIcon: "person"
+                        fallbackText: qsTr("Pill")
+                        active: {
+                            for (let i = 0; i < dashboardShapeItems.length; i++) {
+                                if (dashboardShapeItems[i].value === GlobalConfig.dashboard.profilePicShape)
+                                    return dashboardShapeItems[i];
+                            }
+                            return dashboardShapeItems[0];
+                        }
+                        menuItems: dashboardShapeItems
+                        onSelected: item => {
+                            GlobalConfig.dashboard.profilePicShape = item.value;
+                        }
+                    }
 
-        ToggleRow {
-            Layout.fillWidth: true
-            text: qsTr("Recolor media GIF")
-            subtext: qsTr("Apply system theme colors to the media GIF")
-            reset: ({ node: GlobalConfig.dashboard, setting: "colorizeMediaGif" })
-            checked: Config.dashboard.colorizeMediaGif
-            onToggled: GlobalConfig.dashboard.colorizeMediaGif = checked
-        }
+                    ToggleRow {
+                        Layout.fillWidth: true
+                        text: qsTr("Show clock seconds")
+                        reset: ({ node: GlobalConfig.dashboard, setting: "showClockSeconds" })
+                        checked: Config.dashboard.showClockSeconds
+                        onToggled: GlobalConfig.dashboard.showClockSeconds = checked
+                    }
 
-        ToggleRow {
-            Layout.fillWidth: true
-            text: qsTr("Use material shapes")
-            subtext: qsTr("Replace the media GIF with audio-reactive material shapes")
-            reset: ({ node: GlobalConfig.dashboard, setting: "useMediaShapes" })
-            checked: Config.dashboard.useMediaShapes
-            onToggled: GlobalConfig.dashboard.useMediaShapes = checked
-        }
+                    SelectRow {
+                        Layout.fillWidth: true
+                        label: qsTr("Media player flair")
+                        fallbackIcon: "music_note"
+                        fallbackText: qsTr("Custom media")
+                        menuItems: root.mediaVisualItems
+                        active: {
+                            for (let i = 0; i < root.mediaVisualItems.length; i++) {
+                                if (root.mediaVisualItems[i].value === Config.dashboard.mediaVisual)
+                                    return root.mediaVisualItems[i];
+                            }
+                            return root.mediaVisualItems[1];
+                        }
+                        onSelected: item => {
+                            GlobalConfig.dashboard.mediaVisual = item.value;
+                            GlobalConfig.save();
+                        }
+                    }
 
-        ToggleRow {
-            Layout.fillWidth: true
-            text: qsTr("Ambient color mode")
-            subtext: Colours.light ? qsTr("Ambient glow is unavailable in light mode") : qsTr("Ambient light glow in media tab")
-            reset: ({ node: GlobalConfig.dashboard, setting: "ambientColor" })
-            checked: Config.dashboard.ambientColor
-            enabled: !Colours.light
-            onToggled: GlobalConfig.dashboard.ambientColor = checked
-        }
+                    ToggleRow {
+                        Layout.fillWidth: true
+                        visible: Config.dashboard.mediaVisual === DashboardMediaVisual.Media
+                        text: qsTr("Recolor custom media")
+                        reset: ({ node: GlobalConfig.dashboard, setting: "colorizeMediaGif" })
+                        checked: Config.dashboard.colorizeMediaGif
+                        onToggled: GlobalConfig.dashboard.colorizeMediaGif = checked
+                    }
 
-        StepperRow {
-            last: true
-            label: qsTr("Ambient glow opacity")
-            reset: ({ node: GlobalConfig.dashboard, setting: "ambientOpacity" })
-            value: Config.dashboard.ambientOpacity
-            from: 0
-            to: 1
-            stepSize: 0.05
-            enabled: Config.dashboard.ambientColor && !Colours.light
-            opacity: enabled ? 1 : 0.5
-            onMoved: v => GlobalConfig.dashboard.ambientOpacity = v
-        }
+                    NavRow {
+                        Layout.fillWidth: true
+                        visible: Config.dashboard.mediaVisual === DashboardMediaVisual.Media
+                        icon: "perm_media"
+                        label: qsTr("Media file")
+                        status: Config.paths.mediaGif ? Config.paths.mediaGif.split("/").pop() : qsTr("Select a media file...")
+                        reset: ({ node: GlobalConfig.paths, setting: "mediaGif" })
+                        onClicked: mediaGifDialog.open()
 
-        ToggleRow {
-            Layout.fillWidth: true
-            last: true
-            text: qsTr("Welcome splash")
-            visible: false
-            subtext: qsTr("Show a welcome message on the dashboard")
-            reset: ({ node: GlobalConfig.dashboard, setting: "showHyprlandSplash" })
-            checked: Config.dashboard.showHyprlandSplash
-            onToggled: GlobalConfig.dashboard.showHyprlandSplash = checked
-        }
+                        FileDialog {
+                            id: mediaGifDialog
 
-        SectionHeader {
-            text: qsTr("Performance widgets")
-        }
+                            title: qsTr("Media file")
+                            filterLabel: qsTr("Media files (Images, GIFs, Videos)")
+                            filters: [...Images.validImageExtensions, ...Images.validVideoExtensions]
+                            onAccepted: path => {
+                                GlobalConfig.paths.mediaGif = path;
+                                GlobalConfig.save();
+                            }
+                        }
+                    }
 
-        ToggleRow {
-            first: true
-            text: qsTr("Battery")
-            reset: ({ node: GlobalConfig.dashboard.performance, setting: "showBattery" })
-            checked: Config.dashboard.performance.showBattery
-            onToggled: GlobalConfig.dashboard.performance.showBattery = checked
-        }
+                    ToggleRow {
+                        Layout.fillWidth: true
+                        text: qsTr("Welcome message")
+                        reset: ({ node: GlobalConfig.dashboard, setting: "showKdeSplash" })
+                        checked: Config.dashboard.showKdeSplash
+                        onToggled: GlobalConfig.dashboard.showKdeSplash = checked
+                    }
 
-        ToggleRow {
-            text: qsTr("GPU")
-            reset: ({ node: GlobalConfig.dashboard.performance, setting: "showGpu" })
-            checked: Config.dashboard.performance.showGpu
-            onToggled: GlobalConfig.dashboard.performance.showGpu = checked
-        }
+                    TextFieldRow {
+                        Layout.fillWidth: true
+                        visible: Config.dashboard.showKdeSplash
+                        label: qsTr("Welcome message text")
+                        placeholderText: qsTr("Blank for default")
+                        value: Config.dashboard.welcomeMessage
+                        onEditingFinished: text => {
+                            GlobalConfig.dashboard.welcomeMessage = text;
+                            GlobalConfig.save();
+                        }
+                    }
+                }
 
-        ToggleRow {
-            text: qsTr("CPU")
-            reset: ({ node: GlobalConfig.dashboard.performance, setting: "showCpu" })
-            checked: Config.dashboard.performance.showCpu
-            onToggled: GlobalConfig.dashboard.performance.showCpu = checked
-        }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    visible: tabsRow.activeTab === "media"
+                    spacing: Tokens.spacing.extraSmall
 
-        ToggleRow {
-            text: qsTr("Memory")
-            reset: ({ node: GlobalConfig.dashboard.performance, setting: "showMemory" })
-            checked: Config.dashboard.performance.showMemory
-            onToggled: GlobalConfig.dashboard.performance.showMemory = checked
-        }
+                    ToggleRow {
+                        Layout.fillWidth: true
+                        text: qsTr("Enable Tab")
+                        reset: ({ node: GlobalConfig.dashboard, setting: "showMedia" })
+                        checked: Config.dashboard.showMedia
+                        onToggled: GlobalConfig.dashboard.showMedia = checked
+                    }
 
-        ToggleRow {
-            text: qsTr("Storage")
-            reset: ({ node: GlobalConfig.dashboard.performance, setting: "showStorage" })
-            checked: Config.dashboard.performance.showStorage
-            onToggled: GlobalConfig.dashboard.performance.showStorage = checked
-        }
+                    ToggleRow {
+                        Layout.fillWidth: true
+                        text: !Colours.light ? qsTr("Ambient color glow") : qsTr("Ambient color glow unavailable in light mode")
+                        reset: ({ node: GlobalConfig.dashboard, setting: "ambientColor" })
+                        checked: Config.dashboard.ambientColor
+                        enabled: !Colours.light
+                        onToggled: GlobalConfig.dashboard.ambientColor = checked
+                    }
 
-        ToggleRow {
-            last: true
-            text: qsTr("Network")
-            reset: ({ node: GlobalConfig.dashboard.performance, setting: "showNetwork" })
-            checked: Config.dashboard.performance.showNetwork
-            onToggled: GlobalConfig.dashboard.performance.showNetwork = checked
-        }
+                    StepperRow {
+                        label: qsTr("Glow opacity")
+                        reset: ({ node: GlobalConfig.dashboard, setting: "ambientOpacity" })
+                        value: Config.dashboard.ambientOpacity
+                        from: 0
+                        to: 1
+                        stepSize: 0.05
+                        enabled: Config.dashboard.ambientColor && !Colours.light
+                        opacity: enabled ? 1 : 0.5
+                        onMoved: v => GlobalConfig.dashboard.ambientOpacity = v
+                    }
 
-        SectionHeader {
-            text: qsTr("Behavior")
-        }
+                    StepperRow {
+                        label: qsTr("Update interval")
+                        subtext: qsTr("Milliseconds")
+                        reset: ({ node: GlobalConfig.dashboard, setting: "mediaUpdateInterval" })
+                        value: GlobalConfig.dashboard.mediaUpdateInterval
+                        from: 100
+                        to: 2000
+                        stepSize: 50
+                        onMoved: v => GlobalConfig.dashboard.mediaUpdateInterval = v
+                    }
+                }
 
-        StepperRow {
-            first: true
-            label: qsTr("Hover trigger depth")
-            subtext: qsTr("Distance in from the screen edge that opens the dashboard")
-            reset: ({ node: GlobalConfig.dashboard, setting: "hoverThickness" })
-            value: Config.dashboard.hoverThickness
-            from: 1
-            to: 100
-            stepSize: 1
-            onMoved: v => GlobalConfig.dashboard.hoverThickness = v
-        }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    visible: tabsRow.activeTab === "performance"
+                    spacing: Tokens.spacing.extraSmall
 
-        StepperRow {
-            label: qsTr("Hover trigger width")
-            subtext: qsTr("How much of the top edge opens the dashboard, as a percentage of its width")
-            reset: ({ node: GlobalConfig.dashboard, setting: "hoverWidth" })
-            value: Config.dashboard.hoverWidth
-            from: 10
-            to: 100
-            stepSize: 5
-            onMoved: v => GlobalConfig.dashboard.hoverWidth = v
-        }
+                    ToggleRow {
+                        Layout.fillWidth: true
+                        text: qsTr("Enable Tab")
+                        reset: ({ node: GlobalConfig.dashboard, setting: "showPerformance" })
+                        checked: Config.dashboard.showPerformance
+                        onToggled: GlobalConfig.dashboard.showPerformance = checked
+                    }
 
-        StepperRow {
-            last: true
-            label: qsTr("Drag threshold")
-            subtext: qsTr("Pixels dragged before the dashboard opens")
-            reset: ({ node: GlobalConfig.dashboard, setting: "dragThreshold" })
-            value: Config.dashboard.dragThreshold
-            from: 0
-            to: 200
-            stepSize: 5
-            onMoved: v => GlobalConfig.dashboard.dragThreshold = v
-        }
+                    ToggleRow {
+                        Layout.fillWidth: true
+                        text: qsTr("Battery")
+                        reset: ({ node: GlobalConfig.dashboard.performance, setting: "showBattery" })
+                        checked: Config.dashboard.performance.showBattery
+                        onToggled: GlobalConfig.dashboard.performance.showBattery = checked
+                    }
 
-        SectionHeader {
-            text: qsTr("Refresh")
-        }
+                    ToggleRow {
+                        Layout.fillWidth: true
+                        text: qsTr("GPU")
+                        reset: ({ node: GlobalConfig.dashboard.performance, setting: "showGpu" })
+                        checked: Config.dashboard.performance.showGpu
+                        onToggled: GlobalConfig.dashboard.performance.showGpu = checked
+                    }
 
-        StepperRow {
-            first: true
-            label: qsTr("Media refresh")
-            subtext: qsTr("How often the media position updates (ms)")
-            reset: ({ node: GlobalConfig.dashboard, setting: "mediaUpdateInterval" })
-            value: GlobalConfig.dashboard.mediaUpdateInterval
-            from: 100
-            to: 2000
-            stepSize: 50
-            onMoved: v => GlobalConfig.dashboard.mediaUpdateInterval = v
-        }
+                    ToggleRow {
+                        Layout.fillWidth: true
+                        text: qsTr("CPU")
+                        reset: ({ node: GlobalConfig.dashboard.performance, setting: "showCpu" })
+                        checked: Config.dashboard.performance.showCpu
+                        onToggled: GlobalConfig.dashboard.performance.showCpu = checked
+                    }
 
-        StepperRow {
-            last: true
-            label: qsTr("System stats refresh")
-            subtext: qsTr("CPU, memory and GPU update interval (seconds)")
-            reset: ({ node: GlobalConfig.dashboard, setting: "resourceUpdateInterval" })
-            value: GlobalConfig.dashboard.resourceUpdateInterval / 1000
-            from: 0.5
-            to: 10
-            stepSize: 0.5
-            onMoved: v => GlobalConfig.dashboard.resourceUpdateInterval = Math.round(v * 1000)
+                    ToggleRow {
+                        Layout.fillWidth: true
+                        text: qsTr("Memory")
+                        reset: ({ node: GlobalConfig.dashboard.performance, setting: "showMemory" })
+                        checked: Config.dashboard.performance.showMemory
+                        onToggled: GlobalConfig.dashboard.performance.showMemory = checked
+                    }
+
+                    ToggleRow {
+                        Layout.fillWidth: true
+                        text: qsTr("Storage")
+                        reset: ({ node: GlobalConfig.dashboard.performance, setting: "showStorage" })
+                        checked: Config.dashboard.performance.showStorage
+                        onToggled: GlobalConfig.dashboard.performance.showStorage = checked
+                    }
+
+                    ToggleRow {
+                        Layout.fillWidth: true
+                        text: qsTr("Network")
+                        reset: ({ node: GlobalConfig.dashboard.performance, setting: "showNetwork" })
+                        checked: Config.dashboard.performance.showNetwork
+                        onToggled: GlobalConfig.dashboard.performance.showNetwork = checked
+                    }
+
+                    StepperRow {
+                        label: qsTr("Update interval")
+                        subtext: qsTr("Seconds")
+                        reset: ({ node: GlobalConfig.dashboard, setting: "resourceUpdateInterval" })
+                        value: GlobalConfig.dashboard.resourceUpdateInterval / 1000
+                        from: 0.5
+                        to: 10
+                        stepSize: 0.5
+                        onMoved: v => GlobalConfig.dashboard.resourceUpdateInterval = Math.round(v * 1000)
+                    }
+                }
+            }
         }
     }
 }

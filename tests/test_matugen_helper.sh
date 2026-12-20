@@ -14,11 +14,6 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/scripts/lib/matugen.sh"
 # this definition, which is why one line covers every case in this file.
 system_tool() { printf '%s\n' "$1"; }
 
-# install_matugen_github resolves the asset and the digest the release reports for it from
-# the GitHub API and then downloads the asset. curl writes to the path it is given: the stub
-# answers the API with a one-asset release the way the pinned tag reports one, and copies the
-# fixture for the asset itself. The second argument replaces the digest, which defaults to
-# the fixture's own hash; an empty one stands for a release that reports none.
 stub_asset_curl() {
     MATUGEN_TEST_ASSET="$1"
     MATUGEN_TEST_DIGEST="${2-sha256:$(sha256sum "$1" | cut -d' ' -f1)}"

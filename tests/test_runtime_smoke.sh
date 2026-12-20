@@ -1,10 +1,5 @@
 #!/usr/bin/env bash
 # Drive tests/runtime-smoke.sh against a stubbed runtime.
-#
-# The smoke script normally needs Weston, Quickshell and a real install tree.
-# Here the three commands it shells out to are stubbed, so its own logic -
-# argument handling, marker assertions, limit gating, the results document and
-# cleanup - runs for real on a machine without a compositor.
 
 set -uo pipefail
 
@@ -30,6 +25,14 @@ setup_env() {
     # way ConfigMigrations does. That is the one thing the smoke script reads back out of
     # the config, so a stub that skipped it would only prove the check runs.
     stub_bin "$BIN" dbus-run-session 'trap "exit 0" TERM
+echo "$$" >"${CAELESTIA_STUB_LOG%/*}/session.pid"
+if [[ -n "${CAELESTIA_STUB_HUNG_CHILD:-}" ]]; then
+    (
+        trap "" TERM
+        echo "$BASHPID" >"${CAELESTIA_STUB_LOG%/*}/child.pid"
+        exec sleep 60
+    ) &
+fi
 config="$XDG_CONFIG_HOME/caelestia/shell.json"
 if [[ -z "${CAELESTIA_STUB_NO_MIGRATE:-}" && -f "$config" ]]; then
     python3 - "$config" <<PY
@@ -64,9 +67,16 @@ PY
     write_full_log
 }
 
-# A log that satisfies every requirement, derived from the same declaration the
-# smoke script asserts against - so a new marker does not need a matching edit
-# here for the suite to keep testing the script's own logic.
+assert_session_stopped() {
+    local pid
+    if ! read -r pid <"$DIR/session.pid"; then
+        fail "the session stub never started"
+    elif kill -0 "$pid" 2>/dev/null; then
+        kill "$pid" 2>/dev/null || true
+        fail "runtime smoke left its session stub running"
+    fi
+}
+
 write_full_log() {
     local minimum marker i
     : >"$DIR/markers.log"
@@ -80,7 +90,6 @@ write_full_log() {
     done <"$MARKS"
 }
 
-# run_smoke <case> <cpu> [script args...]
 run_smoke() {
     local case="$1" cpu="$2"
     shift 2
@@ -144,6 +153,7 @@ test_a_missing_marker_fails_the_run_and_keeps_the_report() {
     assert_status 1 "$LAST_STATUS" "a missing readiness marker should fail the run"
     assert_contains "$(cat "$LAST_ERR")" "wallpaper-ready" \
         "the failure should name the missing marker"
+    assert_session_stopped
     # A partial run still has to leave a parseable document behind, or the
     # uploaded diagnostics cannot be read back.
     python3 -c 'import json,sys; json.load(open(sys.argv[1], encoding="utf-8"))' "$LAST_OUT"
@@ -159,12 +169,11 @@ test_a_bar_saved_before_the_tray_fails_the_run_when_it_is_not_migrated() {
     assert_status 1 "$?" "a bar from before the unified tray has to come back with its tray row"
     assert_contains "$(cat "$DIR/nomigrate.err")" "without one" \
         "and the failure has to name what is missing"
+    assert_session_stopped
 }
 
 test_more_than_one_leftover_window_fails() {
     setup_env
-    # Every marker count is satisfied here; only the created/destroyed balance
-    # can catch this. One window may stay alive hidden, two may not.
     printf '[caelestia] nexus=created\n[caelestia] nexus=created\n' >>"$DIR/markers.log"
 
     run_smoke unbalanced 0.5 --baseline "$BASELINE"
@@ -172,6 +181,29 @@ test_more_than_one_leftover_window_fails() {
     assert_status 1 "$LAST_STATUS" "two windows left un-destroyed should fail the run"
     assert_contains "$(cat "$LAST_ERR")" "but destroyed" \
         "the failure should report the created/destroyed counts"
+    assert_session_stopped
+}
+
+test_a_fatal_qml_error_stops_the_session() {
+    setup_env
+    printf 'ERROR: Failed to load configuration\n' >>"$DIR/markers.log"
+    CAELESTIA_STUB_HUNG_CHILD=1 run_smoke fatal-qml 0.5
+    assert_status 1 "$LAST_STATUS" "a fatal QML error should fail the run"
+    assert_contains "$(cat "$LAST_ERR")" "reported a fatal QML/plugin error"
+    assert_session_stopped
+
+    # The bus wrapper exits on TERM even if its child does not.
+    local child
+    if ! read -r child <"$DIR/child.pid"; then
+        fail "the unresponsive child never started"
+        return
+    fi
+    for _ in {1..20}; do
+        kill -0 "$child" 2>/dev/null || return 0
+        sleep 0.05
+    done
+    kill -KILL "$child" 2>/dev/null || true
+    fail "runtime smoke left an unresponsive child running"
 }
 
 test_a_missing_install_root_is_rejected() {

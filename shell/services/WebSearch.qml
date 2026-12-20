@@ -12,7 +12,6 @@ import qs.services
 Singleton {
     id: root
 
-    /// What applies while the key is unset — KIO's shipped default.
     readonly property string defaultId: "duckduckgo"
 
     property list<var> providers: []
@@ -80,8 +79,6 @@ Singleton {
 
             const field = body.slice(0, eq);
             const value = body.slice(eq + 1).trim();
-            // The id has to be the file name: that is the value KIO resolves the
-            // configured shortcut against, and it is not one of the typed aliases.
             if (!byFile[path])
                 byFile[path] = {
                     id: path.slice(path.lastIndexOf("/") + 1, -".desktop".length),

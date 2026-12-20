@@ -99,7 +99,7 @@ def _extract_command_arrays(src: str) -> list[tuple[int, list[_Element]]]:
     results: list[tuple[int, list[_Element]]] = []
     for m in re.finditer(r"\bcommand\s*:\s*\[", src):
         start_line = src.count("\n", 0, m.start()) + 1
-        i = m.end()  # position just after '['
+        i = m.end()
         elements: list[_Element] = []
         line = start_line
         while i < len(src):

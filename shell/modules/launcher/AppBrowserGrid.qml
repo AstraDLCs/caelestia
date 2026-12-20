@@ -37,15 +37,11 @@ Item {
     readonly property int maxVisibleRows: 4
     readonly property int visibleRows: root.currentCategory === "favorites" ? root.rows : Math.min(root.rows, root.maxVisibleRows)
 
-    // Reordering the pinned grid: the model's order is the config list's order, so a
-    // drag only has to move the tile in the model and write the ids back in sequence.
     readonly property Item gridItem: grid
     readonly property bool canReorder: root.currentCategory === "favorites" && grid.count > 1
-    /// Index of the tile being dragged, -1 when no drag is in flight.
     property int dragFromIndex: -1
     property int dragToIndex: -1
     readonly property bool reordering: root.dragFromIndex >= 0
-    /// Set for the turn a drag ends in, so the release does not also launch the app.
     property bool justReordered: false
 
     function sameItems(a: var, b: var): bool {
@@ -59,18 +55,13 @@ Item {
         return true;
     }
 
-    // Alphabetical mode keeps favourites on top and sorts the rest by name,
-    // case-insensitively; "most used" leaves the launcher's own ranking alone.
     function sortedApps(list: var): var {
         if (!list || !list.length)
             return list;
-        // The classic launcher has no ordering control: it keeps the launcher's
-        // own ranking, exactly as it shipped.
         if (Style.launcherStyle !== "modern")
             return list;
         if (sortSettings.sortMode !== "alpha")
             return list;
-        // Favourites are ordered by hand, so alphabetical sorting would undo a drag.
         if (root.currentCategory === "favorites")
             return list;
         const items = Array.from(list);
@@ -196,8 +187,6 @@ Item {
         const moved = values.splice(from, 1)[0];
         values.splice(to, 0, moved);
 
-        // Only literal pins carry a position; a regex entry stays where the user put
-        // it and keeps matching whatever lands in the category.
         const entries = Array.from(GlobalConfig.launcher.favouriteApps ?? []);
         const pinned = values.map(a => a.id).filter(id => entries.includes(id));
         GlobalConfig.launcher.favouriteApps = [...pinned, ...entries.filter(e => Strings.isRegex(e))];

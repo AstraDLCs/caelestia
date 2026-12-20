@@ -19,18 +19,21 @@ ColumnLayout {
     /// Which section is showing: `""`, `"details"`, `"vpn"` or `"password"`. One value rather
     /// than a flag each, so two of them cannot be open at once — and the rows they hang off
     /// are rebuilt whenever the scan reorders the list, so this is the popout's state.
+    /// `"details"` is one network's menu: its addresses and the button that disconnects when
+    /// it is the one in use, and the button that joins it when it is not. Which network that
+    /// is lives in `openSsid`: a press on a row opens a menu, it does not connect.
     property string openSection: ""
+    property string openSsid: ""
     property bool _isSidebarOpen: false
 
     readonly property var activeDeviceDetails: root.view === "wireless" ? Nmcli.wirelessDeviceDetails : Nmcli.ethernetDeviceDetails
     readonly property var activeDetails: {
         const d = root.activeDeviceDetails;
         if (!d || typeof d !== "object" || Object.keys(d).length === 0)
-            return { visible: false, rows: [] };
+            return { rows: [] };
 
         const dnsList = Array.isArray(d.dns) ? d.dns : [];
         return {
-            visible: true,
             rows: [
                 { label: qsTr("IP address"), value: d.ipAddress ?? "" },
                 { label: qsTr("Subnet mask"), value: d.subnet ?? "" },
@@ -44,21 +47,46 @@ ColumnLayout {
     property real scaleOffset: 1.0
     property real fontScale: 1.0
 
-    // Both device lists cap at the same four and a half rows. A popout that grew with every
-    // visible access point pushed the rescan button and the sections below it off the panel;
-    // the half row is what says there is more, and the list scrolls to reach it. The row
-    // height is measured from the list rather than assumed, so it holds at any font scale.
     function listHeight(list: var): real {
-        if (list.count <= 1)
+        const rows = Math.min(list.count, 5);
+        if (rows <= 0)
+            return 0;
+        if (list.rowHeight <= 0)
             return list.contentHeight;
+        const capped = rows * list.rowHeight + (rows - 1) * list.spacing;
+        if (list.count <= 5)
+            return Math.max(list.contentHeight, capped);
+        return capped;
+    }
 
-        const rowHeight = (list.contentHeight - list.spacing * (list.count - 1)) / list.count;
-        return Math.min(list.contentHeight, rowHeight * 4.5 + list.spacing * 4);
+    function joinNetwork(network: var): void {
+        if (!network)
+            return;
+        NetworkConnection.handleConnect(network, null, target => {
+            const networkSnapshot = {
+                ssid: target.ssid,
+                bssid: target.bssid || "",
+                isSecure: target.isSecure ?? true,
+                strength: target.strength ?? 0
+            };
+            NetworkConnection.passwordNetwork = networkSnapshot;
+            root.passwordNetwork = networkSnapshot;
+            root.openSection = "password";
+            root.popouts.currentName = "wirelesspassword";
+        });
+    }
+
+    // Ask for the device by what it is rather than by the name carried in the last snapshot: a
+    // name the service cannot resolve leaves it with no details at all, and the menu then
+    // alternates between the addresses and an empty list on every open. The empty name is the
+    // service's own "the wireless device that is activated", which is the link this menu is
+    // about. The addresses describe that link, so only its own row shows them.
+    onOpenSectionChanged: {
+        if (root.openSection === "details" && Nmcli.active?.ssid === root.openSsid)
+            Nmcli.getWirelessDeviceDetails("", () => {});
     }
 
     spacing: Tokens.spacing.medium * scaleOffset
-    // With the sidebar open, match its width so the popout joins it (like the
-    // narrower popouts do) instead of sticking out past it.
     width: _isSidebarOpen ? Math.max(300 * scaleOffset, (Visibilities.sidebarWidthFor(Tokens.sizes.sidebar.width) * scaleOffset) - Tokens.padding.extraLargeIncreased) : 400 * scaleOffset
 
     RowLayout {
@@ -75,8 +103,6 @@ ColumnLayout {
             font.pointSize: Tokens.font.title.small.pointSize * root.fontScale
         }
 
-        // The count belongs beside the title it counts, not on a row of its own: it is the
-        // only thing that row carried, and a popout is short on rows.
         StyledText {
             visible: root.view === "wireless"
             text: qsTr("%1 networks").arg(Nmcli.networks.length)
@@ -107,8 +133,6 @@ ColumnLayout {
             onClicked: root.openSection = root.openSection === "vpn" ? "" : "vpn"
         }
 
-        // Rescanning is a small, repeatable action that belongs beside the settings that own
-        // it, not a full-width button that costs the popout a row every time it is shown.
         Item {
             visible: root.view === "wireless"
 
@@ -168,11 +192,10 @@ ColumnLayout {
             y: Tokens.padding.medium * root.scaleOffset
             spacing: Tokens.spacing.small * root.scaleOffset
 
-            // The list is capped at four and a half rows: a popout that grew with every visible access
-            // point pushed the rescan button and the sections below it off the panel. The half row is
-            // what says there is more below, and the list scrolls to reach it.
             ListView {
                 id: networkList
+
+                property real rowHeight: Tokens.font.icon.medium.pointSize * root.fontScale + Tokens.padding.small * 2 * root.scaleOffset
 
                 visible: root.view === "wireless"
                 Layout.fillWidth: true
@@ -197,29 +220,62 @@ ColumnLayout {
                     id: networkItem
 
                     required property Nmcli.AccessPoint modelData
-                    readonly property bool isConnecting: Nmcli.connectingSsid === modelData?.ssid
+                    readonly property string ssid: networkItem.modelData?.ssid ?? ""
+                    readonly property bool isConnecting: Nmcli.connectingSsid === networkItem.modelData?.ssid
                     readonly property bool loading: networkItem.isConnecting
                     readonly property bool active: networkItem.modelData?.active ?? false
-                    // The details hang off the row they describe, and only the network in use has any.
-                    readonly property bool disclosable: networkItem.active && root.activeDetails.visible
-                    readonly property bool disclosed: networkItem.disclosable && root.openSection === "details"
+                    // Every row has a menu, and only the one it belongs to knows it is open: the
+                    // list is rebuilt whenever the scan reorders it, so the row cannot keep it.
+                    readonly property bool disclosable: networkItem.ssid !== ""
+                    readonly property bool disclosed: networkItem.disclosable && root.openSection === "details" && root.openSsid === networkItem.ssid
+
+                    // A press on the row and a press on its chevron do the same thing, so they ask
+                    // the same question: is this row's menu the one that is open? A double click's
+                    // second release arrives as its own signal, so opening is the answer it gets:
+                    // one gesture must not open and close the menu by turns.
+                    function openDisclosure(): void {
+                        root.openSsid = networkItem.ssid;
+                        root.openSection = "details";
+                    }
+                    function toggleDisclosure(): void {
+                        if (root.openSection === "details" && root.openSsid === networkItem.ssid)
+                            root.openSection = "";
+                        else
+                            openDisclosure();
+                    }
 
                     width: ListView.view.width
                     implicitHeight: networkColumn.implicitHeight + Tokens.padding.small * 2 * root.scaleOffset
                     radius: Tokens.rounding.small * root.scaleOffset
                     color: networkItem.active ? Colours.tPalette.m3surfaceContainerHigh : "transparent"
 
+                    Behavior on color {
+                        CAnim {}
+                    }
+
                     ColumnLayout {
                         id: networkColumn
 
                         anchors.fill: parent
                         anchors.margins: Tokens.padding.small * root.scaleOffset
-                        spacing: Tokens.spacing.extraSmall * root.scaleOffset
+                        spacing: Tokens.spacing.extraSmall * root.scaleOffset * disclosureHost.shown
                         // The chevron below carries its own press area, and it can only sit above
                         // the row's press area if the column it belongs to does.
                         z: 1
 
                         RowLayout {
+                            id: networkRow
+
+                            // The cap counts a closed row, and this is the closed row's height: the line
+                            // of icon and name, plus the row's padding. Measured here rather than from
+                            // the whole delegate because the menu below grows the delegate, and a row
+                            // opened and closed would otherwise teach the cap its own expanded height.
+                            onImplicitHeightChanged: {
+                                const height = networkRow.implicitHeight + Tokens.padding.small * 2 * root.scaleOffset;
+                                if (height > networkList.rowHeight)
+                                    networkList.rowHeight = height;
+                            }
+
                             Layout.fillWidth: true
                             spacing: Tokens.spacing.small * root.scaleOffset
 
@@ -276,7 +332,8 @@ ColumnLayout {
                                         radius: Tokens.rounding.full
                                         showHoverBackground: false
                                         disabled: networkItem.loading
-                                        onClicked: root.openSection = root.openSection === "details" ? "" : "details"
+                                        onClicked: networkItem.toggleDisclosure()
+                                        onDoubleClicked: networkItem.openDisclosure()
                                     }
                                 }
 
@@ -295,42 +352,109 @@ ColumnLayout {
                                         color: networkItem.active ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
                                         fontStyle.pointSize: Tokens.font.icon.medium.pointSize * root.fontScale
                                         opacity: networkItem.loading ? 0 : 1
+
+                                        Behavior on opacity {
+                                            Anim {
+                                                type: Anim.DefaultEffects
+                                            }
+                                        }
+                                        Behavior on color {
+                                            CAnim {}
+                                        }
                                     }
                                 }
                             }
                         }
 
-                        ColumnLayout {
-                            visible: networkItem.disclosed
+                        // The menu drops out of the row it belongs to rather than appearing at full
+                        // size: the host carries the height and clips what is inside it, so the rows
+                        // below move down with it instead of jumping. Its height, the gap above it
+                        // and the fade all follow one progress, on the curve that lands flat: a
+                        // height that runs past nothing and back reads as a shake of the rows
+                        // below, so the progress is also held between shut and open.
+                        Item {
+                            id: disclosureHost
+
+                            readonly property real openHeight: disclosureColumn.implicitHeight + Tokens.padding.extraSmall * root.scaleOffset
+                            readonly property real shown: Math.max(0, Math.min(1, progress))
+                            property real progress: networkItem.disclosed ? 1 : 0
+
                             Layout.fillWidth: true
                             Layout.leftMargin: Math.round((Tokens.font.icon.medium.pointSize + Tokens.spacing.small) * root.scaleOffset)
-                            Layout.bottomMargin: Tokens.padding.extraSmall * root.scaleOffset
-                            spacing: Tokens.spacing.extraSmall * root.scaleOffset
+                            implicitHeight: Math.round(shown * openHeight)
+                            clip: true
 
-                            Repeater {
-                                model: networkItem.disclosed ? root.activeDetails.rows : []
+                            Behavior on progress {
+                                Anim {
+                                    type: Anim.Emphasized
+                                }
+                            }
 
-                                RowLayout {
-                                    required property var modelData
+                            ColumnLayout {
+                                id: disclosureColumn
 
-                                    visible: (modelData?.value ?? "") !== ""
+                                anchors.top: parent.top
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                spacing: Tokens.spacing.extraSmall * root.scaleOffset
+                                opacity: disclosureHost.shown
 
+                                Repeater {
+                                    model: networkItem.active ? root.activeDetails.rows : []
+
+                                    RowLayout {
+                                        required property var modelData
+
+                                        visible: (modelData?.value ?? "") !== ""
+
+                                        Layout.fillWidth: true
+                                        spacing: Tokens.spacing.small * root.scaleOffset
+
+                                        StyledText {
+                                            text: modelData?.label ?? ""
+                                            color: Colours.palette.m3onSurfaceVariant
+                                            font.pointSize: Tokens.font.body.small.pointSize * root.fontScale
+                                        }
+
+                                        StyledText {
+                                            Layout.fillWidth: true
+                                            horizontalAlignment: Text.AlignRight
+                                            text: modelData?.value ?? ""
+                                            color: Colours.palette.m3onSurfaceVariant
+                                            elide: Text.ElideRight
+                                            font.pointSize: Tokens.font.body.small.pointSize * root.fontScale
+                                        }
+                                    }
+                                }
+
+                                // The menu holds the only button that changes the link. The row itself
+                                // opens the menu, so a press meant to look at a network cannot join it
+                                // by accident - nor drop the connection that is up.
+                                IconTextButton {
+                                    Layout.topMargin: Tokens.spacing.extraSmall * root.scaleOffset
                                     Layout.fillWidth: true
-                                    spacing: Tokens.spacing.small * root.scaleOffset
-
-                                    StyledText {
-                                        text: modelData?.label ?? ""
-                                        color: Colours.palette.m3onSurfaceVariant
-                                        font.pointSize: Tokens.font.body.small.pointSize * root.fontScale
+                                    text: networkItem.active ? qsTr("Disconnect") : qsTr("Connect")
+                                    icon: networkItem.active ? "link_off" : "link"
+                                    verticalPadding: Tokens.padding.extraSmall * root.scaleOffset
+                                    inactiveColour: networkItem.active ? Colours.palette.m3errorContainer : Colours.palette.m3primary
+                                    inactiveOnColour: networkItem.active ? Colours.palette.m3onErrorContainer : Colours.palette.m3onPrimary
+                                    opacity: Math.min(1, Math.max(0, disclosureHost.shown - 0.5) * 2)
+                                    onClicked: {
+                                        root.openSection = "";
+                                        if (networkItem.active)
+                                            Nmcli.disconnectFromNetwork();
+                                        else
+                                            root.joinNetwork(networkItem.modelData);
                                     }
 
-                                    StyledText {
-                                        Layout.fillWidth: true
-                                        horizontalAlignment: Text.AlignRight
-                                        text: modelData?.value ?? ""
-                                        color: Colours.palette.m3onSurfaceVariant
-                                        elide: Text.ElideRight
-                                        font.pointSize: Tokens.font.body.small.pointSize * root.fontScale
+                                    // The link can come up or go down while this menu is open, and the
+                                    // button says which of the two it is: the colours fade between them
+                                    // rather than swapping under the pointer mid-press.
+                                    Behavior on inactiveColour {
+                                        CAnim {}
+                                    }
+                                    Behavior on inactiveOnColour {
+                                        CAnim {}
                                     }
                                 }
                             }
@@ -342,25 +466,10 @@ ColumnLayout {
                         radius: networkItem.radius
                         disabled: networkItem.loading || !Nmcli.wifiEnabled
 
-                        onClicked: {
-                            if (networkItem.modelData?.active) {
-                                Nmcli.disconnectFromNetwork();
-                            } else if (networkItem.modelData) {
-                                NetworkConnection.handleConnect(networkItem.modelData, null, network => {
-                                    const networkSnapshot = {
-                                        ssid: network.ssid,
-                                        bssid: network.bssid || "",
-                                        isSecure: network.isSecure ?? true,
-                                        strength: network.strength ?? 0
-                                    };
-                                    NetworkConnection.passwordNetwork = networkSnapshot;
-                                    root.passwordNetwork = networkSnapshot;
-                                    root.openSection = "password";
-                                    root.popouts.currentName = "wirelesspassword";
-                                });
-
-                            }
-                        }
+                        // A press opens the network's menu, whichever network it is. Joining one
+                        // is the button inside, so the row cannot connect by being clicked.
+                        onClicked: networkItem.toggleDisclosure()
+                        onDoubleClicked: networkItem.openDisclosure()
                     }
                 }
             }
@@ -491,6 +600,8 @@ ColumnLayout {
             ListView {
                 id: ethernetList
 
+                property real rowHeight: Tokens.font.icon.medium.pointSize * root.fontScale + Tokens.padding.small * 2 * root.scaleOffset
+
                 visible: root.view === "ethernet"
                 Layout.fillWidth: true
                 clip: true
@@ -520,6 +631,8 @@ ColumnLayout {
                     implicitHeight: ethernetRow.implicitHeight + Tokens.padding.small * 2 * root.scaleOffset
                     radius: Tokens.rounding.small * root.scaleOffset
                     color: ethernetItem.modelData?.connected ? Colours.tPalette.m3surfaceContainerHigh : "transparent"
+
+                    onImplicitHeightChanged: if (ethernetItem.implicitHeight > ethernetList.rowHeight) ethernetList.rowHeight = ethernetItem.implicitHeight
 
                     RowLayout {
                         id: ethernetRow

@@ -37,10 +37,6 @@ BarIcon {
             root.modelData.secondaryActivate();
     }
 
-    // The menu belongs to the app, so it is asked for by name; an app without one has
-    // only its second action to offer. A menu opened with a click is there to pick
-    // from, so it stays open until it is dismissed rather than closing when the pointer
-    // leaves the icon before the app's entries have arrived and sized the panel.
     onContextMenuRequested: {
         if (root.hasMenuEntries && root.popouts) {
             root.openPopout(root.popoutName);
@@ -52,10 +48,6 @@ BarIcon {
     }
 
     glyphComponent: Component {
-        // Asked for at the size it is drawn at: an app's icon is a bitmap, so a glyph
-        // drawn larger than the texture asked for is the one thing that would make it
-        // look blurry. The icon font's size is in points and a bitmap is asked for in
-        // pixels, hence the px-per-point the tokens are written against.
         ColouredIcon {
             implicitSize: Math.round(Tokens.font.icon.small.pointSize * 1.33 * root.iconScale)
             source: Icons.getTrayIcon(root.key, root.modelData?.icon ?? "")

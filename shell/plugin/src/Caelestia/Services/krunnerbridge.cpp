@@ -64,8 +64,6 @@ void KRunnerBridge::run(const QString& id, const QString& actionId) {
     if (id.isEmpty())
         return;
 
-    // Runners keep answering while the list is on screen, so a row is identified by
-    // its match id and resolved against the current matches at activation time.
     for (const auto& match : m_manager->matches()) {
         if (match.id() != id)
             continue;
@@ -93,8 +91,6 @@ void KRunnerBridge::reloadConfiguration() {
 #endif
 }
 
-/// Only connected in a build with KF6Runner, so without it this stays empty rather
-/// than repeating what clear() already does.
 void KRunnerBridge::publishResults() {
 #ifdef CAELESTIA_HAVE_KRUNNER
     const auto matches = m_manager->matches();

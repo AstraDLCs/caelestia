@@ -13,6 +13,7 @@ KONSAVE_BIN=""
 HAD_USER_KONSAVE_CONF=false
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib/log.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/kde-backup.sh"
 
 ensure_konsave() {
     if command -v konsave >/dev/null 2>&1; then
@@ -61,6 +62,11 @@ mkdir -p "$CACHE_DIR"
 BACKUP_DIR="$BUNDLE_DIR/backups/$(date +%Y%m%d_%H%M%S)"
 mkdir -p "$BACKUP_DIR"
 printf '%s\n' "$BACKUP_DIR" > "$BACKUP_DIR_FILE"
+printf 'install\n' > "$BACKUP_DIR/install-backup"
+
+# The pre-install KDE files, for the uninstaller's manual restore path. Taken before
+# anything in the installer writes to them.
+backup_kde_configs "$BACKUP_DIR" || warn "Could not copy the KDE configuration files into the backup."
 
 if command -v kreadconfig6 >/dev/null 2>&1; then
     prev_lnf="$(kreadconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage 2>/dev/null || true)"
@@ -88,6 +94,7 @@ save:
             - kwinrc
             - kwinrulesrc
             - kcminputrc
+            - darklyrc
             - plasmanotifyrc
             - powerdevilrc
             - kglobalshortcutsrc

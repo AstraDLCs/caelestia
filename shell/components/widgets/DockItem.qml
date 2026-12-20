@@ -19,7 +19,7 @@ Item {
     required property int index
     required property string appId
     property string screenName: ""
-    property var tile: DockManager.tileFor(root.screenName, root.appId)
+    property var tile: DockManager.tileFor(root.screenName, root.appId, root.sourcePanel)
 
     property real itemSize: 48
     property real iconSize: 32
@@ -29,7 +29,9 @@ Item {
     property string indicatorStyle: "pill"
     readonly property real indicatorThickness: Math.max(2, Math.round(root.iconSize * 0.08 * root.currentScale))
     readonly property real dpr: (QsWindow.window as QsWindow)?.devicePixelRatio ?? 1
-    readonly property int iconCacheExtent: Math.round(root.iconSize * Math.max(1, root.maxMagnification) * root.dpr)
+    readonly property real maxMag: Math.max(1, root.maxMagnification)
+    readonly property int iconMaxSize: Math.round(root.iconSize * root.maxMag)
+    readonly property int iconCacheExtent: Math.round(root.iconMaxSize * root.dpr)
     property string position: "bottom"
     property bool isHorizontal: root.position === "top" || root.position === "bottom"
     property real magnificationScale: 1.0
@@ -42,11 +44,12 @@ Item {
     property string launchingStyle: Config.dockPanel.launchingStyle ?? "circle"
     readonly property bool isLaunching: root.tile?.isLaunching ?? false
 
-    property string labelMode: root.sourcePanel === "dockPanel" ? Config.dockPanel.labelMode : "none"
-    property bool fixedLabelWidth: root.sourcePanel === "dockPanel" ? Config.dockPanel.fixedLabelWidth : false
-    property int labelWidth: root.sourcePanel === "dockPanel" ? Config.dockPanel.labelWidth : 0
-    property int maxLabelWidth: root.sourcePanel === "dockPanel" ? Config.dockPanel.maxLabelWidth : 0
-    property int labelSize: root.sourcePanel === "dockPanel" ? Config.dockPanel.labelSize : 12
+    property string labelMode: root.sourcePanel === "dockPanel" ? Config.dockPanel.labelMode : Config.bar.dock.labelMode
+    readonly property bool previewOnHover: root.sourcePanel === "dockPanel" ? Config.dockPanel.previewOnHover : Config.bar.dock.previewOnHover
+    property bool fixedLabelWidth: root.sourcePanel === "dockPanel" ? Config.dockPanel.fixedLabelWidth : Config.bar.dock.fixedLabelWidth
+    property int labelWidth: root.sourcePanel === "dockPanel" ? Config.dockPanel.labelWidth : Config.bar.dock.labelWidth
+    property int maxLabelWidth: root.sourcePanel === "dockPanel" ? Config.dockPanel.maxLabelWidth : Config.bar.dock.maxLabelWidth
+    property int labelSize: root.sourcePanel === "dockPanel" ? Config.dockPanel.labelSize : Config.bar.dock.labelSize
 
     readonly property string labelText: {
         if (!root.tile || root.labelMode === "none")
@@ -82,15 +85,16 @@ Item {
         : root.itemSize
     readonly property real baseHeight: root.itemSize
     property real currentScale: root.magnificationScale
+    readonly property real tileScale: root.currentScale
 
     signal activateRequested()
 
     // Both the item's own hover state and the state layer's enter report the
     // pointer arriving, so the decision to open the preview lives in one place.
     function openDockHover(): void {
-        if (!root.popouts || root.popouts.hoverSuppressed)
+        if (!root.popouts || root.popouts.hoverSuppressed || !root.previewOnHover)
             return;
-        if (root.popouts.hasCurrent && root.popouts.currentName === "dockcontext")
+        if (root.popouts.hasCurrent && (root.popouts.currentName === "dockcontext" || root.popouts.currentName === "dockbgcontext" || root.popouts.currentName === "osiconcontext"))
             return;
         root.popouts.sourcePanel = root.sourcePanel;
         root.popouts.currentName = "dockhover";
@@ -112,9 +116,8 @@ Item {
             Qt.callLater(root.openDockHoverIfHovered);
     }
 
-
-    width: root.isHorizontal ? Math.round(root.baseWidth * root.currentScale) : root.baseWidth
-    height: !root.isHorizontal ? Math.round(root.baseHeight * root.currentScale) : root.baseHeight
+    width: root.isHorizontal ? Math.round(root.baseWidth * root.tileScale) : root.baseWidth
+    height: !root.isHorizontal ? Math.round(root.baseHeight * root.tileScale) : root.baseHeight
     implicitWidth: root.width
     implicitHeight: root.height
     z: dragArea.held ? 999 : Math.round(root.currentScale * 100)
@@ -239,7 +242,7 @@ Item {
             const from = drag.source.delegateIndex;
             const to = root.index;
             if (from !== undefined && to !== undefined && from !== to) {
-                DockManager.moveTile(root.screenName, from, to);
+                DockManager.moveTile(root.screenName, from, to, root.sourcePanel);
             }
         }
     }
@@ -260,8 +263,8 @@ Item {
             return LauncherEntry.forApp(root.tile.appClass || root.tile.id);
         }
 
-        width: root.isHorizontal ? root.width : Math.round(root.baseWidth * root.currentScale)
-        height: root.isHorizontal ? Math.round(root.baseHeight * root.currentScale) : root.height
+        width: root.isHorizontal ? root.width : Math.round(root.baseWidth * root.tileScale)
+        height: root.isHorizontal ? Math.round(root.baseHeight * root.tileScale) : root.height
 
         Drag.active: dragArea.held
         Drag.source: delegateItem
@@ -349,7 +352,7 @@ Item {
 
             onPressed: mouse => {
                 held = true;
-                DockManager.beginReorder(root.screenName);
+                DockManager.beginReorder(root.screenName, root.sourcePanel);
                 stateLayer.press(mouse.x, mouse.y);
             }
 
@@ -359,7 +362,7 @@ Item {
                         bounceAnim.start();
                     }
                     if (root.tile) {
-                        DockManager.activate(root.tile);
+                        DockManager.activate(root.tile, root.sourcePanel);
                     }
                     root.activateRequested();
                 } else if (mouse.button === Qt.RightButton && root.popouts) {
@@ -377,22 +380,22 @@ Item {
                 held = false;
                 delegateItem.x = 0;
                 delegateItem.y = 0;
-                DockManager.endReorder(root.screenName);
+                DockManager.endReorder(root.screenName, root.sourcePanel);
             }
 
             onCanceled: {
                 held = false;
                 delegateItem.x = 0;
                 delegateItem.y = 0;
-                DockManager.cancelReorder(root.screenName);
+                DockManager.cancelReorder(root.screenName, root.sourcePanel);
             }
         }
 
         Item {
             id: iconContainer
 
-            width: Math.round(root.itemSize * root.currentScale)
-            height: Math.round(root.itemSize * root.currentScale)
+            width: Math.round(root.itemSize * root.tileScale)
+            height: Math.round(root.itemSize * root.tileScale)
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
             transform: [
@@ -412,9 +415,10 @@ Item {
                 id: icon
 
                 anchors.centerIn: parent
-                implicitSize: Math.round(root.iconSize * root.currentScale)
-                width: Math.round(root.iconSize * root.currentScale)
-                height: Math.round(root.iconSize * root.currentScale)
+                implicitSize: root.iconMaxSize
+                width: root.iconMaxSize
+                height: root.iconMaxSize
+                scale: root.currentScale / root.maxMag
                 cacheSourceSize: Qt.size(root.iconCacheExtent, root.iconCacheExtent)
                 source: root.tile ? WinIcons.sourceFor(root.tile.entry, root.tile.appClass, root.tile.iconName, root.tile.pid ?? 0) : ""
                 visible: !root.recolourIcons
@@ -441,9 +445,10 @@ Item {
 
             ColouredIcon {
                 anchors.centerIn: parent
-                implicitSize: Math.round(root.iconSize * root.currentScale)
-                width: Math.round(root.iconSize * root.currentScale)
-                height: Math.round(root.iconSize * root.currentScale)
+                implicitSize: root.iconMaxSize
+                width: root.iconMaxSize
+                height: root.iconMaxSize
+                scale: root.currentScale / root.maxMag
                 source: visible ? icon.source : ""
                 colour: Colours.palette.m3secondary
                 layer.enabled: visible
@@ -481,24 +486,29 @@ Item {
         StyledRect {
             id: countBadge
 
-            readonly property int badgeHeight: Math.max(12, Math.round(root.iconSize * root.currentScale * 0.55))
-            readonly property int dotSize: Math.max(6, Math.round(badgeHeight * 0.75))
+            readonly property int badgeMaxHeight: Math.max(12, Math.round(root.iconSize * root.maxMag * 0.55))
+            readonly property int dotMaxSize: Math.max(6, Math.round(badgeMaxHeight * 0.75))
             readonly property bool asDot: (delegateItem.badge?.count ?? 0) <= 0
+            readonly property real badgeScale: root.currentScale / root.maxMag
 
             visible: root.showBadges && (delegateItem.badge?.countVisible ?? false)
             color: Colours.palette.m3error
             radius: Tokens.rounding.full
-            width: asDot ? dotSize : Math.max(badgeHeight, badgeLabel.implicitWidth + Tokens.padding.extraSmall)
-            height: asDot ? dotSize : badgeHeight
+            width: asDot ? dotMaxSize : Math.max(badgeMaxHeight, Math.ceil(badgeLabel.implicitWidth + badgeMaxHeight * 0.55))
+            height: asDot ? dotMaxSize : badgeMaxHeight
+            transformOrigin: Item.TopRight
+            scale: badgeScale
             anchors.right: iconContainer.right
             anchors.top: iconContainer.top
-            anchors.rightMargin: Math.round((iconContainer.width - root.iconSize * root.currentScale) / 2) - Math.round(height * 0.25)
-            anchors.topMargin: Math.round((iconContainer.height - root.iconSize * root.currentScale) / 2) - Math.round(height * 0.25)
+            anchors.rightMargin: Math.round((iconContainer.width - root.iconSize * root.currentScale) / 2) - Math.round(height * badgeScale * 0.25)
+            anchors.topMargin: Math.round((iconContainer.height - root.iconSize * root.currentScale) / 2) - Math.round(height * badgeScale * 0.25)
 
             Text {
                 id: badgeLabel
 
-                anchors.centerIn: parent
+                anchors.fill: parent
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
                 visible: !countBadge.asDot
                 text: {
                     const count = delegateItem.badge?.count ?? 0;
@@ -507,7 +517,7 @@ Item {
                     return `${count}`;
                 }
                 color: Colours.palette.m3onError
-                font: Tokens.font.label.builders.small.size(Math.max(6, Math.round(countBadge.badgeHeight * 0.62))).weight(Font.DemiBold).build()
+                font: Tokens.font.label.builders.small.size(Math.max(6, Math.round(countBadge.badgeMaxHeight * 0.62))).weight(Font.DemiBold).build()
             }
         }
 
@@ -534,7 +544,7 @@ Item {
         Item {
             id: indicatorContainer
 
-            visible: root.activeIndicators && delegateItem.hasWindows
+            visible: root.activeIndicators && root.indicatorStyle !== "none" && delegateItem.hasWindows
             height: root.isHorizontal ? root.indicatorThickness : undefined
             width: !root.isHorizontal ? root.indicatorThickness : undefined
 
@@ -549,7 +559,7 @@ Item {
                 height: root.isHorizontal ? root.indicatorThickness : contentHeight
 
                 model: {
-                    if (!root.tile) return 0;
+                    if (!root.tile || root.indicatorStyle === "none") return 0;
                     if (root.indicatorStyle === "bar") return 1;
                     return Math.min(3, root.tile.toplevels.length);
                 }

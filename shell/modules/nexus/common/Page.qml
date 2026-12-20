@@ -10,7 +10,6 @@ QtObject {
     property string icon: ""
     property string status: ""
     property string description: ""
-    property string section: ""
     property bool enabled: true
     property var keywords: []
     property Component component

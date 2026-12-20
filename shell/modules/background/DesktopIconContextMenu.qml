@@ -12,7 +12,6 @@ Controls.Menu {
 
     property var controller: null
 
-    // What the menu acts on: the selected keys, and the open group they sit in.
     property var keys: []
     property string groupId: ""
 
@@ -27,7 +26,7 @@ Controls.Menu {
     readonly property bool hasFiles: (controller?.entriesFor(keys)?.length ?? 0) > 0
     readonly property var firstWidget: single ? (controller?.widgetOf(firstKey) ?? null) : null
     readonly property bool firstIsBig: single && (controller?.isBigKey(firstKey) ?? false)
-    readonly property bool isPinnedToDock: appEntry ? DockManager.isPinned(appEntry.id) : false
+    readonly property bool isPinnedToDock: appEntry ? DockManager.isPinned(appEntry.id, DockManager.configuredDock) : false
     readonly property var selectedWidgets: keys.filter(k => controller?.isWidgetKey(k) ?? false)
     readonly property bool widgetsAllLocked: selectedWidgets.length > 0 && selectedWidgets.every(k => DesktopLayout.isWidgetLocked(controller.nameOf(k)))
 
@@ -47,9 +46,9 @@ Controls.Menu {
         if (!appEntry?.id)
             return;
         if (root.isPinnedToDock)
-            DockManager.unpinApp(appEntry.id);
+            DockManager.unpinApp(appEntry.id, DockManager.configuredDock);
         else
-            DockManager.pinApp(appEntry.id);
+            DockManager.pinApp(appEntry.id, DockManager.configuredDock);
     }
 
     attachTo: anchor

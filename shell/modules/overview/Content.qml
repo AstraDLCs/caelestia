@@ -87,8 +87,6 @@ Item {
             Behavior on width { Anim { type: Anim.FastSpatial } }
             Behavior on height { Anim { type: Anim.FastSpatial } }
             TapHandler { }
-            // Built only while shown: closed, it followed the active window and re-ran
-            // every details binding on each window list change.
             Loader {
                 anchors.fill: parent
                 active: windowInfoOverlay.visible

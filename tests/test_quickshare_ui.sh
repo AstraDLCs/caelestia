@@ -94,10 +94,6 @@ test_the_elevated_helper_is_only_ever_one_root_owns() {
         "nothing elevates the copy that sits next to the shell"
 }
 
-# polkit runs whatever path it is handed as root, and the shell inherits PATH from a session
-# where a source install puts this user's own bin directory first. A `pkexec`, `bash` or
-# `stat` they could write there would be the thing deciding what runs as root, so none of
-# them may be looked up.
 test_nothing_deciding_what_runs_as_root_comes_from_path() {
     local helpers="$SHELL_DIR/utils/PrivilegedHelpers.qml" body
     body="$(cat "$helpers")"

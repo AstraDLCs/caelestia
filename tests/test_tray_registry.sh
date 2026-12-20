@@ -99,6 +99,52 @@ assert.deepStrictEqual(Icons.ordered([], ["a"]), [], "no rows need no order");
 '
 }
 
+test_reordering_the_tray_moves_icons_with_a_bar_row() {
+    check_js "settings order moves the bar rows a tray icon holds" "$SERVICES/trayplacement.js" Placement '
+const rows = [
+    { id: "tray:a", enabled: true, zone: "right" },
+    { id: "clock", enabled: true, zone: "right" },
+    { id: "tray:b", enabled: true, zone: "right" },
+    { id: "tray:c", enabled: true, zone: "tray" }
+];
+const moved = Placement.arrangeTrayRows(rows, "tray:", ["b", "a", "c"]);
+assert.deepEqual(moved.map(row => row.id), ["tray:b", "clock", "tray:a", "tray:c"], "the tray order moves the icons around the widget between them");
+assert.strictEqual(moved[1], rows[1], "the widget between them stays in its slot");
+assert.strictEqual(moved[3], rows[3], "a boxed row keeps its own place");
+assert.strictEqual(Placement.arrangeTrayRows(rows, "tray:", ["a", "b", "c"]), rows, "an order that is already right writes nothing");
+'
+    assert_file_contains "$PLACEMENTS" 'function orderTrayRows(): void' \
+        "both ways of stepping a tray icon put their rows back in the same order"
+    assert_file_contains "$PLACEMENTS" 'Placement.arrangeTrayRows(entries, TrayRegistry.rowPrefix' \
+        "the bar reads the tray order through the same placement model"
+}
+
+test_tray_placement_has_one_vocabulary_and_one_writer() {
+    assert_file_contains "$REGISTRY" 'label: qsTr("On bar")' "the bar state is named plainly"
+    assert_file_contains "$REGISTRY" 'label: qsTr("In box")' "the overflow state says where the icon waits"
+    assert_file_contains "$REGISTRY" 'label: qsTr("Hidden")' "and hidden stays hidden"
+    assert_file_contains "$REGISTRY" 'function moveBy(key: string, delta: int): void' \
+        "the registry can step an icon for keyboard reordering"
+    assert_file_contains "$PLACEMENTS" 'function setTrayState(key: string, state: string): void' \
+        "the settings page and the picker share one tray-state writer"
+    assert_file_contains "$PLACEMENTS" 'row.zone ?? "") === Placement.TRAY_ZONE ? { zone: BarWidgets.trayCellZone() }' \
+        "choosing On bar for an icon waiting in the box moves its row onto the bar"
+    assert_file_contains "$PLACEMENTS" 'function resetTrayIcons(): void' \
+        "tray placement has its own reset"
+    assert_file_contains "$PLACEMENTS" 'function forgetTrayIcon(key: string): void' \
+        "forgetting an icon cleans up its bar row too"
+    assert_file_contains "$ICONS_PANEL" 'TrayStateButton {' \
+        "the picker uses the same tri-state control as settings"
+    assert_file_contains "$PAGE" 'TrayStateButton {' \
+        "and settings uses it too"
+    assert_file_contains "$PAGE" 'BarPlacements.resetTrayIcons()' \
+        "the page resets only tray placement"
+    assert_file_contains "$PAGE" 'BarPlacements.moveTrayIcon(stateRow.modelData.key, -1)' \
+        "the page offers a keyboard-reachable move action"
+    assert_file_contains "$PAGE" 'reset: ({ node: GlobalConfig.bar.tray, setting: "style" })' \
+        "tray style can be reset like every other appearance option"
+}
+
 test_the_bar_and_the_popout_read_one_list() {
     assert_file_contains "$REGISTRY" "readonly property var trayItems" "the registry publishes the bar's icons"
     assert_file_contains "$REGISTRY" "readonly property var barItems" "the registry publishes the list the bar actually draws"
@@ -174,7 +220,7 @@ test_an_icon_with_a_row_is_drawn_from_it_alone() {
 
 test_every_icon_is_placed_from_one_list() {
     assert_file_contains "$CONTENT" 'name: "trayicons"' "the bar has one panel for choosing what shows"
-    assert_file_contains "$CONTENT" "sourceComponent: TrayIcons {" "drawn by the panel that holds the switch"
+    assert_file_contains "$CONTENT" 'source: "TrayIcons.qml"' "drawn by the panel that holds the switch"
     assert_file_contains "$TRAY" 'root.popouts.currentName = "trayicons"' \
         "and the tray's own gesture opens it, rather than a page of settings"
     assert_file_contains "$PLACEMENTS" "readonly property var rows: {" \
@@ -189,10 +235,55 @@ test_every_icon_is_placed_from_one_list() {
         "the status icons are named once, by the map the panel reads too"
 }
 
+test_status_icons_share_the_placement_list() {
+    assert_file_contains "$PLACEMENTS" "readonly property var iconRows" \
+        "the placement page lists every bar icon beside the tray applications"
+    assert_file_contains "$PLACEMENTS" "return (root.rows ?? []).map(row => {" \
+        "and that list is derived from the same rows the bar picker uses"
+    assert_file_contains "$PLACEMENTS" "function setIconState(id: string, state: string): void" \
+        "a status icon and a bar icon take the same on bar, in box and hidden states as a tray application"
+    assert_file_contains "$PAGE" "values: root.statusRows" \
+        "the tray settings page shows the status icons in its icon placement section"
+    assert_file_contains "$PAGE" "values: root.barIconRows" \
+        "and every other icon the bar offers, including shell health, updates and keep awake"
+    assert_file_contains "$PAGE" "entryId: placementStateRow.modelData.id" \
+        "each icon gets the shared placement control"
+    assert_file_contains "$LIST_EDITOR" "property bool allowReorder: true" \
+        "the shared list can opt out of dragging when its order belongs to another editor"
+}
+
+test_every_icon_switch_uses_the_placement_writer() {
+    assert_file_contains "$PLACEMENTS" 'root.setIconState(id, shown ? "visible" : "hidden")' \
+        "the bar picker's switch uses the same placement writer as the settings control"
+    assert_file_contains "$PLACEMENTS" '(row.zone ?? "") !== Placement.TRAY_ZONE ? row.zone : root.declaredZone(id)' \
+        "showing an icon keeps a zone it was already given on the bar"
+}
+
 test_config_is_the_only_store() {
     assert_file_not_contains "$REGISTRY" "FileView" "tray settings live in config, not in a second file"
     assert_file_not_contains "$REGISTRY" "unseenTtl" "there is nothing to expire"
     assert_file_contains "$REGISTRY" "GlobalConfig.bar.tray.order" "the bar order is the saved order"
+}
+
+test_generic_chromium_ids_resolve_via_process_comm() {
+    check_tray_icons "generic Chromium ids match the process behind the notifier" '
+assert.strictEqual(Icons.isGenericId("chrome_status_icon_1"), true);
+assert.strictEqual(Icons.isGenericId("chrome_status_icon_12"), true);
+assert.strictEqual(Icons.isGenericId("2652-9"), false);
+assert.strictEqual(Icons.isGenericId("firefox"), false);
+assert.strictEqual(Icons.commOfLabel("Discord (3)", ["chrome", "discord", "slack"]), "discord", "a badge does not stop an exact comm match");
+assert.strictEqual(Icons.commOfLabel("Slack - Acme Corp", ["chrome", "discord", "slack"]), "slack", "a trailing workspace name still matches the app comm");
+assert.strictEqual(Icons.commOfLabel("Google Chrome", ["discord", "chrome"]), "chrome", "a two-word title matches the shortened comm");
+assert.strictEqual(Icons.commOfLabel("ChatGPT", ["discord", "chrome"]), "", "an unmatched label leaves the shared id in place");
+assert.strictEqual(Icons.commOfLabel("", ["chrome"]), "", "an empty label names nothing");
+assert.strictEqual(Icons.readableTitle("chrome_status_icon_1"), "", "a generic Chromium id is not a readable name");
+'
+    assert_file_contains "$REGISTRY" "function commOfItem(item: var): string" \
+        "the registry resolves a generic Chromium id to the process behind it"
+    assert_file_contains "$REGISTRY" "if (!TrayIcons.isGenericId(item.id) || resolved === item.id)" \
+        "a resolved generic Chromium item stops claiming the shared raw id"
+    assert_file_contains "$REGISTRY" "if (TrayIcons.isGenericId(item.id))" \
+        "legacy key migration skips shared generic ids so one app cannot claim another app'\''s saved key"
 }
 
 run_tests

@@ -41,8 +41,6 @@ test_download_url_is_https_kwinscript() {
     fi
 }
 
-# The download helpers out of the script under test, so the checksum path is driven rather
-# than restated. Sourcing the whole file would run its command dispatcher.
 download_helpers() {
     eval "$(extract_function "$SETUP_SCRIPT" verify_kwinscript)"
     eval "$(extract_function "$SETUP_SCRIPT" release_tag_of_url)"
@@ -51,8 +49,6 @@ download_helpers() {
     eval "$(grep -E '^KROHNKITE_(PINNED_VERSION|PINNED_ASSET|PINNED_URL|SHA256)=' "$SETUP_SCRIPT")"
 }
 
-# curl is the only thing that talks to Codeberg, and it writes to the path it is given: the
-# stub answers the sidecar request with $KROHN_SUM and every other request with the asset.
 stub_release_curl() {
     curl() {
         local arg prev="" url="" dest=""
@@ -194,9 +190,6 @@ test_download_installs_a_release_that_is_not_pinned_when_the_user_says_so() {
     assert_file_exists "$tmp/download"
 }
 
-# Codeberg publishes no sidecar, so the bytes of the pinned release are tied to it by a hash
-# in the script instead. A release asset can be replaced under its tag, which is the thing
-# that pin is there to catch.
 test_the_pinned_asset_hash_names_a_release() {
     local version
     version="$(sed -n 's/^KROHNKITE_PINNED_VERSION="\([^"]*\)"$/\1/p' "$SETUP_SCRIPT" | head -n1)"

@@ -18,12 +18,8 @@ Item {
     required property DrawerVisibilities visibilities
     required property var list
 
-    // Derived from the row height: the icon's container is still unlaid-out while the
-    // delegate is created, and the requested icon size is fixed at that moment.
     readonly property real iconSize: (Tokens.sizes.launcher.itemHeight - Tokens.padding.small * 2) * 0.8
 
-    /// The one activation this row has, so the launcher can trigger it from the
-    /// keyboard without knowing which kind of row it is.
     function activate(): void {
         Apps.launch(root.modelData);
         root.visibilities.launcher = false;

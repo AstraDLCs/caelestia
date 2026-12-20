@@ -8,16 +8,11 @@ import qs.components
 import qs.components.controls
 import qs.services
 
-// "Widget Settings": what the card looks like and, from the catalogue's schema, the
-// widget's own controls. The form is rebuilt on every opening so its fields always
-// start on the values the widget really has.
 Item {
     id: root
 
     property var controller: null
     property bool open: false
-    // The card being edited, in window coordinates. The panel places itself beside it,
-    // so it never sits on the widget or the gear that opened it.
     property var anchorRect: ({ x: 0, y: 0, width: 0, height: 0 })
     property string widgetId: ""
 
@@ -25,8 +20,6 @@ Item {
     readonly property string type: widget?.type ?? ""
     readonly property var info: type !== "" ? (controller?.widgetCatalog?.info(type) ?? null) : null
     readonly property string title: info?.name ?? qsTr("Widget")
-    // The form reports how tall it wants to be, so a two-field widget does not get a
-    // screen-tall panel and a long one still fits.
     readonly property real formHeight: form.item ? form.item.implicitHeight : 0
     readonly property real maxFormHeight: Math.max(120, root.height * 0.55)
     /// The side to open on: beside the card when the desktop has room, otherwise under
@@ -60,9 +53,6 @@ Item {
     }
 
     /// Builds the form afresh, so the fields never carry the previous widget's values.
-    /// Called on every change that can bring a different widget into the panel -- and
-    /// on the type arriving late, which is what happens when the panel is opened
-    /// before the layout file has been read.
     function refresh(): void {
         form.active = false;
         if (!root.open || root.type === "")
@@ -76,13 +66,10 @@ Item {
     visible: panel.opacity > 0
 
     onWidgetChanged: {
-        // The widget was removed while its settings were open; there is nothing left
-        // to configure, so the panel goes with it.
         if (open && widget === null)
             close();
     }
 
-    // Every change that can put a different widget in the panel rebuilds the form.
     // `type` matters as much as the id: it is empty until the layout file has been
     // read, so a panel opened in that window would otherwise stay blank.
     onTypeChanged: root.refresh()
@@ -108,8 +95,6 @@ Item {
         open: root.open
         target: root.place
         width: Math.min(340, root.width - Tokens.padding.large * 2)
-        // From what the panel actually holds: the form arrives a tick after the panel,
-        // and the layout follows it, so the height is right as soon as it is there.
         height: Math.min(panel.layout.implicitHeight + Tokens.padding.large * 2, root.height - Tokens.padding.large * 2)
 
         RowLayout {
@@ -141,8 +126,6 @@ Item {
             TextButton {
                 text: qsTr("Reset")
                 type: TextButton.Text
-                // The form is rebuilt from the store rather than told to re-read: a
-                // control that was dragged has already replaced its own binding.
                 onClicked: {
                     DesktopLayout.resetWidgetConfig(root.widgetId);
                     root.refresh();

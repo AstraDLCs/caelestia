@@ -151,6 +151,18 @@ private slots:
         QCOMPARE(lyrics.m_lines.first().text, hindi);
     }
 
+    void timingOffsetIsConsistent() {
+        Lyrics lyrics;
+        network(lyrics);
+        lyrics.setLines({ { 1.0, u"First"_s }, { 10.0, u"Second"_s }, { 20.0, u"Third"_s } }, LyricsBackend::Local);
+        lyrics.setOffset(5.0);
+        QCOMPARE(lyrics.timeForIndex(1), 15.0);
+        QCOMPARE(lyrics.indexForTime(10.0), 1);
+        QCOMPARE(lyrics.indexForTime(15.0), 1);
+        QCOMPARE(lyrics.timeForIndex(1) + lyrics.offset(), 20.0);
+        QCOMPARE(lyrics.indexForTime(lyrics.timeForIndex(1) + lyrics.offset()), 2);
+    }
+
     void matchingPreservesRecordings() {
         using namespace lyricsmatching;
         QVERIFY(
@@ -167,12 +179,10 @@ private slots:
     void matchingHandlesNanAndPunctuation() {
         using namespace lyricsmatching;
         const double nanVal = std::numeric_limits<double>::quiet_NaN();
-        // NaN duration should fall back safely without dividing by zero or crashing
         QVERIFY(score(u"Example"_s, u"Artist"_s, nanVal, u"Example"_s, u"Artist"_s, 200) > 0);
         QVERIFY(score(u"Example"_s, u"Artist"_s, 200, u"Example"_s, u"Artist"_s, nanVal) > 0);
         // Non-alphanumeric only strings reject safely
         QVERIFY(score(u"???"_s, u"Artist"_s, 200, u"???"_s, u"Artist"_s, 200) < 0);
-        // Long repetitive input does not hang regex
         const QString repeated = u"[Official Music Video] "_s.repeated(100) + u"Song"_s;
         QCOMPARE(title(repeated), u"Song"_s);
     }
@@ -357,7 +367,6 @@ private slots:
         QTest::qWait(300);
         QVERIFY(!lyrics.loading());
         QVERIFY(!lyrics.hasLyrics());
-        // clearTrack must also stop the metadata debounce timer.
         QCOMPARE(fake->requests.size(), 3);
     }
 
@@ -374,10 +383,8 @@ private slots:
         QTest::qWait(10);
         lyrics.setTrack(u"Artist"_s, u"Title"_s, u"Album"_s, 200);
 
-        // Before debounce fires (50ms interval), no requests dispatched yet
         QCOMPARE(fake->requests.size(), 0);
 
-        // Wait for debounce timer to fire
         QTRY_VERIFY(fake->requests.size() >= 1);
         QTRY_VERIFY(lyrics.hasLyrics());
         QCOMPARE(lyrics.trackTitle(), u"Title"_s);
@@ -390,7 +397,6 @@ private slots:
         // Set an invalid local candidate that cannot be opened
         LyricCandidate badLocal(LyricsBackend::Local, u"/nonexistent/path/to/song.lrc"_s, u"Example"_s, u"Artist"_s);
         lyrics.setSelectedCandidate(badLocal);
-        // candidateFailed should handle failure without freezing in loading state
         QTRY_VERIFY(!lyrics.loading());
         QVERIFY(!lyrics.hasLyrics());
     }

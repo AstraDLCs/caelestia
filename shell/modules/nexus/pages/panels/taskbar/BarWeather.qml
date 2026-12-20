@@ -32,29 +32,26 @@ PageBase {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.extraSmall / 2
+        spacing: Tokens.spacing.large
 
-        SectionHeader {
-            first: true
-            text: qsTr("Units")
-        }
+        SettingsSection {
+            title: qsTr("Units")
 
-        SelectRow {
-            first: true
-            label: qsTr("Temperature")
-            subtext: qsTr("Units for weather temperatures")
-            menuItems: root.tempItems
-            active: root.tempItems.find(i => i.value === GlobalConfig.services.weatherUnits) ?? null
-            onSelected: item => GlobalConfig.services.weatherUnits = item.value
-        }
+            SelectRow {
+                label: qsTr("Temperature")
+                subtext: qsTr("Units for weather temperatures")
+                menuItems: root.tempItems
+                active: root.tempItems.find(i => i.value === GlobalConfig.services.weatherUnits) ?? null
+                onSelected: item => GlobalConfig.services.weatherUnits = item.value
+            }
 
-        NavRow {
-            last: true
-            icon: "location_on"
-            label: qsTr("Location")
-            status: qsTr("Set the weather location")
-            onClicked: {
-                root.nState.goToSubPage(PageRegistry.indexForKey("services"), "language");
+            NavRow {
+                icon: "location_on"
+                label: qsTr("Location")
+                status: qsTr("Set the weather location")
+                onClicked: {
+                    root.nState.goToSubPage(PageRegistry.indexForKey("services"), "language");
+                }
             }
         }
     }

@@ -77,7 +77,7 @@ class SessionConfig : public settings::ObjectNode {
             vmap({
                 { u"type"_s, u"media"_s },
                 { u"id"_s, u"gif"_s },
-                { u"label"_s, u"Session media"_s },
+                { u"label"_s, u"Session animation"_s },
             }),
             vmap({
                 { u"type"_s, u"button"_s },

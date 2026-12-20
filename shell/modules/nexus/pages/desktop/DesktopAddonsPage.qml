@@ -53,7 +53,7 @@ PageBase {
         MenuItem {
             property string value: "double_reversed"
 
-            text: qsTr("Double Reversed (default)")
+            text: qsTr("Double reversed")
         },
         MenuItem {
             property string value: "user"
@@ -103,18 +103,14 @@ PageBase {
         width: root.cappedWidth
         spacing: Tokens.spacing.large
 
-        SectionHeader {
-            first: true
-            text: qsTr("Desktop clock")
-        }
-
-        ColumnLayout {
+        SettingsSection {
+            title: qsTr("Desktop clock")
             Layout.fillWidth: true
+            enabled: !Config.background.disableQuickshellDesktop
+            disabledReason: qsTr("Turn off Disable Quickshell desktop to use desktop addons.")
             spacing: 0
 
             ToggleRow {
-                first: true
-                last: true
                 Layout.fillWidth: true
                 text: qsTr("Invert colors")
                 reset: ({ node: GlobalConfig.background.desktopClock, setting: "invertColors" })
@@ -123,16 +119,12 @@ PageBase {
             }
         }
 
-        SectionHeader {
-            text: qsTr("Desktop lyrics")
-        }
-
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 0
+        SettingsSection {
+            title: qsTr("Desktop lyrics")
+            enabled: !Config.background.disableQuickshellDesktop
+            disabledReason: qsTr("Turn off Disable Quickshell desktop to use desktop addons.")
 
             SelectRow {
-                first: true
                 Layout.fillWidth: true
                 label: qsTr("Alignment")
                 active: {
@@ -155,7 +147,6 @@ PageBase {
             }
 
             ToggleRow {
-                last: true
                 Layout.fillWidth: true
                 text: qsTr("Auto-hide lyrics")
                 subtext: qsTr("Hide lyrics when a window is open")
@@ -165,18 +156,15 @@ PageBase {
             }
         }
 
-        SectionHeaderAction {
-            text: qsTr("Visualiser")
-            actionText: qsTr("Troubleshooting")
-            onActionClicked: Qt.openUrlExternally("https://github.com/caelestia-kde/caelestia/blob/main/docs/TROUBLESHOOTING.md#79-desktop-audio-visualizer")
-        }
+        SettingsSection {
+            title: qsTr("Visualizer")
 
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 0
+            action: SectionAction {
+                text: qsTr("Troubleshooting")
+                onClicked: Qt.openUrlExternally("https://github.com/caelestia-kde/caelestia/blob/main/docs/TROUBLESHOOTING.md#79-desktop-audio-visualizer")
+            }
 
             ToggleRow {
-                first: true
                 Layout.fillWidth: true
                 enabled: root.visualizerAvailable
                 opacity: enabled ? 1 : 0.5
@@ -210,13 +198,12 @@ PageBase {
             }
 
             SliderRow {
-                Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
                 Layout.fillWidth: true
                 visible: root.usesBuiltInVisualizer && !Config.background.disableQuickshellDesktop
                 enabled: root.visualizerAvailable && Config.background.visualiser.enabled
                 opacity: enabled ? 1 : 0.5
-                label: qsTr("Centre gap")
-                subtext: qsTr("Space left between the two halves of the visualiser")
+                label: qsTr("Center gap")
+                subtext: qsTr("Space left between the two halves of the visualizer")
                 valueLabel: qsTr("%1%").arg(Math.round(value * 100))
                 reset: ({ node: GlobalConfig.background.visualiser, setting: "centerGap" })
                 value: Config.background.visualiser.centerGap
@@ -224,8 +211,9 @@ PageBase {
             }
 
             SelectRow {
-                Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
                 Layout.fillWidth: true
+                enabled: root.visualizerAvailable && Config.background.visualiser.enabled
+                opacity: enabled ? 1 : 0.5
                 label: qsTr("Engine")
                 subtext: qsTr("Choose which visualizer renderer to use")
                 menuItems: root.visualizerEngines
@@ -240,7 +228,6 @@ PageBase {
             }
 
             SelectRow {
-                Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
                 Layout.fillWidth: true
                 enabled: root.visualizerAvailable && Config.background.visualiser.enabled
                 opacity: enabled ? 1 : 0.5
@@ -261,7 +248,6 @@ PageBase {
             }
 
             ToggleRow {
-                Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
                 Layout.fillWidth: true
                 enabled: root.visualizerAvailable && Config.background.visualiser.enabled
                 opacity: enabled ? 1 : 0.5
@@ -273,7 +259,6 @@ PageBase {
             }
 
             ToggleRow {
-                Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
                 Layout.fillWidth: true
                 enabled: root.visualizerAvailable && Config.background.visualiser.enabled && Config.background.visualiser.autoHide
                 opacity: enabled ? 1 : 0.5
@@ -284,31 +269,24 @@ PageBase {
                 onToggled: GlobalConfig.background.visualiser.hideOnAllMonitors = checked
             }
 
-            InfoRow {
-                last: true
+            SettingsRow {
                 Layout.fillWidth: true
-                Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
                 enabled: root.visualizerAvailable && Config.background.visualiser.enabled
                 opacity: enabled ? 1 : 0.5
                 icon: "info"
                 wrapSubtext: true
                 visible: !root.usesBuiltInVisualizer
                 label: qsTr("Configure Visualizer")
-                subtext: qsTr("Right click on desktop -> Edit Plasma Widgets -> Right click visualizer -> Configure")
+                subtext: qsTr("Right-click the desktop, choose Edit Plasma Widgets, then right-click the visualizer and choose Configure")
             }
         }
 
-        SectionHeader {
-            text: qsTr("Music snowfall")
-        }
-
-        ColumnLayout {
+        SettingsSection {
+            title: qsTr("Music snowfall")
             Layout.fillWidth: true
             spacing: 0
 
             ToggleRow {
-                first: true
-                last: true
                 Layout.fillWidth: true
                 enabled: !Config.background.disableQuickshellDesktop
                 opacity: enabled ? 1 : 0.5
@@ -320,17 +298,14 @@ PageBase {
             }
         }
 
-        SectionHeader {
-            text: qsTr("Media shapes")
-        }
-
-        ColumnLayout {
+        SettingsSection {
+            title: qsTr("Media shapes")
             Layout.fillWidth: true
+            enabled: !Config.background.disableQuickshellDesktop
+            disabledReason: qsTr("Turn off Disable Quickshell desktop to use desktop addons.")
             spacing: 0
 
             ToggleRow {
-                first: true
-                last: true
                 Layout.fillWidth: true
                 text: qsTr("Auto-hide media shapes")
                 subtext: qsTr("Hide media shapes when a window is open")

@@ -1,6 +1,6 @@
 # Upstream sync
 
-The `shell/` directory is the vendored shell - a fork of the upstream shell
+The `shell/` directory is the vendored shell, a fork of the upstream shell
 (`caelestia-dots/shell`). This document is the process for keeping the two in
 sync.
 
@@ -12,9 +12,9 @@ of features; this repo is the KDE port.
 
 ## The two anchors
 
-- `upstream` - the git remote pointing at `caelestia-dots/shell`. The source
-  of truth.
-- `mirror/upstream` - a local branch mirroring `upstream/main`. The snapshot
+- `upstream`: the git remote pointing at `caelestia-dots/shell`. The source of
+  truth.
+- `mirror/upstream`: a local branch mirroring `upstream/main`. The snapshot
   the sync tool compares against.
 
 ## The sync report
@@ -49,8 +49,8 @@ Before each release, on a clean branch:
 
 ## Bring and adapt
 
-`bring` copies upstream files into `shell/` verbatim. After bringing, the
-real work is adaptation:
+`bring` copies upstream files into `shell/` verbatim. After bringing, the work
+is adaptation:
 
 - portable QML: usually just resolving imports and page registration.
 - Hyprland-coupled QML: add a KWin shim behind the same service interface.

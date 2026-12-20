@@ -6,8 +6,6 @@ namespace caelestia::services::endpointinfo {
 
 namespace {
 
-/// The device type these records advertise (a laptop), in the high bits of the
-/// first byte, with the visibility bit below it.
 constexpr char deviceType = 3 << 1;
 
 /// The record's fixed part: the device type byte, a random id, then a name at the

@@ -24,9 +24,6 @@ Singleton {
         Toaster.toast(qsTr("Desktop tracking is off"), qsTr("KWin refused the workspace tracker (%1). Run caelestia update.").arg(detail), "extension_off", Toast.Warning);
     }
 
-    // The failure already announced. The same mismatch comes back at every login until the
-    // effect is rebuilt, and a toast that covers the panels each time is worse than the
-    // thing it reports; a working check clears it, so a later breakage is news again.
     PersistentProperties {
         id: memory
 
@@ -35,8 +32,6 @@ Singleton {
         reloadableId: "workspaceTracker"
     }
 
-    // KWin loads its effects long before the shell starts, so the delay only
-    // covers a login that brings both up at once.
     Timer {
         interval: 5000
         running: true
@@ -47,8 +42,6 @@ Singleton {
     Process {
         id: check
 
-        // The script says why it gave up on stdout, so the message can name the
-        // versions rather than only reporting that something is missing.
         readonly property string reason: String(out.text ?? "").trim()
 
         command: ["bash", root.checkScript]

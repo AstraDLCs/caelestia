@@ -90,227 +90,226 @@ ColumnLayout {
         root.loadIpConfig();
     }
 
-    spacing: Tokens.spacing.extraSmall / 2
+    spacing: Tokens.spacing.large
 
     Component.onCompleted: root.loadIpConfig()
 
-    SectionHeader {
-        text: qsTr("IPv4")
-    }
+    SettingsSection {
+        title: qsTr("IPv4")
 
-    SelectRow {
-        id: methodSelect
+        SelectRow {
+            id: methodSelect
 
-        Layout.fillWidth: true
-        first: true
-        last: root.ipMethod === "auto"
-        label: qsTr("IP assignment")
-        fallbackText: qsTr("Automatic (DHCP)")
-        fallbackIcon: "lan"
+            Layout.fillWidth: true
+            last: root.ipMethod === "auto"
+            label: qsTr("IP assignment")
+            fallbackText: qsTr("Automatic")
+            fallbackIcon: "lan"
 
-        menuItems: [
-            MenuItem {
-                id: autoItem
+            menuItems: [
+                MenuItem {
+                    id: autoItem
 
-                icon: "lan"
-                text: qsTr("Automatic (DHCP)")
-            },
-            MenuItem {
-                id: autoDnsItem
+                    icon: "lan"
+                    text: qsTr("Automatic")
+                },
+                MenuItem {
+                    id: autoDnsItem
 
-                icon: "dns"
-                text: qsTr("Automatic, DNS only")
-            },
-            MenuItem {
-                id: manualItem
+                    icon: "dns"
+                    text: qsTr("Automatic, DNS only")
+                },
+                MenuItem {
+                    id: manualItem
 
-                icon: "edit"
-                text: qsTr("Manual")
-            }
-        ]
+                    icon: "edit"
+                    text: qsTr("Manual")
+                }
+            ]
 
-        onSelected: item => root.ipMethod = item === manualItem ? "manual" : (item === autoDnsItem ? "auto-dns" : "auto")
+            onSelected: item => root.ipMethod = item === manualItem ? "manual" : (item === autoDnsItem ? "auto-dns" : "auto")
 
-        Behavior on bottomLeftRadius {
-            Anim {
-                type: Anim.DefaultEffects
-            }
-        }
-
-        Behavior on bottomRightRadius {
-            Anim {
-                type: Anim.DefaultEffects
-            }
-        }
-    }
-
-    Item {
-        Layout.fillWidth: true
-        Layout.topMargin: root.showDnsSettings ? Tokens.spacing.large : -parent.spacing
-        implicitHeight: root.showDnsSettings ? dnsColumn.implicitHeight : 0
-        opacity: root.showDnsSettings ? 1 : 0
-
-        Behavior on Layout.topMargin {
-            Anim {
-                type: Anim.DefaultEffects
-            }
-        }
-
-        Behavior on implicitHeight {
-            Anim {
-                type: Anim.DefaultEffects
-            }
-        }
-
-        Behavior on opacity {
-            Anim {
-                type: Anim.DefaultEffects
-            }
-        }
-
-        ColumnLayout {
-            id: dnsColumn
-
-            anchors.left: parent.left
-            anchors.right: parent.right
-            spacing: root.ipMethod === "manual" ? Tokens.spacing.large : 0
-
-            Behavior on spacing {
+            Behavior on bottomLeftRadius {
                 Anim {
                     type: Anim.DefaultEffects
                 }
             }
 
-            Item {
-                Layout.fillWidth: true
-                implicitHeight: root.ipMethod === "manual" ? manualDnsColumn.implicitHeight : 0
-                opacity: root.ipMethod === "manual" ? 1 : 0
+            Behavior on bottomRightRadius {
+                Anim {
+                    type: Anim.DefaultEffects
+                }
+            }
+        }
 
-                Behavior on implicitHeight {
+        Item {
+            Layout.fillWidth: true
+            Layout.topMargin: root.showDnsSettings ? Tokens.spacing.large : -parent.spacing
+            implicitHeight: root.showDnsSettings ? dnsColumn.implicitHeight : 0
+            opacity: root.showDnsSettings ? 1 : 0
+
+            Behavior on Layout.topMargin {
+                Anim {
+                    type: Anim.DefaultEffects
+                }
+            }
+
+            Behavior on implicitHeight {
+                Anim {
+                    type: Anim.DefaultEffects
+                }
+            }
+
+            Behavior on opacity {
+                Anim {
+                    type: Anim.DefaultEffects
+                }
+            }
+
+            ColumnLayout {
+                id: dnsColumn
+
+                anchors.left: parent.left
+                anchors.right: parent.right
+                spacing: root.ipMethod === "manual" ? Tokens.spacing.large : 0
+
+                Behavior on spacing {
                     Anim {
                         type: Anim.DefaultEffects
                     }
                 }
 
-                Behavior on opacity {
-                    Anim {
-                        type: Anim.DefaultEffects
+                Item {
+                    Layout.fillWidth: true
+                    implicitHeight: root.ipMethod === "manual" ? manualDnsColumn.implicitHeight : 0
+                    opacity: root.ipMethod === "manual" ? 1 : 0
+
+                    Behavior on implicitHeight {
+                        Anim {
+                            type: Anim.DefaultEffects
+                        }
+                    }
+
+                    Behavior on opacity {
+                        Anim {
+                            type: Anim.DefaultEffects
+                        }
+                    }
+
+                    ColumnLayout {
+                        id: manualDnsColumn
+
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        spacing: Tokens.spacing.large
+
+                        StyledTextField {
+                            id: addressField
+
+                            Layout.fillWidth: true
+                            placeholderText: qsTr("Address (CIDR)")
+                            leadingIcon: "router"
+                            supportingText: qsTr("IP and prefix, e.g. 192.168.1.50/24")
+                            errorText: qsTr("Enter a valid address in CIDR notation")
+                            inputMethodHints: Qt.ImhNoPredictiveText
+                            validate: /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/
+                        }
+
+                        StyledTextField {
+                            id: gatewayField
+
+                            Layout.fillWidth: true
+                            placeholderText: qsTr("Gateway")
+                            leadingIcon: "exit_to_app"
+                            errorText: qsTr("Enter a valid gateway address")
+                            inputMethodHints: Qt.ImhNoPredictiveText
+                            validate: /^$|^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)$/
+                        }
                     }
                 }
 
-                ColumnLayout {
-                    id: manualDnsColumn
+                StyledTextField {
+                    id: dnsField
 
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    spacing: Tokens.spacing.large
+                    Layout.fillWidth: true
+                    placeholderText: qsTr("DNS servers")
+                    leadingIcon: "dns"
+                    supportingText: qsTr("Comma-separated")
+                    errorText: qsTr("Enter valid DNS server addresses")
+                    inputMethodHints: Qt.ImhNoPredictiveText
+                    validate: /^$|^\s*(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\s*,\s*(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d))*\s*$/
+                }
+            }
+        }
 
-                    StyledTextField {
-                        id: addressField
+        Item {
+            Layout.alignment: Qt.AlignRight
+            implicitWidth: applyBtn.implicitWidth
+            implicitHeight: root.hasChanges || root.savingIp ? applyBtn.implicitHeight : 0
+            opacity: root.hasChanges || root.savingIp ? 1 : 0
 
-                        Layout.fillWidth: true
-                        placeholderText: qsTr("Address (CIDR)")
-                        leadingIcon: "router"
-                        supportingText: qsTr("IP and prefix, e.g. 192.168.1.50/24")
-                        errorText: qsTr("Enter a valid address in CIDR notation")
-                        inputMethodHints: Qt.ImhNoPredictiveText
-                        validate: /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\/(?:3[0-2]|[12]?\d)$/
-                    }
-
-                    StyledTextField {
-                        id: gatewayField
-
-                        Layout.fillWidth: true
-                        placeholderText: qsTr("Gateway")
-                        leadingIcon: "exit_to_app"
-                        errorText: qsTr("Enter a valid gateway address")
-                        inputMethodHints: Qt.ImhNoPredictiveText
-                        validate: /^$|^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)$/
-                    }
+            Behavior on implicitHeight {
+                Anim {
+                    type: Anim.DefaultEffects
                 }
             }
 
-            StyledTextField {
-                id: dnsField
-
-                Layout.fillWidth: true
-                placeholderText: qsTr("DNS servers")
-                leadingIcon: "dns"
-                supportingText: qsTr("Comma-separated")
-                errorText: qsTr("Enter valid DNS server addresses")
-                inputMethodHints: Qt.ImhNoPredictiveText
-                validate: /^$|^\s*(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\s*,\s*(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d))*\s*$/
-            }
-        }
-    }
-
-    Item {
-        Layout.alignment: Qt.AlignRight
-        implicitWidth: applyBtn.implicitWidth
-        implicitHeight: root.hasChanges || root.savingIp ? applyBtn.implicitHeight : 0
-        opacity: root.hasChanges || root.savingIp ? 1 : 0
-
-        Behavior on implicitHeight {
-            Anim {
-                type: Anim.DefaultEffects
-            }
-        }
-
-        Behavior on opacity {
-            Anim {
-                type: Anim.DefaultEffects
-            }
-        }
-
-        ButtonBase {
-            id: applyBtn
-
-            shapeMorph: true
-            isRound: true
-            inactiveColour: Colours.palette.m3primary
-            inactiveOnColour: Colours.palette.m3onPrimary
-            stateLayer.disabled: !root.ipLoaded || root.savingIp
-
-            implicitWidth: applyMetrics.width + Tokens.padding.extraLarge * 2
-            implicitHeight: applyMetrics.height + Tokens.padding.medium * 2
-
-            onClicked: {
-                if (root.ipLoaded && !root.savingIp)
-                    root.saveIpConfig();
-            }
-
-            TextMetrics {
-                id: applyMetrics
-
-                text: qsTr("Apply")
-                font: applyBtn.font
-            }
-
-            AnimLoader {
-                id: applyContent
-
-                anchors.centerIn: parent
-                sourceComp: root.savingIp ? applyLoadingComp : applyTextComp
-                outAnimType: Anim.SlowEffects
-                inAnimType: Anim.SlowEffects
-            }
-
-            Component {
-                id: applyLoadingComp
-
-                LoadingIndicator {
-                    implicitSize: Math.round(Tokens.font.body.medium.pointSize * 1.4)
-                    color: applyBtn.onColour
+            Behavior on opacity {
+                Anim {
+                    type: Anim.DefaultEffects
                 }
             }
 
-            Component {
-                id: applyTextComp
+            ButtonBase {
+                id: applyBtn
 
-                StyledText {
+                shapeMorph: true
+                isRound: true
+                inactiveColour: Colours.palette.m3primary
+                inactiveOnColour: Colours.palette.m3onPrimary
+                stateLayer.disabled: !root.ipLoaded || root.savingIp
+
+                implicitWidth: applyMetrics.width + Tokens.padding.extraLarge * 2
+                implicitHeight: applyMetrics.height + Tokens.padding.medium * 2
+
+                onClicked: {
+                    if (root.ipLoaded && !root.savingIp)
+                        root.saveIpConfig();
+                }
+
+                TextMetrics {
+                    id: applyMetrics
+
                     text: qsTr("Apply")
-                    color: applyBtn.onColour
-                    animate: true
+                    font: applyBtn.font
+                }
+
+                AnimLoader {
+                    id: applyContent
+
+                    anchors.centerIn: parent
+                    sourceComp: root.savingIp ? applyLoadingComp : applyTextComp
+                    outAnimType: Anim.SlowEffects
+                    inAnimType: Anim.SlowEffects
+                }
+
+                Component {
+                    id: applyLoadingComp
+
+                    LoadingIndicator {
+                        implicitSize: Math.round(Tokens.font.body.medium.pointSize * 1.4)
+                        color: applyBtn.onColour
+                    }
+                }
+
+                Component {
+                    id: applyTextComp
+
+                    StyledText {
+                        text: qsTr("Apply")
+                        color: applyBtn.onColour
+                        animate: true
+                    }
                 }
             }
         }

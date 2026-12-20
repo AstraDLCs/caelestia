@@ -10,23 +10,88 @@ SCRIPTS_DIR="$BUNDLE_DIR/scripts"
 export BUNDLE_DIR
 export INSTALL_START_EPOCH="$(date +%s)"
 
-export PATH="$HOME/.local/bin:$PATH"
+ASSUME_YES=0
+NO_INPUT=0
+for arg in "$@"; do
+    case "$arg" in
+        -y|--yes) ASSUME_YES=1 ;;
+        --no-input) NO_INPUT=1 ;;
+        -h|--help)
+            cat <<'EOF'
+Usage: scripts/setup.sh [installer options]
 
-# shellcheck source=scripts/lib/runtime-dir.sh
+Prepares the Caelestia installer and hands all arguments to caelestia-install.
+
+Common options (forwarded):
+  --help, -h              Show installer help
+  --version, -V           Show installer version
+  --dry-run, -n           Print the plan without changing anything
+  --demo                  Interactive flow with simulated steps; changes nothing
+  --yes, -y               Accept defaults and install build tools if needed
+  --no-input              Never prompt; fail if input is required
+  --preset NAME           recommended, minimal, or custom
+  --config FILE           Load answers JSON
+  --set ID=value          Override one answer
+  --plain | --json        Script-friendly output
+  --no-color | --ascii    Basic rendering options
+  --debug                 Write debug diagnostics to stderr
+
+Run 'caelestia-install --help' after preparation for every installer option.
+EOF
+            tput cnorm 2>/dev/null || true
+            exit 0
+            ;;
+        -V|--version)
+            printf 'caelestia-setup (tui %s)\n' \
+                "$(tr -d '[:space:]' < "$BUNDLE_DIR/installer/data/tui.version" 2>/dev/null || echo unknown)"
+            tput cnorm 2>/dev/null || true
+            exit 0
+            ;;
+    esac
+done
+
+is_noninteractive() {
+    [[ "$ASSUME_YES" -eq 1 ]] && return 0
+    [[ "$NO_INPUT" -eq 1 ]] && return 0
+    [[ ! -t 0 ]] && return 0
+    return 1
+}
+
+confirm_or_fail() {
+    local prompt="$1"
+    local decline_message="$2"
+    if [[ "$ASSUME_YES" -eq 1 ]]; then
+        return 0
+    fi
+    if [[ "$NO_INPUT" -eq 1 ]] || [[ ! -t 0 ]]; then
+        echo "$decline_message" >&2
+        return 1
+    fi
+    local answer=""
+    read -r -p "$prompt [Y/n]: " answer || answer="n"
+    answer="${answer:-y}"
+    case "${answer,,}" in
+        y|yes) return 0 ;;
+        *) echo "$decline_message" >&2; return 1 ;;
+    esac
+}
+
+
 source "$SCRIPTS_DIR/lib/runtime-dir.sh"
 
 caelestia_runtime_dir || {
     echo "Could not secure the runtime directory for the setup lock." >&2
     exit 1
 }
-exec 9>"$CAELESTIA_RUNTIME_DIR/setup.lock"
-flock -n 9 || { echo "Another Caelestia setup is already running."; exit 1; }
+if command -v flock >/dev/null 2>&1; then
+    exec 9>"$CAELESTIA_RUNTIME_DIR/setup.lock"
+    flock -n 9 || { echo "Another Caelestia setup is already running."; exit 1; }
+else
+    echo "Warning: flock is missing (util-linux); two setups started at once cannot be told apart." >&2
+fi
 
-# shellcheck source=scripts/lib/privileges.sh
 source "$SCRIPTS_DIR/lib/privileges.sh"
-# shellcheck source=scripts/lib/packages.sh
 source "$SCRIPTS_DIR/lib/packages.sh"
-# shellcheck source=scripts/lib/download.sh
 source "$SCRIPTS_DIR/lib/download.sh"
 
 run_arch_pacman_install() {
@@ -60,13 +125,20 @@ normalize_line_endings_first() {
 
     echo "[WARN]  Detected ${#crlf_files[@]} file(s) with CRLF line endings."
     while true; do
-        read -r -p "Convert all files under this repo to LF with dos2unix? [Y/n]: " convert_choice
-        convert_choice="${convert_choice:-y}"
+        if is_noninteractive; then
+            convert_choice="y"
+            echo "[INFO]  Normalizing line endings to LF (non-interactive)."
+        else
+            read -r -p "Convert all files under this repo to LF with dos2unix? [Y/n]: " convert_choice || convert_choice="y"
+            convert_choice="${convert_choice:-y}"
+        fi
 
         case "${convert_choice,,}" in
             y|yes)
                 if ! command -v dos2unix >/dev/null 2>&1; then
-                    echo "[WARN]  dos2unix is not installed. Attempting to install it now..."
+                    echo "[WARN]  dos2unix is not installed. It is needed to normalize line endings."
+                    confirm_or_fail "Install dos2unix now?" \
+                        "Install dos2unix manually (or pass --yes) and re-run setup.sh." || return 1
                     case "$BASE_DISTRO" in
                         arch)
                             run_arch_pacman_install dos2unix || return 1
@@ -177,8 +249,6 @@ stop_spinner() {
 }
 
 start_spinner
-# The full cleanup trap lands later; until then a Ctrl-C must still stop
-# the spinner and hand the terminal back.
 trap 'stty sane 2>/dev/null || true; tput cnorm 2>/dev/null || true; kill "${SPINNER_PID:-}" 2>/dev/null || true' EXIT
 
 PREBUILT_BIN=""
@@ -214,7 +284,10 @@ else
         if ! command -v make >/dev/null 2>&1; then MISSING_PKGS+=("make"); fi
         if [ ${#MISSING_PKGS[@]} -ne 0 ]; then
             stop_spinner
-            echo "Missing build tools: ${MISSING_PKGS[*]}. Installing..."
+            echo "Missing build tools: ${MISSING_PKGS[*]}."
+            confirm_or_fail "Install the missing build tools now?" \
+                "Install ${MISSING_PKGS[*]} manually (or pass --yes) and re-run setup.sh." || exit 1
+            echo "Installing build tools: ${MISSING_PKGS[*]}..."
             if [[ "$BASE_DISTRO" == "arch" ]]; then
                 run_arch_pacman_install base-devel cmake
             elif [[ "$BASE_DISTRO" == "fedora" ]]; then
@@ -230,11 +303,6 @@ else
 
         BUILD_DIR="$BUNDLE_DIR/installer/build"
         BUILD_LOG="$(mktemp "${TMPDIR:-/tmp}/caelestia-build.XXXXXX.log")"
-        # Configure from a clean directory: cmake bakes absolute source paths into
-        # CMakeCache.txt and refuses to configure over a cache naming a different tree.
-        # One checkout routinely has two names here - ~/Desktop/caelestia-kwin and
-        # /mnt/c/.../caelestia-kwin are the same tree - and reusing that cache fails the
-        # build outright instead of falling back to anything.
         rm -rf "$BUILD_DIR"
         mkdir -p "$BUILD_DIR"
         (
@@ -275,7 +343,7 @@ cleanup_install_state() {
         local pid
         pid="$(cat "$inhibit_pid")"
         if [[ -r "/proc/$pid/cmdline" ]] &&
-            tr '\0' ' ' <"/proc/$pid/cmdline" | grep -q systemd-inhibit; then
+            tr '\0' ' ' <"/proc/$pid/cmdline" | grep systemd-inhibit >/dev/null; then
             kill -9 "$pid" 2>/dev/null || true
         fi
     fi
@@ -290,77 +358,68 @@ if [[ ! -x "$BIN" ]]; then
     echo ""
     echo "============================================================"
     echo "  FATAL: Installer binary missing: $BIN"
-    echo "  C++ compilation likely failed — check g++, cmake, make."
+    echo "  Build the installer with: make installer"
     echo "============================================================"
     echo ""
-    echo "Press Enter to close this window..."
-    read -r
+    if [[ -t 0 ]]; then
+        echo "Press Enter to close this window..."
+        read -r
+    fi
     exit 1
 fi
 
 _installer_start=$(date +%s)
-# Under set -e a plain invocation would kill this script on the installer's first
-# non-zero exit, making the diagnostic block below unreachable exactly when it matters.
 ERR_LOG="$(mktemp "${TMPDIR:-/tmp}/caelestia-installer-err.XXXXXX.log")"
 _exit_code=0
 "$BIN" "$@" 2>"$ERR_LOG" || _exit_code=$?
 _installer_elapsed=$(($(date +%s) - _installer_start))
 
-_reached_done=0
-if grep -q '\[installer\] done (success)' "$ERR_LOG" 2>/dev/null; then
-    _reached_done=1
-fi
-
-_show_diagnostic=0
-_diag_title=""
-
 if [[ $_exit_code -ne 0 ]]; then
-    _show_diagnostic=1
-    _diag_title="INSTALLER FAILED (exit code: $_exit_code)"
-elif [[ $_reached_done -eq 0 ]]; then
-    _show_diagnostic=1
-    if [[ $_installer_elapsed -lt 3 ]]; then
-        _diag_title="INSTALLER EXITED PREMATURELY (ran ${_installer_elapsed}s, exit 0)"
-    else
-        _diag_title="INSTALLER EXITED UNEXPECTEDLY (no completion marker)"
-    fi
-fi
-
-if [[ $_show_diagnostic -eq 1 ]]; then
     stty sane 2>/dev/null || true
     tput cnorm 2>/dev/null || true
     printf '\033[0m\033[?1049l\033[?25h' 2>/dev/null || true
 
+    case "$_exit_code" in
+        2) _diag_reason="usage or configuration error" ;;
+        3) _diag_reason="a prerequisite check was not met" ;;
+        4) _diag_reason="administrator authorization failed or was cancelled" ;;
+        5) _diag_reason="cancelled by user" ;;
+        6) _diag_reason="completed with skipped or ignored steps" ;;
+        7) _diag_reason="a step failed" ;;
+        *)
+            if (( _exit_code > 128 )); then
+                _diag_reason="terminated by signal $(( _exit_code - 128 ))"
+            else
+                _diag_reason="unexpected installer failure"
+            fi
+            ;;
+    esac
+
     echo ""
     echo "============================================================"
-    echo "  $_diag_title"
+    echo "  INSTALLER FAILED (exit code: $_exit_code)"
+    echo "  $_diag_reason (after ${_installer_elapsed}s)"
     echo "============================================================"
     echo ""
 
     if [[ -s "$ERR_LOG" ]]; then
-        echo "--- stderr output ---"
+        echo "--- installer output ---"
         cat "$ERR_LOG"
-        echo "--- end stderr ------"
-        echo ""
-    else
-        echo "(no stderr output captured)"
+        echo "--- end output ---------"
         echo ""
     fi
 
-    if [[ $_exit_code -eq 139 ]]; then
-        echo "Exit code 139 = SIGSEGV (segmentation fault / memory crash)."
-    elif [[ $_exit_code -eq 127 ]]; then
-        echo "Exit code 127 = command not found (missing shared library or binary)."
-    elif [[ $_exit_code -eq 134 ]] || [[ $_exit_code -eq 135 ]]; then
-        echo "Exit code $_exit_code = SIGABRT (aborted, possible assertion failure)."
-    elif [[ $_exit_code -eq 0 ]] && [[ $_reached_done -eq 0 ]]; then
-        echo "Binary exited cleanly (code 0) but never reached the summary screen."
-        echo "This usually means it returned early before phase 6."
+    _latest_log="${XDG_CACHE_HOME:-$HOME/.cache}/caelestia-kde/latest.log"
+    if [[ -r "$_latest_log" ]]; then
+        echo "Run log: $_latest_log"
+        echo "Completed steps are preserved; run the installer again to resume."
+        echo ""
     fi
-    echo ""
 
-    echo "Press Enter to close this window..."
-    read -r
+    if [[ -t 0 ]]; then
+        echo "Press Enter to close this window..."
+        read -r
+    fi
 fi
 
 exit $_exit_code

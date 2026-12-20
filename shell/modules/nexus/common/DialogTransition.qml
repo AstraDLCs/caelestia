@@ -1,8 +1,6 @@
 import QtQuick
 import qs.components
 
-// The open/close motion every Nexus popup dialog shares. An exit is shorter and
-// smaller than its entrance, so dismissing never feels heavier than opening.
 Transition {
     property bool exiting
 

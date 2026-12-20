@@ -9,9 +9,6 @@ import qs.components.filedialog
 import qs.services
 import qs.utils
 
-// The fields of one widget, built from the catalogue's schema and written straight
-// into that widget's config. Created afresh for every opening, so each control
-// starts on the value the widget actually holds rather than on the last drag.
 ColumnLayout {
     id: root
 
@@ -21,8 +18,6 @@ ColumnLayout {
 
     readonly property var widget: DesktopLayout.widgets[root.widgetId] ?? null
     readonly property var settings: root.catalog ? root.catalog.settingsFor(root.type) : []
-    // The widget's settings with its type's defaults filled in -- the same resolution
-    // the card uses, so the form never shows a value the desktop is not drawing with.
     readonly property var values: root.catalog ? root.catalog.configFor(root.type, root.widget?.config) : ({})
 
     function read(key: string): var {
@@ -127,7 +122,7 @@ ColumnLayout {
             StyledSwitch {
                 id: toggle
 
-                checked: toggleRow.field ? (root.read(toggleRow.field.key) ?? toggleRow.field.default ?? false) === true : false
+                checked: toggleRow.field ? (root.read(toggleRow.field.key) ?? toggleRow.field.defaultValue ?? false) === true : false
                 onToggled: root.write(toggleRow.field.key, checked)
             }
         }
@@ -286,8 +281,6 @@ ColumnLayout {
             FileDialog {
                 id: picker
 
-                // Each row edits exactly one key, so the dialog's answers are constants
-                // for the row rather than set just before it opens.
                 readonly property string target: pathRow.field?.key ?? ""
 
                 title: pathRow.folder ? qsTr("Choose a folder") : qsTr("Choose an image")

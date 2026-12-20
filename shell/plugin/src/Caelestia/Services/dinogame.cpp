@@ -81,7 +81,6 @@ void DinoGameBackend::gameOver() {
     emit gameDied();
 
     if (m_score > m_highScore) {
-        // Only a beaten record counts, not the first score on an empty one.
         if (m_highScore > 0) {
             m_isNewHighScore = true;
             emit isNewHighScoreChanged();
@@ -156,8 +155,6 @@ void DinoGameBackend::step(qreal f) {
     m_frameCount = static_cast<int>(m_frameTime);
 
     m_score += 0.15 * f;
-    // Continuous, at the rate the old per-100 bump really ran at: it added 0.05 on every
-    // tick whose floored score was a multiple of 100, about 6.7 ticks each time.
     m_gameSpeed = m_baseSpeed + m_score / 300.0;
 
     m_groundX = std::fmod(m_groundX + m_gameSpeed * f, 2400.0);
@@ -172,8 +169,6 @@ void DinoGameBackend::step(qreal f) {
     }
     m_clouds = newClouds;
 
-    // Both spawns roll a fresh threshold per check, so they only check on whole 60 Hz
-    // frames: rolling on every short step would spawn earlier on faster displays.
     const bool newCloudFrame = static_cast<int>(m_cloudTimer + f) != static_cast<int>(m_cloudTimer);
     m_cloudTimer += f;
     if (newCloudFrame && m_cloudTimer > 150 + QRandomGenerator::global()->generateDouble() * 200) {

@@ -6,8 +6,6 @@ import Caelestia.Config
 import qs.components
 import qs.services
 
-/// The keep-awake widget's right-click menu: how long to stay awake, whether the display
-/// stays lit with it, and a way into the page that holds the rest of its settings.
 ColumnLayout {
     id: root
 
@@ -106,9 +104,6 @@ ColumnLayout {
 
             MenuRow {
                 label: qsTr("Keep screen on")
-                // The compositor's idle inhibitor keeps the display lit as well as the
-                // machine awake, so this states what the hold does rather than offering a
-                // second thing to switch on — hence ticked and not selectable.
                 hint: qsTr("Included")
                 checked: true
                 enabled: false
@@ -134,8 +129,6 @@ ColumnLayout {
         color: Colours.palette.m3outlineVariant
     }
 
-    /// One line of the menu. A leading slot holds either the tick of the current mode or a
-    /// plain icon, and it is always the same width so the labels line up down the column.
     component MenuRow: StyledRect {
         id: row
 
@@ -178,8 +171,6 @@ ColumnLayout {
 
             MaterialIcon {
                 Layout.alignment: Qt.AlignVCenter
-                // A fixed slot, so a row with a tick and a row with an icon put their
-                // labels at the same place.
                 Layout.preferredWidth: Tokens.font.icon.small.pointSize * root.fontScale * 1.25
                 text: row.checked ? "check" : row.icon
                 color: Colours.palette.m3onSurface

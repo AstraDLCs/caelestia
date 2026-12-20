@@ -37,22 +37,27 @@ BackgroundEffect.blurRegion: Region {
 
 ### `BlurMask` (`shell/modules/drawers/blur/BlurMask.qml`)
 
-A `Region` subtype that wraps four helpers:
+A `Region` subtype that wraps three helpers:
 
 | Helper | Job |
 |---|---|
 | `BlurOffsets` | Computes the integer-snapped on-screen rect (`bX`, `bY`, `bW`, `bH`), accounting for `blurOffset*`, deform matrix, per-edge radii (`rTop`, `rBottom`, `rLeft`, `rRight`), and inverted fillet radius (`ir`) |
-| `BlurBodies` | Emits the main rectangular cross region (`bX`, `bY`, `bW`, `bH`) bounded by `inLeft`, `inRight`, `inTop`, `inBottom` |
-| `BlurCorners` | Emits stepped horizontal rectangular strip regions approximating quarter-circle rounded corners when `blurMask` is enabled and the corner radius is `>= 1` |
-| `BlurInvertedCorners` | Emits integer-snapped concave fillet strip regions for `blobGroup`-attached drawers where an anchored edge meets the screen border (`ir > 0`) |
+| `BlurInvertedCorners` | Emits integer-snapped concave fillet regions for `blobGroup`-attached drawers where an anchored edge meets the screen border (`ir > 0`) |
+| `BlurFillet` | Builds one concave fillet from a rectangular `Region` with a native elliptical cut-out (`RegionShape.Ellipse` + `Intersection.Subtract`) |
+
+`BlurMask` itself is the rounded body: when `blurMask` is enabled it sets its own
+`x`/`y`/`width`/`height` and per-corner radii from `BlurOffsets` instead of
+emitting a cross plus discretized corner strips. `RoundedRegion` carries the same
+native rounded geometry for the `ContentWindow` corner cut-out, which subtracts
+it from the border mask.
 
 **Required properties:**
 
 | Property | Source |
 |---|---|
 | `target` | The `Item` to blur behind (set to `null` when hidden) |
-| `contentItem` | `root.contentItem` — the layer shell's surface item |
-| `blurOffsetTop/Bottom/Left/Right` | `root.blurOffset*` — per-edge crop for the bar border |
+| `contentItem` | `root.contentItem`: the layer shell's surface item |
+| `blurOffsetTop/Bottom/Left/Right` | `root.blurOffset*`: per-edge crop for the bar border |
 
 **Optional properties** (pulled from `target` automatically if present):
 
@@ -69,7 +74,7 @@ A `Region` subtype that wraps four helpers:
 > `vAnchor` and `hAnchor` default to `"bottom"` and `"right"` if omitted on both `target` and `BlurMask`.
 > For floating panels or menus that need rounded corners, you must explicitly set `vAnchor` and `hAnchor` to `"none"` or the appropriate seam anchor.
 
-Setting `target: null` when the panel is closed is important — it collapses the
+Setting `target: null` when the panel is closed is important: it collapses the
 region to zero so KWin stops blurring that area immediately.
 
 ---
@@ -131,7 +136,7 @@ Corner radii in `BlurOffsets` are determined by:
 - `rLeft`: `(!isIsland && (hAnchor === "left" || hAnchor === "both")) ? 0 : r`
 - `rRight`: `(!isIsland && (hAnchor === "right" || hAnchor === "both")) ? 0 : r`
 
-Corner radii in `BlurCorners` are then computed as:
+Corner radii on `BlurMask` (and `RoundedRegion`) are then computed as:
 - Top-Left: `rTL = Math.min(rTop, rLeft)`
 - Top-Right: `rTR = Math.min(rTop, rRight)`
 - Bottom-Left: `rBL = Math.min(rBottom, rLeft)`
@@ -152,19 +157,24 @@ Corner radii in `BlurCorners` are then computed as:
 
 ## How rounded blur masks work
 
-Wayland protocol surfaces (`wl_region`) only accept collections of axis-aligned rectangles. To produce smooth rounded corners behind curved surfaces, `shell/modules/drawers/blur/` decomposes the panel into two cooperative components:
+Quickshell's `Region` maps rounded corrections to a single `wl_region` rectangle list, so
+the mask keeps the corner count constant instead of generating per-strip objects:
 
-1. **`BlurBodies.qml` (Core cross regions)**:
-   Emits two overlapping central rectangles that cover the core area without protruding into the rounded corner spaces:
-   - Horizontal cross: spans `x: bX` to `bX + bW`, `y: inTop` to `inBottom`
-   - Vertical cross: spans `x: inLeft` to `inRight`, `y: bY` to `bY + bH`
-   Here `inLeft = bX + rLeft`, `inRight = bX + bW - rRight`, `inTop = bY + rTop`, and `inBottom = bY + bH - rBottom`. When an edge radius is `0`, the body region extends all the way to that edge without any inset.
+1. **`BlurMask` (Native rounded body)**:
+   Sets its own `x`, `y`, `width`, `height`, and `topLeftRadius`/`topRightRadius`/
+   `bottomLeftRadius`/`bottomRightRadius` from `BlurOffsets`. Corners whose effective
+   radius is below 1px or whose edge is anchored get radius `0`. Quickshell builds the
+   quarter-ellipses directly from this one `Region`.
 
-2. **`BlurCorners.qml` (Discretized quarter-circle slices)**:
-   For each corner where the effective radius is at least 1px (`rTL`, `rTR`, `rBL`, `rBR` `>= 1`), it generates up to 100 horizontal strip `Region` elements based on the circle formula $x = r \cdot \sqrt{1 - (y/r)^2}$. The number of active strip slices is controlled by `blurSettings.blurQuality`.
+2. **`BlurInvertedCorners` + `BlurFillet` (Concave `blobGroup` fillets)**:
+   For drawers attached to a single screen-border edge (`ir > 0`, `!isIsland`), eight
+   `BlurFillet` regions subtract one native `RegionShape.Ellipse` from an integer-snapped
+   box, producing each outward `smin` fillet between the drawer and `BlobInvertedRect` with
+   two `Region` objects per corner instead of up to 100 strips per corner.
 
-3. **`BlurInvertedCorners.qml` (Concave `blobGroup` fillets)**:
-   For drawers attached to a single screen-border edge (`ir > 0`, `!isIsland`), it emits integer-snapped strip regions approximating the outward `smin` fillet between the drawer and `BlobInvertedRect`.
+3. **`RoundedRegion` (Corner cut-out helper)**:
+   `ContentWindow` subtracts a rounded `RoundedRegion` from the border mask when `blurMask`
+   is active so the border's anti-aliased corner blends against the unblurred backdrop.
 
 When `GlobalConfig.appearance.blurMask` is disabled, `BlurMask` falls back to a single flat bounding rectangle covering `(tX, tY, tW, tH)`.
 
@@ -174,9 +184,9 @@ When `GlobalConfig.appearance.islands` is enabled, edge anchors do not collapse 
 
 ## Config guards
 
-`BlurMask` and `BlurCorners` internally respect `GlobalConfig.appearance.blur` and
-`GlobalConfig.appearance.blurMask`. You do **not** need to wrap your `BlurMask` in
-a condition — when the user disables blur the component emits zero-sized regions
+`BlurMask` and `BlurInvertedCorners` internally respect `GlobalConfig.appearance.blur` and
+`GlobalConfig.appearance.blurMask`. You do not need to wrap your `BlurMask` in
+a condition: when the user disables blur the component emits zero-sized regions
 automatically.
 
 ---
@@ -186,8 +196,8 @@ automatically.
 | File | Role |
 |---|---|
 | [`shell/modules/drawers/ContentWindow.qml`](../../shell/modules/drawers/ContentWindow.qml) | Hosts all `BlurMask` entries inside `BackgroundEffect.blurRegion` |
-| [`shell/modules/drawers/blur/BlurMask.qml`](../../shell/modules/drawers/blur/BlurMask.qml) | Per-panel blur region component |
+| [`shell/modules/drawers/blur/BlurMask.qml`](../../shell/modules/drawers/blur/BlurMask.qml) | Per-panel rounded blur region component |
 | [`shell/modules/drawers/blur/BlurOffsets.qml`](../../shell/modules/drawers/blur/BlurOffsets.qml) | Geometry computation |
-| [`shell/modules/drawers/blur/BlurBodies.qml`](../../shell/modules/drawers/blur/BlurBodies.qml) | Main rectangular region |
-| [`shell/modules/drawers/blur/BlurCorners.qml`](../../shell/modules/drawers/blur/BlurCorners.qml) | Rounded-corner mask regions |
+| [`shell/modules/drawers/blur/RoundedRegion.qml`](../../shell/modules/drawers/blur/RoundedRegion.qml) | Native rounded `Region` helper reused by the corner cut-out |
+| [`shell/modules/drawers/blur/BlurFillet.qml`](../../shell/modules/drawers/blur/BlurFillet.qml) | One concave fillet from a box minus an ellipse |
 | [`shell/modules/drawers/blur/BlurInvertedCorners.qml`](../../shell/modules/drawers/blur/BlurInvertedCorners.qml) | Concave fillet mask regions for `blobGroup`-attached drawers |

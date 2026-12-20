@@ -22,7 +22,14 @@ fresh_install_only() {
 }
 
 tweak_disable_kde_osd() {
-    fresh_install_only "the KDE OSD settings" || return 0
+    if [[ "${CAELESTIA_FRESH_INSTALL:-0}" != "1" ]]; then
+        local current
+        current="$(kreadconfig6 --file plasmarc --group "OSD" --key "Enabled" 2>/dev/null || true)"
+        if [[ -n "$current" ]]; then
+            skip "KDE OSD setting already configured - leaving it alone."
+            return 0
+        fi
+    fi
     info "Disabling KDE OSD popups (volume/brightness)..."
 
     kwriteconfig6 --file plasmarc --group "OSD" --key "Enabled" "false" 2>/dev/null || true
@@ -161,7 +168,7 @@ tweak_default_scheme() {
 
 
 tweak_default_shell() {
-    local target_shell="${DEFAULT_SHELL:-fish}"
+    local target_shell="${DEFAULT_SHELL:-zsh}"
     info "Setting default shell to $target_shell..."
 
     if command -v "$target_shell" >/dev/null 2>&1; then
@@ -176,7 +183,12 @@ tweak_default_shell() {
 
         if [[ "$current_shell" == "$shell_path" ]]; then
             info "Shell is already set to $shell_path. Skipping chsh."
-        else
+        elif fresh_install_only "the login shell"; then
+            local shell_state="${XDG_CONFIG_HOME:-$HOME/.config}/caelestia/previous_shell.txt"
+            if [[ -n "$current_shell" && ! -f "$shell_state" ]]; then
+                mkdir -p "$(dirname -- "$shell_state")"
+                printf '%s\n' "$current_shell" > "$shell_state" 2>/dev/null || true
+            fi
             caelestia_sudo_quiet chsh -s "$shell_path" "$(id -un)" 2>/dev/null || warn "Failed to change shell without prompting. You may need to run 'sudo chsh -s $shell_path $(id -un)' manually."
         fi
 
@@ -203,10 +215,24 @@ tweak_default_shell() {
     ok "Shell configuration applied."
 }
 
+tweak_default_terminal() {
+    fresh_install_only "the default terminal" || return 0
+    info "Setting Konsole as the default terminal..."
+    kwriteconfig6 --file kdeglobals --group General --key TerminalApplication "konsole" 2>/dev/null || true
+    kwriteconfig6 --file kdeglobals --group General --key TerminalService "org.kde.konsole.desktop" 2>/dev/null || true
+    ok "Konsole set as the default terminal."
+}
+
 tweak_user_avatar_symlinks() {
     if [[ -e "$HOME/.face.icon" || -L "$HOME/.face.icon" ]]; then
         # shellcheck disable=SC2088
         info "~/.face.icon already exists. Skipping avatar setup."
+        return 0
+    fi
+
+    if [[ -e "$HOME/.face" ]] && [[ ! -L "$HOME/.face" ]]; then
+        # shellcheck disable=SC2088
+        info "~/.face is a file of your own. Skipping avatar setup."
         return 0
     fi
 
@@ -239,6 +265,7 @@ tweak_five_desktops
 tweak_remove_panels
 tweak_no_splash_screen
 tweak_default_shell
+tweak_default_terminal
 tweak_default_scheme
 tweak_user_avatar_symlinks
 tweak_reload_kde

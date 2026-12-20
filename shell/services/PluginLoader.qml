@@ -1,482 +1,419 @@
 pragma Singleton
+pragma ComponentBehavior: Bound
 
-import qs.services.api
 import QtQuick
 import QtCore
 import Quickshell
 import Quickshell.Io
+import qs.services.api
+import qs.utils
+import "../modules/nexus/common/PluginManifest.js" as Manifest
+import "../modules/nexus/common/PluginCapabilities.js" as Capabilities
 
 Item {
-    id: pluginLoader
+    id: root
+
+    // The wrapper exports CAELESTIA_SAFE_MODE from the health record. A native crash loop
+    // is found by the shell itself (no wrapper runs on the crash reporter's relaunch), so
+    // that case has to be able to leave plugins out in the running process too.
+    property bool forcedSafeMode: false
+    readonly property bool safeMode: Quickshell.env("CAELESTIA_SAFE_MODE") === "1" || root.forcedSafeMode
+
+    property var plugins: []
+    property bool loaded: false
 
     property var pluginInstances: ({})
-    readonly property bool safeMode: Quickshell.env("CAELESTIA_SAFE_MODE") === "1"
-    property int loadedCount: 0
-    property int enabledCount: 0
+    readonly property int loadedCount: Object.keys(pluginInstances).length
 
-    property var discovered: []
-    property bool loadRequested: false
-    property bool finalized: false
-    property int pendingMeta: 0
+    readonly property int enabledCount: root.plugins.filter(plugin => plugin.enabled && (plugin.type === "quickshell" || plugin.type === "kwineffect")).length
+
+    // What failed to load, by plugin id or name: a manifest that could not be read, or a
+    // component that did not compile. The Plugins page and the health page read this so a
+    // broken plugin is named instead of only logged.
+    property var loadErrors: ({})
+
+    // The last plugin the person switched on. When the shell had to enter safe mode, this
+    // is the one change that was made just before things broke, so it is the first suspect.
+    property string lastEnabledId: root.pluginSettings.lastEnabledId || ""
+    property double lastEnabledAt: Number(root.pluginSettings.lastEnabledAt || 0)
+
+    // A load that is asked for while one is running is remembered, not dropped: dropping it left
+    // `loaded` false for ever and the page showing placeholders with nothing behind them.
+    property bool _loading: false
+    property bool _again: false
 
     property Settings pluginSettings: Settings {
         property var disabledPlugins: []
+        property var consented: []
+        property string lastEnabledId: ""
+        property double lastEnabledAt: 0
 
         category: "Plugins"
     }
 
     signal pluginsReloaded()
 
-    function isCountedPlugin(meta) {
-        return meta.enabled && (meta.type === "quickshell" || meta.type === "kwineffect");
+    function errorFor(idOrName): string {
+        return root.loadErrors[idOrName] || "";
     }
 
-    // The plugins page reads the plugins out of a ListModel, which drops nested
-    // arrays, so the manifest's settings schema is kept in this list instead and
-    // looked up by id when the settings popup needs it.
-    function settingsSchemaFor(idOrName) {
-        for (let i = 0; i < discovered.length; i++) {
-            const meta = discovered[i];
-            if ((meta.id || meta.name) === idOrName)
-                return meta.settings || [];
-        }
-        return [];
+    function lastEnabledPlugin(): var {
+        return root.lastEnabledId === "" ? null : root.pluginById(root.lastEnabledId);
     }
 
-    function updateEnabledCount() {
-        let count = 0;
-        for (let i = 0; i < discovered.length; i++) {
-            if (isCountedPlugin(discovered[i]))
-                count++;
-        }
-        enabledCount = count;
-    }
-
-    // A plugin declares bar widgets in metadata.json under `barWidgets`:
-    // [{ id, name, icon, defaultZone, component, popout, available,
-    // unavailableText }]. `component` and `popout` are paths relative to the
-    // plugin folder.
-    function normalizeBarWidgets(meta): void {
-        const specs = meta.barWidgets;
-        const normalized = [];
-
-        for (const spec of (specs ?? [])) {
-            if (!spec || !spec.id || !spec.component)
-                continue;
-            // Refuse to load a component outside the plugin folder.
-            if (spec.component.startsWith("/") || spec.component.indexOf("..") !== -1)
-                continue;
-            // A popout is optional, and only the popout itself is dropped when
-            // it escapes the folder: the widget still renders.
-            const popout = spec.popout ?? "";
-            const hasPopout = popout.length > 0 && !popout.startsWith("/") && popout.indexOf("..") === -1;
-            normalized.push({
-                id: spec.id,
-                name: spec.name ?? spec.id,
-                icon: spec.icon ?? "widgets",
-                defaultZone: spec.defaultZone ?? "right",
-                available: spec.available ?? true,
-                unavailableText: spec.unavailableText ?? "",
-                componentUrl: "file://" + meta.path + "/" + spec.component,
-                popoutUrl: hasPopout ? "file://" + meta.path + "/" + popout : ""
-            });
-        }
-
-        meta.barWidgets = normalized;
-    }
-
-    function normalizeBackgroundWidgets(meta): void {
-        const specs = meta.backgroundWidgets;
-        const normalized = [];
-
-        for (const spec of (specs ?? [])) {
-            if (!spec || !spec.id || !spec.component)
-                continue;
-            if (spec.component.startsWith("/") || spec.component.indexOf("..") !== -1)
-                continue;
-            normalized.push({
-                id: spec.id,
-                name: spec.name ?? spec.id,
-                z: typeof spec.z === "number" ? spec.z : 4,
-                componentUrl: "file://" + meta.path + "/" + spec.component
-            });
-        }
-
-        meta.backgroundWidgets = normalized;
-    }
-
-    function syncBarWidgets(meta, enabled): void {
-        enabled = enabled && !safeMode;
-        const key = meta.id || meta.name;
-        if (!key)
+    function enterSafeMode(): void {
+        if (root.forcedSafeMode)
             return;
-        if (enabled && meta.barWidgets && meta.barWidgets.length > 0)
-            BarWidgetRegistry.register(key, meta.barWidgets);
+        root.forcedSafeMode = true;
+        root._apply();
+    }
+
+    function pluginById(idOrName): var {
+        for (const plugin of root.plugins) {
+            if (plugin.id === idOrName || plugin.name === idOrName)
+                return plugin;
+        }
+        return null;
+    }
+
+    function settingsSchemaFor(idOrName): var {
+        const plugin = root.pluginById(idOrName);
+        return plugin === null ? [] : plugin.settings;
+    }
+
+    function capabilitySummaryFor(idOrName): string {
+        const plugin = root.pluginById(idOrName);
+        return plugin === null ? "" : Capabilities.summary(plugin.capabilities);
+    }
+
+    // Consent is remembered against the capabilities it was given for, so a version that asks
+    // for more asks again rather than inheriting an answer nobody gave it.
+    function consentSignature(plugin): string {
+        return plugin.id + "|" + plugin.capabilities.slice().sort().join(",");
+    }
+
+    function needsConsent(plugin): bool {
+        if (plugin === null || plugin.capabilities.length === 0)
+            return false;
+        return (root.pluginSettings.consented || []).indexOf(root.consentSignature(plugin)) === -1;
+    }
+
+    function consent(plugin): void {
+        const signature = root.consentSignature(plugin);
+        const consented = (root.pluginSettings.consented || []).slice();
+        if (consented.indexOf(signature) === -1)
+            consented.push(signature);
+        root.pluginSettings.consented = consented;
+    }
+
+    function _parse(record): var {
+        if (typeof record.manifest !== "string" || record.manifest === "")
+            return null;
+        try {
+            return JSON.parse(record.manifest);
+        } catch (error) {
+            console.log("Plugin manifest is not JSON:", record.path, "" + error);
+            return null;
+        }
+    }
+
+    function _setLoadError(key: string, message: string): void {
+        const next = Object.assign({}, root.loadErrors);
+        if (message === "")
+            delete next[key];
+        else
+            next[key] = message;
+        if (JSON.stringify(next) === JSON.stringify(root.loadErrors))
+            return;
+        root.loadErrors = next;
+    }
+
+    // One read, one result. The list arrives with its manifests, so nothing is left half-applied
+    // waiting for a per-file signal: a plugin folder that cannot be read is reported and skipped,
+    // and the rest of the list still becomes the list the shell runs.
+    function _read(records): void {
+        const disabled = root.pluginSettings.disabledPlugins || [];
+        const next = [];
+        // Rebuilt from scratch on every read: a plugin whose manifest was fixed in place must
+        // not keep the failure the earlier read recorded for it.
+        const errors = {};
+        for (const record of records) {
+            const parsed = root._parse(record);
+            const entry = parsed === null ? null : Manifest.normalize(parsed, record.path, record.source, disabled);
+            if (entry === null) {
+                // Kept under the name the folder would have loaded as, so a plugin that once
+                // loaded and now cannot still has a row to carry the message.
+                const key = parsed && (parsed.id || parsed.name) ? String(parsed.id || parsed.name) : record.path;
+                errors[key] = parsed === null ? qsTr("The manifest is not valid JSON.") : qsTr("The manifest is missing an id or a name.");
+                console.log("Plugin manifest rejected:", record.path);
+                continue;
+            }
+            next.push(entry);
+        }
+        root.loadErrors = errors;
+        root.plugins = next;
+        root._apply();
+    }
+
+    function _apply(): void {
+        for (const key of Object.keys(root.pluginInstances))
+            root.unloadPlugin(key);
+        BarWidgetRegistry.clear();
+        BackgroundWidgetRegistry.clear();
+        MenuRegistry.clear();
+        CaelestiaApi.plugins.available.clear();
+
+        for (const plugin of root.plugins) {
+            const entry = Object.assign({}, plugin);
+            entry.settings = (plugin.settings || []).map(field => {
+                const copy = Object.assign({}, field);
+                delete copy.defaultValue;
+                return copy;
+            });
+            CaelestiaApi.plugins.available.append(entry);
+            if (plugin.enabled)
+                root.loadPlugin(plugin);
+            root._syncSurfaces(plugin, plugin.enabled);
+        }
+
+        root.loaded = true;
+        root.pluginsReloaded();
+    }
+
+    function _syncSurfaces(plugin, enabled): void {
+        const key = plugin.id || plugin.name;
+        if (key === "")
+            return;
+        const live = enabled && !root.safeMode;
+
+        if (live && plugin.barWidgets.length > 0)
+            BarWidgetRegistry.register(key, plugin.barWidgets);
         else
             BarWidgetRegistry.unregister(key);
-    }
 
-    function syncBackgroundWidgets(meta, enabled): void {
-        enabled = enabled && !safeMode;
-        const key = meta.id || meta.name;
-        if (!key)
-            return;
-        if (enabled && meta.backgroundWidgets && meta.backgroundWidgets.length > 0)
-            BackgroundWidgetRegistry.register(key, meta.backgroundWidgets);
+        if (live && plugin.backgroundWidgets.length > 0)
+            BackgroundWidgetRegistry.register(key, plugin.backgroundWidgets);
         else
             BackgroundWidgetRegistry.unregister(key);
+
+        if (live && plugin.menuItems.length > 0)
+            MenuRegistry.register(key, plugin.name, plugin.menuItems, Manifest.may(plugin, "menu"));
+        else
+            MenuRegistry.unregister(key);
     }
 
-    function loadPlugin(meta) {
-        if (safeMode) return;
-        let id = meta.id || meta.name;
-        if (pluginInstances[id]) return;
-        // Other types (a kwineffect that ships a settings front-end) opt in
-        // through the manifest's `ui` field.
-        let ui = meta.ui || (meta.type === "quickshell" ? "main.qml" : "");
-        if (!ui) return;
+    function loadPlugin(plugin): void {
+        if (root.safeMode)
+            return;
+        const key = plugin.id || plugin.name;
+        if (key === "" || root.pluginInstances[key])
+            return;
+        const url = Manifest.entryUrl(plugin);
+        if (url === "")
+            return;
 
-        let mainFile = meta.path + "/" + ui;
-        let component = Qt.createComponent("file://" + mainFile);
-
-        let finishLoad = () => {
+        const component = Qt.createComponent(url);
+        const finish = () => {
             if (component.status === Component.Ready) {
-                let obj = component.createObject(pluginLoader);
-                if (obj !== null) {
-                    pluginInstances[id] = obj;
-                    pluginInstances = pluginInstances;
-                    loadedCount = Object.keys(pluginInstances).length;
+                const object = component.createObject(root);
+                if (object !== null) {
+                    root.pluginInstances[key] = object;
+                    root.pluginInstances = root.pluginInstances;
+                    root._setLoadError(key, "");
                 } else {
-                    console.log("Plugin createObject failed: " + mainFile);
+                    root._setLoadError(key, qsTr("The plugin could not be created."));
+                    console.log("Plugin createObject failed:", url);
                 }
             } else if (component.status === Component.Error) {
-                console.log("Plugin compile error: " + mainFile + "\n" + component.errorString());
+                root._setLoadError(key, component.errorString());
+                console.log("Plugin compile error:", url, component.errorString());
             }
         };
 
-        if (component.status === Component.Loading) {
-            component.statusChanged.connect(finishLoad);
-        } else {
-            finishLoad();
-        }
+        if (component.status === Component.Loading)
+            component.statusChanged.connect(finish);
+        else
+            finish();
     }
 
-    function unloadPlugin(id) {
-        if (pluginInstances[id]) {
-            pluginInstances[id].destroy();
-            delete pluginInstances[id];
-            pluginInstances = pluginInstances;
-            loadedCount = Object.keys(pluginInstances).length;
-            console.log("Plugin unloaded: " + id);
-        }
-    }
-
-    // A plugin reads its settings when its objects are created, so writing them from the
-    // Nexus is not enough: rebuild the plugin and the widgets it contributes, which also
-    // re-registers them so their instances pick the new values up.
-    function applySettings(id): void {
-        for (let i = 0; i < discovered.length; i++) {
-            const meta = discovered[i];
-            if ((meta.id || meta.name) !== id)
-                continue;
-
-            unloadPlugin(id);
-            loadPlugin(meta);
-            syncBarWidgets(meta, meta.enabled);
-            syncBackgroundWidgets(meta, meta.enabled);
+    function unloadPlugin(id): void {
+        const instance = root.pluginInstances[id];
+        if (instance === undefined)
             return;
-        }
+        instance.destroy();
+        delete root.pluginInstances[id];
+        root.pluginInstances = root.pluginInstances;
     }
 
-    function setPluginEnabled(name, enable) {
-        // Must slice() to create a new array instance, otherwise assigning it back
-        // to pluginSettings.disabledPlugins won't trigger the QML change signal or save it.
-        let disabled = (pluginSettings.disabledPlugins || []).slice();
-        let index = disabled.indexOf(name);
-        if (enable && index > -1) {
-            disabled.splice(index, 1);
-            pluginSettings.disabledPlugins = disabled;
-        } else if (!enable && index === -1) {
-            disabled.push(name);
-            pluginSettings.disabledPlugins = disabled;
+    function setPluginEnabled(idOrName, enable): void {
+        const plugin = root.pluginById(idOrName);
+        if (plugin === null)
+            return;
+
+        let disabled = (root.pluginSettings.disabledPlugins || []).slice();
+        if (enable)
+            disabled = disabled.filter(value => value !== plugin.id && value !== plugin.name);
+        else if (disabled.indexOf(plugin.id) === -1 && disabled.indexOf(plugin.name) === -1)
+            disabled.push(plugin.id);
+        root.pluginSettings.disabledPlugins = disabled;
+
+        // Remember when a plugin was switched on: if the shell then has to enter safe mode,
+        // this is the last change that was made and the first thing to look at.
+        if (enable) {
+            root.pluginSettings.lastEnabledId = plugin.id || plugin.name;
+            root.pluginSettings.lastEnabledAt = Date.now();
         }
 
-        let av = CaelestiaApi.plugins.available;
-        for (let i = 0; i < av.count; i++) {
-            let item = av.get(i);
-            let itemId = item.id || item.name;
-            if (itemId === name || item.name === name) {
-                av.setProperty(i, "enabled", enable);
-                for (let j = 0; j < discovered.length; j++) {
-                    let discoveredId = discovered[j].id || discovered[j].name;
-                    if (discoveredId === itemId) {
-                        discovered[j].enabled = enable;
-                        break;
-                    }
-                }
-                if (item.restart === true || item.restart === "true") {
-                    PluginStore.restartRequired = true;
-                }
-                if (enable) {
-                    loadPlugin(item);
-                } else {
-                    unloadPlugin(itemId);
-                }
-                syncBarWidgets(item, enable);
-                syncBackgroundWidgets(item, enable);
-                updateEnabledCount();
-            }
+        for (const entry of root.plugins) {
+            if (entry.id === plugin.id)
+                entry.enabled = enable;
         }
+        root.plugins = root.plugins.slice();
+
+        for (let i = 0; i < CaelestiaApi.plugins.available.count; i++) {
+            if (CaelestiaApi.plugins.available.get(i).id === plugin.id)
+                CaelestiaApi.plugins.available.setProperty(i, "enabled", enable);
+        }
+
+        if (enable)
+            root.loadPlugin(plugin);
+        else {
+            root.unloadPlugin(plugin.id || plugin.name);
+            // The failure was an attempt to load it; once it is off, it is no longer a
+            // load error and the health page should stop naming it.
+            root._setLoadError(plugin.id || plugin.name, "");
+        }
+        root._syncSurfaces(plugin, enable);
     }
 
-    function checkAndFinalize() {
-        if (pendingMeta > 0) return;
-        if (finalized) return;
-
-        finalized = true;
-        CaelestiaApi.plugins.available.clear();
-
-        for (let key in pluginInstances) {
-            if (pluginInstances[key]) pluginInstances[key].destroy();
-        }
-        pluginInstances = {};
-        loadedCount = 0;
-
-        BarWidgetRegistry.clear();
-        BackgroundWidgetRegistry.clear();
-
-        for (let k = 0; k < discovered.length; k++) {
-            let meta = discovered[k];
-            CaelestiaApi.plugins.available.append(meta);
-
-            if (meta.enabled) {
-                loadPlugin(meta);
-            }
-            syncBarWidgets(meta, meta.enabled);
-            syncBackgroundWidgets(meta, meta.enabled);
-        }
-        updateEnabledCount();
-        pluginsReloaded();
+    /// Unloads and loads one plugin at the state it is already in. This re-runs the component
+    /// the shell already compiled, which is what a settings change needs; a file edited on disk
+    /// needs `reloadShell()` because QML keeps the compiled copy.
+    function reloadPlugin(idOrName): bool {
+        const plugin = root.pluginById(idOrName);
+        if (plugin === null || !plugin.enabled || root.safeMode)
+            return false;
+        root.unloadPlugin(plugin.id || plugin.name);
+        root.loadPlugin(plugin);
+        root._syncSurfaces(plugin, true);
+        return true;
     }
 
+    /// Recompiles the shell from disk, which is the only way to pick up an edited plugin file:
+    /// QML compiles a component once per URL and keeps it, so unloading and loading the plugin
+    /// again would run the code from before the edit. Switching a plugin on and off is live and
+    /// does not need this.
+    function restartShell(): void {
+        Launch.exec(["bash", "-c", `bash "${Quickshell.shellPath("scripts/restart_shell.sh")}"; sleep 1; caelestia shell nexus openPage plugins plugins`]);
+    }
 
-    function readMetadata(pluginInfo) {
-        let metaPath = pluginInfo.path + "/metadata.json";
-        pendingMeta++;
+    /// A menu entry names a function on the plugin's root item. That is the whole contract:
+    /// the entry cannot call anything the plugin did not itself write and expose.
+    function invokeMenuItem(pluginId, action): bool {
+        const plugin = root.pluginById(pluginId);
+        if (plugin === null)
+            return false;
+        const instance = root.pluginInstances[plugin.id || plugin.name];
+        if (instance === undefined || typeof instance[action] !== "function") {
+            console.log("PluginLoader:", pluginId, "declares menu action", action, "but its root item has no such function");
+            return false;
+        }
+        instance[action]();
+        return true;
+    }
 
-        let proc = Qt.createQmlObject(`
-            import Quickshell.Io
-            Process {
-                command: ["cat", ${JSON.stringify(metaPath)}]
-                stdout: StdioCollector { id: out }
-                stderr: StdioCollector { id: err }
-                onExited: (code) => {
-                    if (code === 0) {
-                        try {
-                            let meta = JSON.parse(out.text);
-                            meta.path = ${JSON.stringify(pluginInfo.path)};
-                            meta.source = ${JSON.stringify(pluginInfo.source)};
+    function applySettings(idOrName): void {
+        const plugin = root.pluginById(idOrName);
+        if (plugin === null)
+            return;
+        // A disabled plugin is not running, so there is nothing to re-read - and loading it
+        // here would start code the person switched off. The reload is named by the id it
+        // answers to: handing it the record finds nothing, and the settings wait for a restart.
+        root.reloadPlugin(plugin.id || plugin.name);
+    }
 
-                            let disabled = pluginLoader.pluginSettings.disabledPlugins || [];
-                            meta.enabled = (disabled.indexOf(meta.id) === -1 && disabled.indexOf(meta.name) === -1);
-                            meta.settings = meta.settings || [];
-                            meta.settingsCount = meta.settings.length;
-                            meta.mediaurl = meta.mediaurl || "";
-                            meta.restart = (meta.restart === "true" || meta.restart === true);
+    function removePluginFromAvailable(idOrName): void {
+        const plugin = root.pluginById(idOrName);
+        const key = plugin === null ? idOrName : plugin.id;
+        root.unloadPlugin(key);
+        BarWidgetRegistry.unregister(key);
+        BackgroundWidgetRegistry.unregister(key);
+        MenuRegistry.unregister(key);
 
-                            meta.authorName = meta.author ? (meta.author.name || "") : "";
-                            let aUrl = meta.author ? (meta.author.url || "") : "";
-                            meta.icon = meta.icon || "extension";
+        root.plugins = root.plugins.filter(entry => entry.id !== key);
 
-                            pluginLoader.normalizeBarWidgets(meta);
-                            pluginLoader.normalizeBackgroundWidgets(meta);
-                            pluginLoader.discovered.push(meta);
-                        } catch(e) {
-                            console.log("Failed to parse metadata.json for", "${pluginInfo.id}", e);
-                        }
-                    }
-                    pluginLoader.pendingMeta--;
-                    pluginLoader.checkAndFinalize();
-                    destroy();
-                }
-            }
-        `, pluginLoader, "metaReader_" + pluginInfo.id);
-        proc.running = true;
+        for (let i = CaelestiaApi.plugins.available.count - 1; i >= 0; i--) {
+            if (CaelestiaApi.plugins.available.get(i).id === key)
+                CaelestiaApi.plugins.available.remove(i);
+        }
+        root.pluginsReloaded();
+    }
+
+    // The store hands over a folder it has just written. Re-reading the folder is what installs
+    // it, so there is no second way of parsing a manifest. A first install lands switched off:
+    // unpacking a plugin is not the same as agreeing to run it. An update replaces the files of a
+    // plugin the person already answered for, so their answer is left alone.
+    function addPluginToAvailable(id): void {
+        const known = root.pluginById(id) !== null;
+        root.pluginSettings.disabledPlugins = Manifest.disabledAfterInstall(root.pluginSettings.disabledPlugins || [], id, known);
+        root.loadPlugins();
     }
 
     function loadPlugins(): void {
-        if (safeMode)
+        if (root.safeMode)
             console.warn("Caelestia safe mode: plugins are not loaded; installed plugins can still be disabled in settings.");
-        loadRequested = true;
-        discovered = [];
-        finalized = false;
-        pendingMeta = 0;
-
-        let script = Quickshell.shellPath("scripts/list-plugins.sh");
-        let bundledPlugins = Quickshell.shellPath("modules/plugins");
-
-        let proc = Qt.createQmlObject(`
-            import Quickshell.Io
-            Process {
-                command: ["bash", ${JSON.stringify(script)}, ${JSON.stringify(bundledPlugins)}]
-                stdout: StdioCollector { id: out }
-                stderr: StdioCollector { id: err }
-                onExited: (code) => {
-                    if (code === 0) {
-                        try {
-                            let list = JSON.parse(out.text);
-                            if (list.length === 0) {
-                                pluginLoader.checkAndFinalize();
-                            }
-                            for (let i = 0; i < list.length; i++) {
-                                pluginLoader.readMetadata(list[i]);
-                            }
-                        } catch(e) {
-                            console.log("Error parsing plugin list:", e);
-                            pluginLoader.checkAndFinalize();
-                        }
-                    } else {
-                        console.log("listPluginsProc exited with code:", code, "stderr:", err.text);
-                        pluginLoader.checkAndFinalize();
-                    }
-                    destroy();
-                }
-            }
-        `, pluginLoader, "listPluginsProc");
-        proc.running = true;
-    }
-
-    function removePluginFromAvailable(id) {
-        unloadPlugin(id);
-        BarWidgetRegistry.unregister(id);
-        BackgroundWidgetRegistry.unregister(id);
-        for (let j = 0; j < discovered.length; j++) {
-            if ((discovered[j].id || discovered[j].name) === id) {
-                discovered.splice(j, 1);
-                break;
-            }
+        if (root._loading) {
+            root._again = true;
+            return;
         }
-        for (let i = 0; i < CaelestiaApi.plugins.available.count; i++) {
-            if (CaelestiaApi.plugins.available.get(i).id === id) {
-                CaelestiaApi.plugins.available.remove(i);
-                break;
-            }
-        }
-        updateEnabledCount();
-        pluginsReloaded();
-    }
-
-    function _internalAppendPlugin(meta) {
-        let disabled = pluginLoader.pluginSettings.disabledPlugins || [];
-        meta.enabled = (disabled.indexOf(meta.id) === -1 && disabled.indexOf(meta.name) === -1);
-        meta.settings = meta.settings || [];
-        meta.settingsCount = meta.settings.length;
-        meta.mediaurl = meta.mediaurl || "";
-        meta.restart = (meta.restart === "true" || meta.restart === true);
-
-        meta.authorName = meta.author ? (meta.author.name || "") : "";
-        let aUrl = meta.author ? (meta.author.url || "") : "";
-        meta.icon = meta.icon || "extension";
-
-        normalizeBarWidgets(meta);
-        normalizeBackgroundWidgets(meta);
-
-        discovered.push(meta);
-        CaelestiaApi.plugins.available.append(meta);
-        syncBarWidgets(meta, meta.enabled);
-        syncBackgroundWidgets(meta, meta.enabled);
-        updateEnabledCount();
-        pluginLoader.pluginsReloaded();
-    }
-
-    function addPluginToAvailable(id, path, source) {
-        let meta = { path: path, source: source };
-        addMetaReader.pendingId = id;
-        addMetaReader.pendingPath = path;
-        addMetaReader.pendingSource = source;
-        addMetaReader.command = ["cat", path + "/metadata.json"];
-        addMetaReader.running = true;
+        root._loading = true;
+        root.loaded = false;
+        listProcess.running = true;
     }
 
     Process {
-        id: addMetaReader
+        id: listProcess
 
-        property string pendingId: ""
-        property string pendingPath: ""
-        property string pendingSource: ""
+        command: ["bash", Quickshell.shellPath("scripts/list-plugins.sh"), Quickshell.shellPath("modules/plugins")]
 
         stdout: StdioCollector {
-            id: addMetaOut
+            id: listOut
+        }
+        stderr: StdioCollector {
+            id: listErr
         }
 
-        onExited: (code) => {
-            if (code === 0 && addMetaOut.text.length > 0) {
-                try {
-                    let meta = JSON.parse(addMetaOut.text);
-                    meta.path = addMetaReader.pendingPath;
-                    meta.source = addMetaReader.pendingSource;
-
-                    let disabled = pluginLoader.pluginSettings.disabledPlugins || [];
-                    meta.enabled = (disabled.indexOf(meta.id) === -1 && disabled.indexOf(meta.name) === -1);
-                    meta.settings = meta.settings || [];
-                    meta.settingsCount = meta.settings.length;
-                    meta.mediaurl = meta.mediaurl || "";
-                    meta.icon = meta.icon || "extension";
-                    meta.restart = (meta.restart === "true" || meta.restart === true);
-
-                    meta.authorName = meta.author ? (meta.author.name || "") : "";
-                    let aUrl = meta.author ? (meta.author.url || "") : "";
-                    meta.authorAvatar = "";
-                    if (aUrl && aUrl.indexOf("github.com/") !== -1) {
-                        let cleanUrl = aUrl.endsWith("/") ? aUrl.slice(0, -1) : aUrl;
-                        meta.authorAvatar = cleanUrl + ".png";
-                    }
-
-                    pluginLoader.normalizeBarWidgets(meta);
-                    pluginLoader.normalizeBackgroundWidgets(meta);
-
-                    console.log("addPluginToAvailable: adding", meta.id, "to available list. mediaurl:", meta.mediaurl);
-
-                    // Updating an already listed plugin replaces the stale entry instead of
-                    // duplicating it, so the row reflects the fresh version right away.
-                    let replacedKey = meta.id || meta.name;
-                    for (let j = 0; j < pluginLoader.discovered.length; j++) {
-                        if ((pluginLoader.discovered[j].id || pluginLoader.discovered[j].name) === replacedKey) {
-                            pluginLoader.discovered.splice(j, 1);
-                            break;
-                        }
-                    }
-                    for (let i = 0; i < CaelestiaApi.plugins.available.count; i++) {
-                        let existing = CaelestiaApi.plugins.available.get(i);
-                        if ((existing.id || existing.name) === replacedKey) {
-                            CaelestiaApi.plugins.available.remove(i);
-                            break;
-                        }
-                    }
-                    pluginLoader.discovered.push(meta);
-                    CaelestiaApi.plugins.available.append(meta);
-                    pluginLoader.syncBarWidgets(meta, meta.enabled);
-                    pluginLoader.syncBackgroundWidgets(meta, meta.enabled);
-                    pluginsReloaded();
-                    if (meta.restart) {
-                        PluginStore.restartRequired = true;
-                    }
-                    if (meta.enabled) {
-                        pluginLoader.loadPlugin(meta);
-                    }
-                    pluginLoader.updateEnabledCount();
-                } catch(e) {
-                    console.log("addPluginToAvailable: error parsing metadata:", e);
-                }
+        onExited: code => {
+            root._loading = false;
+            let records = [];
+            if (code !== 0) {
+                console.log("list-plugins.sh exited with code:", code, listErr.text);
             } else {
-                console.log("addPluginToAvailable: cat failed, code:", code, "text:", addMetaOut.text);
+                try {
+                    records = JSON.parse(listOut.text);
+                } catch (error) {
+                    console.log("Error parsing plugin list:", error);
+                }
+            }
+            root._read(records);
+            if (root._again) {
+                root._again = false;
+                root.loadPlugins();
             }
         }
     }
 
     IpcHandler {
         function count(): string {
-            return pluginLoader.enabledCount.toString()
+            return root.enabledCount.toString()
+        }
+
+        function reload(id: string): string {
+            return root.reloadPlugin(id) ? "ok" : "refused"
+        }
+
+        function reloadShell(): void {
+            root.restartShell()
         }
 
         target: "plugins"

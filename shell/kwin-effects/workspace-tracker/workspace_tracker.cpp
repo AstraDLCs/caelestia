@@ -40,8 +40,6 @@ bool isRootOwnedProgram(const QString& path)
         return false;
     }
 
-    // Group or other write access is what would let someone other than root replace the
-    // binary after it was installed.
     if (program.permissions() & (QFileDevice::WriteGroup | QFileDevice::WriteOther)) {
         return false;
     }
@@ -78,8 +76,6 @@ WorkspaceTrackerEffect::WorkspaceTrackerEffect()
 
     connectSocket();
 
-    // Registered on the service KWin already owns; any session client may call
-    // it, and nothing extra has to be granted.
     if (!QDBusConnection::sessionBus().registerObject(
             QStringLiteral("/Caelestia/Workspaces"), this, QDBusConnection::ExportAllSlots)) {
         qWarning() << "WorkspaceTracker: could not register /Caelestia/Workspaces:"
@@ -100,7 +96,6 @@ KWin::LogicalOutput* WorkspaceTrackerEffect::findOutput(const QString& name)
 
 bool WorkspaceTrackerEffect::callerIsShell()
 {
-    // A call made inside the compositor is KWin itself, which has no sender to check.
     if (!calledFromDBus()) {
         return true;
     }
@@ -118,9 +113,6 @@ bool WorkspaceTrackerEffect::callerIsShell()
     }
 
     const QFileInfo link(QStringLiteral("/proc/%1/exe").arg(pid));
-    // canonicalFilePath() is readlink -f: it names the binary the caller is really running
-    // rather than the name the caller chose for it, and it is empty when there is nothing
-    // left to resolve.
     const QString executable = link.canonicalFilePath();
     const QString name = executable.section(u'/', -1);
 
@@ -188,7 +180,13 @@ void WorkspaceTrackerEffect::SetDesktop(const QString& output, int desktop)
     const auto desktops = KWin::effects->desktops();
     for (KWin::VirtualDesktop* candidate : desktops) {
         if (candidate && static_cast<int>(candidate->x11DesktopNumber()) == desktop) {
+#if CAELESTIA_KWIN_HAS_DESKTOP_OUTPUT
             KWin::effects->setCurrentDesktop(candidate, target);
+#else
+            // KWin 6.6 has one current desktop shared by every output, so the
+            // switch cannot be scoped to the requested output.
+            KWin::effects->setCurrentDesktop(candidate);
+#endif
             return;
         }
     }
@@ -233,7 +231,12 @@ void WorkspaceTrackerEffect::sendFullState()
 {
     const auto outputs = KWin::effects->screens();
     for (KWin::LogicalOutput* output : outputs) {
-        if (KWin::VirtualDesktop* desktop = KWin::effects->currentDesktop(output)) {
+#if CAELESTIA_KWIN_HAS_DESKTOP_OUTPUT
+        KWin::VirtualDesktop* desktop = KWin::effects->currentDesktop(output);
+#else
+        KWin::VirtualDesktop* desktop = KWin::effects->currentDesktop();
+#endif
+        if (desktop) {
             sendPayload(static_cast<int>(desktop->x11DesktopNumber()), 0.0f, 0.0f, output);
         }
     }
@@ -254,8 +257,6 @@ void WorkspaceTrackerEffect::onDesktopChanging(
     KWin::VirtualDesktop* desktop, QPointF offset, KWin::EffectWindow* with)
 {
     Q_UNUSED(with)
-    // KWin 6.6 switches every desktop together, so the active screen is the one the
-    // switch belongs to. The shell only needs the name to pick which OSD to animate.
     KWin::LogicalOutput* output = KWin::effects->activeScreen();
     m_lastChangingOutput = output;
     if (desktop && m_socket->state() == QLocalSocket::ConnectedState) {

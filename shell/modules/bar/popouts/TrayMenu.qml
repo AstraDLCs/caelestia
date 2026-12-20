@@ -67,7 +67,6 @@ StackView {
         required property real scaleOffset
         required property real fontScale
 
-        // On horizontal bars, fits the longest label, between the configured width and twice it.
         property real widestRow: 0
         readonly property real rowWidth: {
             const base = Tokens.sizes.bar.trayMenuWidth * scaleOffset;
@@ -217,7 +216,6 @@ StackView {
 
                             onNaturalWidthChanged: Qt.callLater(menu.updateRowWidth)
 
-                            // A rebuild detaches old rows before they are destroyed.
                             implicitWidth: parent?.width ?? 0
                             implicitHeight: childrenItem.implicitHeight
 

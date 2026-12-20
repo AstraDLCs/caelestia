@@ -1,0 +1,181 @@
+name: Release Build
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Release tag being built
+        required: true
+        type: string
+      dry_run:
+        description: Build without creating provenance attestations
+        required: false
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  build-shell:
+    name: Precompile shell artifacts (x86_64, ${{ inputs.version }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    container: ghcr.io/caelestia-kde/archlinux@sha256:fde2616274d89c37d4840c97527bded090d66148ddf484c916fe1aa8dbf4eb33 # archlinux:base-devel
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Install Shell Build Dependencies
+        uses: ./.github/actions/install-build-deps
+        with:
+          extra-packages: jq meson autoconf-archive
+
+      - name: Install Prebuilt CAVA SDK (Arch)
+        env:
+          # The release lookup that verifies the SDK is rate limited per address without a
+          # token, and a runner's address is shared.
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          source scripts/lib/privileges.sh
+          source scripts/lib/toolchain.sh
+          install_cava_sdk arch
+
+      - name: Prepare Pinned Build Dependencies
+        env:
+          CAELESTIA_FETCH_KWIN_EFFECTS: "0"
+        run: |
+          set -euo pipefail
+          rm -rf shell/build
+          rm -rf "${XDG_CACHE_HOME:-$HOME/.cache}/caelestia-kde"
+          bash scripts/fetch-dependencies.sh
+
+      - name: Configure Shell
+        env:
+          http_proxy: http://127.0.0.1:9
+          https_proxy: http://127.0.0.1:9
+          all_proxy: http://127.0.0.1:9
+        run: |
+          set -euo pipefail
+          cmake -G Ninja -B shell/build -S shell -DCMAKE_BUILD_TYPE=Release \
+            -DCAELESTIA_CACHE_DEPS=ON \
+            -DCAELESTIA_OFFLINE=ON \
+            -DCMAKE_INSTALL_PREFIX=/ \
+            -DINSTALL_BINDIR=usr/bin \
+            -DINSTALL_DATADIR=usr/lib/caelestia \
+            -DINSTALL_QSCONFDIR=etc/xdg/quickshell/caelestia \
+            -DINSTALL_LIBDIR=usr/lib/caelestia \
+            -DINSTALL_QMLDIR=usr/lib/qt6/qml
+
+      - name: Build Shell
+        env:
+          http_proxy: http://127.0.0.1:9
+          https_proxy: http://127.0.0.1:9
+          all_proxy: http://127.0.0.1:9
+        run: |
+          set -euo pipefail
+          cmake --build shell/build -j"$(nproc)"
+
+      - name: Stage Compiled Artifacts
+        env:
+          http_proxy: http://127.0.0.1:9
+          https_proxy: http://127.0.0.1:9
+          all_proxy: http://127.0.0.1:9
+        run: |
+          set -euo pipefail
+          QT_ABI="$(pkg-config --modversion Qt6Core | grep -oE '^[0-9]+\.[0-9]+')"
+          DESTDIR="$PWD/stage" cmake --install shell/build
+          mkdir -p dist/root/bin dist/root/lib/qt6/qml dist/root/lib/caelestia dist/root/quickshell
+          cp -a stage/usr/bin/. dist/root/bin/
+          cp -a stage/usr/lib/qt6/qml/Caelestia stage/usr/lib/qt6/qml/M3Shapes dist/root/lib/qt6/qml/
+          cp -a stage/usr/lib/caelestia/. dist/root/lib/caelestia/
+          cp -a stage/etc/xdg/quickshell/caelestia dist/root/quickshell/
+          ARTIFACT="dist/caelestia-kde-x86_64-qt${QT_ABI}.tar.gz"
+          tar -C dist/root -czf "$ARTIFACT" bin lib quickshell
+          python3 .github/scripts/check_release_archive.py "$ARTIFACT" dist/root
+          CHECKSUM="${ARTIFACT}.sha256"
+          sha256sum "$ARTIFACT" | sed "s|$(dirname "$ARTIFACT")/||" > "$CHECKSUM"
+
+      - name: Attest shell artifact provenance
+        if: ${{ !inputs.dry_run }}
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/caelestia-kde-x86_64-qt*.tar.gz
+
+      - name: Upload shell artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-shell
+          path: |
+            dist/caelestia-kde-x86_64-qt*.tar.gz
+            dist/caelestia-kde-x86_64-qt*.tar.gz.sha256
+          retention-days: 7
+          if-no-files-found: error
+
+  build-installer:
+    name: Build installer TUI (${{ matrix.arch }}, ${{ inputs.version }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-22.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Verify Build Dependencies
+        run: |
+          set -euo pipefail
+          cmake --version
+          g++ --version
+          make --version
+
+      - name: Build Installer TUI
+        run: |
+          set -euo pipefail
+          cmake -B installer/build -DCMAKE_BUILD_TYPE=Release installer/tui
+          cmake --build installer/build -- -j"$(nproc)"
+
+      - name: Run installer unit tests
+        run: |
+          set -euo pipefail
+          ctest --test-dir installer/build --output-on-failure
+
+      - name: Stage prebuilt installer
+        run: |
+          set -euo pipefail
+          TUI_VERSION="$(tr -d '[:space:]' < installer/data/tui.version)"
+          BINARY="caelestia-install-${{ matrix.arch }}-v${TUI_VERSION}"
+          cp installer/build/caelestia-install "$BINARY"
+          sha256sum "$BINARY" > "$BINARY.sha256"
+
+      - name: Attest installer provenance
+        if: ${{ !inputs.dry_run }}
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: caelestia-install-${{ matrix.arch }}-v*
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-installer-${{ matrix.arch }}
+          path: caelestia-install-${{ matrix.arch }}-v*
+          retention-days: 7
+          if-no-files-found: error

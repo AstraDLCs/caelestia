@@ -41,8 +41,18 @@ Region {
     }
     R {
         panel: root.panels.launcher
-        y: root.win.height - height
-        height: root.Config.launcher.enabled ? panel.height * (1 - root.panels.launcher.offsetScale) + root.edgeExtent(root.Config.launcher.hoverThickness) + (panel.height * (1 - root.panels.launcher.offsetScale) > 0 ? root.panels.bottomMargin : 0) : 0
+        x: root.panels.launcherAtOsLogo && (root.bar.position === "left" || root.bar.position === "right")
+            ? (root.bar.position === "left" ? 0 : root.win.width - width)
+            : panel.x + root.panels.leftMargin
+        y: root.panels.launcherAtOsLogo
+            ? (root.bar.position === "top" ? 0 : root.bar.position === "bottom" ? root.win.height - height : panel.y + root.panels.topMargin)
+            : root.win.height - height
+        width: root.panels.launcherAtOsLogo && (root.bar.position === "left" || root.bar.position === "right")
+            ? (root.Config.launcher.enabled ? panel.width * (1 - root.panels.launcher.offsetScale) + (panel.width * (1 - root.panels.launcher.offsetScale) > 0 ? (root.bar.position === "left" ? root.panels.leftMargin : root.panels.rightMargin) : 0) : 0)
+            : panel.width
+        height: root.panels.launcherAtOsLogo && (root.bar.position === "left" || root.bar.position === "right")
+            ? (panel.offsetScale < 1 ? panel.height : 0)
+            : (root.Config.launcher.enabled ? panel.height * (1 - root.panels.launcher.offsetScale) + root.edgeExtent(root.Config.launcher.hoverThickness) + (panel.height * (1 - root.panels.launcher.offsetScale) > 0 ? (root.panels.launcherAtOsLogo && root.bar.position === "top" ? root.panels.topMargin : root.panels.bottomMargin) : 0) : 0)
     }
     R {
         panel: root.panels.launcherAvatar

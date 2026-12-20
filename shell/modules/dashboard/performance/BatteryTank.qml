@@ -7,6 +7,7 @@ import Caelestia.Config
 import Caelestia.Services
 import qs.components
 import qs.services
+import qs.utils
 
 StyledClippingRect {
     id: root
@@ -63,7 +64,13 @@ StyledClippingRect {
         required property color accentColour
         required property color textColour
         required property color subTextColour
-        readonly property bool charging: [UPowerDeviceState.Charging, UPowerDeviceState.FullyCharged, UPowerDeviceState.PendingCharge].includes(UPower.displayDevice.state)
+        readonly property real watts: Math.abs(UPower.displayDevice.changeRate)
+        readonly property real health: {
+            const batteries = UPower.devices.values.filter(d => d.isLaptopBattery && d.healthSupported);
+            if (!batteries.length)
+                return 0;
+            return batteries.reduce((sum, d) => sum + d.healthPercentage, 0) / batteries.length;
+        }
 
         spacing: 0
 
@@ -81,6 +88,22 @@ StyledClippingRect {
             font: Tokens.font.body.medium
         }
 
+        StyledText {
+            Layout.fillWidth: true
+            visible: contents.watts > 0
+            text: qsTr("%1 W").arg(contents.watts.toFixed(1))
+            color: contents.subTextColour
+            font: Tokens.font.body.small
+        }
+
+        StyledText {
+            Layout.fillWidth: true
+            visible: contents.health > 0
+            text: qsTr("%1 health").arg(Strings.percent(contents.health))
+            color: contents.subTextColour
+            font: Tokens.font.body.small
+        }
+
         Item {
             Layout.fillHeight: true
         }
@@ -88,13 +111,27 @@ StyledClippingRect {
         StyledText {
             Layout.alignment: Qt.AlignRight
             text: {
-                if (UPower.displayDevice.state === UPowerDeviceState.FullyCharged)
+                switch (PowerState.chargeState) {
+                case PowerState.Unknown:
+                    return "";
+                case PowerState.Full:
                     return qsTr("Full");
+                case PowerState.Charged:
+                    return qsTr("Charged");
+                case PowerState.NotCharging:
+                    return qsTr("Not charging");
+                default:
+                    break;
+                }
 
-                if (contents.charging)
+                const s = PowerState.charging ? UPower.displayDevice.timeToFull : UPower.displayDevice.timeToEmpty;
+                if (PowerState.charging && s === 0)
                     return qsTr("Charging");
 
-                return Units.formatDurationShort(UPower.displayDevice.timeToEmpty, "...");
+                if (s === 0)
+                    return "...";
+
+                return Units.formatDurationShort(s, "...");
             }
             color: contents.subTextColour
             font: Tokens.font.body.small
@@ -114,8 +151,8 @@ StyledClippingRect {
                 fontStyle: Tokens.font.icon.large
                 fill: 1
 
-                scale: contents.charging ? 1 : 0
-                opacity: contents.charging ? 1 : 0
+                scale: PowerState.charging ? 1 : 0
+                opacity: PowerState.charging ? 1 : 0
 
                 Behavior on scale {
                     Anim {

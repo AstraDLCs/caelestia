@@ -111,6 +111,8 @@ test_a_layout_that_cannot_be_read_is_taken_back() {
         "the countdown is the whole of the state a prompt waits on"
     assert_contains "$service" 'root.previousLayout = root.layoutSettings();' \
         "the layout that was there is kept before the new one replaces it"
+    assert_contains "$service" 'const previous = root.previousLayout.slice();' \
+        "the snapshot is copied before the property is cleared, because a QML list property aliases its JS value"
     assert_contains "$service" 'writeProcess.command = ["kscreen-doctor", ...previous];' \
         "and is put back through the same CLI it was read from"
     assert_contains "$revert" 'onConfirmed: Displays.keepLayout()' "Keep ends the countdown"
@@ -137,14 +139,13 @@ test_the_page_is_registered_next_to_its_neighbours() {
     state="$(cat "$STATE")"
 
     assert_contains "$registry" 'key: "displays"' "the page has to exist in the registry"
-    assert_contains "$registry" 'label: qsTr("Display & Sound")' "and sit with the hardware pages"
+    assert_contains "$registry" 'label: qsTr("Connections & Devices")' "and sit with the hardware pages"
     assert_contains "$registry" 'function categoryIdxForKey(key: string): int' \
         "category indices are looked up, never hardcoded"
     assert_contains "$registry" 'Component { DisplayPage {} }' "the page has to be registered"
     assert_contains "$registry" 'Component { DisplayModesPage {} }' "with its mode list"
     assert_contains "$state" 'property string selectedOutput' "the mode list needs to know which screen it edits"
 
-    # Pages live in the registry in their category's displayed order.
     local registry_bluetooth registry_displays registry_audio
     registry_bluetooth="$(grep -n 'key: "bluetoothPairing"' "$REGISTRY" | cut -d: -f1)"
     registry_displays="$(grep -n 'key: "displays"' "$REGISTRY" | head -n1 | cut -d: -f1)"
@@ -181,6 +182,16 @@ test_hdr_takes_the_wide_gamut_with_it() {
     assert_contains "$service" 'output.${name}.hdr.${on ? "enable" : "disable"}' "HDR is set"
     assert_contains "$service" 'output.${name}.wcg.${on ? "enable" : "disable"}' \
         "together with the wide colour gamut, the way KDE's own switch does it"
+}
+
+test_brightness_uses_kwins_output_protocol_instead_of_ddcutil() {
+    local brightness
+    brightness="$(cat "$BRIGHTNESS")"
+
+    assert_file_not_contains "$BRIGHTNESS" 'ddcutil' \
+        "KWin's output management already carries DDC/CI brightness"
+    assert_contains "$brightness" 'BrightnessWatcher.setBrightness(modelData.name, value)' \
+        "and the brightness service writes through it"
 }
 
 test_brightness_survives_a_layout_change() {
@@ -247,4 +258,158 @@ PY
 
     rm -rf "$dir"
 }
+
+test_primary_position_and_mirror_map_onto_the_kscreen_cli() {
+    local service page
+    service="$(cat "$SERVICE")"
+    page="$(cat "$PAGE")"
+
+    assert_contains "$service" '`output.${name}.primary`' "setting the primary output"
+    assert_contains "$service" '`output.${name}.mirror.${target || "none"}`' "mirroring an output"
+    assert_contains "$service" 'function setPrimary(name: string): void' \
+        "the page calls a setter rather than spelling the command"
+    assert_contains "$service" 'function setMirror(name: string, target: string): void'
+    assert_contains "$service" 'const pos = root.positionFor(output);' \
+        "the previous layout restores positions as well as modes"
+    assert_contains "$service" 'output.${output.name}.position.${pos.x},${pos.y}' \
+        "KScreen reports position as a pos object, not x/y"
+    assert_contains "$service" 'output.${output.name}.primary' \
+        "and which output was primary"
+    assert_contains "$service" 'const best = root.ordered.find(output => output.priority === 1);' \
+        "primary output is the enabled one with priority 1"
+
+    assert_contains "$page" 'label: qsTr("Primary display")'
+    assert_contains "$page" 'Displays.setPrimary(item.value)'
+    assert_contains "$page" 'label: qsTr("Mirror")'
+    assert_contains "$page" 'Displays.setMirror(outputSection.output.name, item.value)'
+    assert_contains "$page" 'visible: Displays.enabled.length > 1' \
+        "primary and mirror only mean something with two screens on"
+    assert_contains "$page" 'id: layoutMenuItem' \
+        "menu entries are real MenuItem objects, not plain data"
+    assert_contains "$page" 'root.rebuildLayoutMenuItems();' \
+        "and are rebuilt when the outputs change"
+}
+
+test_extra_display_controls_map_onto_kscreen_and_services() {
+    local service page placement overlay loader general
+    service="$(cat "$SERVICE")"
+    page="$(cat "$PAGE")"
+    placement="$(cat "$REPO_ROOT/shell/services/WindowPlacement.qml")"
+    overlay="$(cat "$REPO_ROOT/shell/modules/drawers/IdentifyOverlay.qml")"
+    loader="$(cat "$REPO_ROOT/shell/modules/ServiceLoader.qml")"
+    general="$(cat "$REPO_ROOT/shell/plugin/src/Caelestia/Config/generalconfig.hpp")"
+
+    assert_contains "$service" '`output.${name}.vrrpolicy.${root.vrrPolicies[policy] ?? "never"}`' \
+        "variable refresh rate uses the kscreen vrrpolicy option"
+    assert_contains "$service" '`output.${name}.rgbrange.${root.rgbRanges[range] ?? "automatic"}`' \
+        "RGB range uses the kscreen rgbrange option"
+    assert_contains "$service" '`output.${name}.iccprofile.${path || ""}`' \
+        "the colour profile uses the kscreen iccprofile option"
+    assert_contains "$service" 'function setProjection(mode: string): void' \
+        "projection sets the whole desktop atomically"
+    assert_contains "$service" '`output.${output.name}.mirror.${primaryName}`' \
+        "duplicate mirrors every other output to the primary"
+    assert_contains "$service" 'settings.push(`output.${output.name}.mirror.${root.mirrorOf(output)}`);' \
+        "the previous layout records mirroring so reverting a projection switch restores extend or duplicate"
+    assert_contains "$service" 'root.previousLayout = root.layoutSettings();' \
+        "so the revert button can put back a mirrored or extended layout"
+    assert_contains "$service" 'function identifyOutput(name: string): void' \
+        "identify flashes a single screen"
+    assert_contains "$service" 'interval: 2000' \
+        "and clears itself after a moment"
+
+    assert_contains "$page" 'label: qsTr("Projection")'
+    assert_contains "$page" 'Displays.setProjection(item.value)'
+    assert_contains "$page" 'qsTr("Variable refresh rate")'
+    assert_contains "$page" 'Displays.setVrr(outputSection.output.name, item.value)'
+    assert_contains "$page" 'qsTr("RGB range")'
+    assert_contains "$page" 'Displays.setRgbRange(outputSection.output.name, item.value)'
+    assert_contains "$page" 'qsTr("Color profile")'
+    assert_contains "$page" 'Displays.setIccProfile(outputSection.output.name, text)'
+    assert_contains "$page" 'qsTr("Identify")'
+    assert_contains "$page" 'Displays.identifyOutput(outputSection.output.name)'
+    assert_contains "$page" 'qsTr("Remember window locations")'
+    assert_contains "$page" 'qsTr("Minimize windows on disconnect")'
+
+    assert_contains "$overlay" 'Displays.identifyTarget !== "" && Displays.identifyTarget === win.modelData?.name' \
+        "the overlay only shows on the identified screen"
+    assert_contains "$overlay" 'WlrLayershell.layer: WlrLayer.Overlay' \
+        "and sits above ordinary windows"
+    assert_contains "$loader" 'WindowPlacement;' "the placement service must start with the shell"
+    assert_contains "$general" 'CONFIG_PROPERTY(bool, rememberWindowLocations, true)'
+    assert_contains "$general" 'CONFIG_PROPERTY(bool, minimizeOnMonitorDisconnect, false)'
+
+    assert_contains "$placement" 'function rememberCurrent(): void' \
+        "window geometry is remembered per screen set"
+    assert_contains "$placement" 'function restoreSaved(): void' \
+        "and restored when the same screens return"
+    assert_contains "$placement" 'workspace.windowList()' \
+        "restore goes through a KWin script, which is what can move a window"
+    assert_contains "$placement" 'function minimizeDisconnected(previous: string): void' \
+        "windows on a disappeared screen are minimized when asked"
+    assert_contains "$placement" 'root.placements[root.signature] = root._saved' \
+        "addresses are keyed by the sorted set of connected outputs"
+    assert_contains "$placement" 'property bool _pendingRestore: false' \
+        "a reconnect must not let the debounced save overwrite the placement it is about to restore"
+    assert_contains "$placement" 'if (root._pendingRestore || !GlobalConfig.general.rememberWindowLocations)' \
+        "store() has to hold off while a restore is pending"
+    assert_not_contains "$placement" 'if (win.output !== target.output)' \
+        "a window KWin moved to another screen during the disconnect still has to be restored"
+    assert_contains "$placement" 'for (const entry of root.indexWindows(Kwin.windowList))' \
+        "minimize-on-disconnect matches windows by identity against the last saved placement"
+
+    assert_contains "$service" 'const source = root.enabled.find(o => o.id === sourceId);' \
+        "only the clone carries replicationSource; the mirror source must not look mirrored"
+    assert_not_contains "$service" 'output?.clones' \
+        "the source's clones list is not what it mirrors"
+    assert_contains "$service" 'const primaryName = root.primary?.name ?? root.ordered[0]?.name ?? "";' \
+        "projection falls back to the KDE-ordered first output, not kscreen's list order"
+
+    assert_contains "$page" 'item?.destroy();' \
+        "rebuilt menu items must not leak their previous instances"
+}
+
+test_lock_screen_display_is_chosen_in_monitor_settings() {
+    local page service
+    page="$(cat "$PAGE")"
+    service="$(cat "$SERVICE")"
+
+    assert_contains "$page" 'label: qsTr("Lock screen display")' \
+        "the display page should choose which screen shows the lock screen"
+    assert_contains "$page" 'subtext: qsTr("Show the lock screen on one screen and leave the others frosted")' \
+        "the setting should explain that the other screens stay frosted"
+    assert_contains "$service" 'command: ["kreadconfig6", "--file", "kscreenlockerrc", "--group", "Greeter", "--key", "LockScreenDisplay"]' \
+        "the display service reads the current choice from the lock screen config"
+    assert_contains "$service" 'lockScreenDisplayWriter.command = ["kwriteconfig6", "--file", "kscreenlockerrc", "--group", "Greeter", "--key", "LockScreenDisplay", value];' \
+        "and writes the choice through the same service"
+    assert_contains "$service" 'function setLockScreenDisplay(value: string): void' \
+        "so the page calls a setter rather than spelling the command"
+    assert_contains "$service" 'if (code !== 0)' \
+        "a failed write reads the config back instead of leaving the UI lying"
+    assert_contains "$service" 'function lockScreenDisplayLabel(value: string): string' \
+        "the service also owns the labels for the stored values"
+    assert_contains "$service" 'return qsTr("All displays");' \
+        "including the all-outputs value the greeter understands"
+    assert_contains "$page" 'onSelected: item => Displays.setLockScreenDisplay(item.value)' \
+        "choosing a screen updates the setting through the service"
+    assert_contains "$page" 'fallbackText: Displays.lockScreenDisplayLabel(Displays.lockScreenDisplay)' \
+        "the current choice is labelled from the shared value mapping"
+    assert_contains "$page" 'text: qsTr("Primary display")' \
+        "the primary display should be available as the default"
+    assert_contains "$page" 'value: "primary"' \
+        "following the primary display is an explicit choice"
+    assert_contains "$page" 'text: qsTr("All displays")' \
+        "the menu should offer every value the greeter accepts"
+    assert_contains "$page" 'value: "all"' \
+        "including showing the lock UI on all outputs"
+    assert_contains "$page" 'root.lockScreenDisplayItems = nextLockScreenDisplay;' \
+        "the screen list should be rebuilt when outputs change"
+    assert_contains "$page" 'function lockScreenDisplayItem(): MenuItem' \
+        "the current lock screen display should be resolved from the setting"
+    assert_not_contains "$page" 'kreadconfig6' \
+        "config reads live in the display service, not in the page"
+    assert_not_contains "$page" 'kwriteconfig6' \
+        "config writes live in the display service, not in the page"
+}
+
 run_tests

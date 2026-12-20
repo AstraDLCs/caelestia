@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
+import qs.components.controls
 import qs.modules.bar
 import qs.modules.nexus
 import qs.modules.nexus.common
@@ -23,31 +24,32 @@ PageBase {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.extraSmall / 2
+        spacing: Tokens.spacing.large
 
-        ToggleRow {
-            first: true
-            last: !root.checkingOff
-            text: qsTr("Show update indicator")
-            subtext: root.checkingOff
+        SettingsSection {
+            ToggleRow {
+                last: !root.checkingOff
+                enabled: !root.checkingOff
+                text: qsTr("Show update indicator")
+                subtext: root.checkingOff
                 ? qsTr("Nothing to report while update checking is off")
                 : qsTr("Always-visible icon in the taskbar that changes when a Caelestia update is available")
-            checked: root.indicatorEnabled
-            reset: ({
-                customGet: () => root.indicatorEnabled,
-                customDef: true,
-                customSet: v => BarPlacements.setShown("updateIndicator", v)
-            })
-            onToggled: BarPlacements.setShown("updateIndicator", checked)
-        }
+                checked: root.indicatorEnabled
+                reset: ({
+                    customGet: () => root.indicatorEnabled,
+                    customDef: true,
+                    customSet: v => BarPlacements.setShown("updateIndicator", v)
+                })
+                onToggled: BarPlacements.setShown("updateIndicator", checked)
+            }
 
-        NavRow {
-            last: true
-            visible: root.checkingOff
-            icon: "sync"
-            label: qsTr("Turn on update checking")
-            status: qsTr("Periodic checks and the indicator are off")
-            onClicked: root.nState.goToSubPage(root.updatesPageIdx, "updates")
-        }
+            NavRow {
+                visible: root.checkingOff
+                icon: "sync"
+                label: qsTr("Turn on update checking")
+                status: qsTr("Periodic checks and the indicator are off")
+                onClicked: root.nState.goToSubPage(root.updatesPageIdx, "updates")
+            }
+            }
     }
 }

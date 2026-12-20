@@ -11,6 +11,10 @@ QtObject {
     //   popoutUrl, pluginId }
     property var widgets: []
 
+    // Counts the changes to the list. A surface built from a widget's manifest - the bar's
+    // loader for it - watches this to be built again when the plugin behind it is loaded.
+    property int revision: 0
+
     readonly property var byId: {
         const map = {};
         for (const widget of root.widgets)
@@ -33,13 +37,21 @@ QtObject {
         for (const spec of (specs ?? []))
             next.push(Object.assign({ pluginId: pluginId }, spec));
         root.widgets = next;
+        root.revision++;
     }
 
     function unregister(pluginId: string): void {
-        root.widgets = root.widgets.filter(widget => widget.pluginId !== pluginId);
+        const next = root.widgets.filter(widget => widget.pluginId !== pluginId);
+        // A plugin that registered nothing has nothing to take away, and the bar's widgets are
+        // not built again for a change that did not happen to them.
+        if (next.length === root.widgets.length)
+            return;
+        root.widgets = next;
+        root.revision++;
     }
 
     function clear(): void {
         root.widgets = [];
+        root.revision++;
     }
 }

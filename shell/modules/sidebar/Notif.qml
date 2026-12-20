@@ -17,10 +17,7 @@ StyledRect {
     required property DrawerVisibilities visibilities
 
     readonly property StyledText body: (expandedContent.item as ExpandedBody)?.body ?? null
-    /// Only notifications whose sender asked for a reply can be answered.
     readonly property bool canReply: root.modelData?.hasInlineReply ?? false
-    // The reply field is always laid out when it exists, expanded or not: a box you
-    // have to discover a gesture for is a box nobody types in.
     readonly property real replyHeight: root.canReply ? replyField.implicitHeight + Tokens.spacing.small : 0
     readonly property real nonAnimHeight: expanded ? summary.implicitHeight + root.replyHeight + expandedContent.implicitHeight + expandedContent.anchors.topMargin + Tokens.padding.medium * 2 : summaryHeightMetrics.height + root.replyHeight
 
@@ -129,8 +126,6 @@ StyledRect {
         placeholderText: root.modelData?.inlineReplyPlaceholder ?? ""
 
         onAccepted: {
-            // Send and clear; the notification stays put so the sender can replace
-            // it with the answer.
             root.modelData.sendReply(text);
             text = "";
         }

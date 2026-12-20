@@ -20,11 +20,8 @@ CustomMouseArea {
     required property var dockPanel
     required property real borderThickness
     required property bool fullscreen
-    // A context menu on another screen still needs its dismiss click.
     required property bool capturesDismissClick
     property var focusGrab: null
-    // Paired with ContentWindow.hasOpenOverlay: the launcher is open on another
-    // screen, so this screen only takes input to dismiss it.
     property bool dismissLauncher: false
     property point dragStart
     property bool dashboardShortcutActive
@@ -35,8 +32,6 @@ CustomMouseArea {
     // Something in this window that is not this item already has the focus: a panel's text
     // field focuses itself as it opens, and the drawer must not take it back.
     readonly property bool hasFocusedChild: root.Window.activeFocusItem !== null && root.Window.activeFocusItem !== root
-    // Uses clampedThickness rather than the raw implicit size so the bar stays
-    // reachable when the border thickness is set to 0 (the collapsed bar is 0px wide).
 
     function inBarArea(x: real, y: real): bool {
         if (bar.position === "left")
@@ -107,6 +102,15 @@ CustomMouseArea {
         const b = spanBounds(panelX - Surface.panelRounding - panels.leftMargin, panelX + panelWidth + Surface.panelRounding + panels.rightMargin, span);
         return x >= b.x && x <= b.y;
     }
+    function inLauncherPanel(x: real, y: real): bool {
+        if (!panels.launcherAtOsLogo)
+            return (inBottomPanel(panels.launcher, x, y, false, Config.launcher.hoverThickness, Config.launcher.hoverWidth) && withinPanelWidth(panels.launcher, x, y)) || inLauncherAvatar(x, y);
+        const p = panels.launcher;
+        const px = panels.leftMargin + p.x;
+        const py = panels.topMargin + p.y;
+        return (x >= px && x <= px + p.width && y >= py && y <= py + p.height) || inLauncherAvatar(x, y);
+    }
+
     function inLeftPanel(panel: Item, x: real, y: real): bool {
         const panelWidth = panel.content ? panel.content.nonAnimWidth : panel.width;
         const panelHeight = panel.content ? panel.content.nonAnimHeight : panel.height;
@@ -122,8 +126,6 @@ CustomMouseArea {
             return y > screen.height - panels.bottomMargin - panelHeight && (withinPanelWidth(panel, x, y) || abovePopoutItem(panel, x));
         return false;
     }
-    // Next to the open sidebar a popout doesn't always cover the bar item that
-    // opened it; keep the strip straight above the item so it can be reached.
     function abovePopoutItem(panel: Item, coord: real): bool {
         const threshold = Math.max(Surface.panelRounding, (dockPanel ? dockPanel.itemSize / 2 : 24));
         return panel === panels.popoutsWrapper && !popouts.isDetached && Math.abs(coord - popouts.currentCenter) <= threshold;
@@ -191,17 +193,14 @@ CustomMouseArea {
         }
 
         const grabActive = root.focusGrab && (root.focusGrab.active || popouts.isDetached);
-        // Any screen's menu can be the one this click dismisses.
         const menuOpen = Visibilities.contextPopoutOpen;
-        // A pinned hidden-icons box is dismissed by clicking away from it, the way a
-        // menu is: the click belongs to the dismiss, not to what is under it.
         const boxOpen = popouts.staysOpen && popouts.hasCurrent;
 
         if (grabActive || menuOpen || boxOpen) {
             let inside = false;
 
             if (inBarArea(event.x, event.y) || inDockPanelArea(event.x, event.y, true)) inside = true;
-            else if (visibilities.launcher && ((inBottomPanel(panels.launcher, event.x, event.y, false, Config.launcher.hoverThickness, Config.launcher.hoverWidth) && withinPanelWidth(panels.launcher, event.x, event.y)) || inLauncherAvatar(event.x, event.y))) inside = true;
+            else if (visibilities.launcher && inLauncherPanel(event.x, event.y)) inside = true;
             else if (visibilities.session && inRightPanel(panels.sessionWrapper, event.x, event.y)) inside = true;
             else if (visibilities.sidebar && inRightPanel(panels.sidebar, event.x, event.y)) inside = true;
             else if (visibilities.dashboard && inTopPanel(panels.dashboard, event.x, event.y, Config.dashboard.hoverThickness, Config.dashboard.hoverWidth) && withinPanelWidth(panels.dashboard, event.x, event.y)) inside = true;
@@ -231,10 +230,10 @@ CustomMouseArea {
             if (Config.dashboard.showOnHover && !dashboardShortcutActive)
                 visibilities.dashboard = false;
 
-            if (Config.utilities.showOnHover && !utilitiesShortcutActive)
+            if (Config.utilities.showOnHover && !utilitiesShortcutActive && !panels.utilities.menuOpen)
                 visibilities.utilities = false;
 
-            if (Config.sidebar.showOnHover && !sidebarShortcutActive && !Visibilities.sidebarPinned)
+            if (Config.sidebar.showOnHover && !sidebarShortcutActive && !Visibilities.sidebarPinned && !visibilities.sidebarHeld)
                 visibilities.sidebar = false;
 
             // The pointer left the window, so it cannot be over a dock popout however
@@ -327,9 +326,6 @@ CustomMouseArea {
 
             const showSidebar = bar.position === "right" ? pressed && dragStart.x < Math.max(Config.border.minThickness, panels.leftMargin + panels.sidebar.x + panels.sidebar.width) + Config.sidebar.grabWidth : pressed && dragStart.x > Math.min(screen.width - Config.border.minThickness, panels.leftMargin + panels.sidebar.x) - Config.sidebar.grabWidth;
 
-            // The edge is a hover target too. It only reaches as far down as the
-            // threshold, or to the foot of the notification stack when that stack
-            // sits at the top, so the notifications keep the corner for themselves.
             if (Config.sidebar.enabled && Config.sidebar.showOnHover && !pressed && !visibilities.sidebarSuspended) {
                 const sidebarTop = panels.topMargin + panels.sidebar.y;
                 const sidebarBottom = sidebarTop + panels.sidebar.height;
@@ -369,8 +365,9 @@ CustomMouseArea {
             }
 
             // Closing follows the pointer the same way, unless the sidebar was
-            // opened by its shortcut and the pointer has not reached it yet.
-            if (Config.sidebar.enabled && Config.sidebar.showOnHover && !pressed && !Visibilities.sidebarPinned) {
+            // opened by its shortcut and the pointer has not reached it yet, or by a
+            // click, which keeps it until it is clicked off.
+            if (Config.sidebar.enabled && Config.sidebar.showOnHover && !pressed && !Visibilities.sidebarPinned && !visibilities.sidebarHeld) {
                 const inSidebar = inRightPanel(panels.sidebar, x, y);
                 const inSidebarArea = inSidebar || inRightPanel(panels.sessionWrapper, x, y) || inRightPanel(panels.utilities, x, y);
 
@@ -422,7 +419,7 @@ CustomMouseArea {
         }
 
         const isDockPopout = popouts.sourcePanel === "dockPanel" || popouts.isDockPanelPopout;
-        const inCallingPanel = isDockPopout ? inDockPanelArea(x, y) : inBarArea(x, y);
+        const inCallingPanel = isDockPopout ? inDockPanelArea(x, y, true) : inBarArea(x, y);
 
         if (inCallingPanel) {
             if (!isDockPopout) {
@@ -434,8 +431,7 @@ CustomMouseArea {
                 bar.resetHover();
             }
             if ((!TrayRegistry.isTrayPopout(popouts.currentName) || (Config.bar.popouts.tray && ((popouts.current as StackView)?.depth ?? 0) <= 1))
-                && !inLeftPanel(panels.popoutsWrapper, x, y)
-                && !(isDockPopout && (dockPanel?.pointerHovered || inDockPanelArea(x, y)))) {
+                && !inLeftPanel(panels.popoutsWrapper, x, y)) {
                 if (!popoutHideTimer.running) popoutHideTimer.start();
             } else {
                 popoutHideTimer.stop();
@@ -446,10 +442,11 @@ CustomMouseArea {
         const inUtilitiesAreaClosed = isUtilitiesOnLeft ? x <= (screen.width / 2) : (x >= (screen.width / 2) && (bar.position === "bottom" ? x <= (screen.width - 200) : true));
         const inUtilitiesAreaOpen = x >= 0 && x <= screen.width;
 
+        const utilitiesMenuOpen = panels.utilities.menuOpen;
         const inUtilitiesArea = bar.position === "bottom"
             ? inTopPanel(panels.utilities, x, y, Config.utilities.hoverThickness, Config.utilities.hoverWidth) && (root.visibilities.utilities ? inUtilitiesAreaOpen : inUtilitiesAreaClosed)
             : inBottomPanel(panels.utilities, x, y, true, Config.utilities.hoverThickness, Config.utilities.hoverWidth) && (root.visibilities.utilities ? inUtilitiesAreaOpen : inUtilitiesAreaClosed);
-        const showUtilities = Config.utilities.enabled && Config.utilities.showOnHover && !popouts.hasCurrent && panels.popoutsWrapper.offsetScale > 0.99 && inUtilitiesArea;
+        const showUtilities = Config.utilities.enabled && Config.utilities.showOnHover && !popouts.hasCurrent && panels.popoutsWrapper.offsetScale > 0.99 && (inUtilitiesArea || (root.visibilities.utilities && utilitiesMenuOpen));
 
         if (Config.utilities.enabled && Config.utilities.showOnHover) {
             if (!utilitiesShortcutActive) {
@@ -481,7 +478,7 @@ CustomMouseArea {
 
         if (utilitiesShortcutActive) {
             const inUtilitiesAreaOpen = x >= 0 && x <= screen.width;
-            const stillInUtilitiesArea = bar.position === "bottom" ? inTopPanel(panels.utilities, x, y, Config.utilities.hoverThickness, Config.utilities.hoverWidth) && inUtilitiesAreaOpen : inBottomPanel(panels.utilities, x, y, true, Config.utilities.hoverThickness, Config.utilities.hoverWidth) && inUtilitiesAreaOpen;
+            const stillInUtilitiesArea = utilitiesMenuOpen || (bar.position === "bottom" ? inTopPanel(panels.utilities, x, y, Config.utilities.hoverThickness, Config.utilities.hoverWidth) && inUtilitiesAreaOpen : inBottomPanel(panels.utilities, x, y, true, Config.utilities.hoverThickness, Config.utilities.hoverWidth) && inUtilitiesAreaOpen);
             if (!stillInUtilitiesArea) {
                 utilitiesShortcutActive = false;
             }
@@ -516,7 +513,6 @@ CustomMouseArea {
         onTriggered: {
             if (popouts.isContextPopout || panels.popoutsWrapper.hovered)
                 return;
-            // A box the user opened is theirs to dismiss, not the pointer's.
             if (popouts.staysOpen)
                 return;
             // A drag out of the bar opens the box under the pointer, which is
@@ -525,7 +521,7 @@ CustomMouseArea {
             if (TrayDrag.active)
                 return;
             const isDockPopout = popouts.sourcePanel === "dockPanel" || popouts.isDockPanelPopout;
-            if (isDockPopout && (dockPanel?.pointerHovered || inDockPanelArea(root.mouseX, root.mouseY)))
+            if (isDockPopout && root.containsMouse && (inDockPanelArea(root.mouseX, root.mouseY, true) || inLeftPanel(panels.popoutsWrapper, root.mouseX, root.mouseY)))
                 return;
             if (!TrayRegistry.isTrayPopout(popouts.currentName) || ((popouts.current as StackView)?.depth ?? 0) <= 1) {
                 popouts.hasCurrent = false;
@@ -604,13 +600,10 @@ CustomMouseArea {
             if (!isDockPopout)
                 return;
 
-            if (root.dockPanel.pointerHovered) {
+            if (root.containsMouse && (inDockPanelArea(root.mouseX, root.mouseY, true) || inLeftPanel(panels.popoutsWrapper, root.mouseX, root.mouseY))) {
                 popoutHideTimer.stop();
-            } else {
-                if (!panels.popoutsWrapper.hovered) {
-                    if (!popoutHideTimer.running)
-                        popoutHideTimer.start();
-                }
+            } else if (!panels.popoutsWrapper.hovered && !popoutHideTimer.running) {
+                popoutHideTimer.start();
             }
         }
 

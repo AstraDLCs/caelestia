@@ -12,8 +12,6 @@ Item {
     required property DrawerVisibilities visibilities
     required property Item sidebarPanel
     property ShellScreen screen
-    /// How much room the panels open beside the stack leave it: the window that owns all
-    /// of them is the only one that can measure it.
     property real room: Number.POSITIVE_INFINITY
     readonly property real baseTopMargin: -5
 

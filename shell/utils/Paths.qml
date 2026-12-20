@@ -37,9 +37,6 @@ Singleton {
 
     readonly property string libdir: Quickshell.env("CAELESTIA_LIB_DIR") || "/usr/lib/caelestia"
 
-    // Where the caelestia commands are installed: /usr/bin when a package owns
-    // them, ~/.local/bin for a source install. Both autostart scripts export
-    // CAELESTIA_BIN_DIR, and the fallback covers a shell started by hand.
     readonly property string binDir: Quickshell.env("CAELESTIA_BIN_DIR") || `${home}/.local/bin`
 
     function bin(name: string): string {
@@ -59,17 +56,12 @@ Singleton {
         return path.replace(home, "~");
     }
 
-    /// A path as a file dialog's `cwd` wants it: the home root, then one entry per
-    /// segment below it. Anything outside home starts at the home root.
     function cwdSegments(path: string): var {
         if (!path || !home || !path.startsWith(home))
             return ["Home"];
         return ["Home", ...path.substring(home.length).split("/").filter(s => s.length > 0)];
     }
 
-    // A session that did not come from systemd has no XDG_RUNTIME_DIR, and the fallback
-    // above is then a directory nothing has created yet. Claiming it with a mode that
-    // keeps other users out is what makes it safe to write sockets into.
     Process {
         running: !Quickshell.env("XDG_RUNTIME_DIR")
         command: ["install", "-d", "-m", "700", root.runtimeDir]

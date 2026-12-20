@@ -71,7 +71,7 @@ if status is-interactive
     set -g fish_pager_color_secondary_completion normal
     set -g fish_pager_color_secondary_description 999
 
-    # For jumping between prompts in foot terminal
+    # For jumping between prompts in terminals that support OSC 133
     function mark_prompt_start --on-event fish_prompt
         echo -en "\e]133;A\e\\"
     end

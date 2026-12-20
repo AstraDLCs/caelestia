@@ -19,7 +19,7 @@ PageBase {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.extraSmall / 2
+        spacing: Tokens.spacing.large
 
         Timer {
             running: root.visible && Nmcli.wifiEnabled
@@ -141,7 +141,7 @@ PageBase {
     component FilterButton: IconTextButton {
         id: filter
 
-        property int filterState // 0 = default, 1 = on, 2 = negate
+        property int filterState
 
         function filter(ap: Nmcli.AccessPoint): bool {
             if (filterState === 0)

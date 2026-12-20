@@ -19,7 +19,6 @@ StyledRect {
     required property Flickable container
     required property DrawerVisibilities visibilities
 
-    /// What the list is being narrowed to, empty when nothing is.
     property string filter: ""
 
     readonly property list<var> notifs: Notifs.list.filter(n => n.appName === modelData && Notifs.matchesQuery(n, root.filter))
@@ -52,9 +51,6 @@ StyledRect {
         }
     }
 
-    /// The group's close dismisses what its count covers, without needing a swipe.
-    /// The ids are collected first: closing one re-evaluates the live list the
-    /// group is built from, so iterating it directly skipped the rest.
     function dismissAll(): void {
         const targets = [];
         for (let i = 0; i < root.activeNotifs.length; i++)

@@ -7,9 +7,6 @@ import qs.components
 import qs.services
 import qs.modules.bar
 
-// System stats entry: shows the stat pill picked in Nexus, the full data lives
-// in the popout. The widget style picks between the speed icon and a pill;
-// the specific per-component pills follow the global pill style instead.
 StyledRect {
     id: root
 
@@ -20,8 +17,6 @@ StyledRect {
     readonly property string pill: String(Config.bar.performance?.pill ?? "").trim().toLowerCase()
     readonly property string widgetStyle: String(Config.bar.performance?.widgetStyle ?? "classic").trim().toLowerCase()
     readonly property bool widgetShowText: typeof Config.bar.performance !== "undefined" && Config.bar.performance.widgetShowText !== undefined ? Config.bar.performance.widgetShowText : true
-    // An empty stored pill is a leftover from before the widget had its own
-    // style: it behaves like the icon style and migrates on load.
     readonly property string effectivePill: root.pill === "" ? "cpu" : root.pill
     readonly property bool effectiveIcon: root.widgetStyle === "icon" || root.pill === ""
     readonly property string widgetPillStyle: root.widgetStyle === "compact" ? "compact" : "classic"
@@ -45,14 +40,11 @@ StyledRect {
         }
     }
 
-    // Keyed on effectiveIcon instead of the loader's implicit size: when the
-    // pill unloads the loader can keep reporting its old size until the
-    // shell restarts, leaving the icon centered in the pill's old space.
     implicitWidth: isHorizontal ? (root.effectiveIcon ? root.barThickness : Math.max(root.barThickness, pillLoader.implicitWidth)) : root.barThickness
     implicitHeight: isHorizontal ? root.barThickness : (root.effectiveIcon ? root.barThickness : Math.max(root.barThickness, pillLoader.implicitHeight))
 
     color: Qt.alpha(Colours.tPalette.m3surfaceContainer, 0)
-    radius: Tokens.rounding.full
+    radius: Config.bar.roundedWidgets ? Tokens.rounding.small : Tokens.rounding.full
 
     visible: enabled
 
@@ -68,8 +60,6 @@ StyledRect {
         id: pillLoader
 
         anchors.centerIn: parent
-        // Outside a layout the loader keeps zero size, so the pill needs to be
-        // sized from the component it loaded.
         width: implicitWidth
         height: implicitHeight
         sourceComponent: root.effectiveIcon ? null : root.pillComponent
@@ -84,9 +74,6 @@ StyledRect {
         visible: root.effectiveIcon
     }
 
-    // The Loader needs real components, not bare types. Each pill gets the
-    // widget's own text and style overrides so the specific pills keep
-    // following the global ones.
     Component {
         id: cpuPill
 

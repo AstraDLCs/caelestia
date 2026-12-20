@@ -44,8 +44,6 @@ int snapUp(int value) {
     if (value <= 0)
         return value;
 
-    // Huge sources are still reasonable to cache, but a runaway requested size
-    // should not be able to create a gigantic PNG.
     value = qMin(value, 4096);
 
     int step = 128;
@@ -227,8 +225,6 @@ void ImageCacher::runJob(const QString& sourcePath, const QString& cachePath, co
 
     const QSize cacheSize = quantisedSize(size);
 
-    // Decode near the target size: JPEG scales during decode, so a 4K wallpaper's
-    // thumbnail no longer costs a full 28MB decode.
     QImageReader reader(sourcePath);
     const QSize sourceSize = reader.size();
     if (sourceSize.isValid() && !sourceSize.isEmpty()) {

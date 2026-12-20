@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtMultimedia
 import Quickshell
 import qs.components.effects
 import qs.services
@@ -14,6 +13,7 @@ Item {
     property real speed: 1.0
     property bool playing: true
     property bool colourise: false
+    property color colouriseColor: Colours.palette.m3onSurface
     property int fillMode: Image.PreserveAspectFit
 
     readonly property string resolvedPath: root.path ? Paths.absolutePath(root.path) : ""
@@ -36,7 +36,7 @@ Item {
         layer.enabled: root.colourise && visible
 
         layer.effect: Colouriser {
-            colorizationColor: Colours.palette.m3onSurface
+            colorizationColor: root.colouriseColor
             sourceColor: "white"
         }
     }
@@ -53,35 +53,24 @@ Item {
         layer.enabled: root.colourise && visible
 
         layer.effect: Colouriser {
-            colorizationColor: Colours.palette.m3onSurface
+            colorizationColor: root.colouriseColor
             sourceColor: "white"
         }
     }
 
-    Loader {
+    LazyVideo {
         id: videoLoader
 
         anchors.fill: parent
         active: root.visible && root.playing && root.isVideo && root.resolvedPath !== ""
-        visible: active
+        source: root.resolvedPath
+        fillMode: root.fillMode === Image.PreserveAspectCrop ? Image.PreserveAspectCrop : Image.PreserveAspectFit
+        playbackRate: root.speed
+        layer.enabled: root.colourise && videoLoader.visible
 
-        sourceComponent: Item {
-            MediaPlayer {
-                id: mediaPlayer
-
-                source: root.resolvedPath
-                videoOutput: videoOutput
-                loops: MediaPlayer.Infinite
-                autoPlay: true
-                playbackRate: root.speed
-            }
-
-            VideoOutput {
-                id: videoOutput
-
-                anchors.fill: parent
-                fillMode: root.fillMode === Image.PreserveAspectCrop ? VideoOutput.PreserveAspectCrop : VideoOutput.PreserveAspectFit
-            }
+        layer.effect: Colouriser {
+            colorizationColor: root.colouriseColor
+            sourceColor: "white"
         }
     }
 }

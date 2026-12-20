@@ -87,7 +87,6 @@ public:
 
     QSGTexture* m_texture = nullptr;
     QScopedPointer<QSGTexture> m_fallback;
-    // device pixels; laid out as in the shader's uniform block
     float m_size[2] = {};
     float m_radii[4] = {};
     float m_color[4] = {};

@@ -25,8 +25,6 @@ test_installer_pulls_the_peers_those_features_need() {
     assert_contains "$arch" 'print-manager plasma-keyboard' \
         "printing and touch typing need their KDE peers installed"
 
-    # KF6Runner is optional in the build, so a list that forgets it loses the
-    # launcher's search mode with nothing but a missing feature to show for it.
     assert_contains "$fedora" 'kf6-krunner-devel' \
         "Fedora has to ship the runner headers the bridge compiles against"
     assert_contains "$fedora" 'kf6-baloo' \
@@ -63,6 +61,21 @@ test_the_links_admit_when_a_module_is_missing() {
         "and that check belongs with the launcher, not in one page"
     assert_contains "$content" 'Install print-manager to enable printing' \
         "a missing printing module must be reported, not opened as a dead page"
+}
+
+# app2unit 1.5.2 quotes its built-in APP2UNIT_SLICES default inside the parameter
+# expansion, so with the variable unset the whole default is one invalid choice and
+# every launch through the shell warns. Handing app2unit an explicit list skips it.
+test_launching_apps_supplies_app2unit_slice_choices() {
+    local launch="$REPO_ROOT/shell/utils/Launch.qml"
+    check_qml_function "an unset APP2UNIT_SLICES still yields valid slice choices" "$launch" app2unitSlicesOrDefault '
+assert.strictEqual(app2unitSlicesOrDefault(""), "a=app.slice b=background.slice s=session.slice");
+assert.strictEqual(app2unitSlicesOrDefault("a=app-graphical.slice s=session-graphical.slice"),
+    "a=app-graphical.slice s=session-graphical.slice");'
+    assert_file_contains "$launch" 'Quickshell.env("APP2UNIT_SLICES")' \
+        "a configured slice list must be kept"
+    assert_file_contains "$launch" '"env", `APP2UNIT_SLICES=${root.app2unitSlices}`' \
+        "and every app2unit launch must pass the resolved list explicitly"
 }
 
 run_tests

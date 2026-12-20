@@ -1,105 +1,136 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import Quickshell
 
 QtObject {
-    readonly property string assetDir: "../../assets/whatsnew/"
-
     readonly property var list: [
         {
-            "id": "wallpaper_modes",
-            "revision": 98,
-            "version": "2.8.0",
-            "date": "2026-12-08",
-            "icon": "wallpaper",
-            "title": qsTr("A Wallpaper for Each Screen"),
+            "id": "desktop_create_new",
+            "revision": 107,
+            "version": "3.0.0",
+            "date": "2026-12-16",
+            "category": "new",
+            "icon": "create_new_folder",
+            "title": qsTr("Create Files on the Desktop"),
+            "description": qsTr("Right-click the desktop to make a new folder or spin up a file straight from your templates.")
+        },
+        {
+            "id": "cursor_per_mode",
+            "revision": 108,
+            "version": "3.0.0",
+            "date": "2026-12-16",
+            "category": "new",
+            "icon": "mouse",
+            "title": qsTr("Light and Dark Cursors"),
             "settingsPage": "appearance",
-            "settingsSubPage": "wallpaperSettings",
-            "description": qsTr("Share one wallpaper, span it across monitors, or set each screen separately. Quickshell engine only.")
+            "settingsSubPage": "cursor",
+            "description": qsTr("Pair separate pointer themes with light and dark mode on the new Cursor page with live previews.")
         },
         {
-            "id": "krunner_search",
-            "revision": 99,
-            "version": "2.8.0",
-            "date": "2026-12-08",
-            "icon": "search",
-            "title": qsTr("KRunner in the Launcher"),
+            "id": "bar_media_popout",
+            "revision": 109,
+            "version": "3.0.0",
+            "date": "2026-12-16",
+            "category": "improved",
+            "icon": "music_note",
+            "title": qsTr("Redesigned Bar Media Player"),
             "settingsPage": "panels",
-            "settingsSubPage": "launcher",
-            "description": qsTr("Files, places, web shortcuts, and unit conversions from KRunner appear in the launcher list as you type.")
+            "settingsSubPage": "barMedia",
+            "description": qsTr("Track playback on a crisp vinyl progress ring, stack it vertically, or open the new media popout.")
         },
         {
-            "id": "launcher_drag_reorder",
-            "revision": 100,
-            "version": "2.8.0",
-            "date": "2026-12-08",
-            "icon": "drag_indicator",
-            "title": qsTr("Drag Pinned Apps Into Place"),
-            "description": qsTr("Pick up a pinned app in the launcher grid, drag it where you want, and the new order sticks.")
+            "id": "unified_dock",
+            "revision": 110,
+            "version": "3.0.0",
+            "date": "2026-12-16",
+            "category": "improved",
+            "icon": "dock_to_bottom",
+            "title": qsTr("Dock Addons"),
+            "settingsPage": "panels",
+            "settingsSubPage": "dockPanel",
+            "description": qsTr("Magnify icons under your cursor, track windows across every monitor, and sync pins with the bar's dock.")
         },
         {
-            "id": "session_media_sleep",
-            "revision": 101,
-            "version": "2.8.0",
-            "date": "2026-12-08",
-            "icon": "power_settings_new",
-            "title": qsTr("Session Menu You Can Edit"),
-            "settingsPage": "services",
-            "settingsSubPage": "session",
-            "description": qsTr("Reorder the session entries, add your own command with a label and icon, or put an image or video in the menu.")
+            "id": "dashboard_clock_updates",
+            "revision": 111,
+            "version": "3.0.0",
+            "date": "2026-12-16",
+            "category": "improved",
+            "icon": "dashboard",
+            "title": qsTr("Richer Dashboard and Clock Popout"),
+            "settingsPage": "panels",
+            "settingsSubPage": "dashboard",
+            "description": qsTr("Check hourly weather, markdown notes, live telemetry, and player visuals in the dashboard, plus timers on the bar.")
         },
         {
-            "id": "lockscreen_transitions",
-            "revision": 102,
-            "version": "2.8.0",
-            "date": "2026-12-08",
-            "icon": "lock",
-            "title": qsTr("A Lock Screen That Moves"),
+            "id": "crash_recovery",
+            "revision": 112,
+            "version": "3.0.0",
+            "date": "2026-12-16",
+            "category": "new",
+            "icon": "health_and_safety",
+            "title": qsTr("Automatic Shell Recovery"),
+            "settingsPage": "system",
+            "settingsSubPage": "shellHealth",
+            "description": qsTr("Crash loops disable broken plugins or roll back bad updates, with full diagnostics on Shell health.")
+        },
+        {
+            "id": "updates_and_plugins",
+            "revision": 113,
+            "version": "3.0.0",
+            "date": "2026-12-16",
+            "category": "improved",
+            "icon": "system_update",
+            "title": qsTr("Redesigned Updates and Plugin Store"),
+            "settingsPage": "plugins",
+            "settingsSubPage": "plugins",
+            "description": qsTr("Browse plugins by category in a new card catalog, read PR update digests, and roll back builds in one click.")
+        },
+        {
+            "id": "nexus_redesign",
+            "revision": 114,
+            "version": "3.0.0",
+            "date": "2026-12-16",
+            "category": "improved",
+            "featured": true,
+            "icon": "settings",
+            "title": qsTr("Rebuilt Nexus Settings"),
             "settingsPage": "appearance",
-            "settingsSubPage": "lockScreen",
-            "description": qsTr("The password pill scales and fades in, then the side cards follow, instead of the screen cutting to black.")
+            "description": qsTr("Navigate a sharper Settings app built around one unified list, grouped rows, and KDE controls.")
         },
         {
-            "id": "desktop_visualizers",
-            "revision": 103,
-            "version": "2.8.0",
-            "date": "2026-12-08",
-            "icon": "album",
-            "title": qsTr("Music on the Wallpaper"),
-            "settingsPage": "desktop",
-            "settingsSubPage": "desktopAddons",
-            "description": qsTr("Circular bars, a spinning vinyl record, or snowfall that reacts to music can sit on the wallpaper or a desktop widget.")
+            "id": "multi_monitor_controls",
+            "revision": 115,
+            "version": "3.0.0",
+            "date": "2026-12-16",
+            "category": "new",
+            "icon": "display_settings",
+            "title": qsTr("Multi-Monitor Layout Controls"),
+            "settingsPage": "connections",
+            "settingsSubPage": "displays",
+            "description": qsTr("Identify screens, switch projection modes, remember window placement, and pick which monitor shows your lock screen.")
         },
         {
-            "id": "clipboard_panel",
-            "revision": 104,
-            "version": "2.8.0",
-            "date": "2026-12-08",
-            "icon": "content_paste",
-            "title": qsTr("Clipboard on Meta+V"),
-            "settingsPage": "utilities",
-            "settingsSubPage": "clipboard",
-            "description": qsTr("Meta+V or the status pill opens clipboard history in its own panel, with search, pinned entries, and a clear button.")
-        },
-        {
-            "id": "bar_rearrange",
-            "revision": 105,
-            "version": "2.8.0",
-            "date": "2026-12-08",
-            "icon": "widgets",
-            "title": qsTr("A Bar You Can Rearrange"),
+            "id": "window_switcher",
+            "revision": 116,
+            "version": "3.0.0",
+            "date": "2026-12-16",
+            "category": "improved",
+            "icon": "view_array",
+            "title": qsTr("Window Switcher Addons"),
             "settingsPage": "panels",
-            "settingsSubPage": "barComponents",
-            "description": qsTr("Drag bar components from the library onto the bar, move them between zones, or drop one back to remove it.")
+            "settingsSubPage": "tabSwitcher",
+            "description": qsTr("Filter open windows and apps inside Alt+Tab with adaptive layouts and custom keybinds.")
+        },
+        {
+            "id": "performance_overhaul",
+            "revision": 117,
+            "version": "3.0.0",
+            "date": "2026-12-16",
+            "category": "improved",
+            "icon": "bolt",
+            "title": qsTr("Performance Improvements"),
+            "description": qsTr("Drawers unload during gameplay and idle effects sleep to cut RAM and VRAM use.")
         }
     ]
-
-    function mediaSource(entry: var): url {
-        if (!entry || !entry.mediaUrl)
-            return "";
-        if (entry.mediaUrl.startsWith("root:"))
-            return Qt.resolvedUrl(`${Quickshell.shellDir}${entry.mediaUrl.slice("root:".length)}`);
-        return Qt.resolvedUrl(`${assetDir}${entry.mediaUrl}`);
-    }
 }

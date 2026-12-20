@@ -6,9 +6,6 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/log.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/kwin-rules.sh"
 
 RULES_FILE="kwinrulesrc"
-# kwriteconfig6 resolves a relative file name inside the user's config directory, and
-# KConfig has no query that lists the groups of a file, so the index below is built
-# from the file itself, read at the same path the tools write.
 RULES_PATH="${XDG_CONFIG_HOME:-$HOME/.config}/$RULES_FILE"
 RULE_INDEX=""
 RULE_INDEX_COUNT=0
@@ -69,9 +66,6 @@ apply_rule_group() {
     fi
 }
 
-# KConfig has no query that lists the groups of a file, so they are read straight
-# out of it. [General] holds the index itself, and a group whose name starts with $
-# is KWin's own metadata: its isMetaDataGroup() skips those as well.
 list_rule_groups() {
     local path="$1"
     [[ -f "$path" ]] || return 0
@@ -96,8 +90,6 @@ trim_rule_name() {
     printf '%s' "$name"
 }
 
-# The index is a union, so a name is added once, in the order it was first seen: the
-# user's order is kept and a re-run adds nothing.
 add_to_rule_index() {
     local name="$1"
     [[ -n "$name" ]] || return 0
@@ -166,10 +158,6 @@ if [[ "${APPLY_WINDOW_RULES:-true}" == "true" ]]; then
     # match wins. Specific rules must come before general catch-all rules so their
     # properties are not overridden.
 
-    # The shell's own toplevels - Nexus, the what's-new window, file dialogs - are not
-    # applications. When the launcher takes the keyboard they go inactive while nothing
-    # was switched away from, and at 95% the wallpaper bleeds through the settings
-    # window: it visibly lightens over a bright wallpaper. They stay opaque instead.
     # This rule heads the list because the catch-all below sets the same keys and the
     # first matching rule wins, so an exemption written after it would never be reached.
     apply_rule_group "caelestia-shell-opacity" "opaque shell windows" \
@@ -205,8 +193,6 @@ if [[ "${APPLY_WINDOW_RULES:-true}" == "true" ]]; then
         noborder true \
         noborderrule 2
 
-    # No types key here: picture-in-picture windows are Normal or Dialog depending
-    # on the app, and the title regex is specific enough on its own.
     apply_rule_group "caelestia-pip" "picture-in-picture pin" \
         Description "Caelestia: pin picture-in-picture" \
         title "Picture(-| )in(-| )[Pp]icture" \
@@ -214,23 +200,18 @@ if [[ "${APPLY_WINDOW_RULES:-true}" == "true" ]]; then
         above true \
         aboverule 2
 
-    # The rule placement is a bare integer, 5 being PlacementCentered; the global
-    # [Windows] Placement key in kwinrc is a string, this one is not.
     apply_rule_group "caelestia-dialogs" "dialog centering" \
         Description "Caelestia: center dialogs" \
         types 32 \
         placement 5 \
         placementrule 2
 
-    # types=33 is Normal|Dialog, so panels, tooltips and the OSD keep full opacity.
     apply_rule_group "caelestia-opacity" "window opacity" \
         Description "Caelestia: window opacity" \
         types 33 \
         opacityinactive "$WINDOW_OPACITY" \
         opacityinactiverule 2
 
-    # Our groups first, then the index that names them, then the reload. The index
-    # is rebuilt from the file as it is now, so the groups just written are in it.
     build_rule_index \
         "$(kreadconfig6 --file "$RULES_FILE" --group General --key rules 2>/dev/null || true)" \
         "$(list_rule_groups "$RULES_PATH")"
@@ -238,9 +219,6 @@ if [[ "${APPLY_WINDOW_RULES:-true}" == "true" ]]; then
         rules "$RULE_INDEX" \
         count "$RULE_INDEX_COUNT"
 
-    # One reload, after every group and the index are written: KWin drops groups it
-    # has not read yet when it saves the file, so reloading between writes loses
-    # rules.
     if command -v qdbus6 >/dev/null 2>&1; then
         qdbus6 org.kde.KWin /KWin reconfigure 2>/dev/null || true
     else

@@ -13,8 +13,9 @@ Singleton {
 
     readonly property string shellConfigDir: {
         const config = Quickshell.env("CAELESTIA_SHELL_CONFIG");
-        if (config)
-            return config.slice(0, config.lastIndexOf("/"));
+        const slash = config ? config.lastIndexOf("/") : -1;
+        if (slash >= 0)
+            return slash === 0 ? "/" : config.slice(0, slash);
         return root.home + "/.config/quickshell/caelestia";
     }
 
@@ -41,7 +42,7 @@ Singleton {
     property string manualCommand: ""
 
     function launch(): void {
-        if (!root.scriptFound)
+        if (!root.scriptFound || !Launch.terminalAvailable)
             return;
 
         Launch.launchInTerminal(["bash", root.scriptPath], "");
@@ -94,11 +95,9 @@ report_uninstaller() {
     [ -f "$1/uninstall.sh" ] && [ ! -L "$1/uninstall.sh" ] || return 0
     [ -f "$1/scripts/setup.sh" ] && [ ! -L "$1/scripts/setup.sh" ] || return 0
 
-    # Only a recorded path is asked for its remote: two files of the right names in a
-    # directory anyone can create cost nothing to arrange. The paths the user named
-    # themselves are taken at their word, because a checkout unpacked from a tarball or
-    # forked from this project is still theirs to uninstall from.
-    if [ "$2" = recorded ] && ! names_this_project "$1"; then
+    # Every path except the one the user set explicitly is asked for its remote: two
+    # files of the right names in a directory anyone can create cost nothing to arrange.
+    if [ -n "$2" ] && ! names_this_project "$1"; then
         return 0
     fi
 
@@ -108,26 +107,29 @@ report_uninstaller() {
 
 recorded="$(cat "$config_dir/.checkout" 2>/dev/null || true)"
 
-report_uninstaller "$caelestia_dir"
-report_uninstaller "$home/caelestia-kde"
-report_uninstaller "$recorded" recorded
-report_uninstaller "$home/.config/caelestia-update/repo"
-report_uninstaller "$home/.cache/caelestia-update-repo"
-
+# A package owns the install: running a checkout's uninstaller would leave the package
+# installed and delete files it does not own, so the package manager wins if present.
 for manager in "$@"; do
     case "$manager" in
         pacman)
             pacman -Q caelestia-kde >/dev/null 2>&1 && printf 'PACKAGE pacman\n' && exit 0
             ;;
         dnf)
-            dnf list installed caelestia-kde >/dev/null 2>&1 && printf 'PACKAGE dnf\n' && exit 0
+            rpm -q caelestia-kde >/dev/null 2>&1 && printf 'PACKAGE dnf\n' && exit 0
             ;;
         apt-get)
             dpkg-query -W -f='\${Status}' caelestia-kde 2>/dev/null | grep -qx 'install ok installed' && printf 'PACKAGE apt-get\n' && exit 0
             ;;
     esac
 done
+
+report_uninstaller "$caelestia_dir"
+report_uninstaller "$recorded" verified
+report_uninstaller "$home/caelestia-kde" verified
+report_uninstaller "$home/.config/caelestia-update/repo" verified
+report_uninstaller "$home/.cache/caelestia-update-repo" verified
 echo UNKNOWN`, "--", root.home, root.envCheckout, root.shellConfigDir, ...root.packageManagers.map(m => m.tool)]
+        onExited: root.probed = true
         stdout: StdioCollector {
             onStreamFinished: {
                 const lines = text.split("\n");

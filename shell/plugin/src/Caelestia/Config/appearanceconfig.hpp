@@ -147,8 +147,6 @@ public:
     [[nodiscard]] virtual FontConfigNode* small() const = 0;
 };
 
-// The icon style has a fourth size and nothing else does, so it gets its own interface;
-// IconFontStyle casts to it for that one accessor.
 class FontStyleIconNode : public FontStyleNode {
     Q_OBJECT
 
@@ -176,7 +174,7 @@ struct FontConfig {
     class FontConfig##Style##Size : public FontConfigNode {                                                            \
         CONFIG_NODE(FontConfig##Style##Size, FontConfigNode)                                                           \
                                                                                                                        \
-        CONFIG_PROPERTY(QString, family, ARG(props).family) /* Empty inherits the style family */                      \
+        CONFIG_PROPERTY(QString, family, ARG(props).family)                                                            \
         CONFIG_PROPERTY(int, size, ARG(props).size)                                                                    \
         CONFIG_PROPERTY(int, weight, ARG(props).weight)                                                                \
         CONFIG_PROPERTY(bool, italic, ARG(props).italic)                                                               \
@@ -250,8 +248,6 @@ class AppearanceFont : public settings::ObjectNode {
     CONFIG_NODE(AppearanceFont, settings::ObjectNode)
 
     CONFIG_PROPERTY(qreal, scale, 1)
-    // Keeps that scale in step with KDE's font size, so text enlarged system-wide is
-    // enlarged in the shell too instead of the two drifting apart.
     CONFIG_PROPERTY(bool, followSystemScale, true)
     CONFIG_SUBOBJECT(FontStyleHeadline, headline)
     CONFIG_SUBOBJECT(FontStyleTitle, title)
@@ -298,7 +294,6 @@ signals:
     void valuesChanged();
 
 private:
-    // Scales a token duration, or collapses it while animations are switched off.
     [[nodiscard]] int duration(int token) const;
 
     AnimDurationTokens* m_tokens = nullptr;
@@ -308,8 +303,6 @@ private:
 class AppearanceAnim : public settings::ObjectNode {
     CONFIG_NODE(AppearanceAnim, settings::ObjectNode)
 
-    // Off makes every duration the shell reads from the tokens zero, so each animated
-    // state change lands immediately while still changing state.
     CONFIG_GLOBAL_PROPERTY(bool, enabled, true)
     CONFIG_SUBOBJECT(AnimDurations, durations)
 
@@ -342,6 +335,14 @@ class AppearanceConfig : public settings::ObjectNode {
     CONFIG_GLOBAL_PROPERTY(bool, islands, false)
     CONFIG_GLOBAL_PROPERTY(bool, blur, false)
     CONFIG_GLOBAL_PROPERTY(bool, blurMask, true)
+    CONFIG_GLOBAL_PROPERTY(bool, windowRounding, true)
+
+    // The pointer theme the desktop switches to with the shell's light and dark mode.
+    // Both default to KDE's Breeze cursor themes, falling back to the system pointer
+    // when that theme is not there.
+    CONFIG_GLOBAL_PROPERTY(QString, cursorThemeLight, u"Breeze_Light"_s)
+    CONFIG_GLOBAL_PROPERTY(QString, cursorThemeDark, u"breeze_cursors"_s)
+    CONFIG_GLOBAL_PROPERTY(int, cursorSize, 24)
 };
 
 } // namespace caelestia::config

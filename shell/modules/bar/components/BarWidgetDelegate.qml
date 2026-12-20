@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import Quickshell.Services.UPower
 import Caelestia.Config
 import Caelestia.Services
+import qs.components
 import qs.services
 import qs.modules.bar
 import qs.modules.bar.components
@@ -37,6 +38,7 @@ DelegateChooser {
         delegate: WrappedLoader {
             sourceComponent: OsIcon {
                 bar: root.bar
+                registerForLauncher: true
             }
         }
     }
@@ -81,9 +83,20 @@ DelegateChooser {
             sourceComponent: Tray {
                 popouts: root.popouts
                 zone: trayLoader.zone
-                showTrayIcons: true
-                widgetEntries: trayLoader.systemTray ? root.bar.trayEntriesFor(trayLoader.zone) : []
                 widgetDelegate: trayLoader.systemTray ? root : null
+            }
+
+            Binding on width {
+                when: root.bar ? root.bar.isHorizontal : true
+                value: trayLoader.implicitWidth
+            }
+
+            Behavior on width {
+                enabled: trayLoader.barZonePlaced && (root.bar ? root.bar.isHorizontal : true)
+
+                Anim {
+                    type: Anim.DefaultSpatial
+                }
             }
         }
     }
@@ -116,6 +129,7 @@ DelegateChooser {
             sourceComponent: TrayItem {
                 modelData: TrayRegistry.itemOf(trayItemLoader.trayKey)
                 popouts: root.popouts
+                showBackground: Config.bar.tray.background
             }
         }
     }
@@ -149,6 +163,14 @@ DelegateChooser {
         delegate: WrappedLoader {
             visible: enabled && GlobalConfig.general.checkUpdates
             sourceComponent: UpdateIndicator {
+                popouts: root.popouts
+            }
+        }
+    }
+    DelegateChoice {
+        roleValue: "shellHealth"
+        delegate: WrappedLoader {
+            sourceComponent: ShellHealthWidget {
                 popouts: root.popouts
             }
         }
@@ -209,7 +231,6 @@ DelegateChooser {
     DelegateChoice {
         roleValue: "github"
         delegate: WrappedLoader {
-            // A failed fetch is not a missing token, so only the token decides this.
             visible: enabled && !GithubStore.tokenMissing
             sourceComponent: GithubActivity {
                 popouts: root.popouts
@@ -221,14 +242,6 @@ DelegateChooser {
         delegate: WrappedLoader {
             visible: enabled && (!Config.bar.media.autoHide || Players.sourcePlayer(Config.bar.media.excludedSources) !== null)
             sourceComponent: Media {
-                popouts: root.popouts
-            }
-        }
-    }
-    DelegateChoice {
-        roleValue: "notes"
-        delegate: WrappedLoader {
-            sourceComponent: Notes {
                 popouts: root.popouts
             }
         }
@@ -286,7 +299,21 @@ DelegateChooser {
     // runtime from the plugin registry.
     DelegateChoice {
         delegate: WrappedLoader {
+            id: pluginWidget
+
+            // The plugin behind this widget can be loaded again - when one of its settings
+            // changes, or by hand. What is on screen was built from the manifest it had before,
+            // so it is built again to read the one it has now.
+            property bool reloading: false
+            readonly property int registryRevision: BarWidgetRegistry.revision
+
+            active: enabled && !pluginWidget.reloading
             source: BarWidgetRegistry.widget(id)?.componentUrl ?? ""
+
+            onRegistryRevisionChanged: {
+                pluginWidget.reloading = true;
+                Qt.callLater(() => pluginWidget.reloading = false);
+            }
 
             onItemChanged: {
                 if (root.bar)
@@ -297,8 +324,6 @@ DelegateChooser {
         }
     }
 
-    // A widget the registry names draws itself once the loader has it, so the entry the
-    // bar hands the view is what decides.
     component WrappedLoader: Loader {
         id: wrapper
 
@@ -306,21 +331,19 @@ DelegateChooser {
         required property string id
         required property int index
 
-        // Filled from the entry the registry hands the view. `systemTray` marks
-        // the synthetic tray container, and `zone` tells a widget whether it is
-        // being drawn inside it.
         required property bool systemTray
         required property string zone
 
-        // Anything the tray draws can be dragged into its hidden-icons box, and
-        // anything in the box can be dragged back. The widget itself is untouched:
-        // the gesture is recognised over it, so a click still reaches the widget.
         required property bool draggable
         required property string kind
         readonly property string widgetId: id
         readonly property bool dragging: trayDrag.active
+        property bool barZonePlaced: false
 
         asynchronous: false
+        // These are for the rows a layout places — the status pill, the expanded inline
+        // tray and the box each hand theirs to one. A row of the bar is placed by its
+        // BarZone instead, and inside a plain Item these attached properties do nothing.
         Layout.alignment: (root.bar ? root.bar.isHorizontal : true) ? Qt.AlignVCenter : Qt.AlignHCenter
         Layout.preferredWidth: implicitWidth
         Layout.preferredHeight: implicitHeight
@@ -329,19 +352,31 @@ DelegateChooser {
         Layout.minimumWidth: implicitWidth
         Layout.minimumHeight: implicitHeight
 
-        // Fading only once the ghost exists keeps the snapshot clean and means the
-        // widget never disappears before there is something under the pointer.
         opacity: wrapper.dragging && TrayDrag.ghost !== null ? 0.35 : 1
 
         visible: enabled
         active: enabled
 
+        Behavior on x {
+            enabled: wrapper.barZonePlaced
+
+            Anim {
+                type: Anim.DefaultSpatial
+            }
+        }
+
+        Behavior on y {
+            enabled: wrapper.barZonePlaced
+
+            Anim {
+                type: Anim.DefaultSpatial
+            }
+        }
+
         TrayDragGesture {
             id: trayDrag
 
             widgetId: wrapper.widgetId
-            // Widgets drawn as a bar icon lift themselves, so the wrapper that draws
-            // them stays out of the way; the rest are lifted whole.
             enabled: wrapper.draggable && !BarWidgets.dragsItself(wrapper.kind)
         }
     }

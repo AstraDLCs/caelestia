@@ -15,7 +15,7 @@ import qs.utils
 Item {
     id: root
 
-    readonly property string shellName: "fish"
+    readonly property string shellName: "zsh"
 
     property string outputBuffer: ""
     property string currentDirectory: Paths.home
@@ -213,7 +213,7 @@ Item {
         }
 
         activeShellProcess = shellProcessComp.createObject(root, {
-            command: ["fish", "-c", trimmed],
+            command: [shellName, "-c", trimmed],
             workingDirectory: currentDirectory,
             running: true
         });
@@ -225,7 +225,7 @@ Item {
             targetPath = Paths.home + targetPath.substring(1);
         }
         pwdResolverComp.createObject(root, {
-            command: ["fish", "-c", "cd " + targetPath + " && pwd"],
+            command: [shellName, "-c", "cd " + targetPath + " && pwd"],
             workingDirectory: currentDirectory,
             running: true
         });
@@ -434,7 +434,6 @@ Item {
                         color: Colours.palette.m3tertiary
                     }
 
-                    // Text fields container to overlay ghost autocomplete text behind typing text
                     Item {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
@@ -500,8 +499,14 @@ Item {
                                 if (typed.trim() === "")
                                     return;
 
+                                const trimmed = typed.trim();
+                                const trailingSpace = /\s$/.test(typed);
+                                const parts = trimmed.split(/\s+/);
+                                const last = trailingSpace ? "" : parts[parts.length - 1];
+                                const isCommand = parts.length === 1 && !trailingSpace;
+                                const script = isCommand ? 'compgen -c -- "$1"' : 'compgen -f -- "$1"';
                                 autocompleterComp.createObject(root, {
-                                    command: ["fish", "-c", "complete -C\"" + typed.replace(/"/g, "\\\"") + "\""],
+                                    command: ["bash", "-c", script, "--", last],
                                     workingDirectory: currentDirectory,
                                     running: true
                                 });

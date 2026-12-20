@@ -15,30 +15,26 @@ SAVED="$REPO_ROOT/shell/modules/nexus/pages/network/SavedNetworksPage.qml"
 SIGNAL="$REPO_ROOT/shell/services/WifiSignal.qml"
 NMQT="$REPO_ROOT/shell/plugin/src/Caelestia/Services/NmQt.cpp"
 
-# Reading the driver is pure, so it is executed rather than grepped: each script below
-# runs against wifi.js with node's assert.
 check_wifi() { check_js "$1" "$WIFI_JS" Wifi "$2"; }
 
-# NetworkManager publishes the strength of the associated access point from its last
-# scan of that BSS. On 6 GHz that read -45 dBm as 73 %, which is a three-bar icon next to
-# the router; the driver reports the link as it is.
-test_the_link_signal_comes_out_of_the_driver() {
-    check_wifi "iw link has to give up its dBm" '
-assert.strictEqual(Wifi.signalOf("\tSSID: SUNSET\n\tfreq: 6135.0\n\tsignal: -45 dBm\n"), -45, "a plain link line");
-assert.strictEqual(Wifi.signalOf("\tSSID: X\n\tsignal: -67.00 dBm\n"), -67, "the dBm is not always whole");
-assert.strictEqual(Wifi.signalOf("MLD a2:91:ca:9e:ce:18 stats:\n\tRX: 1\n\tsignal: -46 dBm\n"), -46, "and MLO prints one aggregate line");
-assert.strictEqual(Wifi.signalOf("Not connected.\n"), null, "no link is not a signal");
-assert.strictEqual(Wifi.signalOf(""), null, "nor is no output at all");
-assert.strictEqual(Wifi.signalOf(null), null, "and a missing field does not throw");
+test_the_link_signal_comes_from_proc_without_a_fork() {
+    check_wifi "proc net wireless exposes the link level" '
+const sample = "Inter-| sta-|   Quality        |   Discarded packets               | Missed | WE\n face | tus | link level noise |  nwid  crypt   frag  retry   misc | beacon | 22\n wlan0: 0000   70.  -45.  -256        0      0      0      0        0        0\n";
+assert.strictEqual(Wifi.levelOf(sample, "wlan0"), -45, "a plain link row");
+assert.strictEqual(Wifi.levelOf("wlan0: 0000 70. -67.5 -256 0 0 0 0 0 0\n", "wlan0"), -67.5, "the level is not always whole");
+assert.strictEqual(Wifi.levelOf("wlan1: 0000 70. -45. -256 0 0 0\n", "wlan0"), null, "only the requested interface counts");
+assert.strictEqual(Wifi.levelOf("wlan0: 0000 70. -256. -256 0 0 0\n", "wlan0"), null, "the noise sentinel is not a reading");
+assert.strictEqual(Wifi.levelOf("", "wlan0"), null, "no output is not a signal");
+assert.strictEqual(Wifi.levelOf(null, null), null, "and a missing field does not throw");
 '
 }
 
 test_the_reading_is_one_number_with_one_unknown() {
     check_wifi "a caller should not have to turn a null into a zero" '
-assert.strictEqual(Wifi.qualityFromLink("\tSSID: SUNSET\n\tsignal: -45 dBm\n"), 100, "a full reading");
-assert.strictEqual(Wifi.qualityFromLink("\tSSID: X\n\tsignal: -68 dBm\n"), 64, "and a middling one");
-assert.strictEqual(Wifi.qualityFromLink("Not connected.\n"), -1, "no link is unknown, not zero");
-assert.strictEqual(Wifi.qualityFromLink(""), -1, "nor is empty output a dead link");
+assert.strictEqual(Wifi.qualityFromProc("wlan0: 0000 70. -45. -256 0 0 0\n", "wlan0"), 100, "a full reading");
+assert.strictEqual(Wifi.qualityFromProc("wlan0: 0000 60. -68. -256 0 0 0\n", "wlan0"), 64, "and a middling one");
+assert.strictEqual(Wifi.qualityFromProc("", "wlan0"), -1, "no link is unknown, not zero");
+assert.strictEqual(Wifi.qualityFromProc("wlan0: 0000 60. -256. -256 0 0 0\n", "wlan0"), -1, "nor is the sentinel a dead link");
 '
 }
 
@@ -56,25 +52,25 @@ assert.strictEqual(Wifi.qualityOf(null), null, "no reading is not a reading");
 '
 }
 
-# A full signal has to be able to reach the full icon: the top bucket starts at 80, and
-# the scan snapshot never got there on a 6 GHz link.
 test_a_full_signal_reaches_the_full_icon() {
     assert_file_contains "$ICONS" 'if (strength >= 80)' "the top bucket is still 80 and up"
     assert_file_contains "$STATUS" 'Icons.getNetworkIcon(WifiSignal.strength)' \
-        "and the bar asks for the link's strength, not NetworkManager's snapshot"
+        "and the bar asks for the link's strength"
 }
 
 test_the_link_reading_has_its_own_owner() {
     assert_file_contains "$SIGNAL" 'readonly property int strength: root.reading >= 0 ? root.reading : (Nmcli.active?.strength ?? 0)' \
-        "the live link wins, and NetworkManager answers when the driver cannot"
-    assert_file_contains "$SIGNAL" 'property int reading: -1' \
-        "with no-reading kept apart from no-signal"
-    assert_file_contains "$SIGNAL" 'command: ["iw", "dev", root.interfaceName, "link"]' \
-        "the reading comes from the driver"
-    assert_file_contains "$SIGNAL" 'running: root.watchable' \
-        "and is only taken while there is a link to read"
-    assert_file_contains "$SIGNAL" 'root.reading = -1;' \
-        "a dropped link forgets its last reading"
+        "the live reading wins and NetworkManager is the fallback"
+    assert_file_contains "$SIGNAL" 'path: "/proc/net/wireless"' \
+        "the live reading comes from the wireless proc table without spawning iw"
+    assert_file_contains "$SIGNAL" 'Wifi.qualityFromProc(wirelessFile.text(), root.interfaceName)' \
+        "the proc text is parsed in process"
+    assert_file_not_contains "$SIGNAL" 'command: ["iw"' \
+        "no external iw process is spawned to read the link"
+    assert_file_contains "$NMQT" '&NetworkManager::AccessPoint::signalStrengthChanged' \
+        "the access point's strength changes are connected in process"
+    assert_file_contains "$NMQT" 'void NmQt::onActiveAccessPointStrengthChanged(int strength)' \
+        "strength updates do not rebuild the whole network list"
     assert_file_contains "$NMQT" 'details[QStringLiteral("interface")] = wifiDev->interfaceName();' \
         "the interface to ask about comes from the service that owns the device"
     assert_file_not_contains "$NMCLI" 'iw", "dev"' \

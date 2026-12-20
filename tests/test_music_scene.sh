@@ -41,4 +41,16 @@ assert.equal(Scene.usesBuiltIn("quickshell", true, false, true), false);
 '
 }
 
+test_vinyl_keeps_bottom_bars_hidden_when_paused_or_no_player() {
+    command -v node >/dev/null || { skip_test "node is not installed"; return 0; }
+    check_js "vinyl mode should not revert to bottom bars when music stops" "$MUSIC_SCENE" Scene '
+assert.equal(Scene.replacesBottomBars(true, true, true, true), true);
+assert.equal(Scene.replacesBottomBars(true, true, false, true), true);
+assert.equal(Scene.replacesBottomBars(true, true, false, false), false);
+assert.equal(Scene.replacesBottomBars(false, true, true, true), false);
+assert.equal(Scene.replacesBottomBars(true, false, true, true), true);
+assert.equal(Scene.replacesBottomBars(true, false, false, true), false);
+'
+}
+
 run_tests

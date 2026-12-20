@@ -69,7 +69,7 @@ class Repo:
         args = ("grep", "-l", "-e", needle, tree, "--", glob)
         proc = self._raw(args)
         if proc.returncode == 1:
-            return set()  # git grep exits 1 when nothing matches
+            return set()
         if proc.returncode != 0:
             raise GitError(args, proc.returncode, proc.stderr.decode(errors="replace"))
         return {p for p in proc.stdout.decode("utf-8").splitlines() if p}

@@ -6,7 +6,6 @@ import Caelestia.Config
 import qs.components
 import "../../utilities/cards"
 
-// Shortcuts popout: quick toggles only (custom shortcuts come later).
 ColumnLayout {
     id: root
 

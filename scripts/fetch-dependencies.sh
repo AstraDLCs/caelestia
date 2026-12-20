@@ -3,45 +3,23 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/lib/pinned-source.sh"
+
 M3SHAPES_REV="$(<"$SCRIPT_DIR/m3shapes-revision")"
-[[ "$M3SHAPES_REV" =~ ^[0-9a-f]{40}$ ]] || {
-    echo "Invalid M3Shapes revision" >&2
-    exit 1
-}
 M3SHAPES_URL="https://github.com/soramanew/m3shapes.git"
-DEPS_DIR="${CAELESTIA_DEPS_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/caelestia-kde}"
-DEST="${DEPS_DIR}/m3shapes-${M3SHAPES_REV}"
+ROUNDED_CORNERS_URL="https://github.com/matinlotfali/KDE-Rounded-Corners.git"
 
-if [[ -f "${DEST}/CMakeLists.txt" ]]; then
-    current="$(git -C "$DEST" rev-parse HEAD 2>/dev/null || true)"
-    if [[ "$current" == "$M3SHAPES_REV" ]]; then
-        printf '%s\n' "$DEST"
-        exit 0
+M3SHAPES_DEST="$(fetch_pinned_git_source m3shapes "$M3SHAPES_URL" "$M3SHAPES_REV")" || exit 1
+
+# The shell build itself does not need the KWin effect; only the install step does.
+# Fetch it when possible, but never fail the shell dependency step if it is skipped
+# or unavailable — the installer falls back to leaving the effect off.
+if [[ "${CAELESTIA_FETCH_KWIN_EFFECTS:-1}" == "0" ]]; then
+    printf 'Skipping KDE-Rounded-Corners fetch (CAELESTIA_FETCH_KWIN_EFFECTS=0)\n' >&2
+elif [[ -f "$SCRIPT_DIR/kde-rounded-corners-revision" ]]; then
+    ROUNDED_CORNERS_REV="$(<"$SCRIPT_DIR/kde-rounded-corners-revision")"
+    if ! fetch_pinned_git_source kde-rounded-corners "$ROUNDED_CORNERS_URL" "$ROUNDED_CORNERS_REV" >/dev/null; then
+        printf 'Warning: could not fetch KDE-Rounded-Corners; the rounded corners effect will be skipped if it is unavailable at install time.\n' >&2
     fi
-    printf 'M3Shapes cache has revision %s, expected %s\n' "$current" "$M3SHAPES_REV" >&2
-    exit 1
 fi
-
-command -v git >/dev/null 2>&1 || {
-    echo "git is required to fetch M3Shapes" >&2
-    exit 1
-}
-
-mkdir -p "$DEPS_DIR"
-tmp="$(mktemp -d "${DEPS_DIR}/.m3shapes.XXXXXX")"
-cleanup() { rm -rf "$tmp"; }
-trap cleanup EXIT
-
-git clone --quiet --filter=blob:none "$M3SHAPES_URL" "$tmp"
-git -C "$tmp" fetch --quiet --depth 1 origin "$M3SHAPES_REV"
-git -C "$tmp" checkout --quiet --detach "$M3SHAPES_REV"
-
-current="$(git -C "$tmp" rev-parse HEAD)"
-[[ "$current" == "$M3SHAPES_REV" ]] || {
-    echo "M3Shapes checkout did not resolve to the pinned revision" >&2
-    exit 1
-}
-
-mv "$tmp" "$DEST"
-trap - EXIT
-printf '%s\n' "$DEST"
+printf '%s\n' "$M3SHAPES_DEST"

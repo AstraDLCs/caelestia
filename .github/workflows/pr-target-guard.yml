@@ -1,0 +1,42 @@
+# pull_request_target runs this file from the base branch, so a pull request
+# aimed at main is closed before any of its code runs. The job only comments
+# and closes; it never checks out the pull request.
+name: PR target guard
+
+on:
+  pull_request_target:
+    types: [opened, reopened, edited]
+    branches: ["main"]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  redirect:
+    # Maintainers still open release pull requests against main.
+    if: >-
+      github.event.pull_request.state == 'open' &&
+      !contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'),
+      github.event.pull_request.author_association)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Comment and close
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const number = context.payload.pull_request.number;
+            const body = [
+              'Thanks for the pull request. This repo only accepts changes against `dev`, so please reopen against dev.',
+              '',
+              `Retarget this PR with \`gh pr edit ${number} --base dev\`, then reopen it, or open a new one with \`dev\` as the base. See [CONTRIBUTING.md](https://github.com/${owner}/${repo}/blob/dev/.github/CONTRIBUTING.md).`,
+            ].join('\n');
+
+            await github.rest.issues.createComment({ owner, repo, issue_number: number, body });
+            await github.rest.pulls.update({ owner, repo, pull_number: number, state: 'closed' });

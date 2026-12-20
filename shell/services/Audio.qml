@@ -1,7 +1,6 @@
 pragma Singleton
 
 import QtQuick
-import QtMultimedia
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Pipewire
@@ -30,10 +29,15 @@ Singleton {
     property var systemSounds: []
     readonly property string systemSoundRoot: "/usr/share/sounds/"
 
-    // The capture half of `streams`: applications recording rather than playing. The
-    // nodes only exist while something is recording, which is what makes them readable
-    // as "who is listening".
     readonly property var captureStreams: root.streams.filter(stream => stream.properties?.["media.class"] === "Stream/Input/Audio")
+
+    readonly property bool visualiserInputMode: GlobalConfig.services.visualiserInput === VisualiserInput.Input
+    /// Whether the visualiser's configured capture source currently has audio to read.
+    /// Output mode watches real streams (including Plasma's transient volume feedback);
+    /// input mode only needs a usable microphone/source.
+    readonly property bool visualiserSourceActive: root.visualiserInputMode
+        ? (root.source?.ready === true && !root.sourceMuted)
+        : (root.appStreams.length > 0 || root.streams.some(stream => root.getStreamName(stream) === "libcanberra"))
 
     readonly property string selfAppName: "caelestia-shell"
 
@@ -48,8 +52,6 @@ Singleton {
 
     property var cava: null
     readonly property alias beatTracker: beatTracker
-
-    property var _sfxCache: ({})
 
     function setVolume(newVolume: real): void {
         if (sink?.ready && sink?.audio) {
@@ -129,8 +131,6 @@ Singleton {
         return stream.properties["application.name"] || stream.description || stream.name || qsTr("Unknown Application");
     }
 
-    // App-level controls operate on every stream sharing the same app name, so a
-    // single "caelestia-shell" row adjusts all of its streams together.
     function getAppVolume(stream: PwNode): real {
         if (!stream)
             return 0;
@@ -180,24 +180,12 @@ Singleton {
         }
     }
 
-    Component {
-        id: sfxComponent
-
-        SoundEffect {}
-    }
-
     function _playAudioFile(sourcePath: string, volume: real): void {
         if (volume <= 0)
             return;
 
-        let sfx = root._sfxCache[sourcePath];
-        if (!sfx) {
-            sfx = sfxComponent.createObject(root, { source: sourcePath, volume: volume });
-            root._sfxCache[sourcePath] = sfx;
-        } else {
-            sfx.volume = volume;
-        }
-        sfx.play();
+        const path = sourcePath.startsWith("file://") ? decodeURIComponent(sourcePath.slice(7)) : sourcePath;
+        Quickshell.execDetached(["pw-play", "--volume", String(Math.max(0, Math.min(1, volume))), path]);
     }
 
     function playSoundSource(sourcePath: string, enabled: bool, volume: real): void {
@@ -208,9 +196,6 @@ Singleton {
     }
 
     function playNotification(): void {
-        // The name is a setting, so a path in it would play a file from outside the bundled
-        // sounds. Everything else about it is what a sound effect already does, which is
-        // where `sounds.enabled` is honoured.
         const name = GlobalConfig.audio.sounds.notificationSound;
         if (name.includes("/"))
             return;
@@ -218,9 +203,6 @@ Singleton {
         playSoundSource(Qt.resolvedUrl("../assets/sounds/notifications/" + name), true, GlobalConfig.audio.sounds.notificationVolume);
     }
 
-    /// Plays one of the system's own sounds. The setting names a sound rather than a path, so
-    /// what it can reach is this list; returns false when it named something else, leaving the
-    /// caller to fall back to the shell's own chime.
     function playSystemSound(name: string, volume: real): bool {
         if (!GlobalConfig.audio.sounds.enabled || !name || root.systemSounds.indexOf(String(name)) < 0)
             return false;
@@ -298,7 +280,9 @@ Singleton {
                 newStreams.push(node);
 
                 const name = getStreamName(node);
-                if (name === root.selfAppName)
+                // Plasma's volume feedback is a transient libcanberra stream. It is not
+                // an app the user controls and would otherwise flash the Now Playing list.
+                if (name === root.selfAppName || name === "libcanberra")
                     continue;
                 if (!seenApps.has(name)) {
                     seenApps.add(name);

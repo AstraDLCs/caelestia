@@ -77,8 +77,6 @@ def write_key(lines: list, key: str, value: str) -> list:
             lines[index] = f"{key}={value}"
             return lines
 
-    # Append after the section's last real key, so the blank line that separates the
-    # section from the next header stays where it was.
     insert_at = end
     while insert_at > start + 1 and lines[insert_at - 1].strip() == "":
         insert_at -= 1

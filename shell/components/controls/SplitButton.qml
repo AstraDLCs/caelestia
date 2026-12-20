@@ -27,13 +27,14 @@ Row {
     property string fallbackIcon
     property string fallbackText
     property real minLeftWidth
+    readonly property string preview: root.active?.preview ?? ""
 
     property alias menuItems: menu.items
     property alias active: menu.active
     property alias recommended: menu.recommended
     property alias expanded: menu.expanded
     readonly property alias menu: menu
-    readonly property alias iconLabel: iconLabel
+    readonly property alias iconLabel: leadingIcon.iconLabel
     readonly property alias label: label
     readonly property alias stateLayer: stateLayer
     readonly property alias textRow: textRow
@@ -70,12 +71,13 @@ Row {
             anchors.horizontalCenterOffset: Math.floor(root.verticalPadding / 4)
             spacing: Tokens.spacing.small
 
-            MaterialIcon {
-                id: iconLabel
+            MenuLeadingIcon {
+                id: leadingIcon
 
-                Layout.alignment: Qt.AlignVCenter
+                preview: root.preview
+                previewSize: leadingIcon.iconLabel.implicitHeight
                 animate: true
-                text: root.active?.activeIcon ?? root.fallbackIcon
+                icon: root.active?.activeIcon ?? root.fallbackIcon
                 color: root.disabled ? Colours.disabledContent : root.textColour
                 fill: 1
             }

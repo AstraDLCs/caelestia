@@ -12,12 +12,9 @@ import qs.components.filedialog
 import qs.services
 import qs.utils
 
-// A live view of a real folder, like Plasma's Folder View: scroll through it,
-// open files, drag them out, and drop files on it to move them in.
 DesktopWidget {
     id: root
 
-    // The config carries the type's default folder, so a reset lands back on it.
     readonly property string path: frame?.config?.path ?? ""
     readonly property string folderName: path.substring(path.lastIndexOf("/") + 1) || path
     readonly property real slotWidth: Math.max(controller.iconSize * 0.6, 40) + Tokens.padding.medium * 2

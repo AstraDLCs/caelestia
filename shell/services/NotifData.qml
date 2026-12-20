@@ -8,6 +8,7 @@ import Caelestia
 import Caelestia.Config
 import qs.services
 import qs.utils
+import "notifapp.js" as NotifApp
 import "notifquery.js" as NotifQuery
 
 QtObject {
@@ -19,8 +20,6 @@ QtObject {
 
     property date time: new Date()
     property string timeStr: qsTr("now")
-    /// A toast that has only just arrived does not need to say so; the relative time earns its
-    /// place once the notification has been sitting on screen, and tells old from new in a stack.
     readonly property bool fresh: timeStr === qsTr("now")
 
     readonly property Timer timeStrTimer: Timer {
@@ -35,32 +34,26 @@ QtObject {
     property string summary
     property string body
     property string appIcon
-    // A Material Symbols name to fall back on when there is no icon theme entry to
-    // resolve through appIcon, as is the case for shell-raised notifications.
     property string materialIcon
     property string appName
     property string image
+    property string desktopEntry
     // Chromium-based browsers lead a site's notification body with its origin
     // (`<a href="https://web.whatsapp.com/">web.whatsapp.com</a>` and a blank line),
     // which pushes the message itself down. Drop that line for display only.
-    // The sender is identified in notifquery.js, where the match can be tested.
     readonly property string displayBody: NotifQuery.isChromiumSender(appName, hints?.["desktop-entry"]) ? NotifQuery.stripOrigin(body) : body
     // Body with markup stripped, for single-line previews (eliding raw markup cuts tags in half)
     readonly property string bodyPlain: notif.cleanPreview(displayBody)
     readonly property string bodyStyled: notif.cleanBody(displayBody)
-    // Summary is always shown on a single line, so collapse any whitespace too
     readonly property string summaryPlain: summary.replace(/<\/?([a-zA-Z][a-zA-Z0-9]*)\b[^>]*\/?>/gi, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim()
     property var hints
     property real expireTimeout: GlobalConfig.notifs.defaultExpireTimeout
     property int urgency: NotificationUrgency.Normal
     property bool resident
     property bool hasActionIcons
-    // A notification the shell raised itself. Kept out of the on-disk history:
-    // its actions hold live callbacks that would not survive a restart.
     property bool shellRaised
     property list<var> actions
 
-    /// Only notifications whose sender offered a reply field can be answered.
     readonly property bool hasInlineReply: notif.notification?.hasInlineReply ?? false
     readonly property string inlineReplyPlaceholder: notif.notification?.inlineReplyPlaceholder || qsTr("Reply…")
 
@@ -145,6 +138,10 @@ QtObject {
 
         function onAppNameChanged(): void {
             notif.appName = notif.notification.appName;
+        }
+
+        function onDesktopEntryChanged(): void {
+            notif.desktopEntry = notif.notification.desktopEntry ?? "";
         }
 
         function onImageChanged(): void {
@@ -246,49 +243,60 @@ QtObject {
     }
 
     function maybeTriggerDummyImageLoader(): void {
-        // Absolute image-path hints (e.g. Chromium) arrive as image://icon//abs/path, which renders as a missing icon
         if (image.startsWith("image://icon//"))
             image = "file://" + image.slice("image://icon/".length);
         if (image && !image.startsWith("image://icon/") && !image.startsWith(Paths.notifimagecache))
             dummyImageLoader.active = true;
     }
 
-    /// Runs the sender's default action, or opens the sending app when it has none.
     /// Returns false if there was nothing to do.
     function activate(): bool {
-        const action = actions.find(a => a.identifier === "default")
-            ?? actions.find(a => a.identifier === "open")
-            ?? actions.find(a => a.identifier === "run")
-            ?? (actions.length === 1 ? actions[0] : null);
+        const action = NotifApp.primaryAction(actions);
         if (action) {
-            action.invoke();
+            notif.invokeAction(action);
             return true;
         }
+        return notif.activateApp();
+    }
 
+    function activateApp(): bool {
         if (shellRaised)
             return false;
 
-        const lowerApp = (appName ?? "").toLowerCase();
-        if (lowerApp === "notify-send"
-                || lowerApp.startsWith("caelestia")
-                || lowerApp === "screenshot"
-                || lowerApp === "color picker")
+        const desktopHint = desktopEntry || hints?.["desktop-entry"];
+        if (NotifApp.isBlockedSender(appName, desktopHint))
             return false;
 
-        const desktopHint = hints?.["desktop-entry"];
-        if (desktopHint && desktopHint.toLowerCase().startsWith("caelestia"))
+        const classNamesApp = (cls, ids) => Kwin.classNamesApp(cls, ids);
+        const names = NotifApp.candidates(desktopEntry, hints?.["desktop-entry"], appIcon, appName);
+        const entry = NotifApp.findEntry(names, name => DesktopEntries.heuristicLookup(name), DesktopEntries.applications.values, classNamesApp);
+        if (NotifApp.isBlockedEntry(entry))
             return false;
 
-        const entry = DesktopEntries.heuristicLookup(desktopHint || appName);
-        if (!entry || entry.id.includes("caelestia-shell"))
-            return false;
+        const wins = NotifApp.matchingWindows(Kwin.windowList || [], names, entry, classNamesApp);
+        const activeAddr = Kwin.activeWindow && Kwin.activeWindow.address ? String(Kwin.activeWindow.address) : "";
+        const target = NotifApp.chooseWindow(wins, activeAddr);
+        const address = target?.address ? String(target.address) : "";
+        if (address.length > 0) {
+            Kwin.focusWindow(address);
+            return true;
+        }
 
         Launch.launchEntry(entry);
         return true;
     }
 
-    /// Answers a notification whose sender offered a reply field. The notification
-    /// stays put: the sender usually replaces it with the answer.
+    function invokeAction(action: var): void {
+        if (!action)
+            return;
+
+        action.invoke();
+        // The primary action means "open this", so the same window handling as a
+        // card click applies. Other actions (mark as read, reply, ...) only act.
+        if (NotifApp.opensApp(action))
+            notif.activateApp();
+    }
+
     function sendReply(text: string): void {
         const trimmed = (text ?? "").trim();
         if (!notification || !hasInlineReply || !trimmed)
@@ -331,6 +339,7 @@ QtObject {
         appIcon = notification.appIcon;
         appName = notification.appName;
         image = notification.image;
+        desktopEntry = notification.desktopEntry ?? "";
         maybeTriggerDummyImageLoader();
         expireTimeout = notification.expireTimeout;
         hints = notification.hints;

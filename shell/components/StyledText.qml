@@ -8,8 +8,6 @@ Text {
     id: root
 
     property bool animate: false
-    // A swap grows in from this scale. 0.25 for a glyph, whose swap the growth makes
-    // legible; a run of text stays at 1, where a shrink would just look like a wobble.
     property real swapFromScale: 1
 
     renderType: Text.NativeRendering

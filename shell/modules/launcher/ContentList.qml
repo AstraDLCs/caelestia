@@ -10,6 +10,7 @@ import qs.components.controls
 import qs.services
 import qs.utils
 import qs.modules.launcher.services
+import "services/switcherModel.js" as SwitcherModel
 
 Item {
     id: root
@@ -25,22 +26,18 @@ Item {
 
     property string currentWallpaperTab: "Main"
 
-    readonly property bool showWallpapers: search.text.startsWith(`${GlobalConfig.launcher.actionPrefix}wallpaper `)
-    readonly property bool showWindowSwitcher: search.text.startsWith(`${GlobalConfig.launcher.actionPrefix}windows `)
-    readonly property bool windowSwitcherGridLayout: Config.tabSwitch.layout === TabSwitchLayout.Grid
-    // The grid is laid out as 16:9 cells and the card then takes exactly the size
-    // those cells need: a card of fixed size letterboxed the previews inside
-    // their tiles, and left most of the card empty when only a couple of windows
-    // were open. The column count that gives the largest cells wins.
-    readonly property var windowSwitcherLayout: {
-        const _ = Windows.items;
-        if (!root.windowSwitcherGridLayout)
-            return null;
-        return root.switcherLayout(Math.max(1, Windows.items.length), Math.min(root.maxWidth, Tokens.sizes.launcher.browseWidth * 1.35), Math.min(root.maxHeight, Tokens.sizes.launcher.browseHeight * 0.85));
-    }
+    readonly property bool showWindowSwitcher: Windows.showing && Visibilities.launcherScreen === root.visibilities
+    readonly property bool windowSwitcherGridLayout: Config.tabSwitch.layout !== TabSwitchLayout.Caelestia
+    readonly property bool windowSwitcherCompact: Config.tabSwitch.layout === TabSwitchLayout.Icons
+    readonly property var switcherView: windowSwitcherGrid.item ?? windowSwitcherList.item
+    readonly property int switcherIndex: Windows.selectedIndex
+    readonly property real switcherAvailableWidth: Math.min(root.maxWidth, Tokens.sizes.launcher.browseWidth * 1.35)
+    readonly property var windowSwitcherLayout: root.switcherLayout(Math.max(1, Windows.rows.length))
 
-    readonly property bool showKeybinds: search.text.startsWith(`${GlobalConfig.launcher.actionPrefix}keybinds `)
-    readonly property bool showAnimations: search.text.startsWith(`${GlobalConfig.launcher.actionPrefix}animations `)
+    // Window search accepts the command prefix as literal text.
+    readonly property bool showWallpapers: !showWindowSwitcher && search.text.startsWith(`${GlobalConfig.launcher.actionPrefix}wallpaper `)
+    readonly property bool showKeybinds: !showWindowSwitcher && search.text.startsWith(`${GlobalConfig.launcher.actionPrefix}keybinds `)
+    readonly property bool showAnimations: !showWindowSwitcher && search.text.startsWith(`${GlobalConfig.launcher.actionPrefix}animations `)
     readonly property bool showAppsBrowser: root.state === "apps" && !search.text && Config.launcher.showBrowseOnEmpty
     readonly property var currentList: showWallpapers ? wallpaperList.item : (showWindowSwitcher ? (root.windowSwitcherGridLayout ? windowSwitcherGrid.item : windowSwitcherList.item) : (showAnimations ? animationsList.item : (showKeybinds ? keybindsList.item : (showAppsBrowser ? browser.item : appList.item))))
 
@@ -52,41 +49,42 @@ Item {
         return res;
     }
 
-    function switcherLayout(count: int, maxWidth: real, maxHeight: real): var {
-        const gap = Tokens.spacing.medium;
-        const margin = Tokens.padding.large;
-        const aspect = 16 / 9;
-        const availW = Math.max(1, maxWidth - margin * 2);
-        const availH = Math.max(1, maxHeight - margin * 2);
-        let best = null;
-        for (let columns = 1; columns <= count; columns++) {
-            const rows = Math.ceil(count / columns);
-            const cellW = (availW - (columns - 1) * gap) / columns;
-            const cellH = (availH - (rows - 1) * gap) / rows;
-            if (cellW <= 0 || cellH <= 0)
-                continue;
-            // Largest 16:9 cell that fits, so the previews fill their tiles.
-            const width = Math.min(cellW, cellH * aspect);
-            if (best === null || width > best.cellWidth)
-                best = {
-                    "columns": columns,
-                    "rows": rows,
-                    "cellWidth": width,
-                    "cellHeight": width / aspect
-                };
-        }
-        if (best === null)
-            return {
-                "columns": 1,
-                "rows": count,
-                "cellWidth": availW,
-                "cellHeight": availW / aspect,
-                "width": maxWidth,
-                "height": maxHeight
-            };
-        best.width = best.columns * best.cellWidth + (best.columns - 1) * gap + margin * 2;
-        best.height = best.rows * best.cellHeight + (best.rows - 1) * gap + margin * 2;
-        return best;
+    // Both Qt views adjust their index as ScriptModel inserts and removes search
+    // results. Reapply the session's selection after those changes settle.
+    function syncSwitcherIndex(): void {
+        if (switcherView && switcherView.currentIndex !== switcherIndex)
+            switcherView.currentIndex = switcherIndex;
+    }
+
+    function switcherLayout(count: int): var {
+        const inset = Tokens.padding.large;
+        // The launcher budgets for search and its own padding. Also reserve the
+        // bar and dock, the grid loader's inset, and space around the card.
+        const width = Math.max(1, root.maxWidth - root.panels.leftMargin - root.panels.rightMargin - inset * 4);
+        const height = Math.max(1, root.maxHeight - root.panels.topMargin - root.panels.bottomMargin - inset * 4);
+        const scale = Math.max(50, Math.min(150, Config.tabSwitch.previewScale)) / 100;
+        const preferred = (root.windowSwitcherCompact ? Tokens.sizes.launcher.browseTileWidth : Tokens.sizes.launcher.windowSwitcherWidth) * scale;
+        // Reserve the controls before hover, so revealing them never reflows the grid.
+        const compact = root.windowSwitcherCompact;
+        const margin = compact ? Tokens.padding.extraSmall : Tokens.padding.small;
+        const controls = GlobalConfig.tabSwitch.controlsVisibility !== "never";
+        const actionsWidth = controls ? 3 * 24 + 2 * (Tokens.spacing.extraSmall + margin) : 0;
+        const textHeight = GlobalConfig.tabSwitch.titleVisibility === "never" ? 0 : Math.ceil(gridTitleMetrics.height);
+        const caption = compact ? (textHeight ? textHeight + margin * 2 : 0)
+            : Math.max(textHeight, Tokens.padding.medium * 2) + margin * 3;
+        const iconSpace = Tokens.padding.large * 2;
+        const largestGroup = compact && Windows.session?.scope === "applications"
+            ? Windows.rows.reduce((max, row) => Math.max(max, row.windowCount), 1) : 1;
+        const badgeWidth = largestGroup > 1 ? Math.ceil(badgeMetrics.advanceWidth(String(largestGroup))) + Tokens.padding.small * 2 + margin : 0;
+        const badgeHeight = largestGroup > 1 ? Math.ceil(badgeMetrics.height) + margin * 2 : 0;
+        const minimumWidth = Math.max(actionsWidth, compact ? badgeWidth + iconSpace : 0);
+        const minimumHeight = caption + Math.max(badgeHeight, (controls ? 24 + margin : 0) + (compact ? iconSpace : Tokens.spacing.extraSmall));
+        const grid = SwitcherModel.gridLayout(count, width, height, Tokens.spacing.medium, preferred, compact, Config.tabSwitch.gridColumns, minimumWidth, minimumHeight);
+        // Keep the search field usable even when only a single compact icon remains.
+        const searchWidth = Windows.searching || !Windows.rows.length ? Math.min(width, Tokens.sizes.launcher.windowSwitcherWidth) : 0;
+        grid.panelWidth = Math.max(grid.width, searchWidth) + inset * 2;
+        grid.panelHeight = grid.height + inset * 2;
+        return grid;
     }
 
     anchors.horizontalCenter: parent.horizontalCenter
@@ -97,16 +95,6 @@ Item {
 
     clip: true
     state: showAnimations ? "animations" : (showWindowSwitcher ? "windowSwitcher" : (showKeybinds ? "keybinds" : (showWallpapers ? "wallpapers" : "apps")))
-
-    onShowWindowSwitcherChanged: {
-        if (!showWindowSwitcher) {
-            Windows.isSwitching = false;
-            Kwin.clearHighlight();
-        } else if (!Windows.isSwitching) {
-            Windows.selectedIndex = 0;
-            Windows.updateItems();
-        }
-    }
 
     states: [
         State {
@@ -132,8 +120,8 @@ Item {
 
             PropertyChanges {
                 target: root
-                implicitWidth: root.windowSwitcherGridLayout ? root.windowSwitcherLayout.width : Math.max(root.Tokens.sizes.launcher.itemWidth * 1.2, windowSwitcherList.implicitWidth)
-                implicitHeight: root.windowSwitcherGridLayout ? root.windowSwitcherLayout.height : root.Tokens.sizes.launcher.windowSwitcherHeight
+                implicitWidth: root.windowSwitcherGridLayout ? root.windowSwitcherLayout.panelWidth : Math.max(root.Tokens.sizes.launcher.itemWidth * 1.2, windowSwitcherList.implicitWidth)
+                implicitHeight: root.windowSwitcherGridLayout ? root.windowSwitcherLayout.panelHeight : Math.min(root.maxHeight, windowSwitcherList.implicitHeight || root.Tokens.sizes.launcher.windowSwitcherHeight)
             }
         },
         State {
@@ -160,6 +148,9 @@ Item {
         Wallpapers.currentMediaFilter = wallpaperSettings.mediaFilter;
     }
 
+    onSwitcherViewChanged: Qt.callLater(root.syncSwitcherIndex)
+    onSwitcherIndexChanged: Qt.callLater(root.syncSwitcherIndex)
+
     onActiveFocusChanged: {
         wallpaperSettings.mediaFilter = Wallpapers.currentMediaFilter;
     }
@@ -176,10 +167,18 @@ Item {
         }
     }
 
+    // The drawer already animates Alt+Tab. A second fade can be interrupted
+    // between releasing Alt and reopening the switcher.
     Behavior on state {
-        enabled: root.visibilities.launcher && !root.visibilities.skipLauncherAnim && root.opacity === 1
+        enabled: root.visibilities.launcher && !root.visibilities.skipLauncherAnim
+            && !root.showWindowSwitcher && root.state !== "windowSwitcher" && root.opacity === 1
 
         SequentialAnimation {
+            onRunningChanged: {
+                if (!running)
+                    root.opacity = 1;
+            }
+
             Anim {
                 target: root
                 property: "opacity"
@@ -196,6 +195,25 @@ Item {
                 type: Anim.DefaultEffects
             }
         }
+    }
+
+    FontMetrics {
+        id: gridTitleMetrics
+
+        font: root.Tokens.font.body.small
+    }
+
+    FontMetrics {
+        id: badgeMetrics
+
+        font: root.Tokens.font.label.small
+    }
+
+    Connections {
+        function onCurrentIndexChanged(): void { Qt.callLater(root.syncSwitcherIndex); }
+        function onCountChanged(): void { Qt.callLater(root.syncSwitcherIndex); }
+
+        target: root.switcherView
     }
 
     Settings {
@@ -447,10 +465,8 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
 
         sourceComponent: WindowSwitcherList {
-            search: root.search
-            visibilities: root.visibilities
-            panels: root.panels
-            content: root.content
+            availableWidth: root.switcherAvailableWidth
+            availableHeight: root.maxHeight
         }
     }
 
@@ -460,17 +476,28 @@ Item {
         asynchronous: true
         active: root.state === "windowSwitcher" && root.windowSwitcherGridLayout
 
-        anchors.fill: parent
+        // A wider search field must not add columns to the GridView.
+        anchors.centerIn: parent
+        width: root.windowSwitcherLayout.width
+        height: root.windowSwitcherLayout.height
 
         sourceComponent: WindowSwitcherGrid {
-            search: root.search
-            visibilities: root.visibilities
-            panels: root.panels
-            content: root.content
-            columns: root.windowSwitcherLayout ? root.windowSwitcherLayout.columns : 1
-            cellWidth: root.windowSwitcherLayout ? root.windowSwitcherLayout.cellWidth : 1
-            cellHeight: root.windowSwitcherLayout ? root.windowSwitcherLayout.cellHeight : 1
+            compact: root.windowSwitcherCompact
+            columns: root.windowSwitcherLayout.columns
+            cellWidth: root.windowSwitcherLayout.cellWidth
+            cellHeight: root.windowSwitcherLayout.cellHeight
         }
+    }
+
+    StyledText {
+        anchors.centerIn: parent
+        visible: root.showWindowSwitcher && Windows.rows.length === 0
+        width: parent.width - Tokens.padding.large * 2
+        horizontalAlignment: Text.AlignHCenter
+        wrapMode: Text.Wrap
+        text: Windows.searchText ? qsTr("No matching windows") : qsTr("No windows to switch to")
+        color: Colours.palette.m3onSurfaceVariant
+        font: Tokens.font.body.medium
     }
 
     Loader {
@@ -505,9 +532,11 @@ Item {
         id: empty
 
         readonly property bool cliphistMissing: root.currentList?.state === "clipboard" && !Clipboard.available
+        readonly property bool showMessage: !root.showWindowSwitcher && !root.showAppsBrowser && root.currentList?.count === 0
 
-        opacity: (!root.showAppsBrowser && root.currentList?.count === 0) ? 1 : 0
-        scale: (!root.showAppsBrowser && root.currentList?.count === 0) ? 1 : 0.5
+        visible: !root.showWindowSwitcher
+        opacity: showMessage ? 1 : 0
+        scale: showMessage ? 1 : 0.5
 
         spacing: Tokens.spacing.medium
         padding: Tokens.padding.large
@@ -584,14 +613,16 @@ Item {
         }
     }
 
+    // GridView derives its actual column count from width / cellWidth. Keep
+    // both in sync so navigation never targets a transient row during reflow.
     Behavior on implicitWidth {
-        enabled: root.visibilities.launcher && !root.visibilities.skipLauncherAnim
+        enabled: root.visibilities.launcher && !root.visibilities.skipLauncherAnim && !windowSwitcherGrid.active
 
         Anim {}
     }
 
     Behavior on implicitHeight {
-        enabled: root.visibilities.launcher && !root.visibilities.skipLauncherAnim
+        enabled: root.visibilities.launcher && !root.visibilities.skipLauncherAnim && !windowSwitcherGrid.active
 
         Anim {}
     }

@@ -55,8 +55,6 @@ private:
     QByteArray m_serverInitMsgData;
     QByteArray m_clientFinishedMsgData;
 
-    /// The commitments a client offered in CLIENT_INIT, checked against the
-    /// CLIENT_FINISH it later sends.
     QList<QByteArray> m_clientCommitments;
 
     /// The last sequence number seen from the peer. Device-to-device frames must

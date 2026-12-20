@@ -34,9 +34,6 @@ FAKE=""
 OUTPUT=""
 STATUS=0
 
-# The two config tools share one plain ini file: kwriteconfig6 rewrites it and
-# kreadconfig6 answers from it, so the script's "is this value already in place"
-# comparison is exercised for real instead of being answered from a fixture.
 write_fake_config_tools() {
     cat > "$FAKE" <<'PY'
 """Minimal kwinrulesrc reader and writer, standing in for the two config tools."""
@@ -134,10 +131,6 @@ setup_sandbox() {
     write_fake_config_tools
 
     stub_bin "$STUB_DIR" kreadconfig6 'exec python3 "$KW_RULES" get "$@"'
-    # KW_SILENT_REJECT makes the writer report success and change nothing, which is
-    # what the tool did on the VM when kwinrulesrc could not be replaced: the status
-    # says one thing and the file says another, so the read-back is the only check
-    # that can tell the two apart.
     stub_bin "$STUB_DIR" kwriteconfig6 "printf '%s %s\n' 'kwriteconfig6' \"\$*\" >> \"\$KW_CALLS\"
 if [[ -n \"\${KW_SILENT_REJECT:-}\" ]]; then
     exit 0
@@ -170,10 +163,6 @@ run_window_rules_without_kwriteconfig6() {
     STATUS=$?
 }
 
-# The frozen interface: group, key, value, in the order the script writes them. The
-# index pair comes after the five groups and before the single reload. Only the
-# writer and the reload are recorded, so the two reads the script makes per changed
-# key - before the write, and back after it - are not part of the sequence below.
 expected_calls() {
     local opacity="$1" index="${2:-$FRESH_INDEX}"
     printf '%s\n' \
@@ -219,14 +208,10 @@ expected_calls() {
         "--file $RULES_FILE --group General --key count $(count_index "$index")"
 }
 
-# What the script derives from the list: entries are comma separated, so the number
-# of entries is one more than the number of commas.
 count_index() {
     awk -F, '{ print NF }' <<< "$1"
 }
 
-# The stubs write one plain ini file, so a value is read back straight from it
-# rather than through the config tools: the assertions are about the file.
 ini_value() {
     local file="$1" group="$2" key="$3"
     awk -v group="$group" -v key="$key" '
@@ -236,9 +221,6 @@ ini_value() {
     ' "$file"
 }
 
-# kwinrulesrc as it looks once a user has added a rule of their own: their group,
-# and the index that names it. [$Version] is KWin's own metadata and stays out of
-# the list.
 write_user_rule_fixture() {
     cat > "$SANDBOX/$RULES_FILE" <<'EOF'
 [General]
@@ -258,8 +240,6 @@ update_info=kwinrules.upd:fix-rule-order
 EOF
 }
 
-# kwinrulesrc as the installer leaves it, with the index the installer writes. No
-# Order key, which is what KWin 6.7 writes: only the list and its count.
 write_installed_fixture() {
     local index="$1" count="$2"
     cat > "$SANDBOX/$RULES_FILE" <<EOF
@@ -316,25 +296,21 @@ opacityinactiverule=2
 EOF
 }
 
-# uninstall.sh runs from top to bottom and cannot be sourced, so its revert of the window
-# rules is cut out by its own first and last lines - the block that walks the shared table
-# through to the line that reports it - and run against the same stubs the installer step is
-# tested with. The table itself comes from the shared library, which is sourced alongside.
-extract_uninstall_revert() {
-    awk '
-        /^for rule_entry in/ { inside = 1 }
-        inside { print }
-        inside && /^ok "Removed the Caelestia window rules/ { exit }
-    ' "$UNINSTALL_SCRIPT"
-}
-
+# The revert lives in the shared rules library so both sides keep one table and one
+# prune implementation; run it against the same config-tool stubs as the installer step.
 run_uninstall_revert() {
     local revert="$SANDBOX/revert.sh"
     {
         printf 'set -uo pipefail\n'
         printf 'ok() { printf "  [OK]    %%s\\n" "$*"; }\n'
+        printf 'skip() { printf "  [WARN]  %%s\\n" "$*"; }\n'
         printf 'source %q\n' "$REPO_ROOT/scripts/lib/kwin-rules.sh"
-        extract_uninstall_revert
+        printf 'remove_caelestia_kwin_rules\n'
+        printf 'if (( $? == 2 )); then\n'
+        printf '    skip "kreadconfig6 is missing - the window rules list is left as it is"\n'
+        printf 'else\n'
+        printf '    ok "Removed the Caelestia window rules from kwinrulesrc"\n'
+        printf 'fi\n'
     } > "$revert"
     : > "$CALLS"
     OUTPUT="$(cd "$SANDBOX" && env PATH="$STUB_DIR:$PATH" XDG_CONFIG_HOME="$SANDBOX" KW_CALLS="$CALLS" KW_RULES="$FAKE" "$BASH_BIN" "$revert" 2>&1)"
@@ -434,8 +410,6 @@ test_only_our_groups_and_the_index_are_written() {
         esac
     done < <(calls_to "$CALLS" kwriteconfig6)
 
-    # General is written for the index pair and nothing else. Order belongs to KWin:
-    # rewriting it would reorder the user's own rules.
     assert_eq "$(printf '%s\n' \
         "--file $RULES_FILE --group General --key rules $FRESH_INDEX" \
         "--file $RULES_FILE --group General --key count $(count_index "$FRESH_INDEX")")" \
@@ -571,9 +545,6 @@ test_a_user_rule_keeps_its_place_in_the_index() {
         "a group whose name starts with a dollar is KWin's metadata and is not named"
 }
 
-# The groups and their order are written down once, in a file both scripts source. A second
-# copy is how a group gets written into kwinrulesrc but never evaluated, or how a revert
-# leaves one behind.
 test_the_rule_names_are_written_down_once() {
     local shared="$REPO_ROOT/scripts/lib/kwin-rules.sh"
 
@@ -589,7 +560,6 @@ test_the_rule_names_are_written_down_once() {
         "and neither does the uninstaller"
 }
 
-# uninstall.sh strips our names out of the index and leaves the user's rules alone:
 # the list is theirs, and deleting a name that is not ours would silently disable a
 # rule they wrote.
 test_the_revert_keeps_the_users_names_and_strips_ours() {
@@ -609,8 +579,6 @@ test_the_revert_keeps_the_users_names_and_strips_ours() {
     assert_not_contains "$(cat "$file")" "caelestia-" "every group of ours should be gone"
 }
 
-# With no name left the file has to look like it did before the install: an index
-# that names nothing, and a count of nothing, are both absent rather than empty.
 test_the_revert_removes_the_index_when_no_names_are_left() {
     have_python || return 0
     setup_sandbox

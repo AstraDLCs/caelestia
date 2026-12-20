@@ -8,22 +8,13 @@ import qs.utils
 
 /// The accessibility switches the shell can drive, and the one thing it cannot: the
 /// system text size, which belongs to KDE.
-///
-/// Everything visual the shell draws comes from its own token fonts, so enlarging the
-/// text in System Settings used to leave the shell untouched. `followSystemScale` keeps
-/// the two together by reading KDE's font size and writing it as the shell's type scale.
-/// The rest drives KWin itself: the magnifier, colour inversion and the colour-blindness
-/// filters are KWin effects, so this only loads and unloads them and reports what KWin
-/// says is loaded.
 Singleton {
     id: root
 
-    /// The point size the shell's type scale is drawn for, and the range it will follow.
     readonly property int basePointSize: 10
     readonly property real minScale: 0.5
     readonly property real maxScale: 2
 
-    /// KDE's font size in points, or 0 when KDE carries no `font` key (its default).
     property int systemPointSize: 0
     property var loadedEffects: []
     property bool screenReaderInstalled: false
@@ -56,8 +47,6 @@ Singleton {
         return root.loadedEffects.indexOf(name) >= 0;
     }
 
-    /// Loads or unloads one of KWin's effects, then re-reads the list: what the page
-    /// shows is what KWin reports, not what this side hoped the call did.
     function setEffect(name: string, on: bool): void {
         const method = on ? "loadEffect" : "unloadEffect";
         Quickshell.execDetached(["qdbus6", "org.kde.KWin", "/Effects", `org.kde.kwin.Effects.${method}`, name]);
@@ -69,10 +58,12 @@ Singleton {
             Quickshell.execDetached(["orca"]);
     }
 
-    Component.onCompleted: {
+    function refresh(): void {
         effectsProcess.running = true;
-        root.applySystemScale();
+        orcaCheck.running = true;
     }
+
+    Component.onCompleted: root.applySystemScale()
 
     onFollowSystemChanged: root.applySystemScale()
 
@@ -88,7 +79,6 @@ Singleton {
         }
     }
 
-    /// KWin applies the call asynchronously, so give it a moment before asking.
     Timer {
         id: effectsReload
 
@@ -100,15 +90,13 @@ Singleton {
         id: orcaCheck
 
         command: ["bash", "-c", "command -v orca"]
-        running: true
+        running: false
 
         stdout: StdioCollector {
             onStreamFinished: root.screenReaderInstalled = text.trim().length > 0
         }
     }
 
-    /// `~/.config/kdeglobals` is watched rather than polled: KDE writes the key when the
-    /// user changes the font, which is the only moment the value can change.
     FileView {
         id: kdeGlobals
 
@@ -119,8 +107,6 @@ Singleton {
         onFileChanged: reload()
 
         onLoaded: {
-            // `font` is a KConfig entry shaped "Family,11,-1,5,...", where the point
-            // size is the second field. No key means KDE is on its default.
             let points = 0;
             let inGeneral = false;
             for (const raw of text().split("\n")) {

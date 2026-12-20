@@ -7,7 +7,6 @@ import Quickshell.Io
 import Caelestia.Config
 import qs.services
 
-// Central manager for KDE Plasma desktop widgets (applets running on Plasma's desktop containment).
 // Plasma desktop widgets run on the Wayland BACKGROUND layer, ignoring layer-shell exclusion zones,
 // so their positions must be calculated dynamically based on Caelestia's shell exclusions (bar, sidebar, margins).
 Singleton {
@@ -58,7 +57,6 @@ Singleton {
     property bool visualizerActive: false
     property bool ready: false
 
-    // Geometry calculator for the audio visualizer (dual channel symmetric split)
     function calculateVisualizerGeometries(): var {
         if (!primaryScreen)
             return null;
@@ -68,7 +66,6 @@ Singleton {
         const visW = isSingle ? Math.round(root.usableWidth) : Math.floor((root.usableWidth - centerGap) / 2);
         const visH = Math.round(root.usableHeight * (416 / 1080));
         const rawY = Math.round(root.screenHeight - root.bottomExclusion - visH);
-        // Ensure visualizer is strictly clamped near the bottom edge
         const minY = Math.round(root.screenHeight * 0.5);
         const maxY = Math.round(root.screenHeight - root.bottomExclusion - visH);
         const visY = Math.max(minY, Math.min(maxY, rawY));
@@ -92,7 +89,6 @@ Singleton {
         };
     }
 
-    // Calculate geometries for a given widget ID (extensible for future widgets)
     function calculateWidgetGeometries(widgetId: string): var {
         switch (widgetId) {
         case "visualizer":
@@ -102,7 +98,6 @@ Singleton {
         }
     }
 
-    // Check if a widget is currently active/enabled
     function isWidgetEnabled(widgetId: string): bool {
         switch (widgetId) {
         case "visualizer":
@@ -112,7 +107,6 @@ Singleton {
         }
     }
 
-    // Enable a widget and place it at the computed geometry
     function enableWidget(widgetId: string): void {
         const geom = calculateWidgetGeometries(widgetId);
         const scriptPath = Quickshell.shellPath("scripts/export-plasma-config.sh");
@@ -136,7 +130,6 @@ Singleton {
         }
     }
 
-    // Disable and remove a widget
     function disableWidget(widgetId: string): void {
         const scriptPath = Quickshell.shellPath("scripts/export-plasma-config.sh");
 
@@ -151,7 +144,6 @@ Singleton {
         }
     }
 
-    // Set widget enabled state
     function setWidgetEnabled(widgetId: string, enabled: bool): void {
         switch (widgetId) {
         case "visualizer":
@@ -169,7 +161,6 @@ Singleton {
             enableWidget("visualizer");
     }
 
-    // Sync widget position live without re-saving appletsrc
     function syncWidgetGeometry(widgetId: string): void {
         if (!isWidgetEnabled(widgetId))
             return;
@@ -196,13 +187,11 @@ Singleton {
         }
     }
 
-    // Sync all currently active widgets
     function syncAll(): void {
         if (visualizerEffectiveEnabled)
             syncWidgetGeometry("visualizer");
     }
 
-    // Debounce rapid exclusion or geometry updates
     function scheduleSync(): void {
         if (!ready)
             return;
@@ -222,7 +211,6 @@ Singleton {
             disableWidget("visualizer");
     }
 
-    // Snapshot live visualizer state at start of edit mode
     function snapshotVisualizerState(): void {
         const scriptPath = Quickshell.shellPath("scripts/export-plasma-config.sh");
         Quickshell.execDetached(["bash", scriptPath, "visualizer", "snapshot"]);

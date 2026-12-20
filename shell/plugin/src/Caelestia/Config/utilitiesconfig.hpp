@@ -15,8 +15,6 @@ class UtilitiesToasts : public settings::ObjectNode {
     CONFIG_NODE(UtilitiesToasts, settings::ObjectNode)
 
     CONFIG_GLOBAL_PROPERTY(QString, fullscreen, u"off"_s)
-    // Which corner the toasts stack in: auto, top-left, top-right, bottom-left or
-    // bottom-right. `auto` keeps them in the bottom corner the shell has always used.
     CONFIG_GLOBAL_PROPERTY(QString, position, u"auto"_s)
     CONFIG_GLOBAL_PROPERTY(bool, configLoaded, false)
     CONFIG_GLOBAL_PROPERTY(bool, chargingChanged, true)
@@ -87,7 +85,6 @@ class UtilitiesConfig : public settings::ObjectNode {
     CONFIG_SUBOBJECT(UtilitiesVpn, vpn)
     CONFIG_SUBOBJECT(UtilitiesGameMode, gameMode)
     CONFIG_PROPERTY(bool, showKeepAwake, true)
-    CONFIG_PROPERTY(bool, showTimers, true)
     CONFIG_PROPERTY(bool, showScreenRecorder, true)
     CONFIG_PROPERTY(bool, showGifRecorder, true)
     CONFIG_PROPERTY(bool, showQuickShare, true)
@@ -98,6 +95,7 @@ class UtilitiesConfig : public settings::ObjectNode {
             vmap({ { u"id"_s, u"bluetooth"_s }, { u"enabled"_s, true } }),
             vmap({ { u"id"_s, u"mic"_s }, { u"enabled"_s, true } }),
             vmap({ { u"id"_s, u"settings"_s }, { u"enabled"_s, true } }),
+            vmap({ { u"id"_s, u"shellHealth"_s }, { u"enabled"_s, true } }),
             vmap({ { u"id"_s, u"gameMode"_s }, { u"enabled"_s, true } }),
             vmap({ { u"id"_s, u"colorpicker"_s }, { u"enabled"_s, true } }),
             vmap({ { u"id"_s, u"dnd"_s }, { u"enabled"_s, true } }),
@@ -107,6 +105,15 @@ class UtilitiesConfig : public settings::ObjectNode {
     CONFIG_PROPERTY(bool, quickTogglesCustomOrder, false)
     CONFIG_PROPERTY(int, quickTogglesPerPage, 6)
     CONFIG_GLOBAL_PROPERTY(QString, clipboardTarget, u"bar"_s)
+
+public:
+    bool syncJson(const QJsonValue& json, QList<settings::Diagnostic>& diagnostics) override {
+        if (!json.isObject())
+            return settings::ObjectNode::syncJson(json, diagnostics);
+        auto obj = json.toObject();
+        obj.remove(QStringLiteral("showTimers"));
+        return settings::ObjectNode::syncJson(obj, diagnostics);
+    }
 };
 
 } // namespace caelestia::config

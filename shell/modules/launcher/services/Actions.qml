@@ -66,7 +66,6 @@ Searcher {
 
         const aliases = ActionAliases.query(term);
         const lowerTerm = term.toLowerCase();
-        // A full command name should be selected ahead of partial localized matches.
         const exactAliases = aliases.filter(action => action.sourceName.toLowerCase() === lowerTerm);
         return [...new Set([...exactAliases, ...localized, ...aliases])];
     }

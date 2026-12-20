@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import QtMultimedia
 import Quickshell
 import Caelestia.Config
 import qs.components
@@ -47,8 +46,6 @@ Item {
             implicitHeight: width
             radius: Tokens.rounding.largeIncreased
             color: Colours.tPalette.m3surfaceContainer
-            // A 1px edge so a photo does not dissolve into the tile behind it. Pure
-            // black or white: a tinted neutral would show as a coloured fringe.
             border.width: 1
             border.color: Colours.light ? Qt.rgba(0, 0, 0, 0.1) : Qt.rgba(1, 1, 1, 0.1)
 
@@ -96,26 +93,11 @@ Item {
                 }
             }
 
-            // Videos are listed as their extracted frame, which says nothing about
-            // how the wallpaper moves. Play the real thing under the pointer.
-            Loader {
+            LazyVideo {
                 anchors.fill: parent
                 active: root.isVideo && stateLayer.containsMouse
-
-                sourceComponent: Item {
-                    MediaPlayer {
-                        source: root.previewSource
-                        autoPlay: true
-                        loops: MediaPlayer.Infinite
-                        videoOutput: previewOutput
-                    }
-                    VideoOutput {
-                        id: previewOutput
-
-                        anchors.fill: parent
-                        fillMode: VideoOutput.PreserveAspectCrop
-                    }
-                }
+                source: root.previewSource
+                fillMode: Image.PreserveAspectCrop
             }
 
             StyledRect {

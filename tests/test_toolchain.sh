@@ -5,24 +5,20 @@ set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/helpers.sh"
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/scripts/lib/toolchain.sh"
 
-# The library names the programs it trusts by absolute path so a PATH this user can write
-# cannot stand in for them. Every stub here lives on PATH, so the lookup is pointed back at
-# it; that the real lookup uses /usr/bin is covered by tests/test_tools.sh.
 system_tool() { printf '%s\n' "$1"; }
 
-# The cava release is rebuilt on every commit and publishes no .sha256 beside its archives,
-# so the archive is unpacked against the digest the release API reports for it. These tests
-# make the opt-out decision the same way a user would where that cannot be resolved, and the
-# tests that check the refusal do not.
+privileged_copy_tree() {
+    printf 'privileged_copy_tree %s\n' "$*" >> "${log:-/dev/null}"
+    return 0
+}
+
 with_unverified_allowed() {
     ( export CAELESTIA_ALLOW_UNVERIFIED_DOWNLOAD=1; "$@" )
 }
 
-# verify_download reads the published checksum with coreutils, and PATH holds only the stubs
-# in these tests, so the tools it needs are linked in beside them.
 add_coreutils() {
     local stub="$1" tool resolved
-    for tool in mktemp sha256sum cut rm cat; do
+    for tool in mktemp mkdir sha256sum cut rm cat sleep; do
         resolved="$(command -v "$tool" 2>/dev/null)" || continue
         ln -sf "$resolved" "$stub/$tool"
     done
@@ -107,8 +103,6 @@ test_install_linguist_tools_reports_failure_when_the_install_fails() {
     assert_status 1 "$status" "a failed install should be reported to the caller"
 }
 
-# "Whichever manager is on PATH" answers for the wrong package universe, which is why
-# the distro is an argument: pacman here is reachable, and still must not be used.
 test_install_linguist_tools_uses_the_named_distro_not_path() {
     local tmp stub log status
     tmp="$(new_tmpdir)"
@@ -147,6 +141,7 @@ test_install_cava_sdk_fetches_and_extracts_for_arch() {
     stub_bin "$stub" uname "echo x86_64"
     recording_stub "$stub" curl "$log"
     recording_stub "$stub" tar "$log"
+    add_coreutils "$stub"
     stub_bin "$stub" caelestia_sudo "printf 'caelestia_sudo %s\n' \"\$*\" >> '$log'
 \"\$@\""
 
@@ -166,6 +161,7 @@ test_install_cava_sdk_fetches_for_aarch64() {
     stub_bin "$stub" uname "echo aarch64"
     recording_stub "$stub" curl "$log"
     recording_stub "$stub" tar "$log"
+    add_coreutils "$stub"
     stub_bin "$stub" caelestia_sudo "printf 'caelestia_sudo %s\n' \"\$*\" >> '$log'
 \"\$@\""
 
@@ -184,6 +180,7 @@ test_install_cava_sdk_maps_debian_to_ubuntu() {
     stub_bin "$stub" uname "echo x86_64"
     recording_stub "$stub" curl "$log"
     recording_stub "$stub" tar "$log"
+    add_coreutils "$stub"
     stub_bin "$stub" caelestia_sudo "printf 'caelestia_sudo %s\n' \"\$*\" >> '$log'
 \"\$@\""
 
@@ -214,6 +211,7 @@ test_install_cava_sdk_extraction_ignores_the_archive_ownership() {
     stub_bin "$stub" uname "echo x86_64"
     recording_stub "$stub" curl "$log"
     recording_stub "$stub" tar "$log"
+    add_coreutils "$stub"
     stub_bin "$stub" caelestia_sudo "printf 'caelestia_sudo %s\n' \"\$*\" >> '$log'
 \"\$@\""
 
@@ -295,8 +293,6 @@ test_the_cava_sdk_archive_is_checked_against_the_digest_the_release_reports() {
     digest="$(printf 'cava sdk\n' | sha256sum | cut -d' ' -f1)"
 
     stub_bin "$stub" uname "echo x86_64"
-    # The API names the digest for the archive, and the download writes those same bytes to
-    # whatever -o names.
     stub_bin "$stub" curl "case \"\$*\" in
     *api.github.com*) printf '%s' '{\"assets\":[{\"name\":\"cava-x86_64-arch.tar.gz\",\"digest\":\"sha256:$digest\"}]}' ;;
     *) while [[ \$# -gt 0 ]]; do
@@ -304,8 +300,6 @@ test_the_cava_sdk_archive_is_checked_against_the_digest_the_release_reports() {
            shift
        done ;;
 esac"
-    # jq answers the way the release does: this test is about the digest reaching the check,
-    # not about parsing the fixture above.
     stub_bin "$stub" jq "cat >/dev/null
 printf '%s\n' 'sha256:$digest'"
     recording_stub "$stub" tar "$log"

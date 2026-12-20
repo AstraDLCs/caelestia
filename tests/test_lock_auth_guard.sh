@@ -9,7 +9,6 @@ AUTH_HANDLER="$REPO_ROOT/src/kde/shells/caelestia.desktop/contents/lockscreen/co
 PASSWORD_PILL="$REPO_ROOT/src/kde/shells/caelestia.desktop/contents/lockscreen/components/PasswordPill.qml"
 LOCKSCREEN_UI="$REPO_ROOT/src/kde/shells/caelestia.desktop/contents/lockscreen/LockScreenUi.qml"
 
-# Prints one QML function's body.
 qml_function() {
     awk -v name="$2" '
         $0 ~ "^    function " name "\\(" { capture = 1 }
@@ -102,22 +101,33 @@ test_no_artificial_blocking_booleans() {
         "AuthHandler must not set artificial localGraceLocked locks"
 }
 
-test_about_to_suspend_only_clears_password() {
+test_about_to_suspend_clears_password_and_aborts_face() {
     local qml
     qml="$(cat "$LOCKSCREEN_UI")"
 
-    assert_contains "$qml" 'function onAboutToSuspend() { root.clearPassword(); }' \
-        "onAboutToSuspend should only clear password matching upstream"
+    assert_contains "$qml" 'function onAboutToSuspend() { root.clearPassword(); authHandler.abortFaceAuth(); }' \
+        "onAboutToSuspend should clear the password and stop an active face scan"
 }
 
-test_prompt_for_secret_respects_show_prompt() {
-    local qml
+test_pam_messages_are_not_english_matched() {
+    local qml handle
     qml="$(cat "$AUTH_HANDLER")"
+    handle="$(qml_function "$AUTH_HANDLER" handleMessage)"
 
-    assert_contains "$qml" 'activeAuthenticator.showPrompt' \
-        "onPromptForSecretChanged should check showPrompt matching upstream before handling message"
-    assert_contains "$qml" 'lower === "password:" || lower === "password" || lower === "passwd:" || lower === "passwd"' \
-        "handleMessage should filter out raw secret prompt strings"
+    assert_not_contains "$qml" 'extractTimeInSeconds' \
+        "PAM message handling must not parse English-only duration units"
+    assert_not_contains "$qml" 'stripTimeLines' \
+        "PAM messages must be shown verbatim instead of stripping lines by English text"
+    assert_not_contains "$qml" 'lower === "password:"' \
+        "handleMessage must not filter prompts by English text"
+    assert_not_contains "$qml" 'handleMessage(activeAuthenticator.prompt' \
+        "PAM prompts must not be routed through handleMessage"
+    assert_contains "$qml" 'function onLoginFailedDelayStarted(' \
+        "lockout countdown should come from kscreenlocker's structured delay signal"
+    assert_contains "$qml" 'if (seconds >= 60)' \
+        "sub-minute PAM delays must not trigger the minute-based lockout banner"
+    assert_contains "$handle" 'root.authMessage = msg;' \
+        "handleMessage should display the PAM message verbatim"
 }
 
 test_heartbeat_timer_guards_active_prompts() {

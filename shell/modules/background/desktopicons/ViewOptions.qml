@@ -96,7 +96,6 @@ Item {
                             required property var modelData
 
                             type: TextButton.Tonal
-                            // Shown as chosen only while it keeps applying, under auto-arrange.
                             internalChecked: DesktopLayout.autoArrange && DesktopLayout.sortKey === modelData.key
                             text: modelData.label
                             onClicked: root.controller?.sortBy(modelData.key)

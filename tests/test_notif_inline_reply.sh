@@ -35,7 +35,6 @@ test_sidebar_offers_the_reply_field_without_expanding() {
 
     assert_contains "$notif" 'readonly property bool canReply: root.modelData?.hasInlineReply ?? false' \
         "the row must know whether the sender offered a reply"
-    # A box you have to discover an expansion gesture for is a box nobody types in.
     assert_contains "$notif" 'visible: root.canReply' \
         "the reply field must be visible on a collapsed row"
     assert_contains "$notif" 'root.replyHeight' \

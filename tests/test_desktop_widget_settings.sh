@@ -18,8 +18,6 @@ LAYOUT="$REPO_ROOT/shell/services/DesktopLayout.qml"
 WINDOW="$REPO_ROOT/shell/modules/drawers/ContentWindow.qml"
 WIDGETS="$DESKTOP/desktopicons/widgets"
 
-# The body of a top-level QML function: from its signature to the closing brace at
-# the same indent, so a test can talk about one function rather than a whole file.
 function_body() {
     awk -v name="$2" '
         index($0, "function " name "(") { capture = 1 }
@@ -100,9 +98,6 @@ test_the_form_starts_afresh_for_each_opening() {
 }
 
 test_the_card_edge_is_drawn_above_what_plugins_paint() {
-    # The wallpaper depth plugin redraws the wallpaper's foreground above the widgets,
-    # so anything drawn inside the icons layer vanishes under it. The desktop's own
-    # chrome lives in its own layer, above every background widget.
     local overlay="$DESKTOP/DesktopOverlay.qml"
     assert_file_exists "$overlay"
     assert_file_contains "$BIG" 'readonly property rect edgeRect' "a card must report where its edge goes"
@@ -116,23 +111,16 @@ test_the_card_edge_is_drawn_above_what_plugins_paint() {
 }
 
 test_the_chrome_draws_only_for_cards_that_are_shown() {
-    # The tiles map holds the small icons as well as the cards, and none of them has
-    # an edge. Drawing an edge per tile threw on every icon on the desktop.
     local overlay="$DESKTOP/DesktopOverlay.qml"
     assert_file_contains "$ICONS" 'readonly property var cardTiles' "the icons layer must say which tiles are cards"
     assert_file_contains "$overlay" 'root.icons.cardTiles' "the overlay must ask for those, not for every tile"
     assert_file_not_contains "$overlay" 'Object.values(root.icons.tiles)' "iterating the tile map draws an edge for icons that have none"
     assert_file_contains "$overlay" 'property DesktopIcons icons' "the overlay must know the type it draws, or nothing checks this"
-    # The chrome is above the desktop rather than inside it, so it does not inherit
-    # the card's -- or the desktop's -- visibility. Both have to be told to it.
     assert_file_contains "$BIG" 'edgeShown: root.visible && ' "a hidden card must draw no chrome"
     assert_file_contains "$overlay" 'visible: root.icons !== null && root.icons.visible' "and the overlay must go when the desktop does"
 }
 
 test_the_selection_box_is_drawn_above_what_plugins_paint() {
-    # Dragging on the desktop draws a selection box. It sat at z: 50 inside the icons
-    # layer, which is still below the wallpaper depth foreground's z: 8 -- a different
-    # layer, so no z inside the icons could win.
     local overlay="$DESKTOP/DesktopOverlay.qml"
     assert_file_contains "$ICONS" 'readonly property bool bandShown: bandArea.bandShown' "the drag must report whether the box is up"
     assert_file_contains "$ICONS" 'readonly property rect bandRect: Qt.rect(root.x + bandArea.bandRect.x' "the box must be handed over in window coordinates"
@@ -144,7 +132,6 @@ test_the_selection_box_is_drawn_above_what_plugins_paint() {
 }
 
 test_the_panel_never_swallows_a_click_meant_for_something_else() {
-    # A full-surface click-catcher sits above the desktop's menus and eats their clicks.
     assert_file_not_contains "$PANEL" 'enabled: root.open' "the panel must not cover the desktop with a backdrop"
     assert_file_not_contains "$PANEL" 'onPressed: root.close()' "clicks outside the panel belong to the desktop"
     assert_file_contains "$PANEL" 'onClicked: root.close()' "the panel needs its own way out"
@@ -158,16 +145,12 @@ test_the_panel_opens_away_from_the_widget_it_edits() {
     assert_contains "$place" 'a.x + a.width + gap' "it must be able to open to the right of the card"
     assert_contains "$place" 'a.x - w - gap' "it must be able to open to the left of the card"
     assert_contains "$place" 'a.y + a.height + gap' "it must be able to open under the card"
-    # The clamp lives in the panel's own card, so both panels keep themselves on screen
-    # instead of each repeating the arithmetic.
     assert_file_contains "$DESKTOP/desktopicons/DesktopPanel.qml" 'Math.min(root.parent.width - root.width - root.edge, root.target.x)' "the panel must stay on screen"
     assert_contains "$(function_body "$ICONS" openWidgetSettings)" 'width: tile.width' "the screen must hand over the card's rectangle, not a point"
     assert_file_contains "$LAYOUT" 'signal widgetSettingsRequested(string screenName, var rect, string id)' "the request carries that rectangle across"
 }
 
 test_the_panel_is_in_the_window_s_input_mask() {
-    # A layer window only accepts clicks inside its input region. Every popup the
-    # window draws has to say it is open, or its clicks fall through to the desktop.
     assert_file_contains "$WINDOW" 'readonly property var desktopPopups: [viewOptions, widgetGallery, widgetSettings]' "the panels report being open through one list"
     assert_file_contains "$WINDOW" 'root.desktopPopups.some(popup => popup.open)' "and the window asks all of them at once"
     assert_file_contains "$WINDOW" 'root.desktopMenus.some(menu => menu.expanded)' "the desktop's menus the same way"
@@ -180,8 +163,6 @@ test_the_panel_is_only_as_tall_as_its_fields() {
 }
 
 test_both_panels_hang_off_one_card() {
-    # The gallery and the inspector differ only in what they hold: the elevation, the
-    # fold, the click catcher and the clamped placement are the same in both.
     local shared="$DESKTOP/desktopicons/DesktopPanel.qml"
     assert_file_exists "$shared"
     assert_file_contains "$shared" 'Behavior on scale' "the fold belongs to the shared card"
@@ -221,6 +202,22 @@ test_the_calendar_shares_the_month_and_lists_the_day() {
     assert_file_contains "$WIDGETS/CalendarWidget.qml" 'cfg.showEvents' "the agenda must be switchable"
 }
 
+test_the_calendar_fits_the_card_it_is_given() {
+    local month="$REPO_ROOT/shell/components/CalendarMonth.qml"
+    assert_file_contains "$month" 'readonly property real naturalWidth' "the month must measure its own layout from the configured fonts"
+    assert_file_contains "$month" 'TextMetrics {' "the natural size must come from the fonts, not hard-coded pixels"
+    assert_file_contains "$month" 'Layout.minimumHeight: root.gridHeight' "six legible rows must be the grid's floor, so it cannot be compressed"
+    assert_eq "1" "$(grep -cF -- 'Layout.fillHeight: true' "$month")" "only the month grid may absorb spare height, not the navigation row"
+    check_qml_function "the scale fits the month inside the card and stays readable at the extremes" "$WIDGETS/CalendarWidget.qml" fittedScale '
+assert.ok(Math.abs(fittedScale(240, 312, 269, 268) - 240 / 269) < 1e-9);
+assert.ok(Math.abs(fittedScale(242, 312, 269, 268) - 242 / 269) < 1e-9);
+assert.ok(Math.abs(fittedScale(600, 200, 269, 268) - 200 / 268) < 1e-9);
+assert.strictEqual(fittedScale(120, 219, 269, 268), 0.6);
+assert.strictEqual(fittedScale(1200, 1200, 269, 268), 1.25);'
+    assert_file_contains "$WIDGETS/CalendarWidget.qml" 'month.naturalWidth, month.naturalHeight' "the widget must fit the month from its measured layout"
+    assert_file_contains "$WIDGETS/CalendarWidget.qml" 'Layout.minimumWidth:' "the agenda must not squeeze the month below its fitted width"
+}
+
 test_the_weather_widget_only_shows_the_days_that_fit() {
     assert_file_contains "$WIDGETS/WeatherWidget.qml" 'Math.floor((root.height - 96) / 24)' "the forecast must fit the card it is in"
     assert_file_contains "$WIDGETS/WeatherWidget.qml" 'cfg.showForecast' "the forecast must be switchable"
@@ -252,9 +249,6 @@ test_the_sticker_plays_an_animated_image() {
 }
 
 test_the_panel_requests_keyboard_focus_when_open() {
-    # The settings form holds text inputs (command, label, glyph). Under Wayland layershell,
-    # a window with keyboardFocus: None receives no key events, so the window must request
-    # keyboard focus while the settings panel is open.
     assert_file_contains "$WINDOW" 'readonly property bool wantsKeyboard: panels.wantsKeyboard || widgetSettings.open' "the window must request keyboard focus while widget settings are open"
 }
 
@@ -322,8 +316,6 @@ test_a_card_edge_is_always_visible() {
 }
 
 test_a_card_with_no_background_draws_no_border() {
-    # Turning the background off removes the card, so the edge goes with it. The theme's
-    # own frameless widgets are a different case and keep theirs.
     assert_file_contains "$BIG" 'readonly property bool backgroundOff: !isGroup && (config.background === false || config.frameless === true)' "the user's toggle must be told apart from the type's own look"
     assert_file_contains "$BIG" 'readonly property bool frameless: !isGroup && (info.frameless === true || root.backgroundOff)' "a turned-off background is still frameless"
     assert_file_contains "$BIG" '(root.frameless ? 0 : 1)' "and a card with no background draws no edge of its own"

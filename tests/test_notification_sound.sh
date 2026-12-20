@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 # suite: fast
 #
-# The notification sound is the one sound with a name that comes from a setting, and it used to
-# be played by a path that skipped the switch every other sound effect honours.
 
 set -uo pipefail
 
@@ -30,8 +28,6 @@ test_the_notification_sound_follows_the_sounds_switch() {
         "which is the one place the switch is read"
 }
 
-# The name is a setting, so a path in it would play a file from anywhere on the machine on
-# the shell's behalf.
 test_the_notification_sound_name_cannot_leave_the_bundled_sounds() {
     local block
     block="$(play_notification_block)"

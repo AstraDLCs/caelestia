@@ -1,19 +1,39 @@
 .pragma library
 
-// Tray icon identity and ordering. Per-icon settings are keyed by a value that
-// survives the notifier id changing between launches, which is what makes a pinned
-// or hidden icon stay that way after the app restarts.
-//
-// Kept free of QML types so the rules can be tested on their own; TrayRegistry.qml
-// owns the state.
-
 function pidOf(id) {
     const match = /^(\d+)-\d+$/.exec(id);
     return match ? match[1] : "";
 }
 
-// A notifier that ships no theme icon (a pixmap) names nothing stable, so it keeps
-// its id as its key.
+function isGenericId(id) {
+    return /^chrome_status_icon_\d+$/.test(String(id ?? ""));
+}
+
+function commOfLabel(label, comms) {
+    const normalize = value => String(value ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    const needle = normalize(label);
+    if (needle.length < 2)
+        return "";
+    let best = "";
+    let bestScore = 0;
+    for (const comm of comms ?? []) {
+        const candidate = normalize(comm);
+        if (candidate.length < 2)
+            continue;
+        const exact = candidate === needle;
+        const words = needle.split(" ");
+        const token = words.includes(candidate) || words.join("") === candidate.replace(/ /g, "");
+        if (!exact && !token)
+            continue;
+        const score = exact ? 1000 : candidate.length;
+        if (score > bestScore) {
+            best = comm;
+            bestScore = score;
+        }
+    }
+    return best;
+}
+
 function themeIconName(icon) {
     if (!icon || !icon.startsWith("image://icon/"))
         return "";
@@ -43,18 +63,15 @@ function iconNameOf(key) {
     return String(key ?? "").replace(/^(proc|icon):/, "");
 }
 
-// A title read by a person names the app ("Cachy-Update"); a notifier id, bus name, or
-// Chromium status icon id names the plumbing, and the alias the icon name gives is longer than any of them.
 function readableTitle(title) {
     const value = String(title ?? "").trim();
     if (value.length === 0)
         return "";
-    if (/^\d+-\d+$/.test(value) || value.startsWith("org.kde.StatusNotifierItem") || /^chrome_status_icon_\d+$/.test(value))
+    if (/^\d+-\d+$/.test(value) || value.startsWith("org.kde.StatusNotifierItem") || isGenericId(value))
         return "";
     return value;
 }
 
-// hidden wins over visible: an icon in both lists stays hidden.
 function stateOf(key, hidden, visible) {
     if (hidden.includes(key))
         return "hidden";
@@ -63,8 +80,6 @@ function stateOf(key, hidden, visible) {
     return "collapsed";
 }
 
-// Whether a list already says what the next one would: writing it again only costs a
-// config write and a redraw of everything that reads it.
 function sameList(a, b) {
     const left = a ?? [];
     const right = b ?? [];
@@ -77,8 +92,6 @@ function sameList(a, b) {
     return true;
 }
 
-// Rows carry a `key`. Listed keys come first, in the order the list gives them;
-// everything else follows in the order it was handed in.
 function ordered(rows, order) {
     if (order.length === 0)
         return rows;

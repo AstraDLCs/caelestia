@@ -7,8 +7,6 @@ import Caelestia.Config
 import qs.components
 import qs.services
 
-// The default sink or source: a glyph that fills up with the level, the percentage
-// beside it, and the device it belongs to. Click the glyph to mute, scroll to change.
 DesktopWidget {
     id: root
 
@@ -83,8 +81,6 @@ DesktopWidget {
                 fontStyle: Tokens.font.icon.size(root.glyphPoints).build()
             }
 
-            // The same glyph again, in the accent colour, clipped bottom-up to the
-            // level: the part above the clip is the part that is not filled.
             Item {
                 anchors.left: track.left
                 anchors.right: track.right

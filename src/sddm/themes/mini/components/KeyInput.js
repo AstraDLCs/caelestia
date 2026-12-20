@@ -1,10 +1,5 @@
 .pragma library
 
-// The mini theme feeds the password buffer from raw key events. Control keys can
-// carry one-character text too (Enter is "\r", Tab is "\t", Escape is "\u001b"),
-// so text length alone is not enough to decide whether the key typed something.
-// Without this filter the first key that dismisses the welcome screen - including
-// the key that wakes the display - lands in the password field as a character.
 function isPrintable(text) {
     if (!text || text.length !== 1)
         return false;

@@ -123,7 +123,6 @@ def registry_texts_and_targets() -> tuple[list[str], set[tuple[int, str]]]:
                 texts.append(" ".join([slabel, plabel, cat_label] + skw))
                 targets.add((cat_idx, sk))
 
-    # Add generated rows from PageRowIndex
     for row in GENERATOR.collect_rows():
         targets.add((int(row["pageIdx"]), str(row["subPage"])))
         words = [str(row["label"]), str(row["description"] or ""), str(row["section"] or "")]
@@ -206,7 +205,6 @@ def main() -> int:
     settings = setting_labels()
     headers = block_labels("SectionHeader")
     excluded = GENERATOR.context_files()
-    # Rows on a page that describes a picked object are not a search gap.
     settings = [row for row in settings if Path(row[1]).stem not in excluded]
     unnamed_settings = [row for row in settings if not named(row[0], index)]
     unnamed_headers = [row for row in headers if not named(row[0], index)]

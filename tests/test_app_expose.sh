@@ -96,4 +96,16 @@ test_the_dock_hides_end_task_for_nexus() {
         "the end task button should have a visible binding"
 }
 
+test_the_dock_can_end_a_task() {
+    local dock
+    dock="$(cat "$DOCK")"
+
+    # The options-object overload needs Quickshell.Io imported for ProcessContext,
+    # which this file does not import; the command array works without it.
+    assert_not_contains "$dock" 'execDetached({ command:' \
+        "ending a task must not depend on the ProcessContext module import"
+    assert_contains "$dock" 'Quickshell.execDetached(["kill", "-15", String(toplevel.pid)])' \
+        "ending a task must signal the process directly"
+}
+
 run_tests

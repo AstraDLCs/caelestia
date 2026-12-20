@@ -27,7 +27,6 @@ ConnectedRect {
     property real fontTo: 99
     property real fontStepSize: 1
 
-    // Column geometry, mirrored by the page header so every column lines up.
     // Explicit preferred widths keep the sum equal to the row width so the
     // layout never squeezes the label column below its 30% share.
     readonly property real labelW: Math.round(rowLayout.width * 0.3)
@@ -46,14 +45,11 @@ ConnectedRect {
         anchors.margins: Tokens.padding.medium
         anchors.leftMargin: Tokens.padding.largeIncreased
         anchors.rightMargin: Tokens.padding.largeIncreased
-        // Tight gaps so the reset buttons sit close to the sliders and the
-        // two value columns keep as much width as possible
         spacing: Tokens.spacing.extraSmall
 
         ColumnLayout {
             id: labelCol
 
-            // Fixed share of the row: long labels elide instead of pushing the columns
             Layout.preferredWidth: root.labelW
             spacing: 0
 
@@ -78,7 +74,6 @@ ConnectedRect {
         CustomSpinBox {
             id: scaleBox
 
-            // Splits the remaining width with the Font column so every row lines up
             Layout.preferredWidth: root.colW
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignVCenter

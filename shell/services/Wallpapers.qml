@@ -9,6 +9,7 @@ import Caelestia.Config
 import Caelestia.Models
 import qs.services
 import qs.utils
+import "skwdrenderer.js" as SkwdRenderer
 
 Searcher {
     id: root
@@ -18,15 +19,16 @@ Searcher {
     readonly property string fallback: Quickshell.shellPath("assets/wallpaper.webp")
 
     property bool hasSkwd: false
-    property bool previousWallpaperEnabledState: false
+    readonly property bool externalEngine: root.hasSkwd && root.actualCurrent !== "" && !GlobalConfig.background.wallpaperEnabled
+    property int rendererMisses: 0
+    property int repairAttempts: 0
+    property real lastRepairAt: 0
+    property bool repairing: false
     readonly property bool previewing: previewPath !== ""
     readonly property string current: previewing ? previewPath : actualCurrent
     property string previewPath
     property string actualCurrent
-    // One picture per output, stored as `{ "<screen name>": "<path>" }`. Only consulted
-    // when the per-screen setting is on; without an entry a screen keeps the global one.
     property var screenPaths: ({})
-    // Scaling picked for each output's own picture. -1 (absent) means the shared setting.
     readonly property string screenFillModesPath: `${Paths.state}/wallpaper/screen-fill-modes.json`
     property var screenFillModes: ({})
     property var videoThumbs: ({})
@@ -217,11 +219,6 @@ Searcher {
     }
 
     function preview(path: string): void {
-        if (!previewing) {
-            previousWallpaperEnabledState = GlobalConfig.background.wallpaperEnabled;
-            GlobalConfig.background.wallpaperEnabled = true;
-        }
-
         previewPath = path;
         previewColourOf(path);
     }
@@ -233,10 +230,6 @@ Searcher {
     }
 
     function stopPreview(): void {
-        if (previewing) {
-            GlobalConfig.background.wallpaperEnabled = previousWallpaperEnabledState;
-        }
-
         previewPath = "";
         previewColoursState.stop();
     }
@@ -397,6 +390,32 @@ Searcher {
         }
     }
 
+    function noteRendererSeen(seen: bool): void {
+        const decision = SkwdRenderer.decide({
+            external: root.externalEngine && !root.repairing,
+            rendererSeen: seen,
+            misses: root.rendererMisses,
+            repairing: root.repairing,
+            attempts: root.repairAttempts,
+            lastRepairAt: root.lastRepairAt,
+            now: Date.now()
+        });
+
+        if (decision === "reset") {
+            root.rendererMisses = 0;
+            root.repairAttempts = 0;
+        } else if (decision === "count") {
+            root.rendererMisses += 1;
+        } else if (decision === "repair") {
+            Logger.log("[wallpapers] the external wallpaper renderer is gone, re-applying");
+            root.rendererMisses = 0;
+            root.repairAttempts += 1;
+            root.lastRepairAt = Date.now();
+            root.repairing = true;
+            repairProcess.running = true;
+        }
+    }
+
     list: filteredList
     key: "relativePath"
     useFuzzy: GlobalConfig.launcher.useFuzzy.wallpapers
@@ -532,6 +551,34 @@ Searcher {
             const hasSkwd = (code === 0);
             root.hasSkwd = hasSkwd;
             root.applyWallpaperEngine();
+        }
+    }
+
+    Timer {
+        interval: 10000
+        repeat: true
+        running: root.externalEngine
+        triggeredOnStart: true
+        onTriggered: probeProcess.running = true
+    }
+
+    Process {
+        id: probeProcess
+
+        command: ["pgrep", "-x", "skwd-wall-(vk|still|scene|draw)"]
+        onExited: code => root.noteRendererSeen(code === 0)
+    }
+
+    Process {
+        id: repairProcess
+
+        // skwd-helm is the control client; a source build ships the same verbs in
+        // skwd-wall-v2, which is always present when skwd is.
+        command: ["sh", "-c", 'if command -v skwd-helm >/dev/null 2>&1; then exec skwd-helm apply "$1"; fi; exec skwd-wall-v2 apply "$1"', "--", root.actualCurrent]
+        onExited: code => {
+            root.repairing = false;
+            if (code === 127)
+                Logger.log("[wallpapers] no skwd control client, cannot restart the external wallpaper renderer");
         }
     }
 }

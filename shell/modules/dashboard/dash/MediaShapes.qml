@@ -31,6 +31,8 @@ Item {
         Colours.palette.m3tertiary
     ]
     readonly property bool isPlaying: Players.active?.isPlaying ?? false
+    readonly property bool audioSourceActive: Audio.visualiserSourceActive || root.isPlaying
+    readonly property bool audioActive: root.hasAudio || root.isPlaying || root.beatPulse > 0.01
     readonly property real speedMultiplier: Config.general.mediaGifSpeedAdjustment > 0
         ? (Config.general.mediaGifSpeedAdjustment / 300)
         : 1.0
@@ -115,61 +117,82 @@ Item {
         }
     }
 
+    function advance(dt: real): void {
+        root.lastMorphTime += dt * 1000.0;
+        const active = root.hasAudio && (root.isPlaying || root.rawBass > 0.04);
+
+        const targetBass = active ? root.rawBass : 0.0;
+        const targetEnergy = active ? root.rawEnergy : 0.0;
+
+        const attackRate = 20.0;
+        const decayRate = active ? 4.0 : 6.0;
+        const bassRate = targetBass > root.smoothBass ? attackRate : decayRate;
+        const energyRate = targetEnergy > root.smoothEnergy ? attackRate : decayRate;
+        root.smoothBass += (targetBass - root.smoothBass) * Math.min(1.0, bassRate * dt);
+        root.smoothEnergy += (targetEnergy - root.smoothEnergy) * Math.min(1.0, energyRate * dt);
+
+        const breathSpeed = active
+            ? ((root.currentBpm / 120.0) * (0.6 + root.smoothEnergy * 2.0))
+            : 0.4;
+        root.breathPhase = (root.breathPhase + dt * breathSpeed * 2.0 * Math.PI) % (2.0 * Math.PI);
+
+        root.beatPulse = Math.max(0.0, root.beatPulse - dt * 4.5);
+
+        if (active) {
+            const tempoSpin = (root.currentBpm / 60.0) * 30.0;
+            const bassSpin = root.smoothBass * 70.0;
+            root.baseRotation = (root.baseRotation + (tempoSpin + bassSpin) * dt) % 360.0;
+        } else {
+            root.baseRotation = (root.baseRotation + 8.0 * dt) % 360.0;
+        }
+
+        if (!active && root.lastMorphTime > 2500.0 && materialShape.shape !== MaterialShape.Circle) {
+            materialShape.shape = MaterialShape.Circle;
+            root.lastMorphTime = 0.0;
+        }
+    }
+
+    onAudioSourceActiveChanged: {
+        if (!root.audioSourceActive) {
+            root.hasAudio = false;
+            root.rawBass = 0.0;
+            root.rawEnergy = 0.0;
+        }
+    }
+
     Loader {
-        active: root.visible
+        active: root.visible && root.audioSourceActive
         sourceComponent: ServiceRef {
             service: Audio.cava
         }
     }
 
     Loader {
-        active: root.visible
+        active: root.visible && root.audioSourceActive
         sourceComponent: ServiceRef {
             service: Audio.beatTracker
         }
     }
 
+    // Playback drives the shape every frame; the idle drift only needs a few frames a
+    // second. Keeping a FrameAnimation running while nothing plays repaints the whole
+    // dashboard window at display rate for a barely visible breathing effect.
     FrameAnimation {
         id: frameAnim
 
-        // The whole visualiser is decoration: no frames, no spin, no swell.
-        running: root.visible && root.active && Tokens.anim.enabled
+        running: root.visible && root.active && Tokens.anim.enabled && root.audioActive
 
-        onTriggered: {
-            const dt = Math.min(frameTime, 0.05);
-            root.lastMorphTime += dt * 1000.0;
-            const active = root.hasAudio && (root.isPlaying || root.rawBass > 0.04);
+        onTriggered: root.advance(Math.min(frameTime, 0.05))
+    }
 
-            const targetBass = active ? root.rawBass : 0.0;
-            const targetEnergy = active ? root.rawEnergy : 0.0;
+    Timer {
+        id: idleTimer
 
-            const attackRate = 20.0;
-            const decayRate = active ? 4.0 : 6.0;
-            const bassRate = targetBass > root.smoothBass ? attackRate : decayRate;
-            const energyRate = targetEnergy > root.smoothEnergy ? attackRate : decayRate;
-            root.smoothBass += (targetBass - root.smoothBass) * Math.min(1.0, bassRate * dt);
-            root.smoothEnergy += (targetEnergy - root.smoothEnergy) * Math.min(1.0, energyRate * dt);
+        interval: 100
+        repeat: true
+        running: root.visible && root.active && Tokens.anim.enabled && !root.audioActive
 
-            const breathSpeed = active
-                ? ((root.currentBpm / 120.0) * (0.6 + root.smoothEnergy * 2.0))
-                : 0.4;
-            root.breathPhase = (root.breathPhase + dt * breathSpeed * 2.0 * Math.PI) % (2.0 * Math.PI);
-
-            root.beatPulse = Math.max(0.0, root.beatPulse - dt * 4.5);
-
-            if (active) {
-                const tempoSpin = (root.currentBpm / 60.0) * 30.0;
-                const bassSpin = root.smoothBass * 70.0;
-                root.baseRotation = (root.baseRotation + (tempoSpin + bassSpin) * dt) % 360.0;
-            } else {
-                root.baseRotation = (root.baseRotation + 8.0 * dt) % 360.0;
-            }
-
-            if (!active && root.lastMorphTime > 2500.0 && materialShape.shape !== MaterialShape.Circle) {
-                materialShape.shape = MaterialShape.Circle;
-                root.lastMorphTime = 0.0;
-            }
-        }
+        onTriggered: root.advance(interval / 1000)
     }
 
     Connections {

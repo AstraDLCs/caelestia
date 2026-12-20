@@ -31,8 +31,6 @@ Singleton {
     property int sidebarWidth
     property bool sidebarResizing: false
     property string preOverviewActiveWindowAddress: ""
-    /// The names of the application the overview is limited to, or empty for every
-    /// window. Set by the dock's "Show all windows" action, cleared when it closes.
     property var overviewAppFilter: []
     property string dragAddress: ""
     property string dragOriginScreen: ""
@@ -41,10 +39,6 @@ Singleton {
     property real dragWidth: 0
     property real dragHeight: 0
     property string streamClaim: ""
-    // The launcher is one panel across outputs, so the screen that opened it owns
-    // it. `launcherMode` is the mode it is in: "" for the app grid. The service
-    // seeds both when the launcher opens; the launcher keeps the mode in sync with
-    // its search field.
     property DrawerVisibilities launcherScreen: null
     property string launcherMode: ""
     readonly property bool launcherOpen: launcherScreen !== null
@@ -72,8 +66,6 @@ Singleton {
         screens.set(Kwin.monitorFor(screen), visibilities);
         screens = new Map(screens);
         visibilities.launcherChanged.connect(() => { setLauncherOwner(visibilities, visibilities.launcher); });
-        // PersistentProperties can restore the launcher as open, before the change
-        // handler above is connected.
         if (visibilities.launcher)
             setLauncherOwner(visibilities, true);
         visibilities.overviewChanged.connect(() => {
@@ -94,8 +86,6 @@ Singleton {
             screens = new Map(screens);
             break;
         }
-        // The screen is going away: skip the highlight reset, which needs Kwin to
-        // still be up when the shell is shutting down with it.
         if (launcherScreen === visibilities)
             clearLauncherOwner();
     }
@@ -152,16 +142,15 @@ Singleton {
         const space = rest.indexOf(" ");
         return space < 0 ? "" : rest.slice(0, space);
     }
-    function openLauncher(mode: string): void {
+    function openLauncher(mode: string, outputName: string): void {
         // A disabled launcher has nothing to show: opening it anyway would leave
         // the drawers window grabbing input for a panel that is not there.
         if (!GlobalConfig.launcher.enabled)
             return;
-        const v = launcherScreen ?? getForActive();
+        const output = outputName ? Kwin.monitors.find(monitor => monitor.name === outputName) : null;
+        const v = (output ? screens.get(output) : launcherScreen) ?? getForActive();
         if (!v)
             return;
-        // The mode has to be in place first: the launcher applies it to its search
-        // field when it opens.
         launcherMode = mode;
         setLauncherOwner(v, true);
         launcherOpened(mode);
@@ -239,11 +228,13 @@ Singleton {
             clearLauncherOwner();
             return;
         }
+        // Closing the old drawer synchronously reports its launcher change.
+        // Transfer ownership first so that callback cannot clear the new mode.
+        launcherScreen = visibilities;
         for (const other of screens.values()) {
             if (other !== visibilities)
                 other.launcher = false;
         }
-        launcherScreen = visibilities;
     }
     function clearLauncherOwner(): void {
         launcherMode = "";
@@ -270,7 +261,6 @@ Singleton {
             visibilities.overview = visible;
     }
 
-    /// Opens the overview limited to one application, the way App Exposé does.
     function showAppWindows(names: var): void {
         overviewAppFilter = (names || []).filter(name => typeof name === "string" && name.length > 0);
         setOverview(true);
@@ -323,8 +313,6 @@ Singleton {
     }
 
     IpcHandler {
-        /// Opens the overview limited to one application, for keybinds and scripts:
-        /// the names are the desktop entry id or window class, comma separated.
         function showAppWindows(names: string): void {
             root.showAppWindows(names.split(","));
         }

@@ -24,9 +24,6 @@ import hashlib
 from collections.abc import Iterable
 from pathlib import Path
 
-# Installed only by CAELESTIA_PACKAGE=ON, relative to the staging root.
-# Keep in step with the if(CAELESTIA_PACKAGE) block in shell/CMakeLists.txt:
-# the icons land under INSTALL_QSCONFDIR, which is etc/xdg, not usr/share.
 PACKAGE_ONLY_PREFIXES = (
     "etc/xdg/quickshell/caelestia/assets/icons",
     "usr/share/plasma/shells/caelestia.desktop",

@@ -22,65 +22,7 @@ StyledRect {
 
     readonly property real nonAnimHeight: implicitHeight
 
-    readonly property var quickToggles: {
-        const configToggles = Config.utilities.quickToggles || [];
-        const disabledIds = new Set(configToggles.filter(t => t.enabled === false).map(t => t.id));
-
-        const builtIn = [
-            {
-                id: "hotspot"
-            },
-            {
-                id: "restartShell"
-            },
-            {
-                id: "pauseWallpaper"
-            },
-            {
-                id: "visualiser"
-            },
-            {
-                id: "nightlight"
-            },
-            {
-                id: "easyeffects"
-            },
-            {
-                id: "keepAwake"
-            }
-        ].filter(t => !disabledIds.has(t.id));
-
-        const allToggles = [...configToggles.filter(t => !disabledIds.has(t.id)), ...builtIn];
-        if (Config.utilities.quickTogglesCustomOrder ?? false) {
-            const order = {};
-            configToggles.forEach((t, i) => {
-                order[t.id] = i;
-            });
-            allToggles.sort((a, b) => (order[a.id] ?? 9999) - (order[b.id] ?? 9999));
-        }
-        const seenIds = new Set();
-
-        return allToggles.filter(item => {
-            if (seenIds.has(item.id))
-                return false;
-            seenIds.add(item.id);
-
-            if (item.id === "vpn") {
-                return GlobalConfig.utilities.vpn.selectedProvider.length > 0;
-            }
-
-            if (item.id === "hotspot") {
-                return Nmcli.hotspot.supported;
-            }
-
-            if (item.id === "easyeffects") {
-                return EasyEffects.available;
-            }
-
-            return true;
-        });
-    }
-
+    readonly property var quickToggles: QuickToggleRegistry.visibleEntries
     readonly property int perPage: Math.max(2, Math.min(12, Config.utilities.quickTogglesPerPage ?? 6))
     // Every tile is a peer, so all of them take one cell of the same width. The
     // rows are balanced against how many toggles this page holds, rather than
@@ -110,55 +52,6 @@ StyledRect {
     function pageSlice(): var {
         const src = root.dragging && root.dragOrder.length > 0 ? root.dragOrder : root.quickToggles;
         return src.slice(root.currentPage * root.perPage, (root.currentPage + 1) * root.perPage);
-    }
-
-    function iconFor(id: string): string {
-        switch (id) {
-        case "wifi": return "wifi";
-        case "bluetooth": return "bluetooth";
-        case "mic": return "mic";
-        case "settings": return "settings";
-        case "gameMode": return "gamepad";
-        case "colorpicker": return "colorize";
-        case "wallpaper": return "wallpaper";
-        case "restartShell": return "restart_alt";
-        case "pauseWallpaper": return "pause";
-        case "visualiser": return "equalizer";
-        case "easyeffects": return "graphic_eq";
-        case "nightlight": return "bedtime";
-        case "keepAwake": return "coffee";
-        case "hotspot": return "wifi_tethering";
-        case "dnd": return "notifications_off";
-        case "vpn": return "vpn_key";
-        case "quickShare": return "near_me";
-        default: return "toggle_on";
-        }
-    }
-
-    function labelFor(id: string): string {
-        switch (id) {
-        case "wifi": return qsTr("Wi-Fi");
-        case "hotspot": return qsTr("Hotspot");
-        case "bluetooth": return qsTr("Bluetooth");
-        case "mic": return qsTr("Microphone");
-        case "settings": return qsTr("Settings");
-        case "colorpicker": return qsTr("Colour picker");
-        case "launcher": return qsTr("Launcher");
-        case "overview": return qsTr("Overview");
-        case "dashboard": return qsTr("Dashboard");
-        case "wallpaper": return qsTr("Wallpaper");
-        case "gameMode": return qsTr("Game mode");
-        case "pauseWallpaper": return qsTr("Pause wallpaper");
-        case "visualiser": return qsTr("Audio visualiser");
-        case "nightlight": return qsTr("Night light");
-        case "easyeffects": return qsTr("EasyEffects");
-        case "keepAwake": return qsTr("Keep awake");
-        case "restartShell": return qsTr("Restart shell");
-        case "dnd": return qsTr("Do not disturb");
-        case "vpn": return qsTr("VPN");
-        case "quickShare": return qsTr("Quick share");
-        default: return "";
-        }
     }
 
     function toggleAt(row, px: real, py: real): var {
@@ -196,10 +89,6 @@ StyledRect {
             root.currentPage = clamped;
     }
 
-    // These guards also run during component init, when pageCount can still hold
-    // its default 0; without the lower clamp currentPage ends up -1, every page
-    // slice comes out empty and the card renders collapsed until a wheel event
-    // happens to call requestPage.
     function clampPage(): void {
         const clamped = Math.max(0, Math.min(root.pageCount - 1, root.currentPage));
         if (clamped !== root.currentPage)
@@ -222,7 +111,6 @@ StyledRect {
     function moveDrag(px: real, py: real): void {
         root.ghostX = px;
         root.ghostY = py;
-        // Drag to edge switches page (with cooldown so it doesn't flip rapidly).
         const now = Date.now();
         if (now - root.lastEdgeSwitch > 450) {
             if (px < 24 && root.currentPage > 0) {
@@ -247,8 +135,6 @@ StyledRect {
             const origin = row.mapToItem(root, 0, 0);
             if (px >= origin.x - 20 && px <= origin.x + row.width + 20 && py >= origin.y - row.height / 2 && py <= origin.y + row.height * 1.5) {
                 const base = pageStart + (row === rowBottom ? root.pageColumns : 0);
-                // Cell pitch includes the gap after each cell, so the last cell
-                // starts where the row's width says it should, not short of it.
                 const pitch = (row.width + row.spacing) / row.model.length;
                 let slot = Math.floor((px - origin.x) / pitch);
                 if (slot < 0)
@@ -260,9 +146,6 @@ StyledRect {
                 for (let i = 0; i < ids.length; i++)
                     if (ids[i].id === root.dragId)
                         from = i;
-                // A padded cell after the last toggle in a short row is still a
-                // slot on screen, but the toggle dropped on it belongs at the end
-                // of this page, not past it.
                 const to = Math.min(base + slot, pageEnd);
                 if (from >= 0 && to >= 0 && from !== to) {
                     const moved = ids.splice(from, 1)[0];
@@ -275,29 +158,8 @@ StyledRect {
     }
 
     function finishDrag(save: bool): void {
-        if (save && root.dragId) {
-            const stored = Config.utilities.quickToggles || [];
-            const flags = {};
-            stored.forEach(t => {
-                flags[t.id] = t.enabled !== false;
-            });
-            const ids = root.dragOrder.slice();
-            Object.keys(flags).forEach(id => {
-                let found = false;
-                for (let i = 0; i < ids.length; i++)
-                    if (ids[i].id === id)
-                        found = true;
-                if (!found)
-                    ids.push({
-                        id: id
-                    });
-            });
-            GlobalConfig.utilities.quickToggles = ids.map(item => ({
-                        id: item.id,
-                        enabled: flags[item.id] !== false
-                    }));
-            GlobalConfig.utilities.quickTogglesCustomOrder = true;
-        }
+        if (save && root.dragId)
+            QuickToggleRegistry.reorderVisible(root.dragOrder.map(item => item.id));
         const rows = [rowTop, rowBottom];
         for (let r = 0; r < rows.length; r++) {
             const kids = rows[r].children;
@@ -361,9 +223,6 @@ StyledRect {
             }
         }
 
-        // The rows are one grid, so they share the tile gap rather than the
-        // section rhythm: 8 between cells in both directions, 12 between the
-        // grid and the header or the page dots.
         ColumnLayout {
             id: grid
 
@@ -463,7 +322,6 @@ StyledRect {
             if (root.pageCount <= 1 || root.dragging)
                 return;
             const d = event.angleDelta.y !== 0 ? event.angleDelta.y : event.angleDelta.x;
-            // One gesture sends many events; without a cooldown it skips the middle page.
             const now = Date.now();
             if (d === 0 || now - root.lastWheelSwitch < 400)
                 return;
@@ -540,7 +398,7 @@ StyledRect {
 
         MaterialIcon {
             anchors.centerIn: parent
-            text: root.iconFor(root.dragId)
+            text: QuickToggleRegistry.iconFor(root.dragId)
             color: Colours.palette.m3onSecondaryContainer
             fontStyle: Tokens.font.icon.large
         }
@@ -561,7 +419,6 @@ StyledRect {
                 DelegateChoice {
                     roleValue: "wifi"
                     delegate: Toggle {
-                        icon: "wifi"
                         checked: Nmcli.wifiEnabled
                         onClicked: Nmcli.toggleWifi()
                     }
@@ -569,7 +426,6 @@ StyledRect {
                 DelegateChoice {
                     roleValue: "hotspot"
                     delegate: Toggle {
-                        icon: "wifi_tethering"
                         checked: Nmcli.hotspot.enabled
                         onClicked: HotspotSwitch.toggle()
                     }
@@ -577,19 +433,13 @@ StyledRect {
                 DelegateChoice {
                     roleValue: "bluetooth"
                     delegate: Toggle {
-                        icon: "bluetooth"
-                        checked: Bluetooth.defaultAdapter?.enabled ?? false // qmllint disable unresolved-type
-                        onClicked: {
-                            const adapter = Bluetooth.defaultAdapter; // qmllint disable unresolved-type
-                            if (adapter)
-                                adapter.enabled = !adapter.enabled;
-                        }
+                        checked: Radios.bluetoothEnabled
+                        onClicked: Radios.setBluetoothEnabled(!Radios.bluetoothEnabled)
                     }
                 }
                 DelegateChoice {
                     roleValue: "mic"
                     delegate: Toggle {
-                        icon: "mic"
                         checked: !Audio.sourceMuted
                         onClicked: {
                             const audio = Audio.source?.audio;
@@ -601,7 +451,6 @@ StyledRect {
                 DelegateChoice {
                     roleValue: "settings"
                     delegate: Toggle {
-                        icon: "settings"
                         inactiveOnColour: Colours.palette.m3onSurfaceVariant
                         isToggle: false
                         onClicked: {
@@ -612,9 +461,23 @@ StyledRect {
                     }
                 }
                 DelegateChoice {
+                    roleValue: "shellHealth"
+                    delegate: Toggle {
+                        isToggle: false
+                        inactiveOnColour: Colours.palette.m3onSurfaceVariant
+                        onClicked: {
+                            root.visibilities.utilities = false;
+                            execTimer.pendingAction = () => WindowFactory.create(null, {
+                                initialPageIdx: "shellHealth",
+                                initialSubPage: "shellHealth"
+                            });
+                            execTimer.restart();
+                        }
+                    }
+                }
+                DelegateChoice {
                     roleValue: "colorpicker"
                     delegate: Toggle {
-                        icon: "colorize"
                         inactiveOnColour: Colours.palette.m3onSurfaceVariant
                         isToggle: false
                         onClicked: {
@@ -627,7 +490,6 @@ StyledRect {
                 DelegateChoice {
                     roleValue: "launcher"
                     delegate: Toggle {
-                        icon: "apps"
                         inactiveOnColour: Colours.palette.m3onSurfaceVariant
                         isToggle: false
                         onClicked: Quickshell.execDetached(["qs", "-c", "caelestia", "ipc", "call", "drawers", "toggle", "launcher"])
@@ -636,7 +498,6 @@ StyledRect {
                 DelegateChoice {
                     roleValue: "overview"
                     delegate: Toggle {
-                        icon: "view_array"
                         inactiveOnColour: Colours.palette.m3onSurfaceVariant
                         isToggle: false
                         onClicked: Quickshell.execDetached(["qs", "-c", "caelestia", "ipc", "call", "drawers", "toggle", "overview"])
@@ -645,7 +506,6 @@ StyledRect {
                 DelegateChoice {
                     roleValue: "dashboard"
                     delegate: Toggle {
-                        icon: "dashboard"
                         inactiveOnColour: Colours.palette.m3onSurfaceVariant
                         isToggle: false
                         onClicked: Quickshell.execDetached(["qs", "-c", "caelestia", "ipc", "call", "drawers", "toggle", "dashboard"])
@@ -654,7 +514,6 @@ StyledRect {
                 DelegateChoice {
                     roleValue: "gameMode"
                     delegate: Toggle {
-                        icon: "gamepad"
                         checked: GameMode.enabled
                         onClicked: GameMode.enabled = !GameMode.enabled
                     }
@@ -662,16 +521,14 @@ StyledRect {
                 DelegateChoice {
                     roleValue: "dnd"
                     delegate: Toggle {
-                        icon: "notifications_off"
                         checked: Notifs.quiet
-                        onClicked: Notifs.dnd = !Notifs.dnd
+                        onClicked: Notifs.toggleQuiet()
                     }
                 }
                 DelegateChoice {
                     roleValue: "vpn"
                     delegate: Toggle {
-                        icon: "vpn_key"
-                        checked: VPN.connected && VPN.status.state !== "needs-auth" && VPN.status.state !== "error"
+                        checked: (VPN.connected || VPN.autoConnectPending) && VPN.status.state !== "needs-auth" && VPN.status.state !== "error"
                         enabled: !VPN.connecting && !VPN.disconnecting
                         isToggle: VPN.status.state !== "needs-auth" && VPN.status.state !== "error"
                         inactiveOnColour: Colours.palette.m3onSurfaceVariant
@@ -681,7 +538,6 @@ StyledRect {
                 DelegateChoice {
                     roleValue: "quickShare"
                     delegate: Toggle {
-                        icon: "near_me"
                         checked: QuickShare.enabled
                         onClicked: QuickShare.setEnabled(!QuickShare.enabled)
                     }
@@ -689,7 +545,6 @@ StyledRect {
                 DelegateChoice {
                     roleValue: "wallpaper"
                     delegate: Toggle {
-                        icon: "wallpaper"
                         isToggle: false
                         inactiveOnColour: Colours.palette.m3onSurfaceVariant
                         onClicked: Visibilities.openLauncher("wallpaper")
@@ -698,7 +553,6 @@ StyledRect {
                 DelegateChoice {
                     roleValue: "restartShell"
                     delegate: Toggle {
-                        icon: "restart_alt"
                         isToggle: false
                         inactiveOnColour: Colours.palette.m3onSurfaceVariant
                         onClicked: {
@@ -711,7 +565,6 @@ StyledRect {
                     delegate: Toggle {
                         id: pauseWallpaperToggle
 
-                        icon: "pause"
                         isToggle: true
 
                         Component.onCompleted: checked = Qt.binding(() => GlobalConfig.background.videoWallpaperPaused)
@@ -724,7 +577,6 @@ StyledRect {
                 DelegateChoice {
                     roleValue: "visualiser"
                     delegate: Toggle {
-                        icon: "equalizer"
                         checked: GlobalConfig.background.visualiser.enabled
                         onClicked: {
                             const next = !GlobalConfig.background.visualiser.enabled;
@@ -736,19 +588,8 @@ StyledRect {
                     roleValue: "easyeffects"
                     delegate: Toggle {
                         checked: EasyEffects.active
-                        icon: "graphic_eq"
                         onClicked: EasyEffects.toggle()
 
-                        // Right-click opens the application itself. Toggling the
-                        // service on is only half of what people want from
-                        // EasyEffects -- the other half is changing what it does,
-                        // and that lives in its own window.
-                        //
-                        // Only the right button is accepted here, so the left one
-                        // falls through to the button underneath and keeps working
-                        // as the toggle. Adding a second signal to ButtonBase would
-                        // have reached every button in the shell for the sake of
-                        // one.
                         MouseArea {
                             acceptedButtons: Qt.RightButton
                             anchors.fill: parent
@@ -762,7 +603,6 @@ StyledRect {
                 DelegateChoice {
                     roleValue: "nightlight"
                     delegate: Toggle {
-                        icon: "bedtime"
                         checked: HyprSunset.active
                         onClicked: {
                             HyprSunset.toggleNightLight();
@@ -772,7 +612,6 @@ StyledRect {
                 DelegateChoice {
                     roleValue: "keepAwake"
                     delegate: Toggle {
-                        icon: "coffee"
                         checked: IdleInhibitor.enabled
                         onClicked: IdleInhibitor.setEnabled(!IdleInhibitor.enabled)
                     }
@@ -798,11 +637,9 @@ StyledRect {
 
         required property var modelData
 
-        // The toggles are icon only, and several glyphs are not obvious on their
-        // own, so hovering one names it after a short delay. The same name is
-        // what a screen reader announces, rather than the glyph's ligature.
-        readonly property string tooltip: root.labelFor(modelData.id)
+        readonly property string tooltip: QuickToggleRegistry.labelFor(modelData.id)
 
+        icon: QuickToggleRegistry.iconFor(modelData.id)
         Accessible.name: toggle.tooltip !== "" ? toggle.tooltip : toggle.icon
         inactiveColour: Colours.layer(Colours.palette.m3surfaceContainerHighest, 2)
         fillWidth: true

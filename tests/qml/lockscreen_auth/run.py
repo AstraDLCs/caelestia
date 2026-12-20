@@ -33,8 +33,6 @@ AUTH_HANDLER = (
 
 HARNESS_QML = """import QtQuick
 
-// Mirrors LockScreenUi: it owns an AuthHandler, calls startLogin() on Enter and
-// ensureAuthenticating() on every key press.
 Item {
     id: harness
 
@@ -44,14 +42,39 @@ Item {
     property bool authing: h.isAuthenticating
     property bool blocked: h.graceLocked
     property string message: h.authMessage
+    property bool faceAuthEnabled: true
+    property bool facePamReady: false
+    property int maxFaceAuthTries: 3
+    property bool triggerFaceAuthOnWake: true
+    property int faceAttemptTimeout: 15000
+    property int faceStart: 0
+    property int faceWake: 0
+    property int passwordTyped: 0
+    property int faceAbort: 0
+    property int sessionStart: 0
+    property int faceTries: h.faceTries
+    property bool faceActive: h.faceActive
+    property bool faceAvailable: h.faceAvailable
+    property bool faceDisabled: h.faceDisabledDueToTries
+    property bool supportsFace: h.supportsFaceAuthenticator
 
     onAttemptChanged: if (harness.password.length > 0) h.startLogin(harness.password)
     onKeypressChanged: h.ensureAuthenticating()
+    onFaceStartChanged: h.startFaceAuth()
+    onFaceWakeChanged: h.triggerFaceOnWake()
+    onPasswordTypedChanged: h.passwordEdited()
+    onFaceAbortChanged: h.abortFaceAuth()
+    onSessionStartChanged: h.prepareFaceSession()
 
     AuthHandler {
         id: h
 
         authenticatorTarget: authenticator
+        faceAuthEnabled: harness.faceAuthEnabled
+        facePamReady: harness.facePamReady
+        maxFaceAuthTries: harness.maxFaceAuthTries
+        triggerFaceAuthOnWake: harness.triggerFaceAuthOnWake
+        faceAttemptTimeout: harness.faceAttemptTimeout
     }
 }
 """
@@ -72,6 +95,46 @@ class Driver:
 
     def keypress(self):
         self.root.setProperty("keypress", self.root.property("keypress") + 1)
+
+    def _bump(self, name):
+        self.root.setProperty(name, self.root.property(name) + 1)
+
+    def set_face_pam_ready(self, ready=True):
+        self.root.setProperty("facePamReady", ready)
+
+    def set_face_timeout(self, ms):
+        self.root.setProperty("faceAttemptTimeout", ms)
+
+    def start_face(self):
+        self._bump("faceStart")
+
+    def wake_face(self):
+        self._bump("faceWake")
+
+    def type_password(self):
+        self._bump("passwordTyped")
+
+    def abort_face(self):
+        self._bump("faceAbort")
+
+    def prepare_session(self):
+        self._bump("sessionStart")
+
+    @property
+    def face_tries(self):
+        return self.root.property("faceTries")
+
+    @property
+    def face_active(self):
+        return self.root.property("faceActive")
+
+    @property
+    def face_available(self):
+        return self.root.property("faceAvailable")
+
+    @property
+    def face_disabled(self):
+        return self.root.property("faceDisabled")
 
     def destroy(self):
         if self.root is None:
@@ -205,8 +268,6 @@ def fingerprint_failure(build_qml):
     """A failed scan runs beside the password prompt, so it must not discard it."""
     mock = MockAuthenticator()
     driver = load(build_qml, mock)
-    # Let the greeter's heartbeat start the password conversation, so the scan fails
-    # while the prompt is genuinely waiting.
     QTest.qWait(1500)
     mock.fingerprint_failure()
     for _ in range(4):
@@ -296,6 +357,22 @@ def state_idle_clears_prompt(build_qml):
     return verdict(mock, driver) and mock.prompt_count == 2
 
 
+def localized_pam_message(build_qml):
+    """Localized PAM messages are shown verbatim, while localized prompt text is not
+    turned into a message."""
+    mock = MockAuthenticator(prompt_kind="echo", prompt_text="Passwort: ")
+    driver = load(build_qml, mock)
+    QTest.qWait(300)
+    message = "Das Konto ist gesperrt. Bitte warten."
+    mock.set_info_message(message)
+    QTest.qWait(100)
+    shown = driver.message
+    driver.attempt("correct")
+    QTest.qWait(1000)
+    report("localized PAM message and prompt", mock, driver)
+    return verdict(mock, driver) and message in shown and "Passwort:" not in shown
+
+
 def after_idle(build_qml):
     """Sitting on the lock screen must not stop the next attempt from unlocking."""
     mock = MockAuthenticator()
@@ -312,6 +389,212 @@ def after_idle(build_qml):
     return verdict(mock, driver)
 
 
+def face_success(build_qml):
+    """A successful face authentication unlocks without touching the password."""
+    mock = MockAuthenticator(face_outcomes=["success"], face_delay_ms=10)
+    driver = load(build_qml, mock)
+    QTest.qWait(100)
+    driver.set_face_pam_ready()
+    driver.start_face()
+    QTest.qWait(300)
+    report("face authentication succeeds", mock, driver)
+    return verdict(mock, driver) and mock.face_conversations == 1 and driver.message == ""
+
+
+def face_failure_then_password(build_qml):
+    """A failed face scan reports the attempt and falls back to the password."""
+    mock = MockAuthenticator(face_outcomes=["fail"], face_delay_ms=10)
+    driver = load(build_qml, mock)
+    QTest.qWait(100)
+    driver.set_face_pam_ready()
+    driver.start_face()
+    QTest.qWait(300)
+    message = driver.message
+    tries = driver.face_tries
+    active = driver.face_active
+    driver.attempt("correct")
+    QTest.qWait(600)
+    report("failed face scan, then the correct password", mock, driver)
+    return (
+        verdict(mock, driver)
+        and tries == 1
+        and not active
+        and not mock.authenticator_changed_during_face_failure
+        and "Face not recognized (1/3)" in message
+        and driver.message == ""
+    )
+
+
+def face_max_tries(build_qml):
+    """After the configured face attempts, face auth is disabled and password works."""
+    mock = MockAuthenticator(face_outcomes=["fail", "fail", "fail"], face_delay_ms=10)
+    driver = load(build_qml, mock)
+    QTest.qWait(100)
+    driver.set_face_pam_ready()
+    for _ in range(3):
+        driver.start_face()
+        QTest.qWait(200)
+    tries = driver.face_tries
+    disabled = driver.face_disabled
+    available = driver.face_available
+    message = driver.message
+    driver.attempt("correct")
+    QTest.qWait(600)
+    report("maximum face attempts, then the correct password", mock, driver)
+    return (
+        verdict(mock, driver)
+        and tries == 3
+        and disabled
+        and not available
+        and not mock.authenticator_changed_during_face_failure
+        and "Maximum face attempts reached" in message
+    )
+
+
+def face_abort_on_typing(build_qml):
+    """Typing a password cancels an active face scan and submits normally."""
+    mock = MockAuthenticator(face_outcomes=["timeout"], face_delay_ms=300)
+    driver = load(build_qml, mock)
+    QTest.qWait(100)
+    driver.set_face_pam_ready()
+    driver.set_face_timeout(5000)
+    driver.start_face()
+    QTest.qWait(50)
+    was_active = driver.face_active
+    driver.type_password()
+    QTest.qWait(150)
+    aborted = not driver.face_active and mock.authenticator == 0
+    driver.attempt("correct")
+    QTest.qWait(600)
+    report("password typing aborts a face scan", mock, driver)
+    return (
+        verdict(mock, driver)
+        and was_active
+        and aborted
+        and driver.face_tries == 0
+    )
+
+
+def face_unavailable_watchdog(build_qml):
+    """A face provider that stops answering falls back to password via the watchdog."""
+    mock = MockAuthenticator(face_outcomes=["unavailable"], face_delay_ms=10)
+    driver = load(build_qml, mock)
+    QTest.qWait(100)
+    driver.set_face_pam_ready()
+    driver.set_face_timeout(150)
+    driver.start_face()
+    QTest.qWait(450)
+    message = driver.message
+    unavailable = not driver.face_available and not driver.face_active
+    driver.attempt("correct")
+    QTest.qWait(600)
+    report("unavailable face provider falls back to password", mock, driver)
+    return (
+        verdict(mock, driver)
+        and unavailable
+        and "Face authentication is unavailable" in message
+    )
+
+
+def face_wake_trigger(build_qml):
+    """Resuming from suspend starts face authentication when configured."""
+    mock = MockAuthenticator(face_outcomes=["success"], face_delay_ms=10)
+    driver = load(build_qml, mock)
+    QTest.qWait(100)
+    driver.set_face_pam_ready()
+    driver.wake_face()
+    QTest.qWait(300)
+    report("face authentication starts on wake", mock, driver)
+    return verdict(mock, driver) and mock.face_conversations == 1
+
+
+def remembered_face_normalized(build_qml):
+    """A remembered Face authenticator is reset when face auth is not usable."""
+    mock = MockAuthenticator()
+    mock._authenticator = mock.Face
+    driver = load(build_qml, mock)
+    QTest.qWait(100)
+    driver.prepare_session()
+    QTest.qWait(200)
+    normalized = mock.authenticator == mock.Regular and not driver.face_active
+    driver.attempt("correct")
+    QTest.qWait(600)
+    report("remembered Face authenticator normalized to Regular", mock, driver)
+    return verdict(mock, driver) and normalized
+
+
+def face_failure_keeps_submitted_password(build_qml):
+    """A password submitted during a face scan is delivered when the scan fails."""
+    mock = MockAuthenticator(face_outcomes=["fail"], face_delay_ms=200)
+    driver = load(build_qml, mock)
+    QTest.qWait(100)
+    driver.set_face_pam_ready()
+    driver.start_face()
+    QTest.qWait(50)
+    was_active = driver.face_active
+    driver.attempt("correct")
+    QTest.qWait(1200)
+    report("password submitted during a failing face scan", mock, driver)
+    return (
+        verdict(mock, driver)
+        and was_active
+        and not mock.authenticator_changed_during_face_failure
+        and driver.message == ""
+    )
+
+
+def face_timeout_keeps_submitted_password(build_qml):
+    """A queued password is delivered when a silent face scan hits the watchdog."""
+    mock = MockAuthenticator(face_outcomes=["timeout"], face_delay_ms=100)
+    driver = load(build_qml, mock)
+    QTest.qWait(100)
+    driver.set_face_pam_ready()
+    driver.set_face_timeout(300)
+    driver.start_face()
+    QTest.qWait(40)
+    driver.attempt("correct")
+    QTest.qWait(800)
+    report("password submitted during a silent face scan", mock, driver)
+    return (
+        verdict(mock, driver)
+        and mock.face_conversations == 1
+        and mock.real_conversations == 1
+        and driver.message == ""
+    )
+
+
+def recreated_face_scan_arms_watchdog(build_qml):
+    """A recreated view adopts an in-flight face scan and arms its watchdog."""
+    mock = MockAuthenticator(face_outcomes=["timeout"] * 5, face_delay_ms=100)
+    driver1 = load(build_qml, mock)
+    QTest.qWait(100)
+    driver1.set_face_pam_ready()
+    driver1.start_face()
+    QTest.qWait(50)
+    started = mock.face_conversations == 1
+    driver1.destroy()
+
+    driver2 = load(build_qml, mock)
+    driver2.set_face_pam_ready()
+    driver2.set_face_timeout(150)
+    driver2.prepare_session()
+    driver2.start_face()
+    QTest.qWait(600)
+    message = driver2.message
+    unavailable = not driver2.face_available and not driver2.face_active
+    attempts = mock.face_conversations
+    driver2.attempt("correct")
+    QTest.qWait(600)
+    report("recreated view while a face scan is in flight", mock, driver2)
+    return (
+        verdict(mock, driver2)
+        and started
+        and unavailable
+        and attempts == 1
+        and "Face authentication is unavailable" in message
+    )
+
+
 SCENARIOS = {
     "A": idle,
     "B": first_attempt,
@@ -325,6 +608,17 @@ SCENARIOS = {
     "L": state_idle_clears_prompt,
     "M": failure_after_success,
     "D": after_idle,
+    "N": localized_pam_message,
+    "O": face_success,
+    "P": face_failure_then_password,
+    "Q": face_max_tries,
+    "R": face_abort_on_typing,
+    "S": face_unavailable_watchdog,
+    "T": face_wake_trigger,
+    "U": remembered_face_normalized,
+    "V": face_failure_keeps_submitted_password,
+    "W": recreated_face_scan_arms_watchdog,
+    "X": face_timeout_keeps_submitted_password,
 }
 
 
@@ -341,6 +635,7 @@ def main(argv):
         "K",
         "L",
         "M",
+        "N",
     ]
     unknown = [name for name in selected if name not in SCENARIOS]
     if unknown:

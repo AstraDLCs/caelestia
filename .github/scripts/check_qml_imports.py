@@ -65,6 +65,8 @@ CAELESTIA_NAMED_ELEMENT_RE = re.compile(r'QML_NAMED_ELEMENT\(\s*"(\w+)"\s*\)')
 
 VALID_BAREWORD_MODULE_RE = re.compile(r"^(qs(\.[\w.]+)?|[A-Z][\w.]*)$")
 
+FILE_IMPORT_SUFFIXES = (".js", ".mjs", ".qml")
+
 
 def strip_comments(text: str) -> str:
     return BLOCK_COMMENT_RE.sub("", LINE_COMMENT_RE.sub("", text))
@@ -173,12 +175,11 @@ def main() -> int:
     parsed: list[tuple[Path, set[str], list[str], set[str], set[str]]] = []
     all_qs_modules: set[str] = set()
     unreadable: list[str] = []
+    unresolved_scripts: list[str] = []
     for qml_file in qml_files:
         try:
             raw = qml_file.read_text(encoding="utf-8")
         except UnicodeDecodeError as exc:
-            # Report it as a failure of the file, not of the checker: an unhandled
-            # UnicodeDecodeError ends this gate in a traceback that names no file.
             unreadable.append(f"{qml_file.relative_to(shell_root)}: not valid UTF-8 ({exc})")
             continue
         code = strip_imports(strip_comments(raw))
@@ -186,6 +187,9 @@ def main() -> int:
         modules = {module for module, _alias in named_imports}
         aliases = {alias: module for module, alias in named_imports if alias}
         all_qs_modules.update(m for m in modules if is_qs_module(m))
+        for relative_path in relative_imports:
+            if relative_path.endswith(FILE_IMPORT_SUFFIXES) and not (qml_file.parent / relative_path).is_file():
+                unresolved_scripts.append(f"{qml_file.relative_to(shell_root)}: imports '{relative_path}', which does not exist")
         used_types = extract_used_types(code)
         parsed.append((qml_file, modules, relative_imports, aliases.keys() & used_types, used_types))
 
@@ -250,6 +254,12 @@ def main() -> int:
     if missing_failures:
         print(f"QML import validation failed ({len(missing_failures)} missing import(s)):", file=sys.stderr)
         for f in missing_failures:
+            print(f"- {f}", file=sys.stderr)
+        return 1
+
+    if unresolved_scripts:
+        print(f"QML import validation failed ({len(unresolved_scripts)} unresolvable path import(s)):", file=sys.stderr)
+        for f in unresolved_scripts:
             print(f"- {f}", file=sys.stderr)
         return 1
 

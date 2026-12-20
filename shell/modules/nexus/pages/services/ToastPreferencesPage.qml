@@ -1,10 +1,10 @@
+import "../../../utilities/toasts/corner.js" as Corner
 import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
 import qs.components.controls
 import qs.services
 import qs.modules.nexus.common
-import "../../../utilities/toasts/corner.js" as Corner
 
 PageBase {
     id: root
@@ -58,67 +58,62 @@ PageBase {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.extraSmall / 2
+        spacing: Tokens.spacing.large
 
-        SectionHeader {
-            first: true
-            text: qsTr("Appearance")
+        SettingsSection {
+            title: qsTr("Appearance")
+
+            SelectRow {
+                label: qsTr("Show toasts in fullscreen")
+                subtext: qsTr("Allow toasts over fullscreen apps")
+                menuItems: root.fullscreenItems
+                active: root.fullscreenItems[Math.max(0, root.fullscreenValues.indexOf(GlobalConfig.utilities.toasts.fullscreen))]
+                onSelected: item => GlobalConfig.utilities.toasts.fullscreen = root.fullscreenValues[root.fullscreenItems.indexOf(item)]
+            }
+
+            StepperRow {
+                label: qsTr("Visible toasts")
+                subtext: qsTr("Maximum number shown at once")
+                value: GlobalConfig.utilities.maxToasts
+                from: 1
+                to: 10
+                stepSize: 1
+                onMoved: value => GlobalConfig.utilities.maxToasts = Math.round(value)
+            }
+
+            SelectRow {
+                label: qsTr("Corner")
+                subtext: qsTr("Where the stack grows from. Automatic keeps the current corner")
+                menuItems: root.cornerItems
+                active: root.cornerItems[Corner.index(GlobalConfig.utilities.toasts.position)]
+                onSelected: item => GlobalConfig.utilities.toasts.position = root.cornerValues[root.cornerItems.indexOf(item)]
+            }
+
+            ToggleRow {
+                text: qsTr("Transparency")
+                subtext: qsTr("Apply transparency and blur")
+                checked: GlobalConfig.utilities.toasts.transparency
+                onToggled: GlobalConfig.utilities.toasts.transparency = checked
+            }
+
+            SliderRow {
+                label: qsTr("Base transparency")
+                valueLabel: Math.round(value * 100) + "%"
+                value: GlobalConfig.utilities.toasts.transparencyBase
+                enabled: GlobalConfig.utilities.toasts.transparency
+                onMoved: value => GlobalConfig.utilities.toasts.transparencyBase = value
+            }
         }
 
-        SelectRow {
-            first: true
-            label: qsTr("Show toasts in fullscreen")
-            subtext: qsTr("Allow toasts over fullscreen apps")
-            menuItems: root.fullscreenItems
-            active: root.fullscreenItems[Math.max(0, root.fullscreenValues.indexOf(GlobalConfig.utilities.toasts.fullscreen))]
-            onSelected: item => GlobalConfig.utilities.toasts.fullscreen = root.fullscreenValues[root.fullscreenItems.indexOf(item)]
-        }
+        SettingsSection {
+            title: qsTr("Sound")
 
-        StepperRow {
-            label: qsTr("Visible toasts")
-            subtext: qsTr("Maximum number shown at once")
-            value: GlobalConfig.utilities.maxToasts
-            from: 1
-            to: 10
-            stepSize: 1
-            onMoved: value => GlobalConfig.utilities.maxToasts = Math.round(value)
-        }
-
-        SelectRow {
-            label: qsTr("Corner")
-            subtext: qsTr("Where the stack grows from. Automatic keeps the corner the shell has always used")
-            menuItems: root.cornerItems
-            active: root.cornerItems[Corner.index(GlobalConfig.utilities.toasts.position)]
-            onSelected: item => GlobalConfig.utilities.toasts.position = root.cornerValues[root.cornerItems.indexOf(item)]
-        }
-
-        ToggleRow {
-            text: qsTr("Transparency")
-            subtext: qsTr("Apply transparency and blur")
-            checked: GlobalConfig.utilities.toasts.transparency
-            onToggled: GlobalConfig.utilities.toasts.transparency = checked
-        }
-
-        SliderRow {
-            last: true
-            label: qsTr("Base transparency")
-            valueLabel: Math.round(value * 100) + "%"
-            value: GlobalConfig.utilities.toasts.transparencyBase
-            enabled: GlobalConfig.utilities.toasts.transparency
-            onMoved: value => GlobalConfig.utilities.toasts.transparencyBase = value
-        }
-
-        SectionHeader {
-            text: qsTr("Sound")
-        }
-
-        NavRow {
-            first: true
-            last: true
-            icon: "volume_up"
-            label: qsTr("Notification sounds")
-            status: qsTr("Volume and sound selector")
-            onClicked: root.nState.openSubPage("soundEffects")
+            NavRow {
+                icon: "volume_up"
+                label: qsTr("Notification sounds")
+                status: qsTr("Volume and sound selector")
+                onClicked: root.nState.openSubPage("soundEffects")
+            }
         }
     }
 }

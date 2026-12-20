@@ -13,8 +13,6 @@ source "${BUNDLE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}/scrip
 # shellcheck source=scripts/lib/download.sh
 source "${BUNDLE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}/scripts/lib/download.sh" 2>/dev/null || true
 
-# Where a font a user downloaded belongs. The installers and the login-screen mirror both
-# need it, and a second spelling of it is how the two drift apart.
 user_font_dir() {
     printf '%s\n' "${XDG_DATA_HOME:-$HOME/.local/share}/fonts"
 }
@@ -50,7 +48,6 @@ install_checked_font() {
     info "$name installed (SHA-256 $hash)."
 }
 
-# A version-pinned archive is only unpacked once its bytes are the ones the version names.
 # The project publishes no checksum beside the archive, so the hash is a constant.
 nerd_font_archive_matches() {
     local archive="$1" expected="$2" name="$3" actual
@@ -62,9 +59,6 @@ nerd_font_archive_matches() {
     info "$name matches the pinned SHA-256."
 }
 
-# Mirrors the fonts downloaded into the user's font directory into a system-wide
-# one, so the login screen picks them up instead of falling back to fonts that
-# lack the Material Symbols and Nerd Font glyphs.
 mirror_login_fonts() {
     local dest="${CAELESTIA_LOGIN_FONT_DIR:-/usr/share/fonts/caelestia}"
     local src
@@ -76,8 +70,6 @@ mirror_login_fonts() {
         return 1
     fi
 
-    # The source directory is writable by the user, so only what they put there
-    # directly is mirrored: a link is not the font they downloaded.
     local candidate
     shopt -s nullglob
     for candidate in "$src"/MaterialSymbolsRounded.ttf "$src"/Rubik-*.ttf "$src"/CaskaydiaCove*.ttf \
@@ -95,9 +87,6 @@ mirror_login_fonts() {
         return 1
     fi
 
-    # The check above and the copy are two moments, and a file this user can write can be
-    # replaced by a link between them. Each source is opened as root with O_NOFOLLOW
-    # instead, so what lands in the system font directory is the file that was checked.
     local font
     for font in "${theme_fonts[@]}"; do
         if ! privileged_copy_file "$font" "$dest/$(basename -- "$font")" 0644; then

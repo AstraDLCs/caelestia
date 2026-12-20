@@ -1,7 +1,5 @@
 .pragma library
 
-// Follow the desktop's screen assignment, including widgets from older layouts
-// and widgets whose original monitor is no longer connected.
 function hasMediaShape(widgets, positions, screens, screenName) {
     if (!screenName || !screens.length)
         return false;
@@ -23,4 +21,8 @@ function hasMediaShape(widgets, positions, screens, screenName) {
 
 function usesBuiltIn(engine, wallpaperEnabled, hasPlasmaVisualizer, desktopDisabled) {
     return !desktopDisabled && (engine === "quickshell" || (engine !== "plasma" && (wallpaperEnabled || !hasPlasmaVisualizer)));
+}
+
+function replacesBottomBars(immersive, vinyl, isPlaying, hasShape) {
+    return immersive && hasShape && (vinyl || isPlaying);
 }

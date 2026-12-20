@@ -9,7 +9,6 @@ import qs.components
 import qs.services
 import qs.utils
 
-// One file in ~/Desktop: its metadata, what to show for it and how to open it.
 Scope {
     id: root
 
@@ -20,21 +19,18 @@ Scope {
     required property var fileModified
     required property var fileSize
 
+    property string registeredName: ""
     readonly property string key: DesktopLayout.fileKey(fileName)
     readonly property string path: filePath.replace("file://", "")
     readonly property string url: "file://" + path.split("/").map(encodeURIComponent).join("/")
     readonly property bool isDesktopFile: fileName.toLowerCase().endsWith(".desktop")
     readonly property string kind: fileIsDir ? "dir" : "file"
-    // FolderListModel.fileSuffix uses QFileInfo::completeSuffix(), so "a.b.jpg" yields "b.jpg".
     readonly property string ext: fileIsDir ? "" : fileSuffix.toLowerCase().split(".").pop()
-    // Rough type for "Sort by type": launchers together, then by extension.
-    // Pictures show a thumbnail of themselves instead of a generic image icon.
     readonly property bool isImage: !fileIsDir && ["png", "jpg", "jpeg", "gif", "svg", "webp", "bmp"].includes(ext)
     readonly property bool showPreviews: DesktopLayout.showPreviews
     readonly property string typeName: isDesktopFile ? " application" : fileIsDir ? "" : ext
 
     property string desktopName: ""
-    // The Name key the label was read from, e.g. "Name[zh_CN]".
     property string desktopNameKey: "Name"
     property bool desktopNameFound: false
     property string desktopIcon: ""
@@ -79,11 +75,8 @@ Scope {
         return "text-x-generic";
     }
 
-    // Launcher icon name or absolute path, empty for plain files.
     readonly property string appIcon: isDesktopFile ? (desktopEntry?.icon || desktopIcon) : ""
 
-    // Extra paths to hand to gio launch alongside the launcher, kept between the
-    // trust check and the launch that follows it.
     property var pendingLaunchPaths: []
 
     function iconSource(materialYou: bool): string {
@@ -105,9 +98,6 @@ Scope {
         return "image://icon/" + iconName;
     }
 
-    // Only icons served by the bundled monochrome set are glyphs that can be
-    // recoloured. An absolute path is a full-colour image: running the Colouriser over
-    // it flattens it into a single-colour silhouette, so it is shown as it is.
     function iconIsTintable(materialYou: bool): bool {
         if (!materialYou || (isImage && showPreviews))
             return false;
@@ -132,7 +122,6 @@ Scope {
         trustCheck.running = true;
     }
 
-    // Opens files with this launcher, as when they are dropped onto it.
     function launchWith(paths: var): void {
         if (!isDesktopFile)
             return;

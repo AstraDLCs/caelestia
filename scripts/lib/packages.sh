@@ -70,7 +70,6 @@ package_present() {
     esac
 }
 
-# Echoes the arguments that are not installed yet, one per line.
 filter_missing() {
     local pkg
     for pkg in "$@"; do
@@ -78,7 +77,6 @@ filter_missing() {
     done
 }
 
-# Echoes the arguments that are installed, one per line.
 filter_installed() {
     local pkg
     for pkg in "$@"; do
@@ -92,10 +90,6 @@ record_failed_package() {
     printf '%s\n' "$1" >> "$dir/failed_packages.txt"
 }
 
-# Installs $1 with this distro's own tool, honouring CONFIRM_ARG. That variable is
-# one flag or nothing at all, so it goes into an array instead of being spliced in
-# bare: an unquoted ${CONFIRM_ARG:-} splits on nothing and vanishes, and a quoted one
-# would hand yay an empty argument to treat as a package name.
 package_install() {
     local pkg="$1"
     local -a confirm=()
@@ -119,8 +113,6 @@ package_install() {
     esac
 }
 
-# install_if_missing <pkg> [fallback-pkg...]
-#
 # Installs the first candidate that works, and returns 0 as soon as one does. A
 # package that is already present counts as working. A candidate that fails is only
 # recorded once every fallback after it has failed too: recording per attempt would

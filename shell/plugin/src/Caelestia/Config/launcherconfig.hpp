@@ -42,6 +42,7 @@ class LauncherConfig : public settings::ObjectNode {
 
     CONFIG_PROPERTY(bool, enabled, true)
     CONFIG_PROPERTY(bool, showOnHover, false)
+    CONFIG_PROPERTY(bool, openAtOsLogo, true)
     CONFIG_PROPERTY(int, maxShown, 7)
     CONFIG_PROPERTY(int, maxWallpapers, 9)
     CONFIG_PROPERTY(int, clipboardMaxEntries, 20)

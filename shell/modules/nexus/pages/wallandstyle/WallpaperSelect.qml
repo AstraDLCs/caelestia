@@ -129,9 +129,6 @@ PageBase {
             }
         }
 
-        // Analysers live here, not in the grid tiles: a tile only exists while on screen,
-        // so each re-sort fed new wallpapers into the visible tiles, which analysed them and
-        // re-sorted again, so the grid kept shuffling. Here every wallpaper is analysed once.
         Instantiator {
             model: root.sortColor !== "transparent" ? Wallpapers.list.filter(w => w.parentDir === Paths.wallsdir && !(w.path in root.wallpaperColors)) : []
 
@@ -191,7 +188,7 @@ PageBase {
                         FileDialog {
                             id: browseDialog
 
-                            title: qsTr("Select an image")
+                            title: qsTr("Image")
                             filterLabel: qsTr("Image files")
                             filters: Images.validImageExtensions
                             onAccepted: path => {

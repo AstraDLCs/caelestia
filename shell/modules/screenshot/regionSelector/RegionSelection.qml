@@ -249,6 +249,29 @@ PanelWindow {
 
     property bool regionConfirmPending: false
 
+    property bool toolbarAtTop: false
+
+    function toolbarShouldBeAtTop(dragging: bool, selectionBottom: real, screenHeight: real, barHeight: real): bool {
+        if (!dragging || barHeight <= 0)
+            return false;
+        return selectionBottom >= screenHeight - barHeight - 24;
+    }
+
+    function updateToolbarPosition(): void {
+        if (root.phase !== RegionSelection.Phase.Select || !root.dragging) {
+            root.toolbarAtTop = false;
+            return;
+        }
+        const barHeight = regionSelectionControls.height > 0 ? regionSelectionControls.height : regionSelectionControls.implicitHeight;
+        const selectionBottom = Math.max(root.dragStartY, root.draggingY);
+        root.toolbarAtTop = root.toolbarShouldBeAtTop(root.dragging, selectionBottom, root.height, barHeight);
+    }
+
+    onPhaseChanged: {
+        if (root.phase !== RegionSelection.Phase.Select)
+            root.toolbarAtTop = false;
+    }
+
     property string frozenImageSource: ""
 
     onPreparationDoneChanged: {
@@ -265,6 +288,7 @@ const snapIdx = snapId > 0 ? snapId - 1 : 0;
 root.snapshotWorkspaceUuid = Kwin.workspaces[snapIdx]
     ? Kwin.workspaces[snapIdx].id : "";
 
+        root.toolbarAtTop = false;
         root.visible = true;
         mouseArea.forceActiveFocus();
     }
@@ -290,11 +314,11 @@ root.snapshotWorkspaceUuid = Kwin.workspaces[snapIdx]
         }
 
         const command = ScreenshotAction.getCommand(
-            root.regionX * root.monitorScale, //
-            root.regionY * root.monitorScale, //
-            root.regionWidth * root.monitorScale,//
-            root.regionHeight * root.monitorScale, //
-            root.screenshotPath, //
+            root.regionX * root.monitorScale,
+            root.regionY * root.monitorScale,
+            root.regionWidth * root.monitorScale,
+            root.regionHeight * root.monitorScale,
+            root.screenshotPath,
             root.action
         )
         Quickshell.execDetached(command);
@@ -371,14 +395,20 @@ root.snapshotWorkspaceUuid = Kwin.workspaces[snapIdx]
         onPressed: (mouse) => {
             mouse.accepted = true;
             root.mouseButton = mouse.button;
-            if (root.showWindowOutlines) return;
+            if (root.showWindowOutlines) {
+                root.toolbarAtTop = false;
+                return;
+            }
             root.dragStartX = mouse.x;
             root.dragStartY = mouse.y;
             root.draggingX = mouse.x;
             root.draggingY = mouse.y;
             root.dragging = true;
+            root.updateToolbarPosition();
         }
         onReleased: (mouse) => {
+            root.dragging = false;
+            root.toolbarAtTop = false;
             if (root.showWindowOutlines) {
                 if (root.targetedWindowAddress) {
                     root.snipWindow(root.targetedWindowAddress);
@@ -389,7 +419,6 @@ root.snapshotWorkspaceUuid = Kwin.workspaces[snapIdx]
                 return;
             }
 
-            root.dragging = false;
             if (root.draggingX === root.dragStartX && root.draggingY === root.dragStartY) {
                 if (root.targetedRegionValid()) {
                     root.setRegionToTargeted();
@@ -412,13 +441,18 @@ root.snapshotWorkspaceUuid = Kwin.workspaces[snapIdx]
         }
         onPositionChanged: (mouse) => {
             root.updateTargetedRegion(mouse.x, mouse.y);
-            if (root.showWindowOutlines || !root.dragging) return;
+            if (root.showWindowOutlines || !root.dragging) {
+                root.toolbarAtTop = false;
+                return;
+            }
             root.draggingX = mouse.x;
             root.draggingY = mouse.y;
             root.dragDiffX = mouse.x - root.dragStartX;
             root.dragDiffY = mouse.y - root.dragStartY;
             root.points.push({ x: mouse.x, y: mouse.y });
+            root.updateToolbarPosition();
         }
+        onExited: root.toolbarAtTop = false
 
         Loader {
             z: 2
@@ -475,10 +509,10 @@ root.snapshotWorkspaceUuid = Kwin.workspaces[snapIdx]
                 showIcon: true
                 text: modelData.title || modelData["class"] || ""
                 iconName: modelData["class"] || ""
-                targeted: !root.draggedAway && //
-                    (root.targetedRegionX === modelData.at[0]  //
-                    && root.targetedRegionY === modelData.at[1] //
-                    && root.targetedRegionWidth === modelData.size[0] //
+                targeted: !root.draggedAway &&
+                    (root.targetedRegionX === modelData.at[0]
+                    && root.targetedRegionY === modelData.at[1]
+                    && root.targetedRegionWidth === modelData.size[0]
                     && root.targetedRegionHeight === modelData.size[1])
                 opacity: root.draggedAway ? 0 : (root.targetedRegionValid() && !targeted ? 0 : root.targetRegionOpacity)
                 borderColor: root.windowBorderColor
@@ -490,28 +524,26 @@ root.snapshotWorkspaceUuid = Kwin.workspaces[snapIdx]
         Row {
             id: regionSelectionControls
 
+            property bool revealed: false
+            readonly property int edgeMargin: 8
+
             z: 10
             visible: root.phase === RegionSelection.Phase.Select
-            anchors {
-                horizontalCenter: parent.horizontalCenter
-                bottom: parent.bottom
-                bottomMargin: -height
-            }
-            opacity: 0
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: root.toolbarAtTop ? edgeMargin : root.height - height - (revealed ? edgeMargin : 0)
+            opacity: revealed ? 1 : 0
 
             Connections {
                 target: root
 
                 function onVisibleChanged() {
-                    if (!visible) return;
-                    regionSelectionControls.anchors.bottomMargin = 8;
-                    regionSelectionControls.opacity = 1;
+                    regionSelectionControls.revealed = root.visible;
                 }
             }
             Behavior on opacity {
                 animation: Anim { type: Anim.DefaultEffects }
             }
-            Behavior on anchors.bottomMargin {
+            Behavior on y {
                 animation: Anim { type: Anim.FastSpatial }
             }
 

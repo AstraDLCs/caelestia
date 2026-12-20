@@ -4,8 +4,6 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-/// A script in `scripts/` whose answer is JSON, with its failure kept as a failure.
-///
 /// Every service that reads one otherwise repeats the same steps — build the command,
 /// collect stdout, survive a parse that throws, and decide what "nothing" means — and each
 /// of them ends up reporting "nothing" for "it broke", which the view then shows as a fact.
@@ -24,8 +22,6 @@ Process {
     property bool exited: false
     property bool unreadable: false
 
-    /// Runs the script again. A run already in flight is abandoned rather than queued:
-    /// the newer arguments are the ones the caller is waiting for an answer about.
     function start(): void {
         root.result = null;
         root.error = "";

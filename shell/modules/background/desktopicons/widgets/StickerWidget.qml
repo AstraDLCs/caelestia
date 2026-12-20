@@ -9,8 +9,6 @@ import qs.components.images
 import qs.services
 import qs.utils
 
-// An image on the desktop: a sticker, a logo, an animated GIF. Double click to pick
-// another file; the card is moved and resized from the widget editor like the rest.
 DesktopWidget {
     id: root
 

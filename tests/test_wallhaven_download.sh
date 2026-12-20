@@ -15,9 +15,6 @@ require_node() {
     return 1
 }
 
-# Runs one of the singleton's guards against an answer a hostile API could give. The
-# QML is not loaded: the function is lifted out of the shipped source and given the
-# `root` it reads, so what is exercised is the code that ships rather than a copy.
 run_guard() {
     local function_name="$1" argument="$2"
 
@@ -184,8 +181,6 @@ test_the_destination_is_built_from_checked_parts() {
         "and so does the wallpaper name"
 }
 
-# A server decides how much it sends. Without a bound, one download - or one that never ends -
-# fills the disk the session is running on.
 test_a_download_is_capped() {
     require_node || return 0
     local script order
@@ -197,8 +192,6 @@ test_a_download_is_capped() {
     assert_contains "$script" "MAX_BYTES = 64 * 1024 * 1024" \
         "a wallpaper download has an upper bound"
 
-    # The length the server claims is checked before anything is written, and the bytes it
-    # actually sends are counted as they arrive, since a claim can be a lie.
     order="$(printf '%s\n' "$script" | awk '
         /^MAX_BYTES = / { cap = NR }
         /if total > MAX_BYTES/ { claimed = NR }

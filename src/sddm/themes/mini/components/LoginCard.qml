@@ -16,8 +16,6 @@ Item {
     property bool isAuthenticating: false
     property bool capsLockOn: false
     property int currentUserIndex: 0
-    // SDDM exposes session names through SessionModel::NameRole, which is not
-    // addressable by name outside a delegate.
     readonly property int sessionNameRole: Qt.UserRole + 4
     property int currentSessionIndex: sessionsModel && sessionsModel.count > 0 ? sessionsModel.lastIndex : 0
 

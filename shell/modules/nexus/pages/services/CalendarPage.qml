@@ -68,182 +68,178 @@ PageBase {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.extraSmall / 2
+        spacing: Tokens.spacing.large
 
-        SectionHeader {
-            first: true
-            text: qsTr("Calendars")
-        }
+        SettingsSection {
+            title: qsTr("Calendars")
 
-        ConnectedRect {
-            Layout.fillWidth: true
-            first: true
-            implicitHeight: helper.implicitHeight + Tokens.padding.medium * 2
-
-            StyledText {
-                id: helper
-
-                anchors.fill: parent
-                anchors.margins: Tokens.padding.medium
-                anchors.leftMargin: Tokens.padding.largeIncreased
-                anchors.rightMargin: Tokens.padding.largeIncreased
-                text: qsTr("Add the calendar's iCal address. In Google Calendar that is Settings -> your calendar -> \"Secret address in iCal format\"; Nextcloud and Fastmail call it an export or subscription link, and a local .ics file works too. The address is read only and re-read every few minutes, so changes made in Google appear here without doing anything.")
-                color: Colours.palette.m3onSurfaceVariant
-                font: NexusStyle.secondaryFont
-                wrapMode: Text.Wrap
-            }
-        }
-
-        TextFieldRow {
-            id: nameField
-
-            label: qsTr("Name")
-            placeholderText: qsTr("Work")
-        }
-
-        TextFieldRow {
-            id: urlField
-
-            label: qsTr("iCal address")
-            placeholderText: "https://…/basic.ics"
-            onEditingFinished: root.addSource()
-        }
-
-        ConnectedRect {
-            Layout.fillWidth: true
-            last: root.sources.length === 0
-            implicitHeight: addRow.implicitHeight + Tokens.padding.medium * 2
-
-            RowLayout {
-                id: addRow
-
-                anchors.fill: parent
-                anchors.margins: Tokens.padding.medium
-                anchors.leftMargin: Tokens.padding.largeIncreased
-                anchors.rightMargin: Tokens.padding.largeIncreased
-                spacing: Tokens.spacing.medium
+            ConnectedRect {
+                Layout.fillWidth: true
+                implicitHeight: helper.implicitHeight + Tokens.padding.medium * 2
 
                 StyledText {
-                    Layout.fillWidth: true
-                    text: qsTr("Paste the address, then add it")
-                    color: Colours.palette.m3onSurfaceVariant
-                    font: NexusStyle.secondaryFont
-                    elide: Text.ElideRight
-                }
-
-                TextButton {
-                    text: qsTr("Add")
-                    type: urlField.field.text.trim() !== "" ? TextButton.Filled : TextButton.Tonal
-                    enabled: urlField.field.text.trim() !== ""
-                    onClicked: root.addSource()
-                }
-            }
-        }
-
-        Repeater {
-            model: root.sources
-
-            delegate: ConnectedRect {
-                id: sourceRow
-
-                required property var modelData
-                required property int index
-
-                Layout.fillWidth: true
-                first: index === 0
-                last: index === root.sources.length - 1
-                implicitHeight: sourceLayout.implicitHeight + Tokens.padding.medium * 2
-
-                RowLayout {
-                    id: sourceLayout
+                    id: helper
 
                     anchors.fill: parent
                     anchors.margins: Tokens.padding.medium
                     anchors.leftMargin: Tokens.padding.largeIncreased
-                    anchors.rightMargin: Tokens.padding.medium
+                    anchors.rightMargin: Tokens.padding.largeIncreased
+                    text: qsTr("Add the calendar's iCal address. In Google Calendar it is under Settings, then your calendar, then Secret address in iCal format. Nextcloud and Fastmail call it an export or subscription link, and a local .ics file works too. The address is read only and refreshed every few minutes, so changes in Google show up here on their own.")
+                    color: Colours.palette.m3onSurfaceVariant
+                    font: NexusStyle.secondaryFont
+                    wrapMode: Text.Wrap
+                }
+            }
+
+            TextFieldRow {
+                id: nameField
+
+                label: qsTr("Name")
+                placeholderText: qsTr("Work")
+            }
+
+            TextFieldRow {
+                id: urlField
+
+                label: qsTr("iCal address")
+                placeholderText: "https://…/basic.ics"
+                onEditingFinished: root.addSource()
+            }
+
+            ConnectedRect {
+                Layout.fillWidth: true
+                last: root.sources.length === 0
+                implicitHeight: addRow.implicitHeight + Tokens.padding.medium * 2
+
+                RowLayout {
+                    id: addRow
+
+                    anchors.fill: parent
+                    anchors.margins: Tokens.padding.medium
+                    anchors.leftMargin: Tokens.padding.largeIncreased
+                    anchors.rightMargin: Tokens.padding.largeIncreased
                     spacing: Tokens.spacing.medium
 
-                    MaterialIcon {
-                        text: "calendar_month"
-                        fontStyle: Tokens.font.icon.small
-                    }
-
-                    ColumnLayout {
+                    StyledText {
                         Layout.fillWidth: true
-                        spacing: 0
-
-                        StyledText {
-                            Layout.fillWidth: true
-                            text: sourceRow.modelData.name || qsTr("Calendar")
-                            elide: Text.ElideRight
-                        }
-
-                        StyledText {
-                            Layout.fillWidth: true
-                            text: sourceRow.modelData.url
-                            color: Colours.palette.m3onSurfaceVariant
-                            font: NexusStyle.secondaryFont
-                            elide: Text.ElideMiddle
-                        }
+                        text: qsTr("Paste the address, then add it")
+                        color: Colours.palette.m3onSurfaceVariant
+                        font: NexusStyle.secondaryFont
+                        elide: Text.ElideRight
                     }
 
-                    IconButton {
-                        icon: "delete"
-                        type: IconButton.Text
-                        font: Tokens.font.icon.small
-                        onClicked: root.removeSource(sourceRow.index)
+                    TextButton {
+                        text: qsTr("Add")
+                        type: urlField.field.text.trim() !== "" ? TextButton.Filled : TextButton.Tonal
+                        enabled: urlField.field.text.trim() !== ""
+                        onClicked: root.addSource()
                     }
                 }
             }
-        }
 
-        SectionHeader {
-            text: qsTr("Agenda")
-        }
+            Repeater {
+                model: root.sources
 
-        SelectRow {
-            Layout.fillWidth: true
-            label: qsTr("Look ahead")
-            subtext: qsTr("How far the agenda and the calendar popout look for events")
-            fallbackIcon: "event_upcoming"
-            fallbackText: qsTr("%1 days").arg(GlobalConfig.services.calendarDays)
+                delegate: ConnectedRect {
+                    id: sourceRow
 
-            menuItems: root.lookAheadItems
-            active: root.lookAheadItems.find(item => item.value === GlobalConfig.services.calendarDays) ?? null
+                    required property var modelData
+                    required property int index
 
-            onSelected: item => {
-                GlobalConfig.services.calendarDays = item.value;
-                GlobalConfig.save();
-            }
-        }
-
-        ConnectedRect {
-            Layout.fillWidth: true
-            first: true
-            last: true
-            implicitHeight: refreshRow.implicitHeight + Tokens.padding.medium * 2
-
-            RowLayout {
-                id: refreshRow
-
-                anchors.fill: parent
-                anchors.margins: Tokens.padding.medium
-                anchors.leftMargin: Tokens.padding.largeIncreased
-                anchors.rightMargin: Tokens.padding.largeIncreased
-                spacing: Tokens.spacing.medium
-
-                StyledText {
                     Layout.fillWidth: true
-                    text: root.statusText()
-                    color: CalendarEvents.errors.length > 0 ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant
-                    font: NexusStyle.secondaryFont
-                    elide: Text.ElideRight
-                }
+                    first: index === 0
+                    last: index === root.sources.length - 1
+                    implicitHeight: sourceLayout.implicitHeight + Tokens.padding.medium * 2
 
-                TextButton {
-                    text: qsTr("Refresh")
-                    enabled: CalendarEvents.configured && !CalendarEvents.loading
-                    onClicked: CalendarEvents.refresh(true)
+                    RowLayout {
+                        id: sourceLayout
+
+                        anchors.fill: parent
+                        anchors.margins: Tokens.padding.medium
+                        anchors.leftMargin: Tokens.padding.largeIncreased
+                        anchors.rightMargin: Tokens.padding.medium
+                        spacing: Tokens.spacing.medium
+
+                        MaterialIcon {
+                            text: "calendar_month"
+                            fontStyle: Tokens.font.icon.small
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 0
+
+                            StyledText {
+                                Layout.fillWidth: true
+                                text: sourceRow.modelData.name || qsTr("Calendar")
+                                elide: Text.ElideRight
+                            }
+
+                            StyledText {
+                                Layout.fillWidth: true
+                                text: sourceRow.modelData.url
+                                color: Colours.palette.m3onSurfaceVariant
+                                font: NexusStyle.secondaryFont
+                                elide: Text.ElideMiddle
+                            }
+                        }
+
+                        IconButton {
+                            icon: "delete"
+                            type: IconButton.Text
+                            font: Tokens.font.icon.small
+                            onClicked: root.removeSource(sourceRow.index)
+                        }
+                    }
+                }
+            }
+        }
+
+        SettingsSection {
+            title: qsTr("Agenda")
+
+            SelectRow {
+                Layout.fillWidth: true
+                label: qsTr("Look ahead")
+                subtext: qsTr("How far the agenda and the calendar popout look for events")
+                fallbackIcon: "event_upcoming"
+                fallbackText: qsTr("%1 days").arg(GlobalConfig.services.calendarDays)
+
+                menuItems: root.lookAheadItems
+                active: root.lookAheadItems.find(item => item.value === GlobalConfig.services.calendarDays) ?? null
+
+                onSelected: item => {
+                    GlobalConfig.services.calendarDays = item.value;
+                    GlobalConfig.save();
+                }
+            }
+
+            ConnectedRect {
+                Layout.fillWidth: true
+                implicitHeight: refreshRow.implicitHeight + Tokens.padding.medium * 2
+
+                RowLayout {
+                    id: refreshRow
+
+                    anchors.fill: parent
+                    anchors.margins: Tokens.padding.medium
+                    anchors.leftMargin: Tokens.padding.largeIncreased
+                    anchors.rightMargin: Tokens.padding.largeIncreased
+                    spacing: Tokens.spacing.medium
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: root.statusText()
+                        color: CalendarEvents.errors.length > 0 ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant
+                        font: NexusStyle.secondaryFont
+                        elide: Text.ElideRight
+                    }
+
+                    TextButton {
+                        text: qsTr("Refresh")
+                        enabled: CalendarEvents.configured && !CalendarEvents.loading
+                        onClicked: CalendarEvents.refresh(true)
+                    }
                 }
             }
         }

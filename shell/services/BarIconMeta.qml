@@ -2,9 +2,6 @@ pragma Singleton
 
 import QtQuick
 
-// What an icon the bar can show is called and drawn as. The status icons are declared
-// by the config and the icon widgets by the bar's own list, so neither carries a name
-// of its own; the places that list them outside the editor ask here instead.
 QtObject {
     id: root
 
@@ -24,11 +21,10 @@ QtObject {
             clipboard: { name: qsTr("Clipboard"), icon: "content_paste" }
         })
 
-    // The bar's own icons: the widgets that sit beside the status icons rather than
-    // being a piece of the bar of their own.
     readonly property var widgets: ({
             keepawake: { name: qsTr("Keep awake"), icon: "coffee" },
-            updateIndicator: { name: qsTr("Updates"), icon: "update" }
+            updateIndicator: { name: qsTr("Updates"), icon: "update" },
+            shellHealth: { name: qsTr("Shell health"), icon: "health_and_safety" }
         })
 
     function nameOf(id: string): string {

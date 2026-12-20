@@ -1,0 +1,4 @@
+#pragma once
+
+#define CAELESTIA_VERSION "@DISPLAY_VERSION@"
+#define CAELESTIA_TRANSLATIONS_DIR "@_CAELESTIA_QSCONFDIR@/translations"

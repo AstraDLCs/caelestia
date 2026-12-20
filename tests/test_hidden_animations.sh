@@ -40,7 +40,6 @@ test_launcher_opens_mode_before_becoming_visible() {
     assert_contains "$open_fn" 'launcherOpened(mode);' "launcherOpened signal must be emitted in openLauncher"
     assert_contains "$open_fn" 'v.launcher = true;' "v.launcher must be activated"
 
-    # Ensure launcherOpened occurs before v.launcher = true so sizing takes place while hidden
     local emit_line set_line
     emit_line="$(echo "$open_fn" | grep -n 'launcherOpened(mode);' | cut -d: -f1)"
     set_line="$(echo "$open_fn" | grep -n 'v.launcher = true;' | cut -d: -f1)"
@@ -64,6 +63,14 @@ test_launcher_content_applies_mode_on_open() {
     content_src="$(cat "$CONTENT_FILE")"
     assert_contains "$content_src" 'root.searchTextForMode(Visibilities.launcherMode)' \
         "Content search text must be initialized from Visibilities.launcherMode"
+}
+
+test_window_switcher_skips_the_launcher_mode_fade() {
+    local fade
+    fade="$(sed -n '/Behavior on state {/,/^    }/p' "$CONTENT_LIST_FILE")"
+    assert_contains "$fade" '!root.showWindowSwitcher' "opening Alt+Tab must not fade the window list"
+    assert_contains "$fade" 'root.state !== "windowSwitcher"' "releasing Alt must not start a mode fade"
+    assert_contains "$fade" 'root.opacity = 1;' "interrupting a launcher fade must restore the list"
 }
 
 test_launcher_app_list_transition_disabled_while_hidden() {

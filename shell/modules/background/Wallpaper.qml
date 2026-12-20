@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Effects
-import QtMultimedia
 import Quickshell
 import M3Shapes
 import Caelestia.Config
@@ -15,28 +14,21 @@ import qs.utils
 Item {
     id: root
 
-    // What this output paints on its own. Read in the binding rather than through a helper so
-    // flipping the setting or picking a file always re-evaluates it.
     readonly property string screenWallpaper: {
         if (!Config.background.perScreenWallpapers || !root.screen)
             return "";
         return Wallpapers.screenPaths[root.screen.name] || "";
     }
-    // A screen with its own picture shows that one; every other screen follows the shared
-    // wallpaper, so choosing one output does not blank the others.
-    property string source: root.screenWallpaper || Wallpapers.current
+    property string source: root.screenWallpaper || Wallpapers.actualCurrent
     property Item current: one
     property bool completed
     property bool skipTransition: false
     property var screen: null
-    /// Mode changes reload the layers outright instead of cross-fading.
     property bool instantSwap: false
     readonly property bool perScreenMode: Config.background.perScreenWallpapers
 
     readonly property bool shown: root.current ? (root.current.shown || root.source === "") : false
 
-    /// Bounding box of every screen: the picture is drawn once over it and each
-    /// screen shows the slice that falls on it.
     readonly property rect desktopRect: {
         let left = Infinity;
         let top = Infinity;
@@ -236,7 +228,7 @@ Item {
         readonly property bool shown: {
             if (root.source === "")
                 return false;
-            return img.isVideoImage ? wallpaperVideo.playing : wallpaperImage.status === Image.Ready;
+            return img.isVideoImage ? wallpaperVideo.ready : wallpaperImage.status === Image.Ready;
         }
         readonly property real maxRadius: Math.sqrt(width * width + height * height)
         property real maskRadius: root.skipTransition ? maxRadius : 0
@@ -350,8 +342,6 @@ Item {
             CachingAnimatedImage {
                 id: wallpaperImage
 
-                // Spanning makes this screen a window onto the picture: the element is
-                // as big as the whole desktop and shifted by where the screen sits in it.
                 x: (root.spanned && img.screen) ? -(img.screen.x - root.desktopRect.x) : 0
                 y: (root.spanned && img.screen) ? -(img.screen.y - root.desktopRect.y) : 0
                 width: root.spanned ? root.desktopRect.width : parent.width
@@ -359,7 +349,6 @@ Item {
                 path: img.imagePath
                 visible: !img.isVideoImage && img.imagePath !== ""
                 asynchronous: true
-                // Caching every GIF frame can consume gigabytes at wallpaper sizes.
                 cache: !/\.gif(?:[?#]|$)/i.test(img.imagePath)
                 fillMode: root.fillMode
                 source: wallpaperImage.width > 0 && wallpaperImage.height > 0 ? (img.imagePath || "") : ""
@@ -381,24 +370,29 @@ Item {
                         root.current = img;
                 }
             }
-            // Only for a video: any multimedia object loads Qt's FFmpeg backend, whose hardware
-            // probe opens CUDA and keeps a hybrid laptop's NVIDIA GPU awake.
+            // Only for a video: any multimedia object loads Qt's FFmpeg backend.
             Loader {
                 id: wallpaperVideo
 
-                readonly property bool playing: (item as CachingVideo)?.playing ?? false
+                readonly property bool ready: item?.ready ?? false
 
                 anchors.fill: parent
                 active: img.isVideoImage && img.videoPath !== ""
+                source: active ? Qt.resolvedUrl("../../components/images/CachingVideo.qml") : ""
 
-                sourceComponent: CachingVideo {
-                    path: img.videoPath
-                    screen: root.screen
-                    fillMode: root.fillMode
-                    onPlayingChanged: {
-                        if (playing && img.isVideoImage)
+                onLoaded: {
+                    item.path = Qt.binding(() => img.videoPath);
+                    item.screen = Qt.binding(() => root.screen);
+                    item.fillMode = Qt.binding(() => root.fillMode);
+                }
+
+                Connections {
+                    function onReadyChanged(): void {
+                        if (wallpaperVideo.item?.ready && img.isVideoImage)
                             root.current = img;
                     }
+
+                    target: wallpaperVideo.item
                 }
             }
         }

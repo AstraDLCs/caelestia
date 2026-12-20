@@ -21,19 +21,18 @@ Singleton {
 
     readonly property int notifCap: Math.max(1, GlobalConfig.notifs.maxNotifs)
 
-    /// The user's own switch, and the only thing the toggle surfaces write.
     property alias dnd: props.dnd
     /// Why another feature wants quiet: a game, a focus session, a stream. Reasons are
     /// named so they cannot clobber one another, and none of them touch `dnd`.
     property var dndHolders: ({})
-    /// What popups, sounds and the indicators read: quiet for any reason at all.
-    readonly property bool quiet: props.dnd || Object.keys(root.dndHolders).length > 0
+    /// A manual "off" overrides active holds without dropping them, so a feature
+    /// reasserting its reason does not turn quiet back on; releasing every hold clears it.
+    property bool holdsSuppressed: false
+    readonly property bool quiet: props.dnd || (Object.keys(root.dndHolders).length > 0 && !root.holdsSuppressed)
     property string lastSavedState: ""
     property string activeTargetOutput: ""
     property bool loaded
 
-    /// Claim or release a named reason to stay quiet. Idempotent, so callers can call it
-    /// on every state change instead of remembering whether they already hold.
     function setDndHold(reason: string, held: bool): void {
         if (reason === "" || (reason in root.dndHolders) === held)
             return;
@@ -45,6 +44,37 @@ Singleton {
             delete next[reason];
 
         root.dndHolders = next;
+        if (!held && Object.keys(next).length === 0)
+            root.holdsSuppressed = false;
+    }
+
+    function announceQuietChange(enabled: bool): void {
+        if (!GlobalConfig.utilities.toasts.dndChanged)
+            return;
+
+        if (enabled)
+            Toaster.toast(qsTr("Do not disturb enabled"), qsTr("Popup notifications are now disabled"), "do_not_disturb_on");
+        else
+            Toaster.toast(qsTr("Do not disturb disabled"), qsTr("Popup notifications are now enabled"), "do_not_disturb_off");
+    }
+
+    function setQuiet(value: bool): void {
+        const wasQuiet = root.quiet;
+        const wasDnd = props.dnd;
+        if (value) {
+            root.holdsSuppressed = false;
+            props.dnd = true;
+        } else {
+            root.holdsSuppressed = Object.keys(root.dndHolders).length > 0;
+            props.dnd = false;
+        }
+        const nowQuiet = props.dnd || (Object.keys(root.dndHolders).length > 0 && !root.holdsSuppressed);
+        if (nowQuiet !== wasQuiet && props.dnd === wasDnd)
+            root.announceQuietChange(nowQuiet);
+    }
+
+    function toggleQuiet(): void {
+        root.setQuiet(!root.quiet);
     }
 
     function getCursorOutputName(): string {
@@ -74,12 +104,8 @@ Singleton {
     }
 
     // Called only when an actual list of items is needed (serialisation, clear).
-    // Not used as a binding anywhere.
     function notClosed(): list<NotifData> { return list.filter(n => !n.closed) }
 
-    /// Files a freshly created notification: counts it, puts it at the top of the
-    /// list and evicts whatever the cap pushes out. Both the D-Bus path below and
-    /// the shell-authored path go through here so the cap policy lives once.
     function registerNotification(comp: NotifData): void {
         root.openCount++;
         if (comp.popup)
@@ -122,14 +148,10 @@ Singleton {
         return comp;
     }
 
-    /// Whether this app's notifications are turned off entirely.
     function isMuted(appName: string): bool {
         return GlobalConfig.notifs.mutedApps.includes(appName);
     }
 
-    /// Turns an app's notifications off and drops what is already in the list: the
-    /// answer has to be visible immediately, or the next banner looks like the mute
-    /// did not stick.
     function muteApp(appName: string): void {
         if (appName === "")
             return;
@@ -144,8 +166,6 @@ Singleton {
             return;
 
         root.list = root.list.filter(n => n.appName !== appName);
-        // Closing is what keeps the count honest: NotifData reports its own close, so
-        // decrementing here as well would count the same notification twice.
         for (const notif of dropped)
             notif.close();
     }
@@ -158,15 +178,10 @@ Singleton {
         GlobalConfig.save();
     }
 
-    /// Whether a search for `query` should show this notification. The fields it reads
-    /// are stated in notifquery.js, where a test can run them without a shell.
     function matchesQuery(notif: NotifData, query: string): bool {
         return NotifQuery.matches(notif.appName, notif.summaryPlain, notif.bodyPlain, query);
     }
 
-    /// Whether this app's notification must stay quiet right now. Both the popup and
-    /// the sound ask this, so the DND/focus policy and the fullscreen rule are stated
-    /// once rather than copied into each decision.
     function isSilenced(appName: string): bool {
         if (root.isMuted(appName))
             return true;
@@ -223,6 +238,7 @@ Singleton {
                         appIcon: n.appIcon,
                         appName: n.appName,
                         image: n.image,
+                        desktopEntry: n.desktopEntry,
                         expireTimeout: n.expireTimeout,
                         urgency: n.urgency,
                         resident: n.resident,
@@ -236,13 +252,9 @@ Singleton {
     }
 
     onDndChanged: {
-        if (!GlobalConfig.utilities.toasts.dndChanged)
-            return;
-
-        if (dnd)
-            Toaster.toast(qsTr("Do not disturb enabled"), qsTr("Popup notifications are now disabled"), "do_not_disturb_on");
-        else
-            Toaster.toast(qsTr("Do not disturb disabled"), qsTr("Popup notifications are now enabled"), "do_not_disturb_off");
+        const effectiveQuiet = root.dnd || (Object.keys(root.dndHolders).length > 0 && !root.holdsSuppressed);
+        if (effectiveQuiet === root.dnd)
+            root.announceQuietChange(root.dnd);
     }
 
     onListChanged: {
@@ -288,8 +300,6 @@ Singleton {
         onNotification: notif => {
             notif.tracked = true;
 
-            // A muted app is answered and dismissed rather than filed: the sender sees a
-            // normal close, and the list, the unread count and the sound never see it.
             // No NotifData is built for it, because filing is what counts a
             // notification and this one is never filed.
             if (root.isMuted(notif.appName)) {
@@ -347,8 +357,6 @@ Singleton {
         }
     }
 
-    // The history is whatever notifications said, and a one-time code is a notification.
-    // It belongs to this user alone, not to whoever else can read the state directory.
     Process {
         id: secureStorage
 
@@ -369,7 +377,7 @@ Singleton {
         // qmllint enable unresolved-type
         name: "toggleDnd"
         description: qsTr("Toggle do not disturb")
-        onPressed: props.dnd = !props.dnd
+        onPressed: root.toggleQuiet()
     }
 
     IpcHandler {
@@ -387,7 +395,6 @@ Singleton {
             root.clear();
         }
 
-        /// The apps whose notifications are turned off, as JSON.
         function mutedApps(): string {
             return JSON.stringify(GlobalConfig.notifs.mutedApps);
         }
@@ -400,13 +407,10 @@ Singleton {
             root.unmuteApp(appName);
         }
 
-        /// What the notification search would show, so the filter can be checked
-        /// without a pointer.
         function search(query: string): string {
             return JSON.stringify(root.list.filter(n => root.matchesQuery(n, query)).map(n => n.appName));
         }
 
-        /// The quiet state, whoever asked for it.
         function isDndEnabled(): bool {
             return root.quiet;
         }
@@ -418,15 +422,15 @@ Singleton {
         }
 
         function toggleDnd(): void {
-            props.dnd = !props.dnd;
+            root.toggleQuiet();
         }
 
         function enableDnd(): void {
-            props.dnd = true;
+            root.setQuiet(true);
         }
 
         function disableDnd(): void {
-            props.dnd = false;
+            root.setQuiet(false);
         }
 
         target: "notifs"

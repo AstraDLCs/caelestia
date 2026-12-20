@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick.Layouts
 import Caelestia.Config
+import qs.components.controls
 import qs.modules.nexus.common
 
 PageBase {
@@ -14,35 +15,30 @@ PageBase {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.extraSmall / 2
+        spacing: Tokens.spacing.large
 
-        SectionHeader {
-            first: true
-            text: qsTr("Layout")
+        SettingsSection {
+            title: qsTr("Layout")
+
+            NavRow {
+                icon: "reorder"
+                label: qsTr("Toggle & rearrange")
+                status: qsTr("Rearranging moved to Toggle & rearrange")
+                onClicked: root.nState.openSubPage("barComponents")
+            }
         }
 
-        NavRow {
-            first: true
-            last: true
-            icon: "reorder"
-            label: qsTr("Toggle & rearrange")
-            status: qsTr("Rearranging moved to Toggle & rearrange")
-            onClicked: root.nState.openSubPage("barComponents")
-        }
+        SettingsSection {
+            title: qsTr("Network")
 
-        SectionHeader {
-            text: qsTr("Network")
-        }
-
-        ToggleRow {
-            Layout.fillWidth: true
-            first: true
-            last: true
-            text: qsTr("Wi-Fi")
-            subtext: qsTr("Show the Wi-Fi icon alongside the network icon")
-            reset: ({ node: GlobalConfig.bar.status, setting: "showWifi" })
-            checked: Config.bar.status.showWifi
-            onToggled: GlobalConfig.bar.status.showWifi = checked
+            ToggleRow {
+                Layout.fillWidth: true
+                text: qsTr("Wi-Fi")
+                subtext: qsTr("Show the Wi-Fi icon alongside the network icon")
+                reset: ({ node: GlobalConfig.bar.status, setting: "showWifi" })
+                checked: Config.bar.status.showWifi
+                onToggled: GlobalConfig.bar.status.showWifi = checked
+            }
         }
     }
 }

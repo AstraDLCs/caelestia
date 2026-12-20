@@ -14,8 +14,8 @@ ColumnLayout {
     readonly property bool isSearchActive: searchField.activeFocus
 
     signal searchResultSelected(var entry)
+    signal pageSelected
 
-    // Rapid keystrokes are batched with a brief debounce before publishing.
     function publishQuery(): void {
         searchDebounce.stop();
         root.nState.searchQuery = searchField.text;
@@ -27,8 +27,6 @@ ColumnLayout {
     }
 
     function focusSearchBar(): void {
-        if (root.nState.compact && root.nState.compactSubcategories)
-            root.nState.exitCompactPage();
         navLocations.selectionActive = false;
         searchField.forceActiveFocus();
         searchField.selectAll();
@@ -103,7 +101,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.preferredHeight: 46
 
-        placeholderText: qsTr("Press / to Search")
+        placeholderText: qsTr("Press / to search")
         font: Tokens.font.body.medium
 
         bg.color: Colours.tPalette.m3surfaceContainerLowest
@@ -193,6 +191,8 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.fillHeight: true
         nState: root.nState
+
+        onPageOpened: root.pageSelected()
     }
 
     SearchResults {

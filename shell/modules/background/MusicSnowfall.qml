@@ -6,8 +6,6 @@ import Caelestia.Config
 import Caelestia.Services
 import qs.services
 
-// A single shared animation moves all the particles. No capture or timer is
-// running when the desktop is covered, the music is paused, or the setting is off.
 Item {
     id: root
 

@@ -7,7 +7,6 @@ ClipRect {
 
     color: "transparent"
 
-    // Inside the masked content so the border follows the rounded corners.
     Rectangle {
         id: borderRect
 

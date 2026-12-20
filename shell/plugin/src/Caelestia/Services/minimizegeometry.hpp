@@ -6,6 +6,9 @@
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QRect>
+#include <QSet>
+
+class QWindow;
 
 namespace caelestia::services {
 
@@ -22,7 +25,10 @@ public:
     Q_INVOKABLE void clearGeometry(QQuickItem* anchor, const QString& uuid);
 
 private:
+    void purgeSurface(quintptr surfaceKey);
+
     QHash<QString, QHash<quintptr, QRect>> m_published;
+    QSet<QWindow*> m_watchedWindows;
 };
 
 } // namespace caelestia::services

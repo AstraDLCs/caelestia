@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Caelestia.Config
 import qs.components
+import qs.services
 import qs.modules.launcher.services
 
 Item {
@@ -25,6 +26,7 @@ Item {
     property real avatarOpenScale: shouldBeActive ? 1 : 0
     property bool keepAlive: false
     property bool detached: false
+    property bool anchoredToOsLogo: false
 
     readonly property bool avatarVisible: root.visible && (content.item?.showAvatar ?? false)
     readonly property int avatarSize: content.item?.avatarSize ?? 0
@@ -38,7 +40,9 @@ Item {
     readonly property real edgePanelCenterX: activeEdgePanel ? (activeEdgePanel.x + activeEdgePanel.width / 2) : (screen.width / 2)
     readonly property real screenCenterX: screen.width / 2
 
-    readonly property bool isLampActive: hasEdgePanelBottom && (edgePanelWidth < implicitWidth)
+    readonly property bool collapsesToBottom: !root.detached && hasEdgePanelBottom && (!anchoredToOsLogo || hasBarBottom)
+
+    readonly property bool isLampActive: !root.detached && !anchoredToOsLogo && hasEdgePanelBottom && (edgePanelWidth < implicitWidth)
     readonly property real lampScaleX: (isLampActive && implicitWidth > 0) ? (width / implicitWidth) : 1
 
     signal closed()
@@ -55,14 +59,10 @@ Item {
     }
     // Keep the clip while the panel slides away, but not while it is open: the
     // profile picture deliberately overhangs the top edge of the card.
-    clip: hasEdgePanelBottom && !root.avatarVisible
+    clip: root.collapsesToBottom && (!root.avatarVisible || root.avatarOpenScale <= 0.01)
     visible: offsetScale < 1
-    // Detached, the card floats in the middle of the window: with a bottom
-    // anchor that is a bottom margin of half the leftover space.
-    anchors.bottomMargin: root.detached ? Math.max(0, (parent.height - implicitHeight) / 2) : (hasEdgePanelBottom ? 0 : -implicitHeight - 5) * offsetScale
-    anchors.horizontalCenterOffset: isLampActive ? ((edgePanelCenterX - screenCenterX) * offsetScale) : 0
     width: isLampActive ? (implicitWidth - (implicitWidth - edgePanelWidth) * offsetScale) : implicitWidth
-    height: hasEdgePanelBottom && !root.detached ? implicitHeight * (1 - offsetScale) : implicitHeight
+    height: root.collapsesToBottom ? implicitHeight * (1 - offsetScale) : implicitHeight
     implicitHeight: content.implicitHeight
     implicitWidth: content.implicitWidth || 630
     opacity: 1 - offsetScale
@@ -76,7 +76,12 @@ Item {
     }
 
     Behavior on offsetScale {
+        id: slide
+
+        // Show the first frame over fullscreen at full opacity. Always hide
+        // before the shared content switches back to the apps list on release.
         enabled: !visibilities.skipLauncherAnim
+            && (!Windows.showing || (slide.targetValue !== 1 && !Kwin.hasFullscreenOn(root.screen.name)))
 
         Anim {}
     }

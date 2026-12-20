@@ -114,8 +114,6 @@ STUB
     chmod +x "$STUB_DIR/ffmpeg"
 }
 
-# Without it the real skwd-helm on PATH talks to the user's running skwd-walld and applies the
-# sandbox images as their wallpaper. Tests that care about the calls write their own over it.
 write_stub_skwd_helm() {
     cat > "$STUB_DIR/skwd-helm" <<'STUB'
 #!/usr/bin/env bash
@@ -370,9 +368,6 @@ test_the_wallpaper_picks_the_variant_unless_asked_not_to() {
 
     FFMPEG_PATTERN=unreadable run_color wallpaper -f "$image"
     assert_status 0 "$STATUS" "an unreadable image should still produce a scheme"
-    # There is no colourfulness to measure, so there is no choice to make: the variant in use
-    # stands. Asking matugen for `scheme-smart` returns a palette in a variant it does not
-    # name, which is then filed under the label the caller asked for.
     assert_contains "$(cat "$CALLS")" "--type scheme-tonal-spot" \
         "an unreadable image keeps the variant already in use"
     assert_eq "0" "$(printf '%s' "$(cat "$CALLS")" | grep -c 'scheme-smart' || true)" \
@@ -420,8 +415,6 @@ test_the_generated_config_follows_the_user_config() {
     run_color scheme set -n catppuccin -f mocha -m dark
     assert_status 0 "$STATUS" "the switch should succeed with a config file"
 
-    # A named scheme is rendered from its own palette rather than derived from the wallpaper, so
-    # the config it is rendered through is the fan out one; the targets it lists are the point.
     local config="$XDG_STATE_HOME/caelestia/matugen/fanout.toml"
     assert_file_exists "$config"
     assert_contains "$(cat "$config")" "btop.theme" "an enabled target is in the config"
@@ -617,10 +610,6 @@ test_the_desktop_apply_does_not_hold_up_the_return() {
     setup_sandbox
     unset CAELESTIA_NO_DEFER
 
-    # The stub records only after its delay, so the record arriving after the command has already
-    # returned is what says the apply was left running behind it. An absolute millisecond budget
-    # would be a budget on the machine instead: this command's own cost is seconds here. A marker
-    # of its own keeps the other KDE calls, which are written straight away, out of the question.
     local apply_delay=2 applied="$SANDBOX/applied.log"
     cat > "$STUB_DIR/plasma-apply-colorscheme" <<STUB
 #!/usr/bin/env bash
@@ -633,7 +622,6 @@ STUB
     assert_status 0 "$STATUS" "the switch should succeed"
     assert_file_exists "$XDG_STATE_HOME/caelestia/scheme.json"
 
-    # Nothing has applied it yet: the command returned while the apply was still asleep.
     if [[ -s "$applied" ]]; then
         fail "the command waited for the desktop apply (${apply_delay}s) to finish"
     fi
@@ -696,9 +684,6 @@ test_the_hooks_run_with_the_scheme_in_their_environment() {
 }
 
 test_a_failing_hook_says_why_it_failed() {
-    # "the theme hook failed" on its own leaves the user guessing: a helper that is not
-    # installed, a sudo rule that is gone and a typo all look identical. The hook's own
-    # first line of output is the one thing that tells them apart.
     setup_sandbox
     set_cli_config '{"theme": {"postHook": "caelestia-no-such-helper --posthook"}}'
 
@@ -859,6 +844,27 @@ PY
         "the profile is pointed at the scheme"
 }
 
+test_konsole_uses_rose_pine_in_dark_mode_when_installed() {
+    setup_sandbox
+    mkdir -p "$XDG_DATA_HOME/konsole"
+    printf '[General]\nName=Profile 1\n[Appearance]\nColorScheme=Breeze\n' \
+        > "$XDG_DATA_HOME/konsole/Profile 1.profile"
+    printf '# rose pine\n' > "$XDG_DATA_HOME/konsole/rose-pine.colorscheme"
+    printf '# rose pine dawn\n' > "$XDG_DATA_HOME/konsole/rose-pine-dawn.colorscheme"
+
+    run_color scheme set -n catppuccin -f mocha -m dark
+    assert_status 0 "$STATUS" "setting a dark scheme should succeed"
+    assert_contains "$(cat "$KDE_CALLS")" \
+        "--file $XDG_DATA_HOME/konsole/Profile 1.profile --group Appearance --key ColorScheme rose-pine" \
+        "the dark mode profile should use the installed Rosé Pine theme"
+
+    run_color scheme set -n catppuccin -f latte -m light
+    assert_status 0 "$STATUS" "setting a light scheme should succeed"
+    assert_contains "$(cat "$KDE_CALLS")" \
+        "--file $XDG_DATA_HOME/konsole/Profile 1.profile --group Appearance --key ColorScheme rose-pine-dawn" \
+        "light mode should use the installed Rosé Pine Dawn theme"
+}
+
 test_the_kvantum_theme_that_was_written_is_the_one_in_use() {
     setup_sandbox
     run_color wallpaper -f "$(wallpaper_image one.png)"
@@ -888,7 +894,6 @@ intensity_of() {
     python3 -c 'import json, pathlib, sys; print(json.loads(pathlib.Path(sys.argv[1]).read_text())["intensity"])' "$1"
 }
 
-# A role's colour in the scheme the command wrote, as the shell reads it.
 colour_of() {
     python3 -c 'import json, pathlib, sys; print(json.loads(pathlib.Path(sys.argv[1]).read_text())["colours"][sys.argv[2]])' "$1" "$2"
 }
@@ -923,9 +928,6 @@ test_the_intensity_scales_the_chroma_of_a_generated_palette() {
     local scheme="$XDG_STATE_HOME/caelestia/scheme.json"
     assert_eq "1.5" "$(intensity_of "$scheme")" "the factor is recorded in the scheme"
 
-    # The render's own colors with their saturation scaled by 1.5 and their hue and tone held,
-    # worked out from the definitions rather than by running this command, so this checks it
-    # rather than echoing it. 92cef5 reaches full saturation on the way, which is the clamp.
     local described
     described="$(python3 - "$scheme" <<'PY' 2>&1
 import json, pathlib, sys
@@ -1136,7 +1138,6 @@ test_wallpaper_keeps_the_thumbnail_of_a_wallpaper_engine_scene() {
     touch "$thumb"
     local other; other="$(wallpaper_image "other.jpg")"
 
-    # A scene has no file to point at, and last-applied.json still names an older wallpaper.
     cat > "$XDG_CACHE_HOME/skwd-wall-v2/last-wallpaper.json" <<EOF
 {"path": "", "thumb": "/steam/workshop/content/431960/3522288336/preview.jpg", "type": "we", "we_id": "3522288336"}
 EOF
@@ -1191,7 +1192,6 @@ test_an_apply_path_that_is_not_a_file_keeps_the_thumbnail() {
     setup_sandbox
     local thumb; thumb="$(wallpaper_image "thumb.png")"
 
-    # skwd-wall hands a Wallpaper Engine workshop id as -a for its own wallpapers.
     SKWD_WALLD=1 run_color wallpaper -f "$thumb" -a "3522288336"
     assert_status 0 "$STATUS" "setting the wallpaper should still succeed"
     assert_eq "$thumb" "$(cat "$XDG_STATE_HOME/caelestia/wallpaper/path.txt")" \
@@ -1206,7 +1206,6 @@ test_an_apply_path_that_is_a_directory_keeps_the_thumbnail() {
     local scene="$SANDBOX/workshop/431960/3522288336"
     mkdir -p "$scene"
 
-    # Newer skwd-wall hands the scene's workshop folder instead of its id.
     SKWD_WALLD=1 run_color wallpaper -f "$thumb" -a "$scene"
     assert_status 0 "$STATUS" "setting the wallpaper should still succeed"
     assert_eq "$thumb" "$(cat "$XDG_STATE_HOME/caelestia/wallpaper/path.txt")" \

@@ -14,19 +14,14 @@ import qs.services
 Item {
     id: root
 
-    /// How much room the panels open beside the stack leave it, measured by the window
-    /// that owns all of them.
     property real room: Number.POSITIVE_INFINITY
     readonly property int padding: Tokens.padding.large
     readonly property int clampedPadding: CUtils.clamp(padding - Config.border.thickness, 0, padding)
 
     /// Nothing to show: the stack is not there at all, rather than a strip of padding.
     readonly property bool empty: list.count === 0
-    /// The width the screen leaves us. A stack wider than the display is a stack off the
-    /// display, so the cards give way on a narrow screen instead of hanging over the edge.
     readonly property real availableWidth: (QsWindow.window as QsWindow)?.screen.width ?? 0
 
-    /// How tall the notifications themselves want to be.
     readonly property real contentHeight: {
         if (root.empty)
             return 0;
@@ -57,8 +52,6 @@ Item {
     }
 
     implicitWidth: root.availableWidth > 0 ? Math.min(Tokens.sizes.notifs.width, root.availableWidth - Tokens.padding.extraLarge * 2) : Tokens.sizes.notifs.width
-    /// And how tall it may be: the panels beside it only leave so much, and a stack that
-    /// does not fit waits rather than drawing half a notification.
     implicitHeight: root.empty ? 0 : Math.min(root.contentHeight + root.padding + root.clampedPadding, root.room)
 
     ClippingWrapperRectangle {
@@ -208,11 +201,6 @@ Item {
             }
         }
 
-        // No cast shadow: the shell's other floating surfaces are flat against the wallpaper, and
-        // a RectangularShadow here read as a black border around the card.
-        // A plain clip, not a ClippingRectangle: the latter renders its child through a shader
-        // to cut a rounded region, and the card already draws its own corners. That extra
-        // surface was resampling the whole card, which is what softened every edge.
         Item {
             id: clip
 

@@ -6,7 +6,6 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/install-kind.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/log.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/privileges.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/install-fs.sh"
-# shellcheck source=scripts/lib/packages.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib/packages.sh"
 
 BUNDLE_DIR="${BUNDLE_DIR:?BUNDLE_DIR not set}"
@@ -69,7 +68,7 @@ register_greeter_sync() {
     CLI_JSON="$HOME/.config/caelestia/cli.json"
 
     if command -v python3 &>/dev/null; then
-        python3 - "$CLI_JSON" "$POSTHOOK_CMD" <<'PYEOF'
+        if python3 - "$CLI_JSON" "$POSTHOOK_CMD" <<'PYEOF'
 import json, os, re, sys
 
 cli_path, hook_cmd = sys.argv[1], sys.argv[2]
@@ -78,15 +77,10 @@ config = {}
 if os.path.exists(cli_path):
     with open(cli_path) as f:
         config = json.load(f)
+if not isinstance(config, dict):
+    print(f"{cli_path} does not hold a JSON object", file=sys.stderr)
+    sys.exit(3)
 
-# Assign rather than append: any posthook of ours comes out first, then the
-# current one goes in once, so re-running does not stack copies and a path left by
-# the other display manager's install does not survive. A hook the user wrote is
-# kept in front of ours; every other key is untouched.
-#
-# Only the two helpers this installer owns are recognised, the pair
-# uninstall.sh recognises too: matching any `--posthook` command would delete a
-# posthook the user wrote for a tool of their own.
 HELPERS = r"sudo\s+(?:-\S+\s+)*\S*(?:sync\.sh|caelestia-greeter-sync)\s+--posthook"
 ours = re.compile(
     r"\s*&&\s*" + HELPERS
@@ -95,26 +89,31 @@ ours = re.compile(
 )
 
 for section in ("wallpaper", "theme"):
-    config.setdefault(section, {})
-    existing = config[section].get("postHook", "")
+    block = config.setdefault(section, {})
+    if not isinstance(block, dict):
+        print(f"{cli_path}: {section} is not a JSON object", file=sys.stderr)
+        sys.exit(3)
+    existing = block.get("postHook", "")
     if isinstance(existing, str):
         cleaned = ours.sub("", existing).strip()
-        config[section]["postHook"] = f"{cleaned} && {hook_cmd}" if cleaned else hook_cmd
+        block["postHook"] = f"{cleaned} && {hook_cmd}" if cleaned else hook_cmd
 
 os.makedirs(os.path.dirname(cli_path), exist_ok=True)
 with open(cli_path, "w") as f:
     json.dump(config, f, indent=4)
     f.write("\n")
 PYEOF
-        ok "Posthook registered in cli.json"
+        then
+            ok "Posthook registered in cli.json"
+        else
+            warn "Could not update $CLI_JSON, so wallpaper and color changes will not auto-sync to the login screen."
+            ALL_OK=false
+        fi
     else
         warn "python3 not found, skipping posthook registration. Wallpaper and color changes will not auto-sync to the login screen."
         ALL_OK=false
     fi
 
-    # The rule is checked before it is installed: a malformed file in sudoers.d stops
-    # sudo working for the whole machine, and $USER is only an environment variable, so
-    # the name comes from id instead.
     local target_user="${SUDO_USER:-$(id -un)}"
     if [[ ! "$target_user" =~ ^[A-Za-z0-9._-]+$ ]]; then
         warn "Could not tell which user the login screen sync belongs to (got '$target_user')."
@@ -188,9 +187,6 @@ if [[ "$DISPLAY_MANAGER" == "plasmalogin" ]]; then
         SYNC_SCRIPT="/usr/local/bin/caelestia-greeter-sync"
 
         caelestia_sudo install -d -m 0755 /usr/local/bin
-        # The helper is granted NOPASSWD sudo and run as root, so it is copied with the
-        # link refused rather than followed: `install` here would have taken whatever a
-        # planted symlink pointed at.
         if ! privileged_copy_file "$SRC_DIR/sync.sh" "$SYNC_SCRIPT" 0755; then
             die "Could not install the login screen helper from $SRC_DIR/sync.sh"
         fi
@@ -258,9 +254,6 @@ else
 fi
 
 install_theme_files() {
-    # Everything below is copied as root out of a tree this user can write. A link in
-    # that tree is either followed - disclosing what it points at into a world-readable
-    # theme directory - or left for root to open later, so the tree has to be plain.
     if ! tree_has_no_symlinks "$THEME_SOURCE"; then
         die "The login screen theme source at $THEME_SOURCE contains a symlink; refusing to install it as root."
     fi
@@ -270,9 +263,6 @@ install_theme_files() {
     fi
 
     caelestia_sudo mkdir -p "$INSTALL_DIR"
-    # Copied file by file as root with O_NOFOLLOW rather than with `cp -r`: the tree was
-    # checked a moment ago, and a link planted since then is refused by the kernel instead
-    # of being followed or left for root to open later.
     if ! privileged_copy_tree "$THEME_SOURCE" "$INSTALL_DIR" contained; then
         die "Could not install the login screen theme from $THEME_SOURCE."
     fi
@@ -297,6 +287,7 @@ install_theme_files() {
             if ! tree_has_no_symlinks "$SRC_DIR/themes/full/components/shapes"; then
                 die "The shape components at $SRC_DIR/themes/full/components/shapes contain a symlink; refusing to install them as root."
             fi
+            caelestia_sudo rm -rf "$INSTALL_DIR/components/shapes"
             caelestia_sudo mkdir -p "$INSTALL_DIR/components/shapes"
             if ! privileged_copy_tree "$SRC_DIR/themes/full/components/shapes" "$INSTALL_DIR/components/shapes" contained; then
                 die "Could not install the shape components from $SRC_DIR/themes/full/components/shapes."

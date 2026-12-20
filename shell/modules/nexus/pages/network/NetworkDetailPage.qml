@@ -49,7 +49,7 @@ PageBase {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.extraSmall / 2
+        spacing: Tokens.spacing.large
 
         ButtonRow {
             Layout.bottomMargin: Tokens.spacing.large - parent.spacing
@@ -90,79 +90,72 @@ PageBase {
             }
         }
 
-        SectionHeader {
-            first: true
-            text: qsTr("Connection")
+        SettingsSection {
+            title: qsTr("Connection")
             visible: root.isActive
-        }
 
-        InfoRow {
-            first: true
-            icon: "signal_wifi_4_bar"
-            label: qsTr("Signal")
-            // The connection's own strength, from the same reading the bar's icon uses:
-            // NetworkManager's snapshot of the associated access point reads low on 6 GHz.
-            value: root.ap ? qsTr("%1%").arg(root.isActive ? WifiSignal.strength : root.ap.strength) : qsTr("—")
-            visible: root.isActive
-        }
+            SettingsRow {
+                icon: "signal_wifi_4_bar"
+                label: qsTr("Signal")
+                readout: root.ap ? qsTr("%1%").arg(root.isActive ? WifiSignal.strength : root.ap.strength) : qsTr("Unavailable")
+                visible: root.isActive
+            }
 
-        InfoRow {
-            icon: "lock"
-            label: qsTr("Security")
-            value: root.ap?.security || qsTr("Open")
-            visible: root.isActive
-        }
+            SettingsRow {
+                icon: "lock"
+                label: qsTr("Security")
+                readout: root.ap?.security || qsTr("Open")
+                visible: root.isActive
+            }
 
-        InfoRow {
-            icon: "graphic_eq"
-            label: qsTr("Frequency")
-            value: root.ap && root.ap.frequency > 0 ? qsTr("%1 MHz").arg(root.ap.frequency) : qsTr("—")
-            visible: root.isActive
-        }
+            SettingsRow {
+                icon: "graphic_eq"
+                label: qsTr("Frequency")
+                readout: root.ap && root.ap.frequency > 0 ? qsTr("%1 MHz").arg(root.ap.frequency) : qsTr("Unavailable")
+                visible: root.isActive
+            }
 
-        InfoRow {
-            icon: "lan"
-            label: qsTr("IP address")
-            value: root.details?.ipAddress || qsTr("—")
-            visible: root.isActive
-        }
+            SettingsRow {
+                icon: "lan"
+                label: qsTr("IP address")
+                readout: root.details?.ipAddress || qsTr("Unavailable")
+                visible: root.isActive
+            }
 
-        InfoRow {
-            icon: "router"
-            label: qsTr("Gateway")
-            value: root.details?.gateway || qsTr("—")
-            visible: root.isActive
-        }
+            SettingsRow {
+                icon: "router"
+                label: qsTr("Gateway")
+                readout: root.details?.gateway || qsTr("Unavailable")
+                visible: root.isActive
+            }
 
-        InfoRow {
-            last: true
-            icon: "memory"
-            label: qsTr("MAC address")
-            value: root.details?.macAddress || qsTr("—")
-            visible: root.isActive
-        }
-
-        SectionHeader {
-            first: !root.isActive
-            text: qsTr("Behaviour")
-        }
-
-        ToggleRow {
-            Layout.fillWidth: true
-            first: true
-            last: true
-            text: qsTr("Connect automatically")
-            subtext: qsTr("Join this network when it's in range")
-            checked: root.autoconnect
-            onToggled: {
-                root.autoconnect = checked;
-                Nmcli.setAutoconnect(root.uuid, checked, () => {});
+            SettingsRow {
+                icon: "memory"
+                label: qsTr("MAC address")
+                readout: root.details?.macAddress || qsTr("Unavailable")
+                visible: root.isActive
             }
         }
 
-        Ipv4ConfigSection {
-            Layout.fillWidth: true
-            connectionId: root.uuid
+        SettingsSection {
+            title: qsTr("Behavior")
+            firstGroup: !root.isActive
+
+            ToggleRow {
+                Layout.fillWidth: true
+                text: qsTr("Connect automatically")
+                subtext: qsTr("Join this network when it's in range")
+                checked: root.autoconnect
+                onToggled: {
+                    root.autoconnect = checked;
+                    Nmcli.setAutoconnect(root.uuid, checked, () => {});
+                }
+            }
+
+            Ipv4ConfigSection {
+                Layout.fillWidth: true
+                connectionId: root.uuid
+            }
         }
     }
 

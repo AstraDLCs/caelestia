@@ -11,16 +11,14 @@ Item {
     id: root
 
     readonly property int spacing: Tokens.spacing.small
+    // Closed toasts leave the layout immediately but keep their delegate until the exit animation ends.
+    readonly property bool hasToasts: repeater.count > 0
     property bool flag
     required property DrawerVisibilities visibilities
 
-    /// Which edges the stack hangs from, and which way it grows. The corner itself is the
-    /// selector's business: a stack only needs to know its two sides.
     required property bool fromTop
     required property bool fromLeft
 
-    /// How far down (or up) the toast at `index` sits, from the toasts that are already
-    /// in front of it.
     function offsetFor(index: int): real {
         root.flag;
         let offset = 0;

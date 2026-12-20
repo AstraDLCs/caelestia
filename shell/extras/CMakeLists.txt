@@ -1,5 +1,6 @@
 # Version
 add_executable(version version.cpp)
+target_link_libraries(version PRIVATE caelestia-cxx-flags)
 target_compile_definitions(version PRIVATE
     PROJECT_NAME="${PROJECT_NAME}"
     VERSION="${VERSION}"

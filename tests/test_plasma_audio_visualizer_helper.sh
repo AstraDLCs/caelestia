@@ -30,7 +30,6 @@ test_plasma_audio_visualizer_present_checks_dirs() {
             exit 1
         fi
 
-        # Plasmoid without C++ plugin should still return false
         mkdir -p "$tmp/.local/share/plasma/plasmoids/luisbocanegra.audio.visualizer"
         if plasma_audio_visualizer_present; then
             exit 2

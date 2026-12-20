@@ -7,6 +7,7 @@ import Caelestia.Config
 import qs.components
 import qs.components.controls
 import qs.services
+import qs.utils
 import qs.modules.nexus.common
 
 PageBase {
@@ -18,7 +19,7 @@ PageBase {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.extraSmall / 2
+        spacing: Tokens.spacing.large
 
         Timer {
             running: root.visible && Nmcli.wifiEnabled
@@ -58,470 +59,460 @@ PageBase {
 
         // Only present when NetworkManager's own probe landed on a login page: most
         // networks never show it, and a permanent row would be noise.
-        SectionHeader {
-            first: true
+
+        SettingsSection {
+            title: qsTr("Sign-in required")
             visible: Connectivity.portal
-            text: qsTr("Sign-in required")
-        }
 
-        NavRow {
-            visible: Connectivity.portal
-            first: true
-            last: true
-            icon: "wifi_tethering"
-            label: Connectivity.working ? qsTr("Looking for the sign-in page...") : qsTr("Open sign-in page")
-            status: Connectivity.portalUrl || Connectivity.lastError || qsTr("This network asks you to sign in before it lets traffic through")
-            onClicked: Connectivity.signIn()
-        }
-
-        ToggleRow {
-            Layout.topMargin: Nmcli.hasAvailableEthernet ? Tokens.spacing.large : 0
-            first: !Connectivity.portal
-            text: qsTr("Wi-Fi")
-            font: Tokens.font.body.medium
-            horizontalPadding: Tokens.padding.largeIncreased
-            checked: Nmcli.wifiEnabled
-            onToggled: Nmcli.enableWifi(checked)
-        }
-
-        NetworkList {
-            Layout.bottomMargin: Nmcli.wifiEnabled && Nmcli.networks.length > GlobalConfig.nexus.maxNetworksShown ? 0 : -parent.spacing
-            nState: root.nState
-            limit: GlobalConfig.nexus.maxNetworksShown
-
-            Behavior on Layout.bottomMargin {
-                Anim {
-                    type: Anim.DefaultEffects
-                }
-            }
-        }
-
-        // All networks button, only when > max networks
-        NavRow {
-            Layout.preferredHeight: Nmcli.wifiEnabled && Nmcli.networks.length > GlobalConfig.nexus.maxNetworksShown ? implicitHeight : 0
-            clip: true
-
-            icon: "expand_content"
-            label: qsTr("Show all networks (%1)").arg(Nmcli.networks.length)
-            onClicked: root.nState.openSubPage("allNetworks")
-
-            Behavior on Layout.preferredHeight {
-                Anim {
-                    type: Anim.DefaultEffects
-                }
-            }
-        }
-
-        // Saved networks button
-        NavRow {
-            icon: "bookmark"
-            label: qsTr("Saved networks")
-            onClicked: root.nState.openSubPage("savedNetworks")
-        }
-
-        NavRow {
-            icon: "add"
-            label: qsTr("Add network")
-            onClicked: root.nState.openSubPage("addNetwork")
-        }
-
-        // Sits with the Wi-Fi controls rather than with the saved-network rows:
-        // it is a per-machine switch, not a profile.
-        NavRow {
-            last: true
-            icon: "wifi_tethering"
-            label: qsTr("Hotspot")
-            status: Nmcli.hotspot.enabled ? Nmcli.hotspot.ssid : ""
-            onClicked: root.nState.openSubPage("hotspot")
-        }
-
-        SectionHeader {
-            text: qsTr("VPN connections")
-        }
-
-        ItemList {
-            id: vpnList
-
-            showList: true
-            placeholderIcon: "vpn_key_off"
-            placeholderText: qsTr("No VPN profiles found")
-
-            model: ScriptModel {
-                values: [...Nmcli.vpnConnections]
+            NavRow {
+                visible: Connectivity.portal
+                icon: "wifi_tethering"
+                label: Connectivity.working ? qsTr("Looking for the sign-in page...") : qsTr("Open sign-in page")
+                status: Connectivity.portalUrl || Connectivity.lastError || qsTr("This network asks you to sign in before it lets traffic through")
+                onClicked: Connectivity.signIn()
             }
 
-            delegate: StyledRect {
-                id: vpn
+            ToggleRow {
+                Layout.topMargin: Nmcli.hasAvailableEthernet ? Tokens.spacing.large : 0
+                first: !Connectivity.portal
+                text: qsTr("Wi-Fi")
+                font: Tokens.font.body.medium
+                horizontalPadding: Tokens.padding.largeIncreased
+                checked: Nmcli.wifiEnabled
+                onToggled: Nmcli.enableWifi(checked)
+            }
 
-                required property var modelData
-                readonly property bool loading: Nmcli.vpnPendingConnection === modelData.name
-                readonly property bool connected: modelData.connected === true
-                property real textOpacity: loading ? 0.5 : 1
+            NetworkList {
+                Layout.bottomMargin: Nmcli.wifiEnabled && Nmcli.networks.length > GlobalConfig.nexus.maxNetworksShown ? 0 : -parent.spacing
+                nState: root.nState
+                limit: GlobalConfig.nexus.maxNetworksShown
 
-                anchors.left: vpnList.list.contentItem.left
-                anchors.right: vpnList.list.contentItem.right
-                implicitHeight: vpnLayout.implicitHeight + vpnLayout.anchors.margins * 2
-                radius: Tokens.rounding.extraSmall
-                color: "transparent"
-
-                Behavior on textOpacity {
+                Behavior on Layout.bottomMargin {
                     Anim {
                         type: Anim.DefaultEffects
                     }
                 }
+            }
 
-                StateLayer {
-                    disabled: vpn.loading
-                    onClicked: {
-                        if (vpn.loading)
-                            return;
+            NavRow {
+                Layout.preferredHeight: Nmcli.wifiEnabled && Nmcli.networks.length > GlobalConfig.nexus.maxNetworksShown ? implicitHeight : 0
+                clip: true
 
-                        if (vpn.connected) {
-                            Nmcli.disconnectVpn(vpn.modelData.name, () => {});
-                        } else {
-                            Nmcli.connectVpn(vpn.modelData.name, () => {});
-                        }
+                icon: "expand_content"
+                label: qsTr("Show all networks").arg(Nmcli.networks.length)
+                onClicked: root.nState.openSubPage("allNetworks")
+
+                Behavior on Layout.preferredHeight {
+                    Anim {
+                        type: Anim.DefaultEffects
                     }
                 }
+            }
 
-                RowLayout {
-                    id: vpnLayout
+            NavRow {
+                icon: "bookmark"
+                label: qsTr("Saved networks")
+                onClicked: root.nState.openSubPage("savedNetworks")
+            }
 
-                    anchors.fill: parent
-                    anchors.margins: Tokens.padding.medium
-                    anchors.leftMargin: Tokens.padding.largeIncreased
-                    anchors.rightMargin: Tokens.padding.largeIncreased
-                    spacing: Tokens.spacing.medium
+            NavRow {
+                icon: "add"
+                label: qsTr("Add network")
+                onClicked: root.nState.openSubPage("addNetwork")
+            }
 
-                    StyledRect {
-                        implicitWidth: implicitHeight
-                        implicitHeight: vpnIcon.implicitHeight + Tokens.padding.small * 2
-                        radius: Tokens.rounding.full
-                        color: vpn.connected ? Colours.palette.m3primary : Colours.palette.m3secondaryContainer
-
-                        MaterialIcon {
-                            id: vpnIcon
-
-                            anchors.centerIn: parent
-                            text: "vpn_key"
-                            color: vpn.connected ? Colours.palette.m3onPrimary : Colours.palette.m3onSecondaryContainer
-                            fontStyle: Tokens.font.icon.medium
-                            opacity: vpn.textOpacity
-                        }
-                    }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 0
-                        opacity: vpn.textOpacity
-
-                        StyledText {
-                            Layout.fillWidth: true
-                            text: vpn.modelData.name
-                            font: Tokens.font.body.small
-                            elide: Text.ElideRight
-                        }
-
-                        StyledText {
-                            Layout.fillWidth: true
-                            text: vpn.connected ? qsTr("Connected") : qsTr("Available")
-                            color: Colours.palette.m3onSurfaceVariant
-                            font: NexusStyle.secondaryFont
-                            elide: Text.ElideRight
-                            animate: true
-                        }
-                    }
-
-                    Item {
-                        Layout.fillHeight: true
-                        implicitWidth: height
-
-                        AnimLoader {
-                            anchors.centerIn: parent
-                            sourceComp: vpn.loading ? vpnLoadingComp : vpnActionComp
-
-                            Component {
-                                id: vpnActionComp
-
-                                MaterialIcon {
-                                    text: vpn.connected ? "link_off" : "link"
-                                    color: vpn.connected ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
-                                    fontStyle: Tokens.font.icon.medium
-                                    opacity: vpn.textOpacity
-                                }
-                            }
-
-                            Component {
-                                id: vpnLoadingComp
-
-                                LoadingIndicator {
-                                    implicitSize: Math.round(Tokens.font.icon.medium.pointSize * 1.3)
-                                }
-                            }
-                        }
-                    }
-                }
+            // it is a per-machine switch, not a profile.
+            NavRow {
+                icon: "wifi_tethering"
+                label: qsTr("Hotspot")
+                status: Nmcli.hotspot.enabled ? Nmcli.hotspot.ssid : ""
+                onClicked: root.nState.openSubPage("hotspot")
             }
         }
 
-        // VPN providers (WireGuard, WARP, NetBird, Tailscale)
-        ToggleRow {
-            Layout.topMargin: Tokens.spacing.large
-            first: true
-            text: qsTr("VPN providers")
-            subtext: qsTr("WireGuard, WARP, NetBird, and Tailscale")
-            font: Tokens.font.body.medium
-            horizontalPadding: Tokens.padding.largeIncreased
-            checked: VPN.connected
-            enabled: !VPN.connecting && !VPN.disconnecting && VPN.providers.length > 0
-            onToggled: VPN.toggle()
+        SettingsSection {
+            title: qsTr("VPN connections")
 
-            Timer {
-                running: root.visible
-                repeat: true
-                triggeredOnStart: true
-                interval: 5000
-                onTriggered: {
-                    VPN.checkStatus();
-                    if (VPN.connected)
-                        VPN.refreshStats();
+            ItemList {
+                id: vpnList
+
+                showList: true
+                placeholderIcon: "vpn_key_off"
+                placeholderText: qsTr("No VPN profiles found")
+
+                model: ScriptModel {
+                    values: [...Nmcli.vpnConnections]
                 }
-            }
-        }
 
-        ItemList {
-            id: providerList
+                delegate: StyledRect {
+                    id: vpn
 
-            showList: true
-            placeholderIcon: "add_circle"
-            placeholderText: qsTr("No VPN providers configured")
+                    required property var modelData
+                    readonly property bool loading: Nmcli.vpnPendingConnection === modelData.name
+                    readonly property bool connected: modelData.connected === true
+                    property real textOpacity: loading ? 0.5 : 1
 
-            model: ScriptModel {
-                values: [...VPN.providers]
-            }
-
-            delegate: Item {
-                id: provider
-
-                required property var modelData
-                required property int index
-                readonly property bool isSelected: modelData.id === VPN.selectedProvider
-                readonly property bool isConnected: isSelected && VPN.connected
-
-                anchors.left: providerList.list.contentItem.left
-                anchors.right: providerList.list.contentItem.right
-                implicitHeight: providerLayout.implicitHeight + providerLayout.anchors.margins * 2
-
-                StateLayer {
-                    disabled: provider.isSelected
+                    anchors.left: vpnList.list.contentItem.left
+                    anchors.right: vpnList.list.contentItem.right
+                    implicitHeight: vpnLayout.implicitHeight + vpnLayout.anchors.margins * 2
                     radius: Tokens.rounding.extraSmall
-                    onClicked: {
-                        if (!provider.isSelected)
-                            VPN.setActiveProvider(provider.index);
+                    color: "transparent"
+
+                    Behavior on textOpacity {
+                        Anim {
+                            type: Anim.DefaultEffects
+                        }
+                    }
+
+                    StateLayer {
+                        disabled: vpn.loading
+                        onClicked: {
+                            if (vpn.loading)
+                                return;
+
+                            if (vpn.connected) {
+                                Nmcli.disconnectVpn(vpn.modelData.name, () => {});
+                            } else {
+                                Nmcli.connectVpn(vpn.modelData.name, () => {});
+                            }
+                        }
+                    }
+
+                    RowLayout {
+                        id: vpnLayout
+
+                        anchors.fill: parent
+                        anchors.margins: Tokens.padding.medium
+                        anchors.leftMargin: Tokens.padding.largeIncreased
+                        anchors.rightMargin: Tokens.padding.largeIncreased
+                        spacing: Tokens.spacing.medium
+
+                        StyledRect {
+                            implicitWidth: implicitHeight
+                            implicitHeight: vpnIcon.implicitHeight + Tokens.padding.small * 2
+                            radius: Tokens.rounding.full
+                            color: vpn.connected ? Colours.palette.m3primary : Colours.palette.m3secondaryContainer
+
+                            MaterialIcon {
+                                id: vpnIcon
+
+                                anchors.centerIn: parent
+                                text: "vpn_key"
+                                color: vpn.connected ? Colours.palette.m3onPrimary : Colours.palette.m3onSecondaryContainer
+                                fontStyle: Tokens.font.icon.medium
+                                opacity: vpn.textOpacity
+                            }
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 0
+                            opacity: vpn.textOpacity
+
+                            StyledText {
+                                Layout.fillWidth: true
+                                text: vpn.modelData.name
+                                font: Tokens.font.body.small
+                                elide: Text.ElideRight
+                            }
+
+                            StyledText {
+                                Layout.fillWidth: true
+                                text: vpn.connected ? qsTr("Connected") : qsTr("Available")
+                                color: Colours.palette.m3onSurfaceVariant
+                                font: NexusStyle.secondaryFont
+                                elide: Text.ElideRight
+                                animate: true
+                            }
+                        }
+
+                        Item {
+                            Layout.fillHeight: true
+                            implicitWidth: height
+
+                            AnimLoader {
+                                anchors.centerIn: parent
+                                sourceComp: vpn.loading ? vpnLoadingComp : vpnActionComp
+
+                                Component {
+                                    id: vpnActionComp
+
+                                    MaterialIcon {
+                                        text: vpn.connected ? "link_off" : "link"
+                                        color: vpn.connected ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+                                        fontStyle: Tokens.font.icon.medium
+                                        opacity: vpn.textOpacity
+                                    }
+                                }
+
+                                Component {
+                                    id: vpnLoadingComp
+
+                                    LoadingIndicator {
+                                        implicitSize: Math.round(Tokens.font.icon.medium.pointSize * 1.3)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
+            }
 
-                RowLayout {
-                    id: providerLayout
+            // VPN providers (WireGuard, WARP, NetBird, Tailscale)
+            ToggleRow {
+                Layout.topMargin: Tokens.spacing.large
+                text: qsTr("VPN providers")
+                subtext: qsTr("WireGuard, WARP, NetBird, and Tailscale")
+                font: Tokens.font.body.medium
+                horizontalPadding: Tokens.padding.largeIncreased
+                checked: VPN.connected || VPN.autoConnectPending
+                enabled: !VPN.connecting && !VPN.disconnecting && VPN.providers.length > 0
+                onToggled: VPN.toggle()
 
-                    anchors.fill: parent
-                    anchors.margins: Tokens.padding.medium
-                    anchors.leftMargin: Tokens.padding.largeIncreased
-                    anchors.rightMargin: Tokens.padding.medium
-                    spacing: Tokens.spacing.medium
+                Timer {
+                    running: root.visible
+                    repeat: true
+                    triggeredOnStart: true
+                    interval: 5000
+                    onTriggered: {
+                        VPN.checkStatus();
+                        if (VPN.connected)
+                            VPN.refreshStats();
+                    }
+                }
+            }
 
-                    StyledRect {
-                        implicitWidth: implicitHeight
-                        implicitHeight: providerIcon.implicitHeight + Tokens.padding.small * 2
-                        radius: Tokens.rounding.full
-                        color: provider.isConnected ? Colours.palette.m3primaryContainer : provider.isSelected ? Colours.palette.m3secondaryContainer : Colours.palette.m3surfaceContainerHighest
+            ItemList {
+                id: providerList
 
-                        MaterialIcon {
-                            id: providerIcon
+                showList: true
+                placeholderIcon: "add_circle"
+                placeholderText: qsTr("No VPN providers configured")
 
-                            anchors.centerIn: parent
-                            text: provider.isConnected || provider.isSelected ? "vpn_key" : "vpn_key_off"
-                            fill: provider.isConnected ? 1 : 0
-                            color: provider.isConnected ? Colours.palette.m3onPrimaryContainer : provider.isSelected ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurfaceVariant
-                            fontStyle: Tokens.font.icon.medium
-                            animate: true
+                model: ScriptModel {
+                    values: [...VPN.providers]
+                }
+
+                delegate: Item {
+                    id: provider
+
+                    required property var modelData
+                    required property int index
+                    readonly property bool isSelected: modelData.id === VPN.selectedProvider
+                    readonly property bool isConnected: isSelected && VPN.connected
+
+                    anchors.left: providerList.list.contentItem.left
+                    anchors.right: providerList.list.contentItem.right
+                    implicitHeight: providerLayout.implicitHeight + providerLayout.anchors.margins * 2
+
+                    StateLayer {
+                        disabled: provider.isSelected
+                        radius: Tokens.rounding.extraSmall
+                        onClicked: {
+                            if (!provider.isSelected)
+                                VPN.setActiveProvider(provider.index);
                         }
                     }
 
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 0
+                    RowLayout {
+                        id: providerLayout
 
-                        StyledText {
+                        anchors.fill: parent
+                        anchors.margins: Tokens.padding.medium
+                        anchors.leftMargin: Tokens.padding.largeIncreased
+                        anchors.rightMargin: Tokens.padding.medium
+                        spacing: Tokens.spacing.medium
+
+                        StyledRect {
+                            implicitWidth: implicitHeight
+                            implicitHeight: providerIcon.implicitHeight + Tokens.padding.small * 2
+                            radius: Tokens.rounding.full
+                            color: provider.isConnected ? Colours.palette.m3primaryContainer : provider.isSelected ? Colours.palette.m3secondaryContainer : Colours.palette.m3surfaceContainerHighest
+
+                            MaterialIcon {
+                                id: providerIcon
+
+                                anchors.centerIn: parent
+                                text: provider.isConnected || provider.isSelected ? "vpn_key" : "vpn_key_off"
+                                fill: provider.isConnected ? 1 : 0
+                                color: provider.isConnected ? Colours.palette.m3onPrimaryContainer : provider.isSelected ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurfaceVariant
+                                fontStyle: Tokens.font.icon.medium
+                                animate: true
+                            }
+                        }
+
+                        ColumnLayout {
                             Layout.fillWidth: true
-                            text: provider.modelData.displayName || provider.modelData.name
-                            font: Tokens.font.body.medium
-                            elide: Text.ElideRight
-                        }
+                            spacing: 0
 
-                        StyledText {
-                            Layout.fillWidth: true
-                            text: {
-                                if (!provider.isSelected)
-                                    return qsTr("Tap to select");
-                                if (VPN.connecting)
-                                    return qsTr("Connecting...");
-                                if (VPN.disconnecting)
-                                    return qsTr("Disconnecting...");
-                                switch (VPN.status.state) {
-                                case "connected":
-                                    return qsTr("Connected");
-                                case "needs-auth":
-                                    return VPN.status.reason || qsTr("Authentication required");
-                                case "error":
-                                    return VPN.status.reason || qsTr("Could not connect. Check the VPN settings and try again.");
-                                default:
-                                    return qsTr("Selected");
-                                }
+                            StyledText {
+                                Layout.fillWidth: true
+                                text: provider.modelData.displayName || provider.modelData.name
+                                font: Tokens.font.body.medium
+                                elide: Text.ElideRight
                             }
-                            color: {
-                                if (!provider.isSelected)
-                                    return Colours.palette.m3onSurfaceVariant;
-                                switch (VPN.status.state) {
-                                case "connected":
-                                    return Colours.palette.m3primary;
-                                case "needs-auth":
-                                case "error":
-                                    return Colours.palette.m3error;
-                                default:
-                                    return Colours.palette.m3secondary;
+
+                            StyledText {
+                                Layout.fillWidth: true
+                                text: {
+                                    if (!provider.isSelected)
+                                        return qsTr("Tap to select");
+                                    if (VPN.connecting)
+                                        return qsTr("Connecting...");
+                                    if (VPN.disconnecting)
+                                        return qsTr("Disconnecting...");
+                                    switch (VPN.status.state) {
+                                    case "connected":
+                                        return qsTr("Connected");
+                                    case "needs-auth":
+                                        return VPN.status.reason || qsTr("Authentication required");
+                                    case "error":
+                                        return VPN.status.reason || qsTr("Could not connect. Check the VPN settings and try again.");
+                                    default:
+                                        return qsTr("Selected");
+                                    }
                                 }
-                            }
-                            font: NexusStyle.secondaryFont
-                            elide: Text.ElideRight
-                            animate: true
-                        }
-                    }
-
-                    Item {
-                        Layout.rightMargin: Tokens.spacing.small
-                        opacity: provider.isConnected && root?.cappedWidth > Tokens.sizes.nexus.networkShowVpnDetailWidth ? 1 : 0
-                        visible: opacity > 0
-
-                        implicitWidth: provider.isConnected && root?.cappedWidth > Tokens.sizes.nexus.networkShowVpnDetailWidth ? providerDetailRow.implicitWidth : 0
-                        implicitHeight: providerDetailRow.implicitHeight
-
-                        Behavior on opacity {
-                            Anim {
-                                type: Anim.DefaultEffects
+                                color: {
+                                    if (!provider.isSelected)
+                                        return Colours.palette.m3onSurfaceVariant;
+                                    switch (VPN.status.state) {
+                                    case "connected":
+                                        return Colours.palette.m3primary;
+                                    case "needs-auth":
+                                    case "error":
+                                        return Colours.palette.m3error;
+                                    default:
+                                        return Colours.palette.m3secondary;
+                                    }
+                                }
+                                font: NexusStyle.secondaryFont
+                                elide: Text.ElideRight
+                                animate: true
                             }
                         }
 
-                        RowLayout {
-                            id: providerDetailRow
+                        Item {
+                            Layout.rightMargin: Tokens.spacing.small
+                            opacity: provider.isConnected && root?.cappedWidth > Tokens.sizes.nexus.networkShowVpnDetailWidth ? 1 : 0
+                            visible: opacity > 0
 
-                            anchors.right: parent.right
-                            spacing: Tokens.spacing.large
+                            implicitWidth: provider.isConnected && root?.cappedWidth > Tokens.sizes.nexus.networkShowVpnDetailWidth ? providerDetailRow.implicitWidth : 0
+                            implicitHeight: providerDetailRow.implicitHeight
 
-                            ColumnLayout {
-                                spacing: 0
-
-                                StyledText {
-                                    Layout.alignment: Qt.AlignRight
-                                    text: qsTr("Interface")
-                                    color: Colours.palette.m3onSurfaceVariant
-                                    font: NexusStyle.secondaryFont
-                                    elide: Text.ElideRight
-                                    horizontalAlignment: Text.AlignRight
-                                }
-
-                                StyledText {
-                                    Layout.alignment: Qt.AlignRight
-                                    text: provider.modelData.interface
-                                    color: Colours.palette.m3onSurfaceVariant
-                                    font: NexusStyle.secondaryFont
-                                    elide: Text.ElideRight
-                                    horizontalAlignment: Text.AlignRight
+                            Behavior on opacity {
+                                Anim {
+                                    type: Anim.DefaultEffects
                                 }
                             }
 
-                            ColumnLayout {
-                                spacing: 0
+                            RowLayout {
+                                id: providerDetailRow
 
-                                StyledText {
-                                    Layout.alignment: Qt.AlignRight
-                                    text: qsTr("Current Ping")
-                                    color: Colours.palette.m3onSurfaceVariant
-                                    font: NexusStyle.secondaryFont
-                                    elide: Text.ElideRight
-                                    horizontalAlignment: Text.AlignRight
-                                }
+                                anchors.right: parent.right
+                                spacing: Tokens.spacing.large
 
-                                RowLayout {
-                                    Layout.alignment: Qt.AlignRight
-                                    spacing: Tokens.spacing.small
+                                ColumnLayout {
+                                    spacing: 0
 
-                                    StyledRect {
-                                        Layout.alignment: Qt.AlignVCenter
-                                        implicitWidth: Math.round(Tokens.font.body.small.pointSize * 0.7)
-                                        implicitHeight: implicitWidth
-                                        radius: Tokens.rounding.full
-                                        color: VPN.pingMs <= 80 ? Colours.palette.m3primary : VPN.pingMs <= 150 ? Colours.palette.m3tertiary : Colours.palette.m3error
+                                    StyledText {
+                                        Layout.alignment: Qt.AlignRight
+                                        text: qsTr("Interface")
+                                        color: Colours.palette.m3onSurfaceVariant
+                                        font: NexusStyle.secondaryFont
+                                        elide: Text.ElideRight
+                                        horizontalAlignment: Text.AlignRight
                                     }
 
                                     StyledText {
-                                        text: qsTr("%1 ms").arg(VPN.pingMs)
+                                        Layout.alignment: Qt.AlignRight
+                                        text: provider.modelData.interface
                                         color: Colours.palette.m3onSurfaceVariant
                                         font: NexusStyle.secondaryFont
                                         elide: Text.ElideRight
                                         horizontalAlignment: Text.AlignRight
                                     }
                                 }
+
+                                ColumnLayout {
+                                    spacing: 0
+
+                                    StyledText {
+                                        Layout.alignment: Qt.AlignRight
+                                        text: qsTr("Current Ping")
+                                        color: Colours.palette.m3onSurfaceVariant
+                                        font: NexusStyle.secondaryFont
+                                        elide: Text.ElideRight
+                                        horizontalAlignment: Text.AlignRight
+                                    }
+
+                                    RowLayout {
+                                        Layout.alignment: Qt.AlignRight
+                                        spacing: Tokens.spacing.small
+
+                                        StyledRect {
+                                            Layout.alignment: Qt.AlignVCenter
+                                            implicitWidth: Math.round(Tokens.font.body.small.pointSize * 0.7)
+                                            implicitHeight: implicitWidth
+                                            radius: Tokens.rounding.full
+                                            color: VPN.pingMs <= 80 ? Colours.palette.m3primary : VPN.pingMs <= 150 ? Colours.palette.m3tertiary : Colours.palette.m3error
+                                        }
+
+                                        StyledText {
+                                            text: qsTr("%1 ms").arg(VPN.pingMs)
+                                            color: Colours.palette.m3onSurfaceVariant
+                                            font: NexusStyle.secondaryFont
+                                            elide: Text.ElideRight
+                                            horizontalAlignment: Text.AlignRight
+                                        }
+                                    }
+                                }
                             }
                         }
-                    }
 
-                    IconButton {
-                        implicitWidth: implicitHeight + (Tokens.padding.large - padding) * 2
-                        type: IconButton.Tonal
-                        isRound: true
-                        icon: "edit"
-                        onClicked: {
-                            root.nState.editingVpnIndex = provider.index;
-                            root.nState.openSubPage("addVpn");
+                        IconButton {
+                            implicitWidth: implicitHeight + (Tokens.padding.large - padding) * 2
+                            type: IconButton.Tonal
+                            isRound: true
+                            icon: "edit"
+                            onClicked: {
+                                root.nState.editingVpnIndex = provider.index;
+                                root.nState.openSubPage("addVpn");
+                            }
                         }
                     }
                 }
             }
-        }
 
-        RowButton {
-            last: true
-            icon: "add"
-            text: qsTr("Add provider")
-            onClicked: {
-                root.nState.editingVpnIndex = -1;
-                root.nState.openSubPage("addVpn");
+            RowButton {
+                icon: "add"
+                text: qsTr("Add provider")
+                onClicked: {
+                    root.nState.editingVpnIndex = -1;
+                    root.nState.openSubPage("addVpn");
+                }
             }
         }
 
-        SectionHeader {
-            text: qsTr("Advanced")
-        }
+        SettingsSection {
+            title: qsTr("Advanced")
 
-        StepperRow {
-            first: true
-            label: qsTr("Wi-Fi rescan")
-            subtext: qsTr("How often available networks are rescanned (seconds)")
-            reset: ({ node: GlobalConfig.nexus, setting: "networkRescanInterval" })
-            value: GlobalConfig.nexus.networkRescanInterval / 1000
-            from: 5
-            to: 120
-            stepSize: 5
-            onMoved: v => GlobalConfig.nexus.networkRescanInterval = Math.round(v * 1000)
-        }
+            StepperRow {
+                label: qsTr("Wi-Fi rescan")
+                subtext: qsTr("How often available networks are rescanned (seconds)")
+                reset: ({ node: GlobalConfig.nexus, setting: "networkRescanInterval" })
+                value: GlobalConfig.nexus.networkRescanInterval / 1000
+                from: 5
+                to: 120
+                stepSize: 5
+                onMoved: v => GlobalConfig.nexus.networkRescanInterval = Math.round(v * 1000)
+            }
 
-        NavRow {
-            last: true
-            icon: "lan"
-            label: qsTr("Proxy")
-            status: Proxy.summary
-            onClicked: root.nState.openSubPage("proxy")
+            NavRow {
+                icon: "lan"
+                label: qsTr("Proxy")
+                status: Launch.kcmAvailable("kcm_proxy") ? Proxy.summary : qsTr("Install plasma-desktop to set the system proxy")
+                onClicked: Launch.kcm("kcm_proxy")
+            }
         }
     }
 }

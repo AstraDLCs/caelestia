@@ -1,208 +1,25 @@
 #include "gpu.hpp"
 
-#include <qdir.h>
-#include <qdiriterator.h>
-#include <qfile.h>
-#include <qregularexpression.h>
+#include <qprocess.h>
+#include <qstring.h>
+#include <qtimer.h>
 
-#include <QTimer>
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <functional>
+#include <limits>
+#include <utility>
 
 #include "../Config/rootnodes.hpp"
 #include "../Config/serviceconfig.hpp"
+#include "gpuprobe.hpp"
+#include "gpusources.hpp"
 #include "sensorslib.hpp"
 
 namespace caelestia::services {
 
 namespace {
-
-QStringList gpuBusyFiles() {
-    static const QRegularExpression cardRe(QStringLiteral("^card\\d+$"));
-
-    QStringList files;
-    QDirIterator it(QStringLiteral("/sys/class/drm"), QDir::Dirs | QDir::NoDotAndDotDot);
-    while (it.hasNext()) {
-        const QString path = it.next();
-        if (!cardRe.match(it.fileName()).hasMatch()) {
-            continue;
-        }
-        const QString busy = path + QStringLiteral("/device/gpu_busy_percent");
-        if (QFile::exists(busy)) {
-            files << busy;
-        }
-    }
-    return files;
-}
-
-bool hasIntelGpu() {
-    static const QRegularExpression cardRe(QStringLiteral("^card\\d+$"));
-
-    QDirIterator it(QStringLiteral("/sys/class/drm"), QDir::Dirs | QDir::NoDotAndDotDot);
-    while (it.hasNext()) {
-        const QString path = it.next();
-        if (!cardRe.match(it.fileName()).hasMatch()) {
-            continue;
-        }
-        if (QFile::exists(path + QStringLiteral("/gt/gt0/rps_cur_freq_mhz"))) {
-            return true;
-        }
-    }
-    return false;
-}
-
-// Reading these sysfs nodes never wakes a suspended card; vendor tools do.
-enum class PciPower {
-    Active,
-    Suspended,
-    Unknown
-};
-
-PciPower pciPowerState(const QString& pciPath) {
-    if (pciPath.isEmpty()) {
-        return PciPower::Unknown;
-    }
-
-    QFile runtime(pciPath + QStringLiteral("/power/runtime_status"));
-    if (runtime.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        const QString s = QString::fromUtf8(runtime.readAll()).trimmed().toLower();
-        runtime.close();
-        if (s == QStringLiteral("suspended")) {
-            return PciPower::Suspended;
-        }
-        if (s == QStringLiteral("active")) {
-            return PciPower::Active;
-        }
-        return PciPower::Unknown;
-    }
-
-    // Older kernels: d0 is on, anything deeper is asleep.
-    QFile power(pciPath + QStringLiteral("/power_state"));
-    if (power.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        const QString s = QString::fromUtf8(power.readAll()).trimmed().toLower();
-        power.close();
-        if (s == QStringLiteral("d0")) {
-            return PciPower::Active;
-        }
-        if (s.startsWith(QStringLiteral("d"))) {
-            return PciPower::Suspended;
-        }
-    }
-
-    return PciPower::Unknown;
-}
-
-QString cleanName(QString s) {
-    static const QRegularExpression noise(
-        QStringLiteral("\\(R\\)|\\(TM\\)|Graphics"), QRegularExpression::CaseInsensitiveOption);
-    static const QRegularExpression spaces(QStringLiteral("\\s+"));
-    s.replace(noise, QString());
-    s.replace(spaces, QStringLiteral(" "));
-    return s.trimmed();
-}
-
-QString parseNvidiaName(const QByteArray& out) {
-    const QString first = QString::fromUtf8(out).split(u'\n').value(0).trimmed();
-    return first.isEmpty() ? QString() : cleanName(first);
-}
-
-QString parseGlxinfoName(const QByteArray& out) {
-    const QStringList lines = QString::fromUtf8(out).split(u'\n');
-    for (const QString& line : lines) {
-        const qsizetype idx = line.indexOf(QStringLiteral("Device:"));
-        if (idx < 0) {
-            continue;
-        }
-
-        QString rest = line.mid(idx + 7);
-        const qsizetype paren = rest.indexOf(u'(');
-        if (paren >= 0) {
-            rest = rest.left(paren);
-        }
-
-        const QString cleaned = cleanName(rest);
-        if (!cleaned.isEmpty()) {
-            return cleaned;
-        }
-    }
-
-    return QString();
-}
-
-QString parseLspciName(const QByteArray& out) {
-    const QString line = QString::fromUtf8(out).trimmed();
-
-    static const QRegularExpression bracketRe(QStringLiteral("\\[([^\\]]+)\\]"));
-    static const QRegularExpression idRe(QStringLiteral("^[0-9a-fA-F]{4}(:[0-9a-fA-F]{4})?$"));
-    QString name;
-    for (auto it = bracketRe.globalMatch(line); it.hasNext();) {
-        const auto match = it.next();
-        if (!idRe.match(match.captured(1)).hasMatch()) {
-            name = match.captured(1);
-        }
-    }
-    if (!name.isEmpty()) {
-        return cleanName(name);
-    }
-
-    static const QRegularExpression colonRe(QStringLiteral(":\\s+(.+)"));
-    const auto colon = colonRe.match(line);
-    if (colon.hasMatch()) {
-        static const QRegularExpression tailRe(
-            QStringLiteral("\\s*\\[[0-9a-fA-F]{4}(:[0-9a-fA-F]{4})?\\](\\s*\\(rev[^)]*\\))?\\s*$"));
-        return cleanName(colon.captured(1).replace(tailRe, QString()));
-    }
-
-    return QString();
-}
-
-struct DisplayController {
-    QString slot;
-    QString name;
-    bool nvidia = false;
-};
-
-QList<DisplayController> parseDisplayControllers(const QByteArray& out) {
-    static const QRegularExpression slotRe(
-        QStringLiteral("^([0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}\\.[0-9a-fA-F])\\s"));
-    static const QRegularExpression classRe(
-        QStringLiteral("vga|3d controller|display"), QRegularExpression::CaseInsensitiveOption);
-
-    QList<DisplayController> controllers;
-    const QStringList lines = QString::fromUtf8(out).split(u'\n');
-    for (const QString& line : lines) {
-        const auto slot = slotRe.match(line);
-        if (!slot.hasMatch() || !classRe.match(line).hasMatch()) {
-            continue;
-        }
-        DisplayController controller;
-        controller.slot = slot.captured(1);
-        controller.nvidia =
-            line.contains(QStringLiteral("[10de:")) || line.contains(QStringLiteral("nvidia"), Qt::CaseInsensitive);
-        controller.name = parseLspciName(line.toUtf8());
-        controllers.append(controller);
-    }
-    return controllers;
-}
-
-QString pciDevicePath(const QString& slot) {
-    if (slot.isEmpty()) {
-        return QString();
-    }
-    const QString direct = QStringLiteral("/sys/bus/pci/devices/") + slot;
-    if (QFile::exists(direct)) {
-        return direct;
-    }
-    QDirIterator it(QStringLiteral("/sys/bus/pci/devices"), QDir::Dirs | QDir::NoDotAndDotDot);
-    while (it.hasNext()) {
-        const QString path = it.next();
-        if (it.fileName().endsWith(u':' + slot)) {
-            return path;
-        }
-    }
-    return QString();
-}
 
 struct NameSource {
     QString program;
@@ -211,12 +28,21 @@ struct NameSource {
 };
 
 const std::array<NameSource, 2>& nameSources() {
-    static const std::array<NameSource, 2> sources = { {
-        { QStringLiteral("nvidia-smi"), { QStringLiteral("--query-gpu=name"), QStringLiteral("--format=csv,noheader") },
-            &parseNvidiaName },
-        { QStringLiteral("glxinfo"), { QStringLiteral("-B") }, &parseGlxinfoName },
-    } };
-    return sources;
+    static const std::array<NameSource, 2> s_sources = {
+        {
+            NameSource{
+                .program = QStringLiteral("nvidia-smi"),
+                .args = { QStringLiteral("--query-gpu=name"), QStringLiteral("--format=csv,noheader") },
+                .parse = &gpu::parseNvidiaName,
+            },
+            NameSource{
+                .program = QStringLiteral("glxinfo"),
+                .args = { QStringLiteral("-B") },
+                .parse = &gpu::parseGlxinfoName,
+            },
+        },
+    };
+    return s_sources;
 }
 
 constexpr int kNvidiaSource = 0;
@@ -225,12 +51,26 @@ constexpr int kNvidiaSource = 0;
 
 Gpu::Gpu(QObject* parent)
     : TickingService(parent) {
-    m_busyFiles = gpuBusyFiles();
+    m_hasBusyCounter = gpu::hasBusyCounter();
+    m_generic = gpu::resolveGenericTarget(QString());
 
-    auto* svc = caelestia::config::ConfigSingleton::instance()->services();
+    const auto* svc = caelestia::config::ConfigSingleton::instance()->services();
     m_userType = parseType(svc->gpuType());
     QObject::connect(svc, &caelestia::config::ServiceConfig::gpuTypeChanged, this, [this, svc] {
         setUserType(parseType(svc->gpuType()));
+    });
+
+    m_nvidiaSource = new NvidiaUsageSource(this);
+    QObject::connect(m_nvidiaSource, &NvidiaUsageSource::usage, this, [this](qreal value) {
+        m_nvidiaPendingUsage = value;
+    });
+    QObject::connect(m_nvidiaSource, &NvidiaUsageSource::temperature, this, [this](qreal value) {
+        m_nvidiaPendingTemperature = value;
+    });
+    QObject::connect(m_nvidiaSource, &NvidiaUsageSource::unavailable, this, [this] {
+        if (m_userType == Auto) {
+            setAutoType(fallbackType());
+        }
     });
 
     QTimer::singleShot(5000, this, [this] {
@@ -262,6 +102,10 @@ qreal Gpu::temperature() const {
     return m_temperature;
 }
 
+Gpu::Type Gpu::fallbackType() const {
+    return m_hasBusyCounter || gpu::hasIntelGpu() ? Generic : None;
+}
+
 void Gpu::setUserType(Type value) {
     if (value == m_userType) {
         return;
@@ -275,6 +119,8 @@ void Gpu::setUserType(Type value) {
 
     if (value == Auto) {
         detectGpu();
+    } else if (value == Nvidia && m_nvidiaSource) {
+        m_nvidiaSource->reset();
     }
 }
 
@@ -298,32 +144,125 @@ void Gpu::setName(QString value) {
     Q_EMIT nameChanged();
 }
 
+void Gpu::setPercentage(qreal value) {
+    const bool changed = std::isnan(value) ? !std::isnan(m_percentage)
+                                           : std::isnan(m_percentage) || std::abs(value - m_percentage) > 0.0001;
+    if (!changed) {
+        return;
+    }
+    m_percentage = value;
+    Q_EMIT percentageChanged();
+}
+
+void Gpu::setTemperature(qreal value) {
+    if (std::abs(value - m_temperature) <= 0.05) {
+        return;
+    }
+    m_temperature = value;
+    Q_EMIT temperatureChanged();
+}
+
+void Gpu::ensureXeSource() {
+    if (m_xeSource && m_xeSource->slot() != m_generic.slot) {
+        m_xeSource->stop();
+        m_xeSource->deleteLater();
+        m_xeSource = nullptr;
+        m_xePendingUsage.reset();
+    }
+    if (!m_xeSource) {
+        m_xePendingUsage.reset();
+        m_xeSource = new XeUsageSource(m_generic.slot, this);
+        QObject::connect(m_xeSource, &XeUsageSource::usage, this, [this](qreal value) {
+            m_xePendingUsage = value;
+        });
+    }
+}
+
+void Gpu::stopXeSource() {
+    if (m_xeSource) {
+        m_xeSource->stop();
+    }
+}
+
+void Gpu::onStopped() {
+    stopXeSource();
+    if (m_nvidiaSource) {
+        m_nvidiaSource->stop();
+    }
+    m_xePendingUsage.reset();
+    m_nvidiaPendingUsage.reset();
+    m_nvidiaPendingTemperature.reset();
+}
+
 void Gpu::tick() {
     const Type t = type();
     if (t == Generic) {
-        readGenericUsage();
-        readGpuTemperature();
-    } else if (t == Nvidia) {
-        // nvidia-smi would wake a suspended card; the sysfs check does not (#588, #595).
-        if (pciPowerState(m_nvidiaPciPath) == PciPower::Active) {
-            QMetaObject::invokeMethod(this, &Gpu::startNvidiaUsage, Qt::QueuedConnection);
-        } else {
-            QMetaObject::invokeMethod(this, &Gpu::resetReadings, Qt::QueuedConnection);
+        tickGeneric();
+        return;
+    }
+
+    stopXeSource();
+    m_xePendingUsage.reset();
+    if (t == Nvidia) {
+        tickNvidia();
+        return;
+    }
+
+    if (m_nvidiaSource) {
+        m_nvidiaSource->stop();
+    }
+    resetReadings();
+}
+
+void Gpu::tickGeneric() {
+    if (m_nvidiaSource) {
+        m_nvidiaSource->stop();
+    }
+    m_nvidiaPendingUsage.reset();
+    m_nvidiaPendingTemperature.reset();
+    if (m_generic.xePmu) {
+        ensureXeSource();
+        m_xeSource->start();
+        if (!m_xeSource->isRunning()) {
+            m_xePendingUsage.reset();
+            readGenericUsage();
+        } else if (m_xePendingUsage) {
+            setPercentage(*m_xePendingUsage);
         }
     } else {
-        QMetaObject::invokeMethod(this, &Gpu::resetReadings, Qt::QueuedConnection);
+        stopXeSource();
+        m_xePendingUsage.reset();
+        readGenericUsage();
+    }
+    readGpuTemperature();
+}
+
+void Gpu::tickNvidia() {
+    if (gpu::pciPowerState(m_nvidiaPciPath) != gpu::PciPower::Active) {
+        if (m_nvidiaSource) {
+            m_nvidiaSource->stop();
+        }
+        resetReadings();
+        return;
+    }
+    if (!m_nvidiaSource) {
+        return;
+    }
+    m_nvidiaSource->start();
+    m_nvidiaSource->poll();
+    if (m_nvidiaPendingUsage) {
+        setPercentage(*m_nvidiaPendingUsage);
+    }
+    if (m_nvidiaPendingTemperature) {
+        setTemperature(*m_nvidiaPendingTemperature);
     }
 }
 
 void Gpu::resetReadings() {
-    if (std::abs(m_percentage) > 0.0001) {
-        m_percentage = 0.0;
-        Q_EMIT percentageChanged();
-    }
-    if (std::abs(m_temperature) > 0.05) {
-        m_temperature = 0.0;
-        Q_EMIT temperatureChanged();
-    }
+    m_nvidiaPendingUsage.reset();
+    m_nvidiaPendingTemperature.reset();
+    setPercentage(0.0);
+    setTemperature(0.0);
 }
 
 void Gpu::detectGpu() {
@@ -331,6 +270,10 @@ void Gpu::detectGpu() {
         return;
     }
     m_detecting = true;
+    stopXeSource();
+    if (m_nvidiaSource) {
+        m_nvidiaSource->reset();
+    }
 
     runProcess(QStringLiteral("lspci"), { QStringLiteral("-Dnn") }, [this](const QByteArray& out) {
         finishLspciProbe(out);
@@ -339,14 +282,15 @@ void Gpu::detectGpu() {
 
 void Gpu::finishLspciProbe(const QByteArray& out) {
     if (out.trimmed().isEmpty()) {
+        m_generic = gpu::resolveGenericTarget(QString());
         tryNameSource(0);
         return;
     }
 
-    const QList<DisplayController> controllers = parseDisplayControllers(out);
-    const DisplayController* nvidia = nullptr;
-    const DisplayController* other = nullptr;
-    for (const DisplayController& controller : controllers) {
+    const QList<gpu::DisplayController> controllers = gpu::parseDisplayControllers(out);
+    const gpu::DisplayController* nvidia = nullptr;
+    const gpu::DisplayController* other = nullptr;
+    for (const gpu::DisplayController& controller : controllers) {
         if (controller.nvidia && !nvidia) {
             nvidia = &controller;
         } else if (!controller.nvidia && !other) {
@@ -354,9 +298,11 @@ void Gpu::finishLspciProbe(const QByteArray& out) {
         }
     }
 
+    m_generic = gpu::resolveGenericTarget(other ? other->slot : QString());
+
     if (!nvidia) {
         m_nvidiaPciPath.clear();
-        setAutoType(!m_busyFiles.isEmpty() || hasIntelGpu() ? Generic : None);
+        setAutoType(fallbackType());
         if (other && !other->name.isEmpty()) {
             setName(other->name);
         }
@@ -364,12 +310,12 @@ void Gpu::finishLspciProbe(const QByteArray& out) {
         return;
     }
 
-    m_nvidiaPciPath = pciDevicePath(nvidia->slot);
+    m_nvidiaPciPath = gpu::pciDevicePath(nvidia->slot);
     if (!nvidia->name.isEmpty()) {
         setName(nvidia->name);
     }
 
-    if (pciPowerState(m_nvidiaPciPath) == PciPower::Suspended) {
+    if (gpu::pciPowerState(m_nvidiaPciPath) == gpu::PciPower::Suspended) {
         setAutoType(Nvidia);
         m_detecting = false;
         return;
@@ -381,10 +327,10 @@ void Gpu::finishLspciProbe(const QByteArray& out) {
 void Gpu::probeNvidiaCapability() {
     runProcess(QStringLiteral("nvidia-smi"),
         { QStringLiteral("--query-gpu=name"), QStringLiteral("--format=csv,noheader") }, [this](const QByteArray& out) {
-            const QString name = parseNvidiaName(out);
-            setAutoType(!name.isEmpty() ? Nvidia : (!m_busyFiles.isEmpty() || hasIntelGpu() ? Generic : None));
+            const QString name = gpu::parseNvidiaName(out);
+            setAutoType(!name.isEmpty() ? Nvidia : fallbackType());
             if (!name.isEmpty()) {
-                setName(std::move(name));
+                setName(name);
             }
             m_detecting = false;
         });
@@ -399,7 +345,7 @@ void Gpu::tryNameSource(int index) {
 
 void Gpu::finishNameSource(int index, QString name) {
     if (index == kNvidiaSource) {
-        setAutoType(!name.isEmpty() ? Nvidia : (m_busyFiles.isEmpty() && !hasIntelGpu() ? None : Generic));
+        setAutoType(!name.isEmpty() ? Nvidia : fallbackType());
     }
 
     if (!name.isEmpty()) {
@@ -437,139 +383,21 @@ void Gpu::runProcess(const QString& program, const QStringList& args, std::funct
 }
 
 void Gpu::readGenericUsage() {
-    const QStringList cards =
-        QDir(QStringLiteral("/sys/class/drm"))
-            .entryList(QStringList() << QStringLiteral("card*"), QDir::Dirs | QDir::NoDotAndDotDot);
-
-    qreal maxPerc = -1.0;
-
-    for (const QString& card : cards) {
-        QFile f(QStringLiteral("/sys/class/drm/%1/device/gpu_busy_percent").arg(card));
-        if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) {
-            continue;
-        }
-        bool ok = false;
-        const qreal v = f.readAll().trimmed().toDouble(&ok);
-        f.close();
-        if (ok && v > maxPerc) {
-            maxPerc = v;
+    qreal newPerc = std::numeric_limits<qreal>::quiet_NaN();
+    if (!m_generic.card.isEmpty()) {
+        if (const auto percent = gpu::cardUsagePercent(m_generic.card)) {
+            newPerc = *percent / 100.0;
         }
     }
 
-    // Cards without a busy-percent node: i915 engines first, clock ratio as fallback (#588).
-    for (const QString& card : cards) {
-        if (QFile::exists(QStringLiteral("/sys/class/drm/%1/device/gpu_busy_percent").arg(card)))
-            continue;
-
-        qreal cardPerc = -1.0;
-
-        QDirIterator engines(QStringLiteral("/sys/class/drm/%1/engines").arg(card), QDir::Dirs | QDir::NoDotAndDotDot);
-        while (engines.hasNext()) {
-            QFile busy(engines.next() + QStringLiteral("/busy_percent"));
-            if (!busy.open(QIODevice::ReadOnly | QIODevice::Text)) {
-                continue;
-            }
-            bool ok = false;
-            const qreal v = busy.readAll().trimmed().toDouble(&ok);
-            busy.close();
-            if (ok && v > cardPerc) {
-                cardPerc = v;
-            }
-        }
-
-        if (cardPerc < 0.0) {
-            QFile cur(QStringLiteral("/sys/class/drm/%1/gt/gt0/rps_cur_freq_mhz").arg(card));
-            if (!cur.open(QIODevice::ReadOnly | QIODevice::Text)) {
-                continue;
-            }
-            QFile max(QStringLiteral("/sys/class/drm/%1/gt/gt0/rps_max_freq_mhz").arg(card));
-            if (!max.open(QIODevice::ReadOnly | QIODevice::Text)) {
-                cur.close();
-                continue;
-            }
-            bool curOk = false;
-            bool maxOk = false;
-            const qreal curV = cur.readAll().trimmed().toDouble(&curOk);
-            const qreal maxV = max.readAll().trimmed().toDouble(&maxOk);
-            cur.close();
-            max.close();
-            if (curOk && maxOk && maxV > 0.0) {
-                qreal ratio = curV / maxV;
-                if (ratio < 0.0) {
-                    ratio = 0.0;
-                }
-                if (ratio > 1.0) {
-                    ratio = 1.0;
-                }
-                cardPerc = ratio * 100.0;
-            }
-        }
-
-        if (cardPerc > maxPerc) {
-            maxPerc = cardPerc;
-        }
-    }
-
-    const qreal newPerc = maxPerc >= 0.0 ? maxPerc / 100.0 : 0.0;
-    QMetaObject::invokeMethod(
-        this,
-        [this, newPerc] {
-            if (std::abs(newPerc - m_percentage) > 0.0001) {
-                m_percentage = newPerc;
-                Q_EMIT percentageChanged();
-            }
-        },
-        Qt::QueuedConnection);
-}
-
-void Gpu::startNvidiaUsage() {
-    if (m_nvidiaQuerying) {
-        return;
-    }
-    m_nvidiaQuerying = true;
-    runProcess(QStringLiteral("nvidia-smi"),
-        { QStringLiteral("--query-gpu=utilization.gpu,temperature.gpu"),
-            QStringLiteral("--format=csv,noheader,nounits") },
-        [this](const QByteArray& out) {
-            m_nvidiaQuerying = false;
-
-            const QList<QByteArray> parts = out.trimmed().split(',');
-            if (parts.size() < 2) {
-                if (m_userType == Auto && ++m_nvidiaFailures >= 2) {
-                    m_nvidiaFailures = 0;
-                    setAutoType(!m_busyFiles.isEmpty() || hasIntelGpu() ? Generic : None);
-                }
-                return;
-            }
-            m_nvidiaFailures = 0;
-
-            bool ok1 = false;
-            bool ok2 = false;
-            const qreal usage = parts.at(0).trimmed().toDouble(&ok1) / 100.0;
-            const qreal temp = parts.at(1).trimmed().toDouble(&ok2);
-            if (ok1 && std::abs(usage - m_percentage) > 0.0001) {
-                m_percentage = usage;
-                Q_EMIT percentageChanged();
-            }
-            if (ok2 && std::abs(temp - m_temperature) > 0.05) {
-                m_temperature = temp;
-                Q_EMIT temperatureChanged();
-            }
-        });
+    // Frequency scaling is not utilisation: drivers without a busy counter report unknown.
+    setPercentage(newPerc);
 }
 
 void Gpu::readGpuTemperature() {
     const auto t = sensorslib::gpuPciAverageTemp();
     const qreal newTemp = t.value_or(0.0);
-    QMetaObject::invokeMethod(
-        this,
-        [this, newTemp] {
-            if (std::abs(newTemp - m_temperature) > 0.05) {
-                m_temperature = newTemp;
-                Q_EMIT temperatureChanged();
-            }
-        },
-        Qt::QueuedConnection);
+    setTemperature(newTemp);
 }
 
 Gpu::Type Gpu::parseType(const QString& s) {

@@ -4,13 +4,6 @@ import QtQuick
 import Quickshell
 import Caelestia.Services
 
-/// System-wide search through KRunner, for the launcher's search mode. The shell
-/// has its own sources for apps, windows, emoji and clipboard; this is what
-/// reaches the rest of the system (files, places, web shortcuts, definitions,
-/// unit conversion, settings modules).
-///
-/// Results are re-published as each runner answers, so `results` keeps growing
-/// until KRunner has nothing more to add.
 Singleton {
     id: root
 

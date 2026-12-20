@@ -18,7 +18,7 @@ runs:
       run: |
         set -euo pipefail
         packages=(
-          git cmake ninja python extra-cmake-modules
+          git cmake ninja ccache lld python extra-cmake-modules
           qt6-base qt6-declarative qt6-shadertools qt6-wayland qt6-tools
           qt6-multimedia qt6-5compat
           kwindowsystem kguiaddons kglobalaccel kconfig kcoreaddons
@@ -40,3 +40,13 @@ runs:
         done
         echo "::error::the build dependencies could not be installed after 3 attempts"
         exit 1
+
+    # fetch-dependencies.sh reuses a checkout whose HEAD already matches the
+    # pinned revision, so restoring the directory skips the clone entirely.
+    - name: Cache pinned build dependency
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: ${{ github.workspace }}/.ci-deps
+        key: caelestia-deps-${{ runner.os }}-${{ hashFiles('scripts/m3shapes-revision') }}
+        restore-keys: |
+          caelestia-deps-${{ runner.os }}-

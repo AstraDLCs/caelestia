@@ -1,0 +1,66 @@
+name: Help and support
+description: Get help with configuration, setup or usage
+title: "[Help]: "
+labels: ["help me", "needs triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reaching out!
+
+        Check the [troubleshooting guide](https://github.com/caelestia-kde/caelestia/blob/dev/docs/TROUBLESHOOTING.md) first, and search [existing issues](https://github.com/caelestia-kde/caelestia/issues?q=is%3Aissue) for the same problem.
+
+        For open-ended questions, [Discussions](https://github.com/caelestia-kde/caelestia/discussions) can be a better fit. Report vulnerabilities privately through [SECURITY.md](https://github.com/caelestia-kde/caelestia/blob/dev/.github/SECURITY.md).
+
+  - type: checkboxes
+    attributes:
+      label: Pre-flight checks
+      description: Please confirm these before filing.
+      options:
+        - label: I checked the troubleshooting guide and searched existing issues
+          required: true
+        - label: This is not a security vulnerability
+          required: true
+
+  - type: textarea
+    attributes:
+      label: What are you trying to do?
+      description: Describe the setup, configuration or task you need help with.
+      placeholder: |
+        I want the bar to show the currently playing track on my second monitor.
+    validations:
+      required: true
+
+  - type: textarea
+    attributes:
+      label: What have you tried?
+      description: Include the steps, settings or commands you already tried.
+      placeholder: |
+        I enabled the media widget in Nexus and checked the bar settings, but it only appears on the primary monitor.
+    validations:
+      required: true
+
+  - type: input
+    attributes:
+      label: Caelestia version
+      description: Check with `cat ~/.config/caelestia/version` or look for the version string in the shell.
+      placeholder: e.g. v2.2.2
+    validations:
+      required: true
+
+  - type: input
+    attributes:
+      label: Distro
+      description: Which Linux distribution are you on?
+      placeholder: e.g. CachyOS, Arch, Fedora
+    validations:
+      required: true
+
+  - type: textarea
+    attributes:
+      label: Logs or screenshots
+      description: |
+        If relevant, paste logs or drag in screenshots. Remove secrets, tokens and private information before posting.
+      placeholder: Drag and drop images here, or paste log output.
+    validations:
+      required: false

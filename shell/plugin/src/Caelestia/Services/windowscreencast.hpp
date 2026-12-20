@@ -10,9 +10,6 @@
 // because zkde_screencast_unstable_v1 is a restricted/privileged Wayland
 // protocol that KWin only exposes to clients it trusts (declared via the
 // client's X-KDE-Wayland-Interfaces desktop file entry).
-//
-// Adapted from plasma-workspace/libtaskmanager (screencasting.h/.cpp,
-// screencastingrequest.h/.cpp):
 // SPDX-FileCopyrightText: 2020 Aleix Pol Gonzalez <aleixpol@kde.org>
 // SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
 

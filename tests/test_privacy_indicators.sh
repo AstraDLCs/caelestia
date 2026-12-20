@@ -59,6 +59,19 @@ test_the_icon_is_shipped_but_never_resurrected() {
         "a list the user edited is theirs: re-inserting a removed icon on every start is worse than one click in Nexus"
 }
 
+test_the_privacy_icon_is_not_the_microphone_icon() {
+    local block
+    block="$(awk '/id: privacyComp/{found=1} found{print} found && /^    }$/{exit}' "$BAR_COMPONENTS/StatusIcon.qml")"
+    assert_contains "$block" 'text: Privacy.microphoneApps.length > 0 ? "mic" : "videocam"' \
+        "it still names what is capturing"
+    assert_contains "$block" 'color: Colours.palette.m3primary' \
+        "but in the accent colour, the way an OS highlights a microphone privacy indicator"
+    assert_contains "$block" 'fill: 1' \
+        "and solid, so it reads apart from the outline microphone status icon beside it"
+    assert_not_contains "$block" 'color: root.colour' \
+        "the bar's ordinary icon colour is the microphone icon's, and the two must not look alike"
+}
+
 test_the_popout_is_registered() {
     assert_file_exists "$BAR_POPOUTS/Privacy.qml"
     assert_file_contains "$BAR_POPOUTS/Content.qml" 'name: "privacy"' "the popout has to be registered"

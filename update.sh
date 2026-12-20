@@ -8,6 +8,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/scripts/lib/privileges.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/scripts/lib/install-fs.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/scripts/lib/runtime-dir.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/scripts/lib/submodules.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/scripts/lib/update-state.sh"
 
 section() {
     local title="$1"
@@ -22,24 +23,24 @@ cd "$BUNDLE_DIR" || die "Could not enter $BUNDLE_DIR"
 
 # The update state files caelestia-update writes and the shell reads. A run started here
 # has to leave the same account behind, or the Updates page cannot say what happened.
-#
-# ~/.config, not $XDG_CONFIG_HOME: install_shell_config() puts the shell's config tree
-# there whatever the variable says, so the revision 08-build-shell.sh records lands there
-# and a path derived from XDG_CONFIG_HOME would read an empty file on every run.
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/caelestia"
 CONFIG_DIR="$HOME/.config/quickshell/caelestia"
-UPDATE_LABEL="main"
 
-record_result() { # <status> <label> [code] [logout]
-    mkdir -p "$STATE_DIR" 2>/dev/null || return 0
-    printf '%s|%s|%s|%s\n' "$1" "$2" "${3:-0}" "${4:-0}" > "$STATE_DIR/last-update" 2>/dev/null || true
+# What this run installs, and what it started from. Both are the channel until the run
+# knows which build it landed on.
+TARGET_LABEL="main"
+FROM_LABEL="unknown"
+
+record_result() { # <result> <label> [code] [logout]
+    update_state_write_record "$STATE_DIR" last-update "$1" "$2" "${3:-0}" "${4:-0}" || true
+    update_state_log_run "$STATE_DIR" "$FROM_LABEL" "$2" "${BRANCH:-main}" "$1" "0" || true
 }
 
 # A step that fails is news too. Without a record the page goes back to offering the
 # update it just watched fail, as if nothing had been attempted.
 fail() {
     warn "$1"
-    record_result failed "$UPDATE_LABEL" 1
+    record_result failed "$TARGET_LABEL" 1
     exit 1
 }
 
@@ -74,7 +75,6 @@ log_out_now() {
 # Whether the update touched shell/, which a restart cannot put under the plugin the
 # running process already loaded. Unknown or uncomparable revisions count as changed:
 # a logout nobody needed costs less than a shell running new QML on an old plugin.
-# The same rule decides the same question at the end of caelestia-update.
 shell_changed() {
     local previous="$1" new="$2" changed
     [[ -n "$previous" && -n "$new" ]] || return 0
@@ -87,7 +87,7 @@ shell_changed() {
     return 0
 }
 
-wait_for_shell_start() { # <scheme-file> <mtime-before> <seconds>
+wait_for_shell_start() {
     local scheme="$1" since="$2" timeout="$3" waited=0
 
     while :; do
@@ -105,8 +105,6 @@ shell_running() {
     pgrep -f -- "caelestia/shell.qml" >/dev/null 2>&1
 }
 
-# The variables write_shell_environment() put in environment.d, as systemd-run arguments:
-# repeating the list here is how the two drift apart.
 caelestia_env_args() {
     local file="$HOME/.config/environment.d/caelestia.conf" line
 
@@ -125,8 +123,6 @@ if command -v flock >/dev/null 2>&1; then
     fi
     flock -n 9 || { echo "Another Caelestia update is already running."; exit 1; }
 else
-    # Saying "another update is running" here is how a missing flock used to look like a
-    # concurrent run. Two runs at once corrupt a checkout, so it is still worth saying.
     warn "flock is missing (util-linux); two updates started at once cannot be told apart."
 fi
 
@@ -155,6 +151,7 @@ if [ -d "$BUNDLE_DIR/.git" ]; then
             BRANCHES="main dev"
             echo
             info "Available remote branches (default: main):"
+            BRANCH=""
             select BRANCH in $BRANCHES; do
                 if [ -z "$REPLY" ]; then
                     BRANCH="main"
@@ -167,6 +164,10 @@ if [ -d "$BUNDLE_DIR/.git" ]; then
                     warn "Invalid selection. Please enter a valid number or press Enter for main."
                 fi
             done
+            if [ -z "$BRANCH" ]; then
+                BRANCH="main"
+                info "Defaulted to branch: $BRANCH"
+            fi
         else
             BRANCH=$(git -C "$BUNDLE_DIR" rev-parse --abbrev-ref HEAD)
             if [ -z "$BRANCH" ] || [ "$BRANCH" == "HEAD" ]; then
@@ -193,7 +194,7 @@ if [ -d "$BUNDLE_DIR/.git" ]; then
             die "Could not reach origin to verify branch '$BRANCH'. Nothing was changed; try again once the network is back."
         fi
     fi
-    UPDATE_LABEL="$BRANCH"
+    TARGET_LABEL="$BRANCH"
 
     STASHED=0
     if ! git -C "$BUNDLE_DIR" diff-index --quiet HEAD --; then
@@ -212,9 +213,6 @@ if [ -d "$BUNDLE_DIR/.git" ]; then
     git -C "$BUNDLE_DIR" checkout "$BRANCH" || die "Failed to checkout $BRANCH"
 
     info "Pulling latest changes for $BRANCH..."
-    # --ff-only: a checkout carrying its own commits gets an error it can act on rather
-    # than a merge commit it never asked for. caelestia-update force-resets its own copy
-    # for the same reason.
     git -C "$BUNDLE_DIR" pull --ff-only origin "$BRANCH" || \
         die "Failed to update from origin/$BRANCH. If this checkout has its own commits, rebase it onto origin/$BRANCH and run the update again."
 
@@ -260,7 +258,6 @@ fi
 
 trap 'caelestia_stop_sudo_keepalive' EXIT
 
-# What the shell was built from before this run; 08-build-shell.sh records the new one.
 PREV_REV="$(cat "$CONFIG_DIR/.current_commit" 2>/dev/null || true)"
 
 bash "$BUNDLE_DIR/scripts/03-deploy-configs.sh" || fail "Config deployment failed."
@@ -274,6 +271,9 @@ bash "$BUNDLE_DIR/scripts/09-system-tweaks.sh" || warn "System tweaks step repor
 caelestia_stop_sudo_keepalive
 
 NEW_REV="$(cat "$CONFIG_DIR/.current_commit" 2>/dev/null || true)"
+
+FROM_LABEL="$(update_state_build_label "${BRANCH:-main}" "${PREV_REV:-}" "$FROM_LABEL")"
+TARGET_LABEL="$(update_state_build_label "${BRANCH:-main}" "${NEW_REV:-}" "$TARGET_LABEL")"
 
 if command -v caelestia >/dev/null 2>&1; then
     CAELESTIA_BIN=$(command -v caelestia)
@@ -304,34 +304,32 @@ if shell_changed "$PREV_REV" "$NEW_REV"; then
     if ask_yes_no "The shell itself was rebuilt. Restarting it is not enough, so log out to load it. Log out now? [y/N] "; then
         info "Logging out..."
         if log_out_now; then
-            record_result ok "$UPDATE_LABEL" 0 0
+            record_result ok "$TARGET_LABEL" 0 0
             exit 0
         fi
         warn "Could not log out automatically; log out manually to load the new shell."
     else
         info "Log out when convenient to load the new shell."
     fi
-    record_result ok "$UPDATE_LABEL" 0 1
+    record_result ok "$TARGET_LABEL" 0 1
     echo
     echo "Check logs by running: $CAELESTIA_BIN shell -l"
     exit 0
 fi
 
 echo
-# A run nobody is watching has already been answered by whoever started it; only a person
-# at the terminal gets asked.
 if [ "$INTERACTIVE" -ne 0 ] && ! ask_yes_no "Restart the Caelestia shell to load the update? [y/N] "; then
     info "The update will apply the next time the shell starts."
-    record_result ok "$UPDATE_LABEL" 0 0
+    record_result ok "$TARGET_LABEL" 0 0
     exit 0
 fi
 
 echo "Restarting bridge and shell to apply changes..."
 
 if "$CAELESTIA_BIN" shell -k 2>/dev/null; then
-    : # CLI succeeded
+    :
 elif [[ -n "$SHELL_IPC" ]] && "$SHELL_IPC" quit 2>/dev/null; then
-    : # IPC wrapper succeeded
+    :
 else
     pkill -f "quickshell.*caelestia/shell.qml" 2>/dev/null || true
 fi
@@ -342,21 +340,35 @@ SCHEME_BEFORE="$(stat -c %Y -- "$SCHEME_FILE" 2>/dev/null || echo 0)"
 QUICKSHELL_PATH="$(command -v quickshell 2>/dev/null || command -v qs 2>/dev/null || echo quickshell)"
 RESTART_SCRIPT="$BUNDLE_DIR/shell/scripts/restart_shell.sh"
 
+# The starts below do not go through the autostart wrapper, so they do not get the mode
+# the health record chose. Safe mode is the one mode that must still apply.
+SAFE_MODE_FLAG="${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/safe-mode"
+SAFE_MODE=0
+if [[ -e "$SAFE_MODE_FLAG" ]]; then
+    SAFE_MODE=1
+fi
+CRASHREPORT_URL="https://github.com/caelestia-kde/caelestia/issues/new?template=crash.yml"
+
 if [[ -x "$RESTART_SCRIPT" ]] && bash "$RESTART_SCRIPT" 2>/dev/null; then
-    : # Restarted via the KDE-managed autostart unit — env identical to login startup
+    :
 elif [[ -n "$SHELL_IPC" ]]; then
     "$SHELL_IPC" start 2>/dev/null &
 elif command -v systemd-run >/dev/null 2>&1; then
     mapfile -t SESSION_ENV < <(caelestia_env_args)
+    SAFE_MODE_SETENV=()
+    if [[ "$SAFE_MODE" == 1 ]]; then
+        SAFE_MODE_SETENV=(--setenv=CAELESTIA_SAFE_MODE=1)
+    fi
     systemd-run --user --quiet --collect --unit=caelestia-shell-update \
         --description="Caelestia Shell" \
         "${SESSION_ENV[@]}" \
         --setenv=QS_NO_RELOAD_POPUP=1 \
         --setenv=QS_DROP_EXPENSIVE_FONTS=1 \
-        --setenv=QS_DISABLE_CRASH_HANDLER=1 \
+        --setenv=QS_CRASHREPORT_URL="$CRASHREPORT_URL" \
         --setenv=QSG_RENDER_LOOP=threaded \
         --setenv=QT_QUICK_FLICKABLE_WHEEL_DECELERATION=10000 \
         --setenv=DISABLE_MANGOHUD=1 \
+        "${SAFE_MODE_SETENV[@]}" \
         -- "$QUICKSHELL_PATH" -n -p "$HOME/.config/quickshell/caelestia/shell.qml" &
 else
     if [[ -f "$HOME/.config/environment.d/caelestia.conf" ]]; then
@@ -369,15 +381,16 @@ else
     export CAELESTIA_LIB_DIR="${CAELESTIA_LIB_DIR:-$HOME/.local/lib/caelestia}"
     export QS_NO_RELOAD_POPUP=1
     export QS_DROP_EXPENSIVE_FONTS=1
-    export QS_DISABLE_CRASH_HANDLER=1
+    export QS_CRASHREPORT_URL="$CRASHREPORT_URL"
     export QSG_RENDER_LOOP=threaded
     export QT_QUICK_FLICKABLE_WHEEL_DECELERATION=10000
     export DISABLE_MANGOHUD=1
+    if [[ "$SAFE_MODE" == 1 ]]; then
+        export CAELESTIA_SAFE_MODE=1
+    fi
     stdbuf -oL -eL "$QUICKSHELL_PATH" -n -p "$HOME/.config/quickshell/caelestia/shell.qml" >/dev/null 2>&1 &
 fi
 
-# A scheme.json from an earlier run satisfied the old check whatever the restart did, so
-# success was reported for a shell that never came back. Ask whether it is actually up.
 if wait_for_shell_start "$SCHEME_FILE" "$SCHEME_BEFORE" 15; then
     echo "Shell restarted successfully!"
 else
@@ -387,4 +400,4 @@ else
     echo "Check logs by running: $CAELESTIA_BIN shell -l"
 fi
 
-record_result ok "$UPDATE_LABEL" 0 0
+record_result ok "$TARGET_LABEL" 0 0

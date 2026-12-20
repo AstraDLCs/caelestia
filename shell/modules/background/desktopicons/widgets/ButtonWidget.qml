@@ -8,8 +8,6 @@ import qs.components
 import qs.services
 import qs.utils
 
-// A glyph and a label that run a shell command. The whole card is the button, so a
-// small one is still easy to hit.
 DesktopWidget {
     id: root
 
@@ -72,7 +70,6 @@ DesktopWidget {
         }
     }
 
-    // An empty command looks like a working button that does nothing, so say so.
     MaterialIcon {
         anchors.right: parent.right
         anchors.bottom: parent.bottom

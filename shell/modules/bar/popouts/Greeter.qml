@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Effects
-import QtMultimedia
 import Quickshell
 import Quickshell.Wayland
 import M3Shapes
@@ -232,17 +231,17 @@ Item {
                 }
             }
 
-            CachingVideo {
+            LazyVideo {
                 id: videoPlayer
 
                 anchors.fill: parent
-                path: mediaItem.isVideo ? mediaItem.currentPath : ""
-                visible: mediaItem.isVideo && mediaItem.currentPath !== ""
-                fillMode: VideoOutput.PreserveAspectCrop
+                active: mediaItem.isVideo && mediaItem.currentPath !== ""
+                source: mediaItem.currentPath
+                fillMode: Image.PreserveAspectCrop
+
                 onPlayingChanged: {
-                    if (playing && mediaItem.isVideo) {
+                    if (playing && mediaItem.isVideo)
                         root.current = mediaItem;
-                    }
                 }
             }
         }

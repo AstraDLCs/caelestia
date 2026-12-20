@@ -163,7 +163,7 @@ PageBase {
         ToggleRow {
             Layout.fillWidth: true
             last: true
-            text: qsTr("Magic Lamp Minimize")
+            text: qsTr("Magic lamp minimize")
             subtext: qsTr("Enable the magic lamp effect when minimizing windows")
             reset: ({
                 node: GlobalConfig.general,
@@ -197,21 +197,12 @@ PageBase {
             gapRight: KrohnkiteConfig.screenGapRight
         }
 
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.topMargin: Tokens.spacing.medium
-
-            SectionHeader {
-                Layout.fillWidth: true
-                Layout.topMargin: 0
-                text: qsTr("Gaps")
-                first: true
-            }
+        SettingsSection {
+            title: qsTr("Gaps")
 
             IconButton {
                 icon: "settings_backup_restore"
                 type: IconButton.Text
-                Layout.alignment: Qt.AlignBottom
                 onClicked: {
                     KrohnkiteConfig.screenGapBetween = 4
                     KrohnkiteConfig.screenGapTop = 4
@@ -220,205 +211,199 @@ PageBase {
                     KrohnkiteConfig.screenGapRight = 4
                 }
             }
+
+            StepperRow {
+                first: true
+                label: qsTr("Gap between windows")
+                subtext: qsTr("Space between tiled windows")
+                from: 0
+                to: 80
+                value: KrohnkiteConfig.screenGapBetween
+                onMoved: v => KrohnkiteConfig.screenGapBetween = v
+            }
+
+            StepperRow {
+                label: qsTr("Top Gap")
+                subtext: qsTr("Distance from the top screen edge")
+                from: 0
+                to: 80
+                value: KrohnkiteConfig.screenGapTop
+                onMoved: v => KrohnkiteConfig.screenGapTop = v
+            }
+
+            StepperRow {
+                label: qsTr("Bottom Gap")
+                subtext: qsTr("Distance from the bottom screen edge")
+                from: 0
+                to: 80
+                value: KrohnkiteConfig.screenGapBottom
+                onMoved: v => KrohnkiteConfig.screenGapBottom = v
+            }
+
+            StepperRow {
+                label: qsTr("Left Gap")
+                subtext: qsTr("Distance from the left screen edge")
+                from: 0
+                to: 80
+                value: KrohnkiteConfig.screenGapLeft
+                onMoved: v => KrohnkiteConfig.screenGapLeft = v
+            }
+
+            StepperRow {
+                last: true
+                label: qsTr("Right Gap")
+                subtext: qsTr("Distance from the right screen edge")
+                from: 0
+                to: 80
+                value: KrohnkiteConfig.screenGapRight
+                onMoved: v => KrohnkiteConfig.screenGapRight = v
+            }
         }
 
-        StepperRow {
-            first: true
-            label: qsTr("Gap Between Windows")
-            subtext: qsTr("Space between tiled windows")
-            from: 0
-            to: 80
-            value: KrohnkiteConfig.screenGapBetween
-            onMoved: v => KrohnkiteConfig.screenGapBetween = v
-        }
+        SettingsSection {
+            title: qsTr("Ignored window classes")
 
-        StepperRow {
-            label: qsTr("Top Gap")
-            subtext: qsTr("Distance from the top screen edge")
-            from: 0
-            to: 80
-            value: KrohnkiteConfig.screenGapTop
-            onMoved: v => KrohnkiteConfig.screenGapTop = v
-        }
-
-        StepperRow {
-            label: qsTr("Bottom Gap")
-            subtext: qsTr("Distance from the bottom screen edge")
-            from: 0
-            to: 80
-            value: KrohnkiteConfig.screenGapBottom
-            onMoved: v => KrohnkiteConfig.screenGapBottom = v
-        }
-
-        StepperRow {
-            label: qsTr("Left Gap")
-            subtext: qsTr("Distance from the left screen edge")
-            from: 0
-            to: 80
-            value: KrohnkiteConfig.screenGapLeft
-            onMoved: v => KrohnkiteConfig.screenGapLeft = v
-        }
-
-        StepperRow {
-            last: true
-            label: qsTr("Right Gap")
-            subtext: qsTr("Distance from the right screen edge")
-            from: 0
-            to: 80
-            value: KrohnkiteConfig.screenGapRight
-            onMoved: v => KrohnkiteConfig.screenGapRight = v
-        }
-
-        SectionHeader {
-            Layout.topMargin: Tokens.spacing.medium
-            text: qsTr("Ignored Window Classes")
-        }
-
-        ConnectedRect {
-            first: true
-            last: true
-            Layout.fillWidth: true
-            implicitHeight: colLayout.implicitHeight + colLayout.anchors.margins * 2
-
-            ColumnLayout {
-                id: colLayout
-
-                anchors.fill: parent
-                anchors.margins: Tokens.padding.medium
-                anchors.leftMargin: Tokens.padding.largeIncreased
-                anchors.rightMargin: Tokens.padding.largeIncreased
-                spacing: Tokens.spacing.small
+            ConnectedRect {
+                Layout.fillWidth: true
+                implicitHeight: colLayout.implicitHeight + colLayout.anchors.margins * 2
 
                 ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 0
+                    id: colLayout
 
-                    StyledText {
+                    anchors.fill: parent
+                    anchors.margins: Tokens.padding.medium
+                    anchors.leftMargin: Tokens.padding.largeIncreased
+                    anchors.rightMargin: Tokens.padding.largeIncreased
+                    spacing: Tokens.spacing.small
+
+                    ColumnLayout {
                         Layout.fillWidth: true
-                        text: qsTr("Window Classes")
-                        font: Tokens.font.body.small
-                        elide: Text.ElideRight
+                        spacing: 0
+
+                        StyledText {
+                            Layout.fillWidth: true
+                            text: qsTr("Window Classes")
+                            font: Tokens.font.body.small
+                            elide: Text.ElideRight
+                        }
+
+                        StyledText {
+                            Layout.fillWidth: true
+                            text: qsTr("Comma-separated window classes to leave untiled")
+                            color: Colours.palette.m3onSurfaceVariant
+                            font: NexusStyle.secondaryFont
+                            wrapMode: Text.Wrap
+                        }
                     }
 
-                    StyledText {
+                    Rectangle {
                         Layout.fillWidth: true
-                        text: qsTr("Comma separated list of classes to not tile (e.g. quickshell,krunner)")
-                        color: Colours.palette.m3onSurfaceVariant
-                        font: NexusStyle.secondaryFont
-                        wrapMode: Text.Wrap
-                    }
-                }
+                        Layout.preferredHeight: 32
+                        Layout.topMargin: Tokens.spacing.small
+                        radius: Tokens.rounding.small
+                        color: Colours.layer(Colours.palette.m3surfaceVariant, 2)
 
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 32
-                    Layout.topMargin: Tokens.spacing.small
-                    radius: Tokens.rounding.small
-                    color: Colours.layer(Colours.palette.m3surfaceVariant, 2)
-
-                    StyledTextField {
-                        anchors.fill: parent
-                        anchors.leftMargin: Tokens.padding.medium
-                        anchors.rightMargin: Tokens.padding.medium
-                        verticalAlignment: TextInput.AlignVCenter
-                        color: Colours.palette.m3onSurface
-                        placeholderText: "krunner,yakuake,spectacle..."
-                        text: KrohnkiteConfig.ignoreClass
-                        onAccepted: KrohnkiteConfig.ignoreClass = text
+                        StyledTextField {
+                            anchors.fill: parent
+                            anchors.leftMargin: Tokens.padding.medium
+                            anchors.rightMargin: Tokens.padding.medium
+                            verticalAlignment: TextInput.AlignVCenter
+                            color: Colours.palette.m3onSurface
+                            placeholderText: "krunner, yakuake, spectacle…"
+                            text: KrohnkiteConfig.ignoreClass
+                            onAccepted: KrohnkiteConfig.ignoreClass = text
+                        }
                     }
                 }
             }
         }
 
-        SectionHeader {
-            Layout.topMargin: Tokens.spacing.medium
-            text: qsTr("Enabled Layouts")
-        }
+        SettingsSection {
+            title: qsTr("Enabled Layouts")
 
-        ToggleRow {
-            first: true
-            text: qsTr("Binary Tree")
-            subtext: qsTr("Splits the screen in half recursively")
-            checked: KrohnkiteConfig.binaryTreeLayoutEnabled
-            onToggled: KrohnkiteConfig.binaryTreeLayoutEnabled = checked
-        }
+            ToggleRow {
+                text: qsTr("Binary Tree")
+                subtext: qsTr("Splits the screen in half recursively")
+                checked: KrohnkiteConfig.binaryTreeLayoutEnabled
+                onToggled: KrohnkiteConfig.binaryTreeLayoutEnabled = checked
+            }
 
-        ToggleRow {
-            text: qsTr("Floating")
-            subtext: qsTr("Windows are placed freely, without tiling")
-            checked: KrohnkiteConfig.floatingLayoutEnabled
-            onToggled: KrohnkiteConfig.floatingLayoutEnabled = checked
-        }
+            ToggleRow {
+                text: qsTr("Floating")
+                subtext: qsTr("Windows are placed freely, without tiling")
+                checked: KrohnkiteConfig.floatingLayoutEnabled
+                onToggled: KrohnkiteConfig.floatingLayoutEnabled = checked
+            }
 
-        ToggleRow {
-            text: qsTr("Monocle")
-            subtext: qsTr("Displays one window maximized at a time")
-            checked: KrohnkiteConfig.monocleLayoutEnabled
-            onToggled: KrohnkiteConfig.monocleLayoutEnabled = checked
-        }
+            ToggleRow {
+                text: qsTr("Monocle")
+                subtext: qsTr("Displays one window maximized at a time")
+                checked: KrohnkiteConfig.monocleLayoutEnabled
+                onToggled: KrohnkiteConfig.monocleLayoutEnabled = checked
+            }
 
-        ToggleRow {
-            text: qsTr("Quarter")
-            subtext: qsTr("Tiles windows into four equal quarters")
-            checked: KrohnkiteConfig.quarterLayoutEnabled
-            onToggled: KrohnkiteConfig.quarterLayoutEnabled = checked
-        }
+            ToggleRow {
+                text: qsTr("Quarter")
+                subtext: qsTr("Tiles windows into four equal quarters")
+                checked: KrohnkiteConfig.quarterLayoutEnabled
+                onToggled: KrohnkiteConfig.quarterLayoutEnabled = checked
+            }
 
-        ToggleRow {
-            text: qsTr("Spiral")
-            subtext: qsTr("Tiles windows in an inward-spiraling pattern")
-            checked: KrohnkiteConfig.spiralLayoutEnabled
-            onToggled: KrohnkiteConfig.spiralLayoutEnabled = checked
-        }
+            ToggleRow {
+                text: qsTr("Spiral")
+                subtext: qsTr("Tiles windows in an inward-spiraling pattern")
+                checked: KrohnkiteConfig.spiralLayoutEnabled
+                onToggled: KrohnkiteConfig.spiralLayoutEnabled = checked
+            }
 
-        ToggleRow {
-            text: qsTr("Spread")
-            subtext: qsTr("Evenly spreads all windows across the screen")
-            checked: KrohnkiteConfig.spreadLayoutEnabled
-            onToggled: KrohnkiteConfig.spreadLayoutEnabled = checked
-        }
+            ToggleRow {
+                text: qsTr("Spread")
+                subtext: qsTr("Evenly spreads all windows across the screen")
+                checked: KrohnkiteConfig.spreadLayoutEnabled
+                onToggled: KrohnkiteConfig.spreadLayoutEnabled = checked
+            }
 
-        ToggleRow {
-            text: qsTr("Stacked")
-            subtext: qsTr("One main window with the rest stacked below or beside")
-            checked: KrohnkiteConfig.stackedLayoutEnabled
-            onToggled: KrohnkiteConfig.stackedLayoutEnabled = checked
-        }
+            ToggleRow {
+                text: qsTr("Stacked")
+                subtext: qsTr("One main window with the rest stacked below or beside")
+                checked: KrohnkiteConfig.stackedLayoutEnabled
+                onToggled: KrohnkiteConfig.stackedLayoutEnabled = checked
+            }
 
-        ToggleRow {
-            text: qsTr("Stair")
-            subtext: qsTr("Tiles windows descending like a staircase")
-            checked: KrohnkiteConfig.stairLayoutEnabled
-            onToggled: KrohnkiteConfig.stairLayoutEnabled = checked
-        }
+            ToggleRow {
+                text: qsTr("Stair")
+                subtext: qsTr("Tiles windows descending like a staircase")
+                checked: KrohnkiteConfig.stairLayoutEnabled
+                onToggled: KrohnkiteConfig.stairLayoutEnabled = checked
+            }
 
-        ToggleRow {
-            text: qsTr("Three Column")
-            subtext: qsTr("Splits the screen into three vertical columns")
-            checked: KrohnkiteConfig.threeColumnLayoutEnabled
-            onToggled: KrohnkiteConfig.threeColumnLayoutEnabled = checked
-        }
+            ToggleRow {
+                text: qsTr("Three Column")
+                subtext: qsTr("Splits the screen into three vertical columns")
+                checked: KrohnkiteConfig.threeColumnLayoutEnabled
+                onToggled: KrohnkiteConfig.threeColumnLayoutEnabled = checked
+            }
 
-        ToggleRow {
-            text: qsTr("Tile")
-            subtext: qsTr("Standard master and stack tiling layout")
-            checked: KrohnkiteConfig.tileLayoutEnabled
-            onToggled: KrohnkiteConfig.tileLayoutEnabled = checked
-        }
+            ToggleRow {
+                text: qsTr("Tile")
+                subtext: qsTr("Standard master and stack tiling layout")
+                checked: KrohnkiteConfig.tileLayoutEnabled
+                onToggled: KrohnkiteConfig.tileLayoutEnabled = checked
+            }
 
-        ToggleRow {
-            text: qsTr("Cascade")
-            subtext: qsTr("Windows overlap sequentially like a waterfall")
-            checked: KrohnkiteConfig.cascadeLayoutEnabled
-            onToggled: KrohnkiteConfig.cascadeLayoutEnabled = checked
-        }
+            ToggleRow {
+                text: qsTr("Cascade")
+                subtext: qsTr("Windows overlap sequentially like a waterfall")
+                checked: KrohnkiteConfig.cascadeLayoutEnabled
+                onToggled: KrohnkiteConfig.cascadeLayoutEnabled = checked
+            }
 
-        ToggleRow {
-            last: true
-            text: qsTr("Columns")
-            subtext: qsTr("Splits the screen into equal vertical columns")
-            checked: KrohnkiteConfig.columnsLayoutEnabled
-            onToggled: KrohnkiteConfig.columnsLayoutEnabled = checked
+            ToggleRow {
+                text: qsTr("Columns")
+                subtext: qsTr("Splits the screen into equal vertical columns")
+                checked: KrohnkiteConfig.columnsLayoutEnabled
+                onToggled: KrohnkiteConfig.columnsLayoutEnabled = checked
+            }
         }
     }
 }

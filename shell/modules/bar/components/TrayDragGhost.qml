@@ -5,12 +5,6 @@ import Caelestia.Config
 import qs.components
 import qs.services
 
-// What a drag carries: a snapshot of the part of the item that was under the pointer.
-// A widget can be as long as the row it draws, so the snapshot is cropped to a square
-// around the grab rather than carried at its full length; lifting a widget then reads
-// as lifting an item, not as dragging a copy of the bar along. The item it came from
-// stays where it was and fades, so both the thing being moved and the thing being left
-// are visible at once.
 Item {
     id: root
 
@@ -56,8 +50,6 @@ Item {
         onTriggered: root.shown = false
     }
 
-    // Just the icon: no plate behind it, the way a lifted icon reads on every other
-    // surface.
     Item {
         id: viewport
 

@@ -14,9 +14,6 @@ PYTHON="$(command -v python3 || command -v python)"
 TMP="$("$PYTHON" -c 'import tempfile; print(tempfile.mkdtemp())')"
 trap 'rm -rf "$TMP"' EXIT
 
-# A recent-documents list with two files that still exist, one that does not, a web page that
-# is not a file at all, and the same file recorded twice — once by each application that
-# opened it, which is how the freedesktop list records two visits.
 prepare() {
     mkdir -p "$TMP/files"
     : > "$TMP/files/notes.txt"

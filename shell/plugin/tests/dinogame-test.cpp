@@ -9,7 +9,6 @@ class DinoGameTest : public QObject {
     Q_OBJECT
 
 private:
-    // Obstacles spawn at the right edge; far enough away, none reaches the dino here.
     static void startFarFromObstacles(DinoGameBackend& game) {
         game.setWidth(1e6);
         game.jump();
@@ -80,7 +79,6 @@ private slots:
         DinoGameBackend game;
         startFarFromObstacles(game);
         game.jump();
-        // Run until the dino is falling and close to the ground.
         int frames = 0;
         while (game.dinoY() < -15 || frames < 5) {
             game.advance(1000.0 / 60);

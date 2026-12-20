@@ -11,8 +11,6 @@ Item {
     id: root
 
     property real blurAmount: introSkipped ? 0.0 : 1.0
-    // The intro is a long one-shot sequence, so the animations switch skips it whole and
-    // the shell shows the finished logo instead.
     property bool introSkipped: !Tokens.anim.enabled
 
     property real star1Opacity: introSkipped ? 1.0 : 0.0

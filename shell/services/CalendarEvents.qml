@@ -6,12 +6,6 @@ import Quickshell.Io
 import Caelestia.Config
 import qs.utils
 
-/// The events of the calendars configured in Nexus, as the agenda shows them.
-///
-/// The reading itself belongs to `scripts/calendar_events.py`: iCalendar is a
-/// text format with recurrence rules, and parsing it in QML would mean a second
-/// implementation of something the standard library already handles. The script
-/// hands back one sorted list, and this only decides when to ask for it again.
 Singleton {
     id: root
 
@@ -43,13 +37,9 @@ Singleton {
         return args;
     }
 
-    /// The events of the selected day, and whether a day has any — the grid marks the
-    /// ones that do without having to build a list.
     function eventsOn(date: date): var {
         const start = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
         const end = start + 86400000;
-        // Overlap rather than a day key: an all-day event, and a meeting that runs past
-        // midnight, belong to every day they touch.
         return root.events.filter(event => event.start.getTime() < end && event.end.getTime() > start);
     }
 
@@ -78,16 +68,12 @@ Singleton {
         }
     }
 
-    /// `force` bypasses the on-disk copy and re-asks Google; without it the cached
-    /// calendar is reused, so opening the popout is free.
     function refresh(force = false): void {
         if (!root.configured)
             return;
 
         const kind = force ? "force" : "soft";
         if (calendarProcess.running) {
-            // A read is already on its way — queue one instead of dropping it, or a
-            // popout opened during the first fetch would keep showing stale events.
             if (kind === "force" || root._queued === "")
                 root._queued = kind;
             return;
@@ -122,9 +108,6 @@ Singleton {
         }
     }
 
-    /// A calendar changes when it changes, so the agenda is re-read on its own while
-    /// the shell is open. The fetch is conditional, so most of these cost one 304. A feature
-    /// that needs a tighter cadence asks for its own refresh rather than changing this one.
     Timer {
         interval: 5 * 60 * 1000
         running: root.configured

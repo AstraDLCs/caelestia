@@ -8,7 +8,6 @@ import Caelestia.Config
 Singleton {
     id: root
 
-    /// What a notification may point `app_icon` at.
     readonly property list<string> notificationIconExtensions: ["png", "jpg", "jpeg", "webp", "gif", "bmp", "ico", "svg", "xpm", "avif", "tiff"]
 
     readonly property var weatherIcons: ({
@@ -82,7 +81,6 @@ Singleton {
             Office: "content_paste"
         })
 
-    // Checks if a name matches an icon rule. See the IconRule type in the config module.
     function matchIconRule(name: string, iconRule: var): bool {
         if (!iconRule.icon)
             return false;
@@ -135,7 +133,7 @@ Singleton {
     function getNetworkIcon(strength: int, isSecure = false): string {
         if (isSecure) {
             if (strength >= 80)
-                return "network_wifi_locked";
+                return "signal_wifi_4_bar_lock";
             if (strength >= 60)
                 return "network_wifi_3_bar_locked";
             if (strength >= 40)
@@ -145,7 +143,7 @@ Singleton {
             return "signal_wifi_0_bar";
         } else {
             if (strength >= 80)
-                return "network_wifi";
+                return "signal_wifi_4_bar";
             if (strength >= 60)
                 return "network_wifi_3_bar";
             if (strength >= 40)
@@ -167,6 +165,14 @@ Singleton {
             return "mouse";
         if (icon.includes("keyboard"))
             return "keyboard";
+        return "bluetooth";
+    }
+
+    function getBluetoothStatusIcon(enabled: bool, connected: bool): string {
+        if (!enabled)
+            return "bluetooth_disabled";
+        if (connected)
+            return "bluetooth_connected";
         return "bluetooth";
     }
 
@@ -206,9 +212,6 @@ Singleton {
         return root.resolveNotifIconPath(icon, Quickshell.iconPath("application-x-executable"));
     }
 
-    // AppImage and Electron packages (e.g. WeChat, Signal) often emit an app_icon
-    // theme name that isn't installed in the active icon theme while their .desktop
-    // entry points directly to a bundled PNG/SVG.
     function notifDesktopIcon(name: string): string {
         const apps = DesktopEntries.applications.values;
         const wanted = name.toLowerCase();
@@ -279,13 +282,11 @@ Singleton {
     }
 
     function getVolumeIcon(volume: real, isMuted: bool): string {
-        if (isMuted)
+        if (isMuted || volume <= 0)
             return "no_sound";
         if (volume >= 0.5)
             return "volume_up";
-        if (volume > 0)
-            return "volume_down";
-        return "volume_mute";
+        return "volume_down";
     }
 
     function getMicVolumeIcon(volume: real, isMuted: bool): string {
@@ -326,7 +327,7 @@ Singleton {
         if (name === "communication")
             return "chat_bubble";
         if (name === "music")
-            return "music_note_2";
+            return "library_music";
         if (name === "todo")
             return "checklist";
         if (name === "sysmon")
@@ -334,8 +335,6 @@ Singleton {
         return name[0].toUpperCase();
     }
 
-    // `key` is the stable alias TrayRegistry names tray icons by; ConfigMigrations
-    // rewrites substitutions written against a notifier id into that form.
     function getTrayIcon(key: string, icon: string): string {
         for (const sub of GlobalConfig.bar.tray.iconSubs.values) {
             if (sub.id !== key)
@@ -356,10 +355,12 @@ Singleton {
         return icon;
     }
 
+    // The bar reads as full until the battery is down to 95%, and the bars step through
+    // what is left below that: a machine at 97% has nothing to tell you.
     function getBatteryIcon(percentage: real, charging = false): string {
-        if (percentage === 1)
+        if (percentage >= 0.95)
             return charging ? "battery_charging_full" : "battery_full";
-        let level = Math.floor(percentage * 7);
+        let level = Math.round(percentage / 0.95 * 6);
         if (charging && (level === 4 || level === 1))
             level--;
         return charging ? `battery_charging_${(level + 3) * 10}` : `battery_${level}_bar`;

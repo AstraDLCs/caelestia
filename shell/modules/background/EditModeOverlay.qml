@@ -11,9 +11,6 @@ import qs.components.controls
 import qs.components.effects
 import qs.services
 
-// The pill that says which edit mode the desktop is in and offers its way out.
-// The two modes exclude each other, so one surface carries both; a second overlay
-// would only repeat this window, its mask and its placement.
 Variants {
     model: Screens.screens
 
@@ -87,9 +84,6 @@ Variants {
                 level: 3
             }
 
-            // The Plasma pill is its own button; the widget pill is a row of them,
-            // so only the Plasma mode takes a click on the pill's background. Kept
-            // under the row, so the buttons always win where they overlap.
             StateLayer {
                 enabled: win.plasma
                 radius: parent.radius
@@ -164,8 +158,6 @@ Variants {
                 }
             }
 
-            // The Plasma pill is its own button; the widget pill is a row of them,
-            // so only the Plasma mode takes a click on the pill's background.
             StateLayer {
                 enabled: win.plasma
                 radius: parent.radius

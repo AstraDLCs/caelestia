@@ -16,8 +16,6 @@ from html.parser import HTMLParser
 # that only this machine can talk to.
 ALLOWED_SCHEMES = ("http", "https")
 
-# A page larger than this is not worth the wait, and reading it all is what makes
-# a hostile endpoint able to exhaust memory.
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 
 
@@ -39,9 +37,6 @@ def _validate_url(url):
         raise ValueError(f"refusing {scheme or 'a relative'} URL; only http and https are allowed")
     if not parsed.hostname:
         raise ValueError("the URL names no host")
-    # A name is held to the same rule at connect time, by the guard below. Checking a
-    # literal here as well is what makes the refusal readable instead of a bare
-    # resolver error.
     address = _address_of(parsed.hostname)
     if address is not None and not address.is_global:
         raise ValueError("refusing a URL that names a loopback, private or metadata address")
@@ -75,10 +70,6 @@ def _resolve_to_public_addresses():
     finally:
         socket.getaddrinfo = original
 
-
-# Elements whose text is furniture rather than the page's content. A real parser
-# is used to drop them: browsers accept end tags with attributes, as in
-# `</script foo="bar">`, so filtering by pattern lets hostile markup through.
 _NON_CONTENT_TAGS = frozenset({
     "script", "style", "nav", "footer", "header", "aside", "head", "title",
     "noscript", "template",
@@ -86,9 +77,6 @@ _NON_CONTENT_TAGS = frozenset({
 
 
 class _TextExtractor(HTMLParser):
-    # Script and style bodies are dropped as a whole anyway, so they do not need
-    # HTMLParser's CDATA handling. Disabling it keeps a malformed `</script ...>`
-    # from leaving the parser stuck in CDATA mode and swallowing the rest of the page.
     CDATA_CONTENT_ELEMENTS = ()
 
     def __init__(self):
@@ -97,8 +85,6 @@ class _TextExtractor(HTMLParser):
         self._parts = []
 
     def handle_starttag(self, tag, attrs):
-        # `</head>` is optional, so a body start has to close it explicitly or the
-        # whole page would be dropped as head content.
         if tag == "body" and "head" in self._skipped:
             self._skipped.remove("head")
         if tag in _NON_CONTENT_TAGS:
@@ -109,8 +95,6 @@ class _TextExtractor(HTMLParser):
             self._skipped.remove(tag)
 
     def handle_comment(self, data):
-        # HTMLParser reports an end tag with attributes, such as `</script foo="bar">`,
-        # as a bogus comment, but a browser still closes the element there.
         parts = data.split()
         if parts and parts[0].lower() in self._skipped:
             self._skipped.remove(parts[0].lower())
@@ -125,8 +109,6 @@ class _TextExtractor(HTMLParser):
 
 def _extract_text(html):
     parser = _TextExtractor()
-    # `--!>` ends a comment in a browser even though the spec names `-->`, so
-    # normalise it and let the parser see the boundary it expects.
     parser.feed(html.replace("--!>", "-->"))
     parser.close()
     return parser.text()

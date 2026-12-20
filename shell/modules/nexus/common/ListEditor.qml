@@ -18,10 +18,10 @@ ListView {
     property bool last
     property bool allowRemove: true
     property bool allowToggle: true
+    property bool allowReorder: true
     property bool allowExpand: false
     property int expandedIndex: -1
     property Component leadingComponent
-    // A control that sits between the label and the switch, e.g. a per-row menu.
     property Component trailingComponent
     property Component expandedComponent
 
@@ -38,6 +38,10 @@ ListView {
     }
 
     function toggledFor(item: var): bool {
+        return false;
+    }
+
+    function disabledFor(item: var): bool {
         return false;
     }
 
@@ -198,6 +202,7 @@ ListView {
             anchors.top: parent.top
             width: Math.max(0, item.width - trailingControls.width - cardColumn.anchors.rightMargin - row.spacing)
             height: row.height + cardColumn.anchors.topMargin * 2
+            enabled: root?.allowReorder ?? true
             preventStealing: true
             cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
 
@@ -293,6 +298,7 @@ ListView {
                 id: itemBg
 
                 anchors.fill: parent
+                opacity: root?.disabledFor(item.modelData) ? 0.5 : 1
                 color: item.isExpanded ? Colours.layer(Colours.palette.m3surfaceContainerHigh, 1) : Colours.tPalette.m3surfaceContainer
                 radius: item.lerpRadius(Tokens.rounding.extraSmall, Tokens.rounding.large)
                 topLeftRadius: item.lerpRadius(item.topRadius, Tokens.rounding.large)
@@ -311,7 +317,7 @@ ListView {
                 anchors.fill: parent
                 acceptedButtons: Qt.NoButton
                 hoverEnabled: true
-                cursorShape: mouse.pressed ? Qt.ClosedHandCursor : (mouse.containsMouse ? Qt.OpenHandCursor : Qt.ArrowCursor)
+                cursorShape: mouse.pressed ? Qt.ClosedHandCursor : (root?.allowReorder && mouse.containsMouse ? Qt.OpenHandCursor : Qt.ArrowCursor)
 
                 StyledRect {
                     anchors.fill: parent
@@ -338,7 +344,7 @@ ListView {
                 anchors.right: parent.right
                 anchors.top: parent.top
                 anchors.margins: Tokens.padding.medium
-                anchors.leftMargin: Tokens.padding.largeIncreased
+                anchors.leftMargin: (root?.allowReorder ?? true) ? Tokens.padding.largeIncreased : Tokens.padding.large
                 anchors.rightMargin: Tokens.padding.large
                 spacing: Tokens.spacing.medium
 
@@ -351,6 +357,7 @@ ListView {
                     MaterialIcon {
                         id: dragIcon
 
+                        visible: root?.allowReorder ?? true
                         text: "drag_indicator"
                         color: Qt.alpha(Colours.palette.m3onSurfaceVariant, (root?.allowToggle ?? false) && !enabledSwitch.checked ? 0.5 : 1)
                         fontStyle: Tokens.font.icon.medium
@@ -437,6 +444,7 @@ ListView {
 
                             onLoaded: {
                                 trailingLoader.item.modelData = Qt.binding(() => item.modelData);
+                                trailingLoader.item.itemIndex = Qt.binding(() => item.itemIndex);
                                 trailingLoader.item.isLast = Qt.binding(() => item.itemIndex === (root?.count ?? 0) - 1);
                             }
                         }
@@ -445,6 +453,7 @@ ListView {
                             id: enabledSwitch
 
                             visible: root?.allowToggle ?? false
+                            enabled: !(root?.disabledFor(item.modelData) ?? false)
                             checked: root?.toggledFor(item.modelData) ?? false
                             font: Tokens.font.icon.medium
                             onToggled: root?.itemToggled(item.itemIndex, checked)

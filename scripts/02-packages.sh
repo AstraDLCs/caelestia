@@ -43,13 +43,24 @@ fi
 
 echo
 info "Ensuring wallpaper selector (skwd-wall)"
-if ensure_skwd_wall; then
-    ok "Wallpaper selector ready."
-else
-    warn "skwd-wall installation failed."
-    info "  Arch:   yay -S skwd-wall-v2-bin skwd-lens-bin skwd-paper-plasma"
-    info "  Fedora: sudo dnf copr enable piixini/skwd-wall-v2 && sudo dnf install skwd-wall-v2 skwd-lens skwd-paper-plasma"
-fi
+skwd_status=0
+ensure_skwd_wall || skwd_status=$?
+case "$skwd_status" in
+    0)
+        ok "Wallpaper selector ready."
+        ;;
+    2)
+        info "skwd-wall is not packaged for this distribution; the built-in wallpaper engine will be used."
+        ;;
+    3)
+        info "skwd-wall is layered with rpm-ostree; reboot to finish enabling it."
+        ;;
+    *)
+        warn "skwd-wall installation failed."
+        info "  Arch:   yay -S skwd-wall-v2-bin skwd-lens-bin skwd-drawing-model skwd-paper-plasma"
+        info "  Fedora: sudo dnf copr enable piixini/skwd-wall-v2 && sudo dnf install skwd-wall-v2 skwd-lens skwd-drawing-model skwd-paper-plasma"
+        ;;
+esac
 
 echo
 info "Ensuring plasma audio visualizer"

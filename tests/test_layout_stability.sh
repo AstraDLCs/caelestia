@@ -36,9 +36,6 @@ test_memory_and_storage_cards_center_and_align_reserved_width() {
         "StorageCard reserved width must be an even integer to avoid half-pixel offsets"
 }
 
-# Horizontally centered containers (such as the dashboard Content) must expose an
-# even integer width so (screenWidth - width) / 2 never lands on a .5px boundary
-# and blurs native-rendered text.
 test_dashboard_content_width_is_even_aligned() {
     local content_qml="$MODULES_DIR/dashboard/Content.qml"
 

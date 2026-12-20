@@ -8,7 +8,6 @@ QtObject {
 
     readonly property bool twelveHourClock: GlobalConfig.services.twelveHourClock
 
-    // Converts a temperature in Celsius to the given TemperatureUnit
     function toTemperature(celsius: real, unit: int): real {
         if (Number(unit) === TemperatureUnit.Fahrenheit)
             return celsius * 9 / 5 + 32;
@@ -84,7 +83,8 @@ QtObject {
 
     function formatKibUsage(usedKib: real, totalKib: real): string {
         const refBytes = totalKib * 1024;
-        const used = root._scaleBytes(usedKib * 1024, refBytes);
+        const usedBytes = usedKib * 1024;
+        const used = root._scaleBytes(usedBytes, usedBytes);
         const total = root._scaleBytes(refBytes, refBytes);
         const usedText = root.withDataUnit(+used.value.toFixed(1), used.unit);
         const totalText = root.withDataUnit(+total.value.toFixed(1), total.unit);

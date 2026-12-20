@@ -28,13 +28,9 @@ distro_for() {
     )
 }
 
-# Runs its command with a stub PATH, a named distro, and a scratch failure cache, so
-# nothing outside the temp dir is read or written.
 with_package_env() {
     local dir="$1" distro="$2"
     shift 2
-    # Recording a failure shells out to mkdir, so the restricted PATH carries the real
-    # one. No host package manager is on it, so only a stub can answer.
     mkdir -p "$dir/real-bin"
     cp "$(command -v mkdir)" "$dir/real-bin/"
     (
@@ -78,8 +74,6 @@ test_detect_base_distro_prefers_the_environment_override() {
 test_package_present_asks_the_distros_own_manager() {
     local tmp
     tmp="$(new_tmpdir)"
-    # rpm says yes and dpkg says no: on a debian base the dpkg answer is the one that
-    # counts, whatever else happens to be installed on the machine.
     recording_stub "$tmp/bin" rpm "$tmp/rpm.log"
     recording_stub "$tmp/bin" dpkg "$tmp/dpkg.log" 1
 
@@ -176,7 +170,6 @@ test_install_if_missing_records_the_whole_failed_chain() {
 test_package_install_never_passes_an_empty_flag() {
     local tmp out
     tmp="$(new_tmpdir)"
-    # One argument per line, bracketed: an empty CONFIRM_ARG would show up as [].
     stub_bin "$tmp/bin" yay 'for a in "$@"; do printf "[%s]\n" "$a"; done'
     stub_bin "$tmp/bin" caelestia_sudo 'exit 0'
 

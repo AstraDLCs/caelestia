@@ -10,7 +10,6 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DEFAULT_REV="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 OTHER_REV="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 
-# Runs its command with no controlling terminal, which is how the shell starts an update:
 # a prompt has nobody to answer it, so the run makes the non-interactive choice instead of
 # waiting for an answer nothing will type.
 without_tty() {
@@ -19,16 +18,13 @@ os.setsid()
 os.execvp(sys.argv[1], sys.argv[1:])' "$@"
 }
 
-# Builds a bundle holding the real update.sh and stub steps. Step 08 records the revision
-# it installs, as the real one does, so the restart decision sees the state a real run
-# leaves behind.
 make_update_bundle() {
     local root="$1" log="$2" failing="${3:-}" recorded="${4:-$DEFAULT_REV}"
     mkdir -p "$root/scripts/lib" "$root/shell/scripts"
     cp "$REPO_ROOT/update.sh" "$root/update.sh"
     cp "$REPO_ROOT/scripts/lib/log.sh" "$REPO_ROOT/scripts/lib/privileges.sh" \
         "$REPO_ROOT/scripts/lib/install-fs.sh" "$REPO_ROOT/scripts/lib/runtime-dir.sh" \
-        "$REPO_ROOT/scripts/lib/submodules.sh" \
+        "$REPO_ROOT/scripts/lib/submodules.sh" "$REPO_ROOT/scripts/lib/update-state.sh" \
         "$root/scripts/lib/"
 
     for step in 03-deploy-configs.sh 08-build-shell.sh 09-system-tweaks.sh; do
@@ -55,8 +51,6 @@ EOF
     chmod +x "$root/shell/scripts/restart_shell.sh"
 }
 
-# A home carrying a recorded revision, so the update has something to compare the one its
-# build installs against.
 make_update_home() {
     local root="$1" recorded="${2:-$DEFAULT_REV}" home
     home="$root/home"
@@ -67,8 +61,6 @@ make_update_home() {
 }
 
 # Runs the bundle the way the shell does: no terminal, and the tools it probes stubbed.
-# $4 replaces what `git` does; the default says nothing and succeeds, which is not a
-# history that a checkout without a repository can compare against.
 run_update() {
     local root="$1" home="$2" log_name="${3:-update.log}" git_body="${4:-exit 0}" command
 
@@ -84,8 +76,13 @@ run_update() {
     printf '%s\n' "$?"
 }
 
+# Drops the trailing time, which is checked once on its own.
 record_of() {
-    cat "$1/.local/state/caelestia/last-update" 2>/dev/null
+    cut -d'|' -f1-4 "$1/.local/state/caelestia/last-update" 2>/dev/null
+}
+
+record_time_of() {
+    cut -d'|' -f5 "$1/.local/state/caelestia/last-update" 2>/dev/null
 }
 
 test_update_runs_twice_in_an_isolated_home() {
@@ -108,7 +105,7 @@ test_update_runs_twice_in_an_isolated_home() {
 }
 
 test_a_finished_update_is_recorded_where_the_shell_reads_it() {
-    local root home status record
+    local root home status record stamp now
     root="$(new_tmpdir)"
     make_update_bundle "$root" "$root/steps.log"
     home="$(make_update_home "$root")"
@@ -119,6 +116,12 @@ test_a_finished_update_is_recorded_where_the_shell_reads_it() {
     record="$(record_of "$home")"
     assert_eq "ok|main|0|0" "$record" \
         "a run that restarted the shell should leave the record caelestia-update writes"
+
+    stamp="$(record_time_of "$home")"
+    now="$(date +%s)"
+    if ! [[ "$stamp" =~ ^[0-9]+$ ]] || ((stamp < now - 60 || stamp > now + 60)); then
+        fail "the record should carry the time of the run, got '$stamp'"
+    fi
 }
 
 test_a_failed_step_is_recorded_too() {

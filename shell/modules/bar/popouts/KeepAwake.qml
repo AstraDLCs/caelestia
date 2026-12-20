@@ -7,7 +7,6 @@ import qs.components
 import "../../utilities/cards"
 import qs.services
 
-// Keep awake popout: the utilities card, reused as is.
 ColumnLayout {
     id: root
 

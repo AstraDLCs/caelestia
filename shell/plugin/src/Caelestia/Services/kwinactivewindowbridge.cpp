@@ -15,8 +15,6 @@ namespace caelestia::services {
 
 namespace {
 
-// The shell's own panels and popups never cover an app. Its normal windows,
-// such as Nexus, do.
 bool isShellSurface(const PlasmaWindowHandle* window) {
     static const QStringList shellAppIds = { QStringLiteral("quickshell"), QStringLiteral("org.quickshell"),
         QStringLiteral("plasmashell"), QStringLiteral("org.kde.plasmashell") };
@@ -32,7 +30,6 @@ KWinActiveWindowBridge::KWinActiveWindowBridge(QObject* parent)
     m_updateTimer.setInterval(50);
     connect(&m_updateTimer, &QTimer::timeout, this, &KWinActiveWindowBridge::buildWindowList);
 
-    // Zero, so the result follows each batch of KWin events rather than each event.
     m_fullscreenTimer.setSingleShot(true);
     m_fullscreenTimer.setInterval(0);
     connect(&m_fullscreenTimer, &QTimer::timeout, this, &KWinActiveWindowBridge::updateFullscreenOutputs);
@@ -42,11 +39,8 @@ KWinActiveWindowBridge::KWinActiveWindowBridge(QObject* parent)
     connect(plasmaWindows, &PlasmaWindows::handleLost, this, &KWinActiveWindowBridge::onWindowLost);
     connect(
         plasmaWindows, &PlasmaWindows::stackingOrderChanged, this, &KWinActiveWindowBridge::scheduleFullscreenUpdate);
-    // Adding or removing a screen can change which output a window is on.
     connect(qGuiApp, &QGuiApplication::screenAdded, this, &KWinActiveWindowBridge::scheduleFullscreenUpdate);
     connect(qGuiApp, &QGuiApplication::screenRemoved, this, &KWinActiveWindowBridge::scheduleFullscreenUpdate);
-    // After a reload, the shared PlasmaWindows still holds handles that no new
-    // windowAdded will announce.
     for (const QString& uuid : plasmaWindows->windowUuids())
         onWindowAdded(uuid);
 
@@ -60,10 +54,6 @@ KWinActiveWindowBridge::~KWinActiveWindowBridge() {
 
 KWinActiveWindowBridge* KWinActiveWindowBridge::create(QQmlEngine* engine, QJSEngine*) {
     auto* bridge = new KWinActiveWindowBridge;
-    // Whether a window is visible depends on the desktop its output shows, which
-    // only the workspace state tracks. Asking the engine for it creates it on
-    // demand; KWinWorkspaceState::instance() returns null until something else
-    // has asked for it.
     auto* state = engine->singletonInstance<KWinWorkspaceState*>("Caelestia.Services", "KWinWorkspaceState");
     if (state) {
         bridge->m_workspaceState = state;
@@ -293,7 +283,6 @@ void KWinActiveWindowBridge::updateFullscreenOutputs() {
         const int currentDesktop = qMax(m_workspaceState->activeId(), 1);
 
         auto* plasmaWindows = PlasmaWindows::instance();
-        // The stack starts at the bottom, so each visible window replaces the one below it on its output.
         for (const QString& uuid : plasmaWindows->stackingOrder()) {
             const auto* window = plasmaWindows->existingHandle(uuid);
             if (!window || !window->hasInitialState() || window->isMinimized() || isShellSurface(window))
@@ -305,8 +294,6 @@ void KWinActiveWindowBridge::updateFullscreenOutputs() {
                 getOutputNameForGeometry(window->x(), window->y(), window->width(), window->height());
             if (output.isEmpty())
                 continue;
-            // Empty means every desktop. Only filter once we know which desktop the
-            // output shows, so a workspace list that has not arrived hides nothing.
             const QStringList desktops = desktopUuids(window);
             if (!desktops.isEmpty()) {
                 const int perOutput = desktopByOutput.value(output).toInt();

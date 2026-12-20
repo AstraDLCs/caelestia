@@ -15,8 +15,6 @@ Item {
 
     readonly property real iconSize: (Tokens.sizes.launcher.itemHeight - Tokens.padding.small * 2) * 0.8
 
-    /// KRunner sends an empty icon for executables with no themed icon — most shell
-    /// scripts and local binaries — and can send a bare path rather than a name.
     /// Both used to reach the icon provider unresolved, which draws its placeholder.
     readonly property string fallbackIcon: {
         const id = root.modelData?.id ?? "";
@@ -42,8 +40,6 @@ Item {
         if (!root.modelData)
             return;
         root.list.visibilities.launcher = false;
-        // The launcher adds this row itself when the query is something to look up
-        // rather than something installed, so it carries a url instead of a match id.
         if (root.modelData.webSearchUrl)
             Qt.openUrlExternally(root.modelData.webSearchUrl);
         else

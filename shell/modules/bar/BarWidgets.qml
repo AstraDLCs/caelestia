@@ -1,15 +1,20 @@
 pragma Singleton
 
 import QtQuick
+import Quickshell
 import Caelestia.Config
 import qs.services
+import "../../services/trayplacement.js" as Placement
 
 QtObject {
     id: root
 
     readonly property real rawScale: !isNaN(Config.bar.scale) ? Config.bar.scale : 1.0
     readonly property real barScale: rawScale < 1.0 ? Math.sqrt(Math.max(0.1, rawScale)) : rawScale
+    readonly property string screenName: Screens.screens[0]?.name ?? Quickshell.screens[0]?.name ?? ""
     readonly property int barThickness: Math.round(Tokens.sizes.bar.innerWidth * barScale)
+
+    Tokens.screen: root.screenName
 
     readonly property list<var> widgets: [
         { id: "logo", zone: "left" },
@@ -20,6 +25,7 @@ QtObject {
         { id: "tray", zone: "right" },
         { id: "pinnedTray", zone: "right" },
         { id: "updateIndicator", zone: "right" },
+        { id: "shellHealth", zone: "right" },
         { id: "github", zone: "right" },
         { id: "media", zone: "right" },
         { id: "clock", zone: "right" },
@@ -31,7 +37,6 @@ QtObject {
         { id: "perfGpu", zone: "right" },
         { id: "perfBattery", zone: "right" },
         { id: "power", zone: "right" },
-        { id: "notes", zone: "right" },
         { id: "performance", zone: "right" },
         { id: "weather", zone: "right" },
         { id: "shortcuts", zone: "right" },
@@ -39,7 +44,6 @@ QtObject {
         { id: "keepawake", zone: "right" }
     ]
 
-    // Built-ins plus the widgets plugins registered through their manifest.
     // A plugin cannot shadow a built-in id: the built-in keeps its slot.
     readonly property var allWidgets: {
         const taken = {};
@@ -63,14 +67,8 @@ QtObject {
 
     readonly property var ids: root.allWidgets.map(widget => widget.id)
 
-    // A widget dragged out of the tray lives here: it keeps its place in the
-    // config, but no zone draws it, so the hidden-icons box is the only place it
-    // appears until it is dragged back.
-    readonly property string trayZone: "tray"
+    readonly property string trayZone: Placement.TRAY_ZONE
 
-    // The box animates the tiles it holds, and an entry recomputed into a fresh
-    // object every time would rebuild its tile instead of moving it. Entries are kept
-    // by id here and only replaced when the widget they stand for changes kind.
     readonly property var overflowCache: ({})
 
     // The status icons are drawn one widget per icon, so that each of them can be
@@ -83,8 +81,6 @@ QtObject {
         return id.startsWith(root.statusIconPrefix) ? id.substring(root.statusIconPrefix.length) : "";
     }
 
-    // Whether an icon has anything to say right now: the list says which icons the
-    // user wants on the bar, this says whether the machine has one to show.
     function statusIconActive(id: string): bool {
         switch (id) {
         case "lockStatus":
@@ -99,11 +95,12 @@ QtObject {
             return Nmcli.activeEthernet;
         case "nightlight":
             return HyprSunset.active;
+        case "peripheralBattery":
+            return DeviceBatteries.batteries.length > 0;
         case "audio":
         case "microphone":
         case "bluetooth":
         case "battery":
-        case "peripheralBattery":
         case "notifications":
         case "clipboard":
             return true;
@@ -144,8 +141,6 @@ QtObject {
         return entries;
     }
 
-    // The bar's own rows for the tray's icons: each is the place one icon holds among
-    // the bar's icons, so a drag can put an app next to the battery or the cup.
     function trayEntry(key: string, row: var, fallbackZone: string): var {
         return {
             id: TrayRegistry.rowOf(key),
@@ -158,7 +153,6 @@ QtObject {
         };
     }
 
-    // The tray's icons that have no row of their own yet, in the tray's own order.
     function trayEntries(placed: var, zone: string, excludeVisible: bool): var {
         const items = excludeVisible ? TrayRegistry.barItems.filter(item => TrayRegistry.stateOfItem(item) !== "visible") : TrayRegistry.barItems;
         const entries = [];
@@ -171,15 +165,9 @@ QtObject {
         return entries;
     }
 
-    // What the bar draws: the configured entries with the tray's own rows and the
-    // status-icons group expanded into the icons they hold. Only the readers expand;
-    // the writers below stay on `entriesOf`, so writing a zone back never turns the
-    // expansion into config.
     function viewEntries(node: var): var {
         const raw = root.entriesOf(node);
         const icons = Config.bar.statusIcons.values ?? [];
-        // An icon with a row of its own is drawn where that row sits, not with the rest
-        // of the group, so a drag can put it anywhere in the bar.
         const ownRows = {};
         for (const entry of raw) {
             const iconId = root.statusIconId(entry.id);
@@ -247,8 +235,6 @@ QtObject {
             }
             entries.push(entry);
         }
-        // A row outlives the group it was dragged out of, so icons sent somewhere keep
-        // belonging there even without their anchor.
         if (!anchored && statusEnabled && raw.some(entry => root.statusIconId(entry.id).length > 0))
             entries.push(...root.statusIconEntries(node, ownRows));
         return entries;
@@ -259,8 +245,6 @@ QtObject {
         if (known !== undefined)
             return known;
 
-        // A status icon is a widget in its own right, declared by the status-icons
-        // list rather than by the list above, so it is answered here.
         const iconId = root.statusIconId(id);
         if (iconId.length === 0 || !(Config.bar.statusIcons.values ?? []).some(icon => icon.id === iconId))
             return null;
@@ -292,7 +276,7 @@ QtObject {
     // Widgets the bar draws as one of its icons carry their own drag, so the wrapper
     // around them must not add a second gesture.
     function dragsItself(kind: string): bool {
-        return kind === "statusIcon" || kind === "trayItem" || kind === "keepawake" || kind === "updateIndicator";
+        return kind === "statusIcon" || kind === "trayItem" || kind === "keepawake" || kind === "updateIndicator" || kind === "shellHealth";
     }
 
     function entriesOf(node: var): var {
@@ -314,7 +298,7 @@ QtObject {
             kind: entry.kind ?? entry.id,
             zone: entry.zone ?? zone,
             systemTray: false,
-            draggable: false
+            draggable: root.isContainerAllowed(entry.id)
         }));
     }
 
@@ -323,6 +307,7 @@ QtObject {
             || TrayRegistry.keyOfRow(id).length > 0
             || id === "keepawake"
             || id === "updateIndicator"
+            || id === "shellHealth"
             || id === "pinnedTray";
     }
 
@@ -344,7 +329,7 @@ QtObject {
                     pushedTray = true;
                 }
             } else if (entry.kind === "trayItem") {
-                continue;
+                model.push(...root.normalizedEntries([entry], zone));
             } else if (entry.id === "statusIcons") {
                 if (!pushedStatus) {
                     model.push({ id: "statusIcons", kind: "statusIcons", enabled: true, zone: zone, systemTray: false, draggable: false });
@@ -356,17 +341,26 @@ QtObject {
                 model.push(...root.normalizedEntries([entry], zone));
             }
         }
+
+        // The tray's icons that hold no row of their own stand where the tray is, unless
+        // compact mode is waiting them in the box.
+        if (!GlobalConfig.bar.tray.compact && zone === root.trayCellZone()) {
+            const placed = {};
+            for (const entry of root.viewEntries(node)) {
+                const key = TrayRegistry.keyOfRow(entry.id ?? "");
+                if (key.length > 0)
+                    placed[key] = true;
+            }
+            model.push(...root.trayEntries(placed, zone, false));
+        }
         return model;
     }
 
-    // Standalone tray on the bar holds only pinned tray items in its zone.
-    function trayBarItemsFor(node: var, zone: string): var {
-        return root.normalizedEntries(root.zoneEntries(root.viewEntries(node), zone)
-            .filter(entry => entry.kind === "trayItem"), zone)
-            .map(entry => Object.assign(entry, { draggable: true }));
+    function trayCellZone(): string {
+        const tray = (GlobalConfig.bar.entries ?? []).find(entry => entry.id === "tray" && entry.enabled !== false);
+        return tray ? (tray.zone ?? "right") : "right";
     }
 
-    // Status icons pill holds status icons and any allowed widgets placed inside it.
     function statusPillEntries(node: var, zone: string): var {
         const entries = root.zoneEntries(root.viewEntries(node), zone);
         const hasStatusIcons = entries.some(entry => entry.id === "statusIcons");
@@ -381,7 +375,7 @@ QtObject {
         const cache = root.overflowCache;
         let index = 0;
         for (const entry of root.viewEntries(node)) {
-            if (entry.enabled === false || entry.zone !== root.trayZone || !root.isKnown(entry.id) || entry.id === "tray" || !root.saysSomething(entry.id))
+            if (entry.enabled === false || entry.zone !== root.trayZone || !root.isKnown(entry.id) || entry.id === "tray" || entry.kind === "trayItem" || !root.saysSomething(entry.id))
                 continue;
             const kind = entry.kind ?? entry.id;
             const reused = cache[entry.id];

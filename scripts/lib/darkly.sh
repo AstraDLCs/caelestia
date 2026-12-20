@@ -15,10 +15,9 @@ source "${BUNDLE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}/scrip
 #
 # The two distro scripts install the result with their own package manager; everything up to
 # that point is the same program, and it was written out twice.
-fetch_darkly_package() { # resolver suffix dest-dir
+fetch_darkly_package() {
     local resolver="$1" suffix="$2" dest="$3" asset="" url="" digest=""
 
-    # An empty resolver answer is not an error here: it means this distro has no asset.
     asset="$("$resolver" || true)"
     IFS=$'\t' read -r url digest <<< "$asset"
     [[ -n "$url" ]] || return 2
@@ -33,17 +32,12 @@ fetch_darkly_package() { # resolver suffix dest-dir
 # fetch of one - which is why this is not a `clone --branch`, as that needs a ref name.
 DARKLY_GTK_COMMIT="3de7ec457dd3855e32a9760910f4f4430679eb98"
 
-# Upstream's install.sh only drops theme directories - it is not a package, so the
-# directories are the whole answer.
 darkly_gtk_installed() {
     [[ -d "${XDG_DATA_HOME:-$HOME/.local/share}/themes/Darkly" ]] ||
     [[ -d "$HOME/.themes/Darkly" ]] ||
     [[ -d "/usr/share/themes/Darkly" ]]
 }
 
-# Clones and builds the theme. Returns non-zero when it did not land, so the caller can
-# record the failure next to its own. The sassc build dependency is the caller's
-# business: each distro asks for it the way it asks for everything else.
 install_darkly_gtk_theme() {
     local tmpdir status=0
     tmpdir="$(mktemp -d)"

@@ -55,13 +55,15 @@ StyledRect {
             SparklineItem {
                 id: sparkline
 
+                // The newest point sits one step beyond the right edge before the slide, so
+                // resting at 1 places it on the edge with a full history behind it.
+                readonly property real restingSlideProgress: 1.0
                 property real targetMax: Math.max(NetworkUsage.downloadBuffer.maximum, NetworkUsage.uploadBuffer.maximum, 1024)
                 property real smoothMax: targetMax
-                property real phaseError: 0
 
                 function resetScrollState(): void {
-                    phaseError = 0;
-                    slideProgress = Tokens.anim.enabled ? (NetworkUsage.downloadBuffer.count >= 4 ? 0.25 : 0.0) : 1.0;
+                    slideAnim.stop();
+                    slideProgress = restingSlideProgress;
                 }
 
                 anchors.fill: parent
@@ -73,13 +75,17 @@ StyledRect {
                 line2FillAlpha: 0.2
                 maxValue: smoothMax
                 historyLength: NetworkUsage.historyLength
-                slideProgress: Tokens.anim.enabled ? (NetworkUsage.downloadBuffer.count >= 4 ? 0.25 : 0.0) : 1.0
+                slideProgress: restingSlideProgress
 
                 onVisibleChanged: {
-                    if (visible) {
+                    if (visible)
                         targetMax = Math.max(NetworkUsage.downloadBuffer.maximum, NetworkUsage.uploadBuffer.maximum, 1024);
-                        resetScrollState();
-                    }
+
+                    resetScrollState();
+                }
+
+                Behavior on smoothMax {
+                    Anim {}
                 }
 
                 Connections {
@@ -92,44 +98,36 @@ StyledRect {
                             return;
                         }
 
-                        if (count === 2) {
-                            sparkline.phaseError = 0;
-                            sparkline.slideProgress = 0.0;
-                            return;
-                        }
-
-                        // Shift slideProgress by -1.0 when a new sample enters so every point keeps its exact screen X.
-                        const shifted = sparkline.slideProgress - 1.0;
-                        const targetPostTick = count >= 4 ? -0.25 : 0.0;
-                        sparkline.slideProgress = shifted;
-                        sparkline.phaseError = Math.max(-1.0, Math.min(1.0, targetPostTick - shifted));
+                        const from = sparkline.restingSlideProgress - 1.0;
+                        sparkline.slideProgress = from;
+                        slideAnim.from = from;
+                        slideAnim.to = sparkline.restingSlideProgress;
+                        slideAnim.restart();
                     }
 
                     target: NetworkUsage
                 }
 
-                FrameAnimation {
-                    running: Tokens.anim.enabled && sparkline.visible && NetworkUsage.downloadBuffer.count >= 2
-                    onRunningChanged: {
-                        if (!running) {
-                            sparkline.resetScrollState();
-                        }
-                    }
-                    onTriggered: {
-                        const dt = Math.min(frameTime, 0.1);
-                        const intervalSec = Math.max(GlobalConfig.dashboard.resourceUpdateInterval, 100) / 1000.0;
-                        const correction = Math.max(0.75, Math.min(1.35, 1.0 + sparkline.phaseError * 0.6));
-                        const step = (dt / intervalSec) * correction;
+                // Slide to the new sample over a short window instead of scrolling for the
+                // whole interval: a continuously running FrameAnimation repaints the whole
+                // dashboard window every frame while the card is open.
+                NumberAnimation {
+                    id: slideAnim
 
-                        sparkline.phaseError *= Math.exp(-dt / intervalSec);
-                        const next = sparkline.slideProgress + step;
-                        sparkline.slideProgress = next > 0.85 ? 0.85 + 0.15 * (1.0 - Math.exp(-(next - 0.85) / 0.15)) : next;
-                    }
+                    target: sparkline
+                    property: "slideProgress"
+                    duration: Math.max(120, Math.min(GlobalConfig.dashboard.resourceUpdateInterval, 350))
+                    easing.type: Easing.OutCubic
                 }
+            }
 
-                Behavior on smoothMax {
-                    Anim {}
-                }
+            StyledText {
+                anchors.top: parent.top
+                anchors.left: parent.left
+                text: Units.formatBytes(sparkline.smoothMax, true)
+                font: Tokens.font.body.small
+                color: Colours.palette.m3outline
+                visible: NetworkUsage.downloadBuffer.count >= 2
             }
 
             StyledText {

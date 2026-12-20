@@ -1,8 +1,9 @@
 pragma Singleton
 
-import QtQuick
-import qs.utils
 import "../../utils/scripts/fzf.js" as Fzf
+import QtQuick
+import qs.services
+import qs.utils
 import qs.modules.nexus
 
 QtObject {
@@ -33,8 +34,8 @@ QtObject {
                     settingLabel: cat.label,
                     settingDescription: cat.description || "",
                     pageIdx: cat.categoryIdx,
-                    subPage: "hub",
-                    pageLabel: qsTr("Main Page"),
+                    subPage: cat.defaultPage,
+                    pageLabel: cat.label,
                     pageIcon: cat.icon,
                     searchText: [cat.label, cat.description, cat.key].filter(Boolean).join(" ")
                 });
@@ -52,7 +53,7 @@ QtObject {
                     subPage: page.key,
                     pageLabel: cat.label,
                     pageIcon: cat.icon,
-                    sectionLabel: page.section || "",
+                    sectionLabel: cat.label,
                     searchText: [page.label, page.description, page.status, cat.label, pageKeywords].filter(Boolean).join(" ")
                 });
 
@@ -99,8 +100,30 @@ QtObject {
             });
         });
 
-        allPages = indexedPages;
-        searchIndex = index;
+        // A plugin's own settings are not in the generated index: the generator reads the
+        // shell's pages, and a plugin is not one. They are unioned in here so a setting is
+        // findable wherever it came from.
+        const pluginCategory = categories.find(category => category.key === "plugins");
+        if (pluginCategory !== undefined) {
+            for (const plugin of PluginLoader.plugins) {
+                const provenance = plugin.official ? "official" : "community";
+                for (const setting of plugin.settings) {
+                    index.push({
+                        settingLabel: setting.label,
+                        settingDescription: "",
+                        pageIdx: pluginCategory.categoryIdx,
+                        subPage: "pluginDetail",
+                        pageLabel: pluginCategory.label,
+                        pageIcon: pluginCategory.icon,
+                        sectionLabel: plugin.name,
+                        pluginId: plugin.id,
+                        searchText: [setting.label, setting.description, plugin.name, plugin.authorName, provenance, "plugin", "extension", "settings"].filter(Boolean).join(" ")
+                    });
+                }
+            }
+        }
+
+        allPages = indexedPages;        searchIndex = index;
         _entriesFinder = new Fzf.Finder(searchIndex, {
             selector: e => e.searchText
         });

@@ -224,7 +224,15 @@ void AppDb::reorderCachedSorted() {
 }
 
 QVariantList AppDb::alphaApps() const {
-    return m_cachedAlphaApps;
+    // Desktop entries can disappear before the debounced catalogue rebuild.
+    // Never pass a destroyed QObject to QML through a cached QVariant.
+    QVariantList result;
+    result.reserve(m_cachedAlphaApps.size());
+    for (const auto& entry : m_cachedAlphaApps) {
+        if (entry)
+            result.append(QVariant::fromValue(entry.data()));
+    }
+    return result;
 }
 
 void AppDb::incrementFrequency(const QString& id) {
@@ -275,7 +283,7 @@ void AppDb::rebuildAlphaApps() {
     m_cachedAlphaApps.clear();
     m_cachedAlphaApps.reserve(alphaList.size());
     for (auto* a : std::as_const(alphaList)) {
-        m_cachedAlphaApps.append(QVariant::fromValue(a->entry()));
+        m_cachedAlphaApps.append(a->entry());
     }
 }
 
@@ -324,14 +332,20 @@ void AppDb::updateApps() {
     bool dirty = false;
 
     for (const auto& entry : std::as_const(m_entries)) {
+        if (!entry)
+            continue;
         const auto id = entry->property("id").toString();
-        if (!m_apps.contains(id)) {
+        auto* const previous = m_apps.value(id);
+        if (!previous || previous->entry() != entry.data()) {
             dirty = true;
+            if (previous)
+                previous->deleteLater();
             auto* const newEntry = new AppEntry(entry.data(), getFrequency(id), this);
             newEntry->key = makeKey(newEntry);
-            QObject::connect(newEntry, &AppEntry::removed, this, [id, this]() {
-                if (auto* taken = m_apps.take(id)) {
-                    m_rankTree.erase(taken->key);
+            QObject::connect(newEntry, &AppEntry::removed, this, [id, newEntry, this] {
+                if (m_apps.value(id) == newEntry) {
+                    m_apps.remove(id);
+                    m_rankTree.erase(newEntry->key);
                     emit appsChanged();
                 }
             });
@@ -341,7 +355,8 @@ void AppDb::updateApps() {
 
     QSet<QString> newIds;
     for (const auto& entry : std::as_const(m_entries)) {
-        newIds.insert(entry->property("id").toString());
+        if (entry)
+            newIds.insert(entry->property("id").toString());
     }
 
     for (auto it = m_apps.begin(); it != m_apps.end();) {

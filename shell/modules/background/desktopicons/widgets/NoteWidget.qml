@@ -8,8 +8,6 @@ import qs.components
 import qs.components.controls
 import qs.services
 
-// A sticky note typed straight on the desktop. The text is kept in the
-// widget's config, saved shortly after typing stops.
 DesktopWidget {
     id: root
 
@@ -58,10 +56,16 @@ DesktopWidget {
                     saveTimer.restart();
             }
             onActiveFocusChanged: {
+                if (root.controller)
+                    root.controller.noteFocused = activeFocus;
                 if (!activeFocus && text !== root.savedText) {
                     saveTimer.stop();
                     root.frame.setConfig({ text });
                 }
+            }
+            Component.onDestruction: {
+                if (root.controller)
+                    root.controller.noteFocused = false;
             }
             Keys.onEscapePressed: root.controller.grabKeyboard()
         }

@@ -8,34 +8,25 @@ import Quickshell.Services.SystemTray
 import Caelestia.Config
 import qs.services
 import "trayicons.js" as TrayIcons
+import "trayplacement.js" as Placement
 
-// Per-icon tray state, and the one place that decides which icons the bar draws and
-// in what order. Settings live in config, keyed by the stable alias trayicons.js
-// derives, so they outlive the notifier ids that change between launches.
 Singleton {
     id: root
 
-    // The three states an icon can be in; collapsed is the default.
     readonly property var states: [
-        { value: "visible", label: qsTr("Always visible"), icon: "push_pin" },
-        { value: "collapsed", label: qsTr("Collapse"), icon: "expand_more" },
+        { value: "visible", label: qsTr("On bar"), icon: "push_pin" },
+        { value: "collapsed", label: qsTr("In box"), icon: "expand_more" },
         { value: "hidden", label: qsTr("Hidden"), icon: "visibility_off" }
     ]
 
     readonly property string popoutPrefix: "traymenu"
 
-    // A tray icon can be dragged in among the bar's own icons, so on the bar it holds a
-    // row in the same list they use. The row names the icon by its stable key.
     readonly property string rowPrefix: "tray:"
 
-    // Pids of the running notifiers, so an alias can name the app rather than the
-    // process that happens to host its icon.
     property var procNames: ({})
+    property var procComms: []
     property bool procRefreshPending: false
 
-    // Every icon the tray settings know about, running or not, in bar order. Two
-    // notifiers that fold onto one alias (one app, two instances) share a row: the
-    // alias is what the settings apply to.
     readonly property var entries: {
         const rows = [];
         const known = new Set();
@@ -57,35 +48,28 @@ Singleton {
                 running: false
             });
         }
-        return TrayIcons.ordered(rows, GlobalConfig.bar.tray.order);
+        return TrayIcons.ordered(rows, GlobalConfig.bar.tray.order).map(row => Object.assign({}, row, {
+                state: root.stateOf(row.key)
+            }));
     }
 
-    // Every running icon, before the bar's state decides where it belongs.
     readonly property var liveItems: SystemTray.items.values.filter(item => item.status !== Status.Passive)
 
-    // The icons the bar draws, in bar order. Hidden icons are in neither list, so the
-    // bar and the tray popout cannot disagree about which icons exist.
     readonly property var trayItems: root.orderedItems(root.liveItems.filter(item => !root.isHidden(item)))
 
-    // In compact mode the bar only draws the icons pinned to it; the rest wait in
-    // the overflow panel. Without compact mode collapsed icons stay on the bar,
-    // and only explicitly hidden icons move to the panel.
     readonly property var visibleItems: root.orderedItems(root.liveItems.filter(item => root.stateOfItem(item) === "visible"))
-    // An icon the bar gave a row to is drawn from that row, on the bar, so the panel's
-    // own list leaves it out: the row decides where the icon is, not the state lists.
     readonly property var boxedItems: root.liveItems.filter(item => !root.keysOf(item).some(key => root.rowedKeys[key]))
-    readonly property var overflowItems: root.orderedItems(root.boxedItems.filter(item => GlobalConfig.bar.tray.compact && root.stateOfItem(item) === "collapsed"))
+    readonly property var overflowItems: root.orderedItems(root.boxedItems.filter(item => root.waitsInBox(item)))
     readonly property var barItems: GlobalConfig.bar.tray.compact ? root.visibleItems : root.trayItems
     readonly property int overflowCount: root.overflowItems.length
 
     readonly property int collapsedCount: root.trayItems.filter(item => root.isCollapsed(item)).length
 
-    // The tray icons the bar's entry list holds a place for, keyed by the icon's key.
     readonly property var rowedKeys: {
         const keys = {};
         for (const entry of GlobalConfig.bar.entries ?? []) {
             const key = root.keyOfRow(entry.id ?? "");
-            if (key.length > 0)
+            if (key.length > 0 && (entry.zone ?? "") !== Placement.TRAY_ZONE)
                 keys[key] = true;
         }
         return keys;
@@ -94,6 +78,14 @@ Singleton {
     readonly property var configuredKeys: {
         const tray = GlobalConfig.bar.tray;
         return [...new Set(tray.order.concat(tray.alwaysVisible, tray.hiddenIcons))];
+    }
+
+    function waitsInBox(item: var): bool {
+        const key = root.keyOfItem(item);
+        const row = (GlobalConfig.bar.entries ?? []).find(entry => (entry.id ?? "") === root.rowOf(key));
+        if (row)
+            return row.enabled !== false && (row.zone ?? "") === Placement.TRAY_ZONE;
+        return GlobalConfig.bar.tray.compact === true && root.stateOfItem(item) === "collapsed";
     }
 
     function orderedItems(items: var): var {
@@ -113,23 +105,33 @@ Singleton {
                 }));
     }
 
-    function keyOfItem(item: var): string {
-        return TrayIcons.keyOf(item.id, item.icon, root.procNames[TrayIcons.pidOf(item.id)] ?? "");
+    function commOfItem(item: var): string {
+        if (!item)
+            return "";
+        if (TrayIcons.isGenericId(item.id)) {
+            const label = TrayIcons.readableTitle(item.title) || TrayIcons.readableTitle(item.tooltipTitle) || item.title || item.tooltipTitle;
+            return TrayIcons.commOfLabel(label, root.procComms);
+        }
+        return "";
     }
 
-    // Every name one icon answers to. The process alias only exists once `ps` has said
-    // which app a notifier belongs to, so a setting written before that names the icon by
-    // its theme icon instead; the notifier id outlives neither. Readers and writers take
-    // any of them, which keeps a place from going stale when the alias arrives.
+    function keyOfItem(item: var): string {
+        const comm = root.procNames[TrayIcons.pidOf(item.id)] ?? root.commOfItem(item);
+        return TrayIcons.keyOf(item.id, item.icon, comm);
+    }
+
     function keysOf(item: var): var {
         const keys = [];
         const push = key => {
             if (key && !keys.includes(key))
                 keys.push(key);
         };
-        push(root.keyOfItem(item));
-        push(TrayIcons.keyOf(item.id, item.icon, ""));
-        push(item.id);
+        const resolved = root.keyOfItem(item);
+        push(resolved);
+        if (!TrayIcons.isGenericId(item.id) || resolved === item.id) {
+            push(TrayIcons.keyOf(item.id, item.icon, ""));
+            push(item.id);
+        }
         return keys;
     }
 
@@ -144,7 +146,17 @@ Singleton {
     }
 
     function stateOf(key: string): string {
-        return TrayIcons.stateOf(key, GlobalConfig.bar.tray.hiddenIcons, GlobalConfig.bar.tray.alwaysVisible);
+        const item = root.itemOf(key);
+        const names = item ? root.keysOf(item) : [key];
+        for (const name of names) {
+            if (GlobalConfig.bar.tray.hiddenIcons.includes(name))
+                return "hidden";
+        }
+        for (const name of names) {
+            if (GlobalConfig.bar.tray.alwaysVisible.includes(name))
+                return "visible";
+        }
+        return "collapsed";
     }
 
     function metaOf(state: string): var {
@@ -181,16 +193,12 @@ Singleton {
 
     function setState(key: string, state: string): void {
         const tray = GlobalConfig.bar.tray;
-        // The lists may name this icon by an older alias of it: a state says where the
-        // icon is, so every name it had goes with it.
         const item = root.itemOf(key);
         const names = item ? root.keysOf(item) : [key];
         const visible = tray.alwaysVisible.filter(entry => !names.includes(entry));
         const hidden = tray.hiddenIcons.filter(entry => !names.includes(entry));
         const nextVisible = state === "visible" ? [...visible, key] : visible;
         const nextHidden = state === "hidden" ? [...hidden, key] : hidden;
-        // A list that already says this is written anyway only to make the bar draw every
-        // icon it holds again, which is what a slow-feeling toggle is made of.
         if (!TrayIcons.sameList(nextVisible, tray.alwaysVisible))
             tray.alwaysVisible = nextVisible;
         if (!TrayIcons.sameList(nextHidden, tray.hiddenIcons))
@@ -199,13 +207,14 @@ Singleton {
 
     function forget(key: string): void {
         const tray = GlobalConfig.bar.tray;
-        tray.alwaysVisible = tray.alwaysVisible.filter(entry => entry !== key);
-        tray.hiddenIcons = tray.hiddenIcons.filter(entry => entry !== key);
-        tray.order = tray.order.filter(entry => entry !== key);
+        const item = root.itemOf(key);
+        const names = item ? root.keysOf(item) : [key];
+        const prune = list => list.filter(entry => !names.includes(entry));
+        tray.alwaysVisible = prune(tray.alwaysVisible);
+        tray.hiddenIcons = prune(tray.hiddenIcons);
+        tray.order = prune(tray.order);
     }
 
-    // Commits the order the settings list shows, so the config holds every key it
-    // lists rather than only the ones a drag happened to touch.
     function move(from: int, to: int): void {
         const keys = root.entries.map(entry => entry.key);
         if (from < 0 || from >= keys.length || to < 0 || to >= keys.length || from === to)
@@ -214,9 +223,15 @@ Singleton {
         GlobalConfig.bar.tray.order = keys;
     }
 
-    // Where a dragged icon lands: in the place of the icon it was dropped on. The
-    // order list holds every key the tray knows, so a key new to it is inserted
-    // rather than dropped.
+    function moveBy(key: string, delta: int): void {
+        const keys = root.entries.map(entry => entry.key);
+        const from = keys.indexOf(key);
+        const to = from + delta;
+        if (from < 0 || to < 0 || to >= keys.length)
+            return;
+        root.move(from, to);
+    }
+
     function moveBefore(key: string, beforeKey: string): void {
         if (key === beforeKey)
             return;
@@ -240,8 +255,6 @@ Singleton {
         return root.liveItems.find(item => root.keysOf(item).includes(key)) ?? null;
     }
 
-    // The row this icon already holds, whichever alias it was written under, or the one a
-    // fresh drop should write: a drop must not leave a second row for one icon.
     function rowFor(key: string): string {
         const item = root.itemOf(key);
         const names = item ? root.keysOf(item) : [key];
@@ -258,9 +271,6 @@ Singleton {
         return `${root.popoutPrefix}${key}`;
     }
 
-    // The settings alias is shared on purpose: two live notifiers can resolve to
-    // the same key. The popout name carries the item id as well, so a second icon
-    // with the same alias cannot match the selected name and draw its menu too.
     function popoutNameOf(item: var): string {
         return `${root.popoutName(root.keyOfItem(item))}#${item.id}`;
     }
@@ -269,25 +279,27 @@ Singleton {
         return name.startsWith(root.popoutPrefix);
     }
 
-    function refreshProcNames(): void {
+    function refreshProcs(): void {
         if (proc.running) {
             root.procRefreshPending = true;
             return;
         }
-        const pids = [...new Set([...SystemTray.items.values].map(item => TrayIcons.pidOf(item.id)).filter(pid => pid))];
-        if (pids.length === 0)
+        const items = SystemTray.items.values;
+        const hasPids = items.some(item => TrayIcons.pidOf(item.id));
+        const hasGeneric = items.some(item => TrayIcons.isGenericId(item.id));
+        if (!hasPids && !hasGeneric)
             return;
-        proc.command = ["ps", "-o", "pid=,comm=", "-p", pids.join(",")];
+
+        proc.command = hasGeneric ? ["ps", "-o", "pid=,comm="] : ["ps", "-o", "pid=,comm=", "-p", [...new Set(items.map(item => TrayIcons.pidOf(item.id)).filter(pid => pid))].join(",")];
         proc.running = true;
     }
 
-    // Settings written before aliases existed hold notifier ids, which only the
-    // running icons can map back to an alias, so the rewrite happens as they appear.
-    // It is idempotent and leaves anything it cannot map alone.
     function migrateLegacyKeys(): void {
         const aliases = {};
         let found = false;
         for (const item of SystemTray.items.values) {
+            if (TrayIcons.isGenericId(item.id))
+                continue;
             const key = root.keyOfItem(item);
             if (key === item.id)
                 continue;
@@ -299,7 +311,7 @@ Singleton {
     }
 
     Component.onCompleted: {
-        root.refreshProcNames();
+        root.refreshProcs();
         root.migrateLegacyKeys();
     }
 
@@ -307,7 +319,7 @@ Singleton {
 
     Connections {
         function onValuesChanged(): void {
-            root.refreshProcNames();
+            root.refreshProcs();
             root.migrateLegacyKeys();
         }
 
@@ -325,21 +337,28 @@ Singleton {
 
         onExited: {
             const next = Object.assign({}, root.procNames);
+            const comms = [];
             let changed = false;
             for (const line of procOut.text.trim().split("\n")) {
                 const fields = line.trim().split(/\s+/);
                 const pid = fields.shift() ?? "";
                 const comm = fields.join(" ");
-                if (!pid || !comm || next[pid] === comm)
+                if (!pid || !comm)
+                    continue;
+                if (!comms.includes(comm))
+                    comms.push(comm);
+                if (next[pid] === comm)
                     continue;
                 next[pid] = comm;
                 changed = true;
             }
             if (changed)
                 root.procNames = next;
+            if (!TrayIcons.sameList(comms, root.procComms))
+                root.procComms = comms;
             if (root.procRefreshPending) {
                 root.procRefreshPending = false;
-                root.refreshProcNames();
+                root.refreshProcs();
             }
         }
     }

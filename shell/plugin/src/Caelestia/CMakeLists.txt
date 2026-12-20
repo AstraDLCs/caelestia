@@ -19,17 +19,23 @@ qml_module(caelestia-core
         caelestia-util
 )
 
-# Bake the installed translations dir in so Translations can find catalogues
-# even when the shell is launched from outside its install tree.
 if(IS_ABSOLUTE "${INSTALL_QSCONFDIR}")
     set(_CAELESTIA_QSCONFDIR "${INSTALL_QSCONFDIR}")
 else()
     set(_CAELESTIA_QSCONFDIR "${CMAKE_INSTALL_PREFIX}/${INSTALL_QSCONFDIR}")
 endif()
-target_compile_definitions(caelestia-core PRIVATE CAELESTIA_TRANSLATIONS_DIR="${_CAELESTIA_QSCONFDIR}/translations")
 
-# Bake the shell version in so CUtils can expose it without spawning a process
-target_compile_definitions(caelestia-core PRIVATE CAELESTIA_VERSION="${DISPLAY_VERSION}")
+# The installed translations dir, so Translations can find catalogues even when
+# the shell is launched from outside its install tree, and the shell version so
+# CUtils can expose it without spawning a process. Both live in a generated
+# header rather than a target-wide define: DISPLAY_VERSION carries the commit
+# hash on development branches, and a define would invalidate every translation unit of this
+# target (and its cache entries) on each commit for two values read by two files.
+configure_file(
+    "${CMAKE_CURRENT_SOURCE_DIR}/build.h.in"
+    "${CMAKE_CURRENT_BINARY_DIR}/caelestia_build.h"
+    @ONLY)
+target_include_directories(caelestia-core PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 
 # Node macros expand to Q_OBJECT, automoc can't see it otherwise
 list(APPEND CMAKE_AUTOMOC_MACRO_NAMES

@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 
+import "../../session/sessionLabels.js" as SessionLabels
 import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
@@ -45,11 +46,7 @@ ColumnLayout {
     }
 
     function resolvedLabel(entry: var): string {
-        if (!entry)
-            return "";
-        if (entry.label && entry.label.length > 0)
-            return entry.label;
-        return defaultLabels[entry.id] ?? "";
+        return SessionLabels.resolve(entry, defaultLabels);
     }
 
     function resolvedIcon(entry: var): string {
@@ -135,12 +132,12 @@ ColumnLayout {
         id: listEditor
 
         function labelFor(item: var): string {
-            return root.resolvedLabel(item) || (root.isMediaEntry(item) ? qsTr("Session media") : qsTr("Untitled entry"));
+            return root.resolvedLabel(item) || (root.isMediaEntry(item) ? qsTr("Session animation") : qsTr("Untitled entry"));
         }
 
         function subtextFor(item: var): string {
             if (root.isMediaEntry(item))
-                return `${qsTr("Media")} · ${root.mediaDisplayNameFor(item)}`;
+                return `${qsTr("Animation")} · ${root.mediaDisplayNameFor(item)}`;
             const cmd = root.commandString(root.resolvedCommand(item));
             if (root.isPredefinedEntry(item))
                 return `${qsTr("Predefined")} · ${cmd}`;
@@ -242,61 +239,39 @@ ColumnLayout {
                             color: Colours.palette.m3outlineVariant
                         }
 
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Tokens.spacing.medium
+                        FormTextFieldRow {
+                            label: qsTr("Label")
+                            labelWidth: 112
+                            accessibleName: qsTr("Button label")
+                            placeholder: qsTr("Button label")
+                            value: editorHost.resolvedLabel
+                            onEditingFinished: v => root?.entryLabelChanged(editorHost.itemIndex, v)
+                        }
 
-                            StyledText {
-                                Layout.preferredWidth: 112
-                                text: qsTr("Label")
-                                font: Tokens.font.body.small
-                                color: Colours.palette.m3onSurface
-                            }
+                        FormTextFieldRow {
+                            id: iconRow
 
-                            StyledTextField {
-                                id: labelField
+                            label: qsTr("Icon")
+                            labelWidth: 112
+                            accessibleName: qsTr("Material icon name")
+                            placeholder: qsTr("Material icon name")
+                            previewIcon: iconRow.field.text.length > 0 ? iconRow.field.text : "help"
+                            value: editorHost.resolvedIcon
+                            onEditingFinished: v => root?.entryIconChanged(editorHost.itemIndex, v)
+                        }
 
-                                type: StyledTextField.Boxed
-                                Layout.fillWidth: true
-                                horizontalAlignment: TextInput.AlignLeft
-                                Accessible.name: qsTr("Button label")
-                                placeholderText: text.length === 0 ? qsTr("Button label") : ""
-                                text: editorHost.resolvedLabel
-                                onEditingFinished: root?.entryLabelChanged(editorHost.itemIndex, text)
-                            }
+                        FormTextFieldRow {
+                            visible: !editorHost.isPredefined
+                            label: qsTr("Command")
+                            labelWidth: 112
+                            accessibleName: qsTr("Command")
+                            placeholder: qsTr("e.g. systemctl suspend")
+                            value: editorHost.commandText
+                            onEditingFinished: v => root?.entryCommandChanged(editorHost.itemIndex, root.commandList(v))
                         }
 
                         RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Tokens.spacing.medium
-
-                            StyledText {
-                                Layout.preferredWidth: 112
-                                text: qsTr("Icon")
-                                font: Tokens.font.body.small
-                                color: Colours.palette.m3onSurface
-                            }
-
-                            MaterialIcon {
-                                text: iconField.text.length > 0 ? iconField.text : "help"
-                                color: Colours.palette.m3onSurfaceVariant
-                                fontStyle: Tokens.font.icon.medium
-                            }
-
-                            StyledTextField {
-                                id: iconField
-
-                                type: StyledTextField.Boxed
-                                Layout.fillWidth: true
-                                horizontalAlignment: TextInput.AlignLeft
-                                Accessible.name: qsTr("Material icon name")
-                                placeholderText: text.length === 0 ? qsTr("Material icon name") : ""
-                                text: editorHost.resolvedIcon
-                                onEditingFinished: root?.entryIconChanged(editorHost.itemIndex, text)
-                            }
-                        }
-
-                        RowLayout {
+                            visible: editorHost.isPredefined
                             Layout.fillWidth: true
                             spacing: Tokens.spacing.medium
 
@@ -307,19 +282,7 @@ ColumnLayout {
                                 color: Colours.palette.m3onSurface
                             }
 
-                            StyledTextField {
-                                visible: !editorHost.isPredefined
-                                type: StyledTextField.Boxed
-                                Layout.fillWidth: true
-                                horizontalAlignment: TextInput.AlignLeft
-                                Accessible.name: qsTr("Command")
-                                placeholderText: text.length === 0 ? qsTr("e.g. systemctl suspend") : ""
-                                text: editorHost.commandText
-                                onEditingFinished: root?.entryCommandChanged(editorHost.itemIndex, root.commandList(text))
-                            }
-
                             StyledText {
-                                visible: editorHost.isPredefined
                                 Layout.fillWidth: true
                                 text: qsTr("Shared with Launcher: %1").arg(editorHost.commandText)
                                 color: Colours.palette.m3onSurfaceVariant
@@ -340,6 +303,15 @@ ColumnLayout {
                             Layout.fillWidth: true
                             implicitHeight: 1
                             color: Colours.palette.m3outlineVariant
+                        }
+
+                        FormTextFieldRow {
+                            label: qsTr("Label")
+                            labelWidth: 112
+                            accessibleName: qsTr("Media label")
+                            placeholder: qsTr("Optional caption")
+                            value: editorHost.resolvedLabel === "Session animation" || editorHost.resolvedLabel === qsTr("Session animation") ? "" : editorHost.resolvedLabel
+                            onEditingFinished: v => root?.entryLabelChanged(editorHost.itemIndex, v)
                         }
 
                         RowLayout {
@@ -377,7 +349,7 @@ ColumnLayout {
 
                                 StyledText {
                                     Layout.fillWidth: true
-                                    text: editorHost.mediaSource ? Paths.shortenHome(editorHost.mediaSource) : qsTr("No media file selected")
+                                    text: editorHost.mediaSource ? Paths.shortenHome(editorHost.mediaSource) : qsTr("No file selected")
                                     color: Colours.palette.m3onSurfaceVariant
                                     font: NexusStyle.secondaryFont
                                     elide: Text.ElideMiddle
@@ -390,7 +362,7 @@ ColumnLayout {
                                     IconTextButton {
                                         type: TextButton.Tonal
                                         icon: "folder_open"
-                                        text: qsTr("Choose media")
+                                        text: qsTr("Media")
                                         onClicked: mediaDialog.open()
                                     }
 
@@ -404,7 +376,7 @@ ColumnLayout {
 
                                 StyledText {
                                     Layout.fillWidth: true
-                                    text: qsTr("Supports images, SVG, GIF, WebP, and videos (MP4, WebM, MKV, MOV, AVI)")
+                                    text: qsTr("Images, SVG, GIF, WebP or video")
                                     color: Colours.palette.m3onSurfaceVariant
                                     font: Tokens.font.label.small
                                     wrapMode: Text.WordWrap
@@ -415,7 +387,7 @@ ColumnLayout {
                         FileDialog {
                             id: mediaDialog
 
-                            title: qsTr("Select session media")
+                            title: qsTr("Session animation")
                             filterLabel: qsTr("Multimedia files (Images, GIFs, Videos)")
                             filters: Images.validImageExtensions.concat(Images.validVideoExtensions)
                             onAccepted: path => root?.entryMediaChanged(editorHost.itemIndex, path)

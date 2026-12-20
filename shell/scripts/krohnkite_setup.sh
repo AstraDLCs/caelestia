@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# krohnkite_setup.sh - Install, update, and manage the Krohnkite KWin tiling script.
-
 REPO_API="https://codeberg.org/api/v1/repos/anametologin/Krohnkite/releases?limit=10"
 
 # Codeberg publishes no checksum beside its release assets, so the asset URL's tag is the
@@ -176,9 +174,6 @@ except Exception:
 '
 }
 
-# 0 when the asset matches the checksum published beside it, 1 when it does not, 2 when the
-# release publishes none. Codeberg keeps no digest for its assets, so the third answer is
-# the expected one here: the caller decides what to say about it.
 verify_kwinscript() {
     local url="$1" file="$2" sidecar expected
     sidecar="$(mktemp)"

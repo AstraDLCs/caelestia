@@ -50,13 +50,13 @@ BOLD = "\033[1m"
 RESET = "\033[0m"
 
 BASH_INTERP_RE = re.compile(
-    r"#"            # ${#var} length, ${var#pat} / ${var##pat} removal, ${1#v}
-    r"|%"           # ${var%pat} / ${var%%pat} removal
-    r"|:-|:=|:\?|:\+"  # ${var:-def} ${var:=def} ${var:?err} ${var:+alt}
-    r"|:[0-9]"      # ${var:0} / ${var:0:5} substring
-    r"|\^"          # ${var^} / ${var^^} case conversion
-    r"|,$"          # ${var,} / ${var,,} lowercase
-    r"|\[[@*]\]"    # ${arr[@]} / ${arr[*]} array expansion
+    r"#"
+    r"|%"
+    r"|:-|:=|:\?|:\+"
+    r"|:[0-9]"
+    r"|\^"
+    r"|,$"
+    r"|\[[@*]\]"
 )
 
 

@@ -8,109 +8,62 @@ import qs.components.controls
 import qs.services
 import qs.modules.nexus.common
 
-ConnectedRect {
+SettingsRow {
     id: root
 
-    property alias label: label.text
-    property string subtext
-    property var reset
     property real value
     property real from: 0
     property real to: 99
     property real stepSize: 1
 
+    readonly property alias spinBox: spinBox
+
     signal moved(value: real)
 
+    function decimals(): int {
+        return root.stepSize < 1 ? Math.max(1, Math.ceil(-Math.log10(root.stepSize))) : 0;
+    }
+
+    function round(v: real): real {
+        const d = root.decimals();
+        return Math.round(v * Math.pow(10, d)) / Math.pow(10, d);
+    }
+
     function stepLeft(): void {
-        const step = root.stepSize;
-        const decimals = step < 1 ? Math.max(1, Math.ceil(-Math.log10(step))) : 0;
-        let v = Math.max(root.from, root.value - step);
-        v = Math.round(v * Math.pow(10, decimals)) / Math.pow(10, decimals);
+        const v = root.round(Math.max(root.from, root.value - root.stepSize));
         if (v !== root.value)
             root.moved(v);
     }
 
     function stepRight(): void {
-        const step = root.stepSize;
-        const decimals = step < 1 ? Math.max(1, Math.ceil(-Math.log10(step))) : 0;
-        let v = Math.min(root.to, root.value + step);
-        v = Math.round(v * Math.pow(10, decimals)) / Math.pow(10, decimals);
+        const v = root.round(Math.min(root.to, root.value + root.stepSize));
         if (v !== root.value)
             root.moved(v);
     }
 
-    Layout.fillWidth: true
-    implicitHeight: rowLayout.implicitHeight + rowLayout.anchors.margins * 2
-
-    RowLayout {
-        id: rowLayout
-
-        anchors.fill: parent
-        anchors.margins: Tokens.padding.medium
-        anchors.leftMargin: Tokens.padding.largeIncreased
-        // Match SliderRow/ToggleRow so reset icons line up in one column.
-        anchors.rightMargin: Tokens.padding.medium
-        spacing: Tokens.spacing.medium
-
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 0
-
-            StyledText {
-                id: label
-
-                Layout.fillWidth: true
-                font: Tokens.font.body.small
-                elide: Text.ElideRight
-            }
-
-            StyledText {
-                Layout.fillWidth: true
-                visible: root.subtext
-                text: root.subtext
-                color: Colours.palette.m3onSurfaceVariant
-                font: NexusStyle.secondaryFont
-                wrapMode: Text.Wrap
-            }
+    CustomMouseArea {
+        function onWheel(event: WheelEvent) {
+            if (event.angleDelta.y > 0)
+                root.stepRight();
+            else if (event.angleDelta.y < 0)
+                root.stepLeft();
         }
 
-        CustomMouseArea {
-            function onWheel(event: WheelEvent) {
-                const step = root.stepSize;
-                const decimals = step < 1 ? Math.max(1, Math.ceil(-Math.log10(step))) : 0;
+        acceptedButtons: Qt.NoButton
 
-                if (event.angleDelta.y > 0) {
-                    let v = Math.min(root.to, root.value + step);
-                    v = Math.round(v * Math.pow(10, decimals)) / Math.pow(10, decimals);
-                    if (v !== root.value) root.moved(v);
-                } else if (event.angleDelta.y < 0) {
-                    let v = Math.max(root.from, root.value - step);
-                    v = Math.round(v * Math.pow(10, decimals)) / Math.pow(10, decimals);
-                    if (v !== root.value) root.moved(v);
-                }
-            }
+        implicitWidth: spinBox.implicitWidth
+        implicitHeight: spinBox.implicitHeight
 
-            acceptedButtons: Qt.NoButton
+        CustomSpinBox {
+            id: spinBox
 
-            implicitWidth: spinBox.implicitWidth
-            implicitHeight: spinBox.implicitHeight
+            anchors.fill: parent
 
-            CustomSpinBox {
-                id: spinBox
-
-                anchors.fill: parent
-
-                min: root.from
-                max: root.to
-                step: root.stepSize
-                value: root.value
-                onValueModified: v => root.moved(v)
-            }
-        }
-
-        SettingResetButton {
-            Layout.alignment: Qt.AlignVCenter
-            options: root.reset
+            min: root.from
+            max: root.to
+            step: root.stepSize
+            value: root.value
+            onValueModified: v => root.moved(v)
         }
     }
 }

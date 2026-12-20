@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
 import qs.components
+import qs.components.controls
 import qs.services
 import qs.modules.nexus.common
 
@@ -45,12 +46,8 @@ PageBase {
             wrapMode: Text.WordWrap
         }
 
-        SectionHeader {
-            first: true
-            text: qsTr("Presets")
-        }
-
-        ColumnLayout {
+        SettingsSection {
+            title: qsTr("Presets")
             Layout.fillWidth: true
             spacing: 2
 
@@ -75,50 +72,65 @@ PageBase {
             }
         }
 
-        SectionHeader {
-            visible: PerformancePresets.hasSnapshot
-            text: qsTr("Your settings")
-        }
-
-        RowButton {
-            visible: PerformancePresets.hasSnapshot
-            first: true
-            last: true
-            icon: "settings_backup_restore"
-            text: qsTr("Restore my settings")
-            subtext: qsTr("Put back the values from before the preset")
-            trailingIcon: "undo"
-            onClicked: restoreDialog.open()
-        }
-
-        StyledText {
-            visible: !PerformancePresets.hasSnapshot
+        SettingsSection {
+            title: qsTr("Desktop widgets")
             Layout.fillWidth: true
-            text: qsTr("The values to restore are saved the first time you apply a preset.")
-            color: Colours.palette.m3onSurfaceVariant
-            font: NexusStyle.secondaryFont
-            wrapMode: Text.WordWrap
+            enabled: !Config.background.disableQuickshellDesktop
+            disabledReason: qsTr("Turn off Disable Quickshell desktop to use desktop widgets.")
+            spacing: 0
+
+            ToggleRow {
+                Layout.fillWidth: true
+                text: qsTr("Only run widgets when the desktop is visible")
+                subtext: qsTr("Pause desktop widgets and background effects while a maximized or fullscreen window covers the desktop")
+                reset: ({ node: GlobalConfig.background, setting: "onlyRunWidgetsWhenVisible" })
+                checked: Config.background.onlyRunWidgetsWhenVisible
+                onToggled: GlobalConfig.background.onlyRunWidgetsWhenVisible = checked
+            }
         }
 
-        NexusDialog {
-            id: confirmDialog
+        SettingsSection {
+            title: qsTr("Your settings")
+            visible: PerformancePresets.hasSnapshot
 
-            readonly property var preset: PerformancePresets.presetById(root.pendingPreset)
+            RowButton {
+                visible: PerformancePresets.hasSnapshot
+                icon: "settings_backup_restore"
+                text: qsTr("Restore my settings")
+                subtext: qsTr("Put back the values from before the preset")
+                trailingIcon: "undo"
+                onClicked: restoreDialog.open()
+            }
 
-            title: preset ? qsTr("Apply %1?").arg(preset.name) : ""
-            message: preset ? qsTr("%1 Your current values are saved first, and Restore my settings brings them back.").arg(preset.warning) : ""
-            confirmText: qsTr("Apply")
-            onConfirmed: PerformancePresets.applyPreset(root.pendingPreset)
-        }
+            StyledText {
+                visible: !PerformancePresets.hasSnapshot
+                Layout.fillWidth: true
+                text: qsTr("The values to restore are saved the first time you apply a preset.")
+                color: Colours.palette.m3onSurfaceVariant
+                font: NexusStyle.secondaryFont
+                wrapMode: Text.WordWrap
+            }
 
-        NexusDialog {
-            id: restoreDialog
+            NexusDialog {
+                id: confirmDialog
 
-            title: qsTr("Restore my settings?")
-            message: qsTr("This puts back every effect value from before you applied a preset, including the compositor's blur and animations.")
-            confirmText: qsTr("Restore")
-            cancelText: qsTr("Cancel")
-            onConfirmed: PerformancePresets.restore()
+                readonly property var preset: PerformancePresets.presetById(root.pendingPreset)
+
+                title: preset ? qsTr("Apply %1?").arg(preset.name) : ""
+                message: preset ? qsTr("%1 Your current values are saved first, and Restore my settings brings them back.").arg(preset.warning) : ""
+                confirmText: qsTr("Apply")
+                onConfirmed: PerformancePresets.applyPreset(root.pendingPreset)
+            }
+
+            NexusDialog {
+                id: restoreDialog
+
+                title: qsTr("Restore my settings?")
+                message: qsTr("This puts back every effect value from before you applied a preset, including the compositor's blur and animations.")
+                confirmText: qsTr("Restore")
+                cancelText: qsTr("Cancel")
+                onConfirmed: PerformancePresets.restore()
+            }
         }
     }
 }

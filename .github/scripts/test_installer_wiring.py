@@ -29,24 +29,23 @@ class InstallerTests(unittest.TestCase):
             self.assertTrue((ROOT / rel_path).is_file(), f"Missing installer entrypoint: {rel_path.as_posix()}")
 
     def test_setup_references_existing_step_scripts(self) -> None:
-        runner_text = (ROOT / "installer/tui/Runner.cpp").read_text(encoding="utf-8")
-        matches = re.findall(r'\{"[^"]+",\s*"(scripts/[^"]+)",\s*"[^"]+",\s*"[^"]+"\}', runner_text)
+        model_text = (ROOT / "installer/tui/Model.cpp").read_text(encoding="utf-8")
+        matches = re.findall(r'"(scripts/[0-9][^"]+\.sh)"', model_text)
 
-        self.assertTrue(matches, "No installer steps found in Runner.cpp")
+        self.assertTrue(matches, "No installer steps found in Model.cpp")
 
         for rel_path in matches:
             normalized = Path(rel_path.replace("\\", "/"))
             resolved = ROOT / normalized
-            self.assertTrue(resolved.is_file(), f"Missing installer step referenced by Runner.cpp: {resolved.relative_to(ROOT).as_posix()}")
+            self.assertTrue(resolved.is_file(), f"Missing installer step referenced by Model.cpp: {resolved.relative_to(ROOT).as_posix()}")
 
     def test_no_duplicate_step_names(self) -> None:
-        """Runner.cpp must not define two steps with the same display name."""
-        runner_text = (ROOT / "installer/tui/Runner.cpp").read_text(encoding="utf-8")
-        names = re.findall(r'\{"([^"]+)",\s*"(scripts/[^"]+)",\s*"[^"]+",\s*"[^"]+"\}', runner_text)
-        display_names = [n[0] for n in names]
+        """Model.cpp must not define two steps with the same display name."""
+        model_text = (ROOT / "installer/tui/Model.cpp").read_text(encoding="utf-8")
+        names = re.findall(r'\{"[^"]+",\s*"([^"]+)",\s*"scripts/[^"]+\.sh",\s*"[^"]+"', model_text)
 
         seen: dict[str, int] = {}
-        for name in display_names:
+        for name in names:
             seen[name] = seen.get(name, 0) + 1
 
         duplicates = {name: count for name, count in seen.items() if count > 1}
@@ -58,7 +57,7 @@ class InstallerTests(unittest.TestCase):
     def test_every_step_script_is_wired_into_a_step_list(self) -> None:
         """A numbered scripts/*.sh must be run by a step list, and every listed step must exist.
 
-        Three lists run step scripts: the full install (installer/tui/Runner.cpp), the
+        Three lists run step scripts: the full install (installer/tui/Model.cpp), the
         user's half of a packaged install (src/bin/caelestia), and the subset
         08-build-shell.sh runs on its own when a checkout updates itself. A script in none
         of them is dead weight that every other check still reports as covered; a list
@@ -67,7 +66,7 @@ class InstallerTests(unittest.TestCase):
         lists differ in failure policy - the installer stops, the update path warns and
         carries on - so only their membership is comparable, which is all this checks.
         """
-        runner_text = (ROOT / "installer" / "tui" / "Runner.cpp").read_text(encoding="utf-8")
+        runner_text = (ROOT / "installer" / "tui" / "Model.cpp").read_text(encoding="utf-8")
         packaged_text = (ROOT / "src" / "bin" / "caelestia").read_text(encoding="utf-8")
         update_text = (ROOT / "scripts" / "08-build-shell.sh").read_text(encoding="utf-8")
 
@@ -79,7 +78,7 @@ class InstallerTests(unittest.TestCase):
             re.findall(r"scripts/([0-9][0-9a-z]*-[A-Za-z0-9._-]+\.sh)", update_text)
         )
         listed = runner_steps | packaged_steps | update_steps
-        self.assertTrue(listed, "No step scripts found in Runner.cpp, src/bin/caelestia or 08-build-shell.sh")
+        self.assertTrue(listed, "No step scripts found in Model.cpp, src/bin/caelestia or 08-build-shell.sh")
 
         scripts_dir = ROOT / "scripts"
         numbered = {
@@ -140,14 +139,10 @@ class InstallerTests(unittest.TestCase):
         }
         self.assertTrue(entries, "caelestia-update should still write the sparse-checkout list")
 
-        # ${CAELESTIA_ROOT_DIR} is the repository root and ${CMAKE_CURRENT_SOURCE_DIR} the
-        # directory of the CMakeLists.txt being read, both as shell/CMakeLists.txt spells
-        # them. Resolving the two is what tells an install rule for a path authored
-        # outside shell/ from one that sits inside it and travels with the tree.
         root_refs = re.compile(r"\$\{CAELESTIA_ROOT_DIR\}/([^\"\s)]+)")
         here_refs = re.compile(r"\$\{CMAKE_CURRENT_SOURCE_DIR\}/([^\"\s)]+)")
 
-        required = {"shell"}  # the build configures from the shell/ tree itself
+        required = {"shell"}
         for cmake_lists in sorted((ROOT / "shell").rglob("CMakeLists.txt")):
             relative = cmake_lists.relative_to(ROOT)
             if "build" in relative.parts:
@@ -267,21 +262,30 @@ class InstallStepSafetyTests(unittest.TestCase):
 
 class TuiArgumentTests(unittest.TestCase):
     def test_every_argument_is_read_for_a_mode_and_a_directory(self) -> None:
-        main_cpp = (ROOT / "installer" / "tui" / "main.cpp").read_text(encoding="utf-8")
+        cli_cpp = (ROOT / "installer" / "tui" / "Cli.cpp").read_text(encoding="utf-8")
 
-        self.assertIn("for (int argi = 1; argi < argc; ++argi)", main_cpp,
-                      "main.cpp should walk every argument, not just argv[1]")
-        self.assertIn('arg == "--update"', main_cpp, "the update mode should still be recognised")
-        self.assertIn('arg == "--uninstall"', main_cpp, "the uninstall mode should still be recognised")
-        self.assertIn("g_bundle_dir = arg", main_cpp, "a non-flag argument should set the bundle directory")
+        self.assertIn("for (int i = 1; i < argc; ++i)", cli_cpp,
+                      "the CLI parser should walk every argument, not just argv[1]")
+        self.assertIn('arg == "--update"', cli_cpp, "the update mode should still be recognised")
+        self.assertIn('arg == "--uninstall"', cli_cpp, "the uninstall mode should still be recognised")
+        self.assertIn("options.bundle_dir = arg", cli_cpp,
+                      "a non-flag argument should set the bundle directory")
 
     def test_a_mode_and_a_directory_can_both_be_given(self) -> None:
         main_cpp = (ROOT / "installer" / "tui" / "main.cpp").read_text(encoding="utf-8")
+        cli_cpp = (ROOT / "installer" / "tui" / "Cli.cpp").read_text(encoding="utf-8")
 
         self.assertNotIn(
             "std::string first = argv[1];",
             main_cpp,
             "reading only argv[1] discards the second argument of a two-argument call",
+        )
+        self.assertIn("parse_cli(argc, argv, opts, cli_error)", main_cpp,
+                      "main should use the shared CLI parser")
+        self.assertGreaterEqual(
+            cli_cpp.count("options.bundle_dir = arg"),
+            1,
+            "a positional bundle directory should set the bundle directory",
         )
 
 
@@ -292,19 +296,20 @@ class TerminalHandoverTests(unittest.TestCase):
 
         self.assertIn("extern bool raw_mode;", term_hpp,
                       "the tty attribute change needs its own flag")
-        restore_body = term_cpp.split("void restore()", 1)[1].split("void init()", 1)[0]
-        self.assertIn("if (raw_mode)", restore_body,
+        match = re.search(r"void restore\(\)\s*\{(.*?)\n\}", term_cpp, re.DOTALL)
+        self.assertIsNotNone(match, "Term.cpp should define restore()")
+        self.assertIn("if (raw_mode)", match.group(1),
                       "restore() should undo the tty attributes whenever they were changed")
 
     def test_the_handover_restores_the_terminal_before_forking(self) -> None:
         main_cpp = (ROOT / "installer" / "tui" / "main.cpp").read_text(encoding="utf-8")
 
-        run_external_body = main_cpp.split("void run_external(", 1)[1].split("\nint main(", 1)[0]
+        run_external_body = main_cpp.split("int run_external_script(", 1)[1].split("\nint main(", 1)[0]
         restore_at = run_external_body.find("Term::restore()")
         fork_at = run_external_body.find("fork()")
 
-        self.assertNotEqual(restore_at, -1, "run_external should restore the terminal")
-        self.assertNotEqual(fork_at, -1, "run_external should still fork the script")
+        self.assertNotEqual(restore_at, -1, "run_external_script should restore the terminal")
+        self.assertNotEqual(fork_at, -1, "run_external_script should still fork the script")
         self.assertLess(
             restore_at,
             fork_at,

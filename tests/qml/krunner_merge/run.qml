@@ -29,7 +29,6 @@ QtObject {
         expect("no apps returns the matches", MergeResults.mergeResults([], [{ text: "Files" }]).length, 1);
         expect("null inputs are safe", MergeResults.mergeResults(null, null), []);
 
-        // --- Adversarial edge cases ---
         expect("null elements in apps array",
             MergeResults.mergeResults([{ name: "App1" }, null, { name: "App2" }], [{ text: "App3", runner: "test" }]).map(r => r.name ?? r.text), ["App1", "App2", "App3"]);
         expect("null elements in krunner array",

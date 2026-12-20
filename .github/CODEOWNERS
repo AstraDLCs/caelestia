@@ -1,0 +1,13 @@
+/.github/ @caelestia-kde/maintainers
+/scripts/ @caelestia-kde/maintainers
+/installer/ @caelestia-kde/maintainers
+/src/bin/ @caelestia-kde/maintainers
+/shell/scripts/ @caelestia-kde/maintainers
+/update.sh @caelestia-kde/maintainers
+/uninstall.sh @caelestia-kde/maintainers
+/Makefile @caelestia-kde/maintainers
+/requirements-ci.txt @caelestia-kde/maintainers
+/crowdin.yml @caelestia-kde/maintainers
+/shell/CMakeLists.txt @caelestia-kde/maintainers
+/shell/CMakePresets.json @caelestia-kde/maintainers
+/shell/build-provenance.json.in @caelestia-kde/maintainers

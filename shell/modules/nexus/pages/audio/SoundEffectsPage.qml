@@ -102,7 +102,7 @@ PageBase {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.extraSmall / 2
+        spacing: Tokens.spacing.large
 
         Variants {
             id: soundVariants
@@ -131,130 +131,127 @@ PageBase {
             onTriggered: Audio.playEffectTick()
         }
 
-        SectionHeader {
-            first: true
-            text: qsTr("Notifications")
-        }
+        SettingsSection {
+            title: qsTr("Notifications")
+            enabled: GlobalConfig.audio.sounds.enabled
+            disabledReason: qsTr("Turn on Enable sound effects below to change these.")
 
-        StepperRow {
-            first: true
-            label: qsTr("Notification volume")
-            subtext: Math.round(value * 100) + "%"
-            value: GlobalConfig.audio.sounds.notificationVolume
-            from: 0.0
-            to: 1.0
-            stepSize: 0.05
-            reset: ({ node: GlobalConfig.audio.sounds, setting: "notificationVolume" })
-            onMoved: value => {
-                GlobalConfig.audio.sounds.notificationVolume = value;
-                notifPreviewTimer.restart();
+            StepperRow {
+                label: qsTr("Notification volume")
+                subtext: Math.round(value * 100) + "%"
+                value: GlobalConfig.audio.sounds.notificationVolume
+                from: 0.0
+                to: 1.0
+                stepSize: 0.05
+                reset: ({ node: GlobalConfig.audio.sounds, setting: "notificationVolume" })
+                onMoved: value => {
+                    GlobalConfig.audio.sounds.notificationVolume = value;
+                    notifPreviewTimer.restart();
+                }
+            }
+
+            SelectRow {
+                label: qsTr("Notification sound")
+                subtext: qsTr("Sound played for incoming toasts and alerts")
+                menuItems: soundVariants.instances
+                active: menuItems.find(i => i.value === GlobalConfig.audio.sounds.notificationSound) ?? null
+                fallbackText: root.soundDisplayName(GlobalConfig.audio.sounds.notificationSound)
+                onSelected: item => {
+                    GlobalConfig.audio.sounds.notificationSound = item.value;
+                    Audio.playNotification();
+                }
+            }
+
+            RowButton {
+                icon: "play_arrow"
+                text: qsTr("Preview sound")
+                subtext: qsTr("Play current notification sound")
+                enabled: GlobalConfig.audio.sounds.notificationVolume > 0
+                onClicked: Audio.playNotification()
             }
         }
 
-        SelectRow {
-            label: qsTr("Notification sound")
-            subtext: qsTr("Sound played for incoming toasts and alerts")
-            menuItems: soundVariants.instances
-            active: menuItems.find(i => i.value === GlobalConfig.audio.sounds.notificationSound) ?? null
-            fallbackText: root.soundDisplayName(GlobalConfig.audio.sounds.notificationSound)
-            onSelected: item => {
-                GlobalConfig.audio.sounds.notificationSound = item.value;
-                Audio.playNotification();
+        SettingsSection {
+            title: qsTr("Interface")
+
+            ToggleRow {
+                text: qsTr("Enable sound effects")
+                reset: ({ node: GlobalConfig.audio.sounds, setting: "enabled" })
+                checked: GlobalConfig.audio.sounds.enabled
+                onToggled: GlobalConfig.audio.sounds.enabled = checked
             }
-        }
 
-        RowButton {
-            last: true
-            icon: "play_arrow"
-            text: qsTr("Preview sound")
-            subtext: qsTr("Play current notification sound")
-            disabled: GlobalConfig.audio.sounds.notificationVolume === 0
-            onClicked: Audio.playNotification()
-        }
-
-        SectionHeader {
-            text: qsTr("Interface")
-        }
-
-        ToggleRow {
-            first: true
-            text: qsTr("Enable sound effects")
-            reset: ({ node: GlobalConfig.audio.sounds, setting: "enabled" })
-            checked: GlobalConfig.audio.sounds.enabled
-            onToggled: GlobalConfig.audio.sounds.enabled = checked
-        }
-
-        StepperRow {
-            label: qsTr("Sound effect volume")
-            subtext: Math.round(value * 100) + "%"
-            value: GlobalConfig.audio.sounds.sfxVolume
-            from: 0.0
-            to: 1.0
-            stepSize: 0.05
-            reset: ({ node: GlobalConfig.audio.sounds, setting: "sfxVolume" })
-            enabled: GlobalConfig.audio.sounds.enabled
-            opacity: enabled ? 1 : 0.5
-            onMoved: value => {
-                GlobalConfig.audio.sounds.sfxVolume = value;
-                sfxPreviewTimer.restart();
+            StepperRow {
+                label: qsTr("Sound effect volume")
+                subtext: Math.round(value * 100) + "%"
+                value: GlobalConfig.audio.sounds.sfxVolume
+                from: 0.0
+                to: 1.0
+                stepSize: 0.05
+                reset: ({ node: GlobalConfig.audio.sounds, setting: "sfxVolume" })
+                enabled: GlobalConfig.audio.sounds.enabled
+                opacity: enabled ? 1 : 0.5
+                onMoved: value => {
+                    GlobalConfig.audio.sounds.sfxVolume = value;
+                    sfxPreviewTimer.restart();
+                }
             }
-        }
 
-        ToggleRow {
-            text: qsTr("Camera click")
-            reset: ({ node: GlobalConfig.audio.sounds, setting: "cameraClick" })
-            checked: GlobalConfig.audio.sounds.cameraClick
-            enabled: GlobalConfig.audio.sounds.enabled
-            onToggled: GlobalConfig.audio.sounds.cameraClick = checked
-        }
+            ToggleRow {
+                text: qsTr("Camera click")
+                reset: ({ node: GlobalConfig.audio.sounds, setting: "cameraClick" })
+                checked: GlobalConfig.audio.sounds.cameraClick
+                enabled: GlobalConfig.audio.sounds.enabled
+                onToggled: GlobalConfig.audio.sounds.cameraClick = checked
+            }
 
-        ToggleRow {
-            text: qsTr("Volume tick")
-            reset: ({ node: GlobalConfig.audio.sounds, setting: "effectTick" })
-            checked: GlobalConfig.audio.sounds.effectTick
-            enabled: GlobalConfig.audio.sounds.enabled
-            onToggled: GlobalConfig.audio.sounds.effectTick = checked
-        }
+            ToggleRow {
+                text: qsTr("Volume tick")
+                reset: ({ node: GlobalConfig.audio.sounds, setting: "effectTick" })
+                checked: GlobalConfig.audio.sounds.effectTick
+                enabled: GlobalConfig.audio.sounds.enabled
+                onToggled: GlobalConfig.audio.sounds.effectTick = checked
+            }
 
-        ToggleRow {
-            text: qsTr("Charging started")
-            reset: ({ node: GlobalConfig.audio.sounds, setting: "chargingStarted" })
-            checked: GlobalConfig.audio.sounds.chargingStarted
-            enabled: GlobalConfig.audio.sounds.enabled
-            onToggled: GlobalConfig.audio.sounds.chargingStarted = checked
-        }
+            ToggleRow {
+                text: qsTr("Charging started")
+                reset: ({ node: GlobalConfig.audio.sounds, setting: "chargingStarted" })
+                checked: GlobalConfig.audio.sounds.chargingStarted
+                enabled: GlobalConfig.audio.sounds.enabled
+                onToggled: GlobalConfig.audio.sounds.chargingStarted = checked
+            }
 
-        ToggleRow {
-            text: qsTr("Screen lock")
-            reset: ({ node: GlobalConfig.audio.sounds, setting: "lock" })
-            checked: GlobalConfig.audio.sounds.lock
-            enabled: GlobalConfig.audio.sounds.enabled
-            onToggled: GlobalConfig.audio.sounds.lock = checked
-        }
+            ToggleRow {
+                text: qsTr("Screen lock")
+                reset: ({ node: GlobalConfig.audio.sounds, setting: "lock" })
+                checked: GlobalConfig.audio.sounds.lock
+                enabled: GlobalConfig.audio.sounds.enabled
+                onToggled: GlobalConfig.audio.sounds.lock = checked
+            }
 
-        ToggleRow {
-            text: qsTr("Screen unlock")
-            reset: ({ node: GlobalConfig.audio.sounds, setting: "unlock" })
-            checked: GlobalConfig.audio.sounds.unlock
-            enabled: GlobalConfig.audio.sounds.enabled
-            onToggled: GlobalConfig.audio.sounds.unlock = checked
-        }
+            ToggleRow {
+                text: qsTr("Screen unlock")
+                reset: ({ node: GlobalConfig.audio.sounds, setting: "unlock" })
+                checked: GlobalConfig.audio.sounds.unlock
+                enabled: GlobalConfig.audio.sounds.enabled
+                onToggled: GlobalConfig.audio.sounds.unlock = checked
+            }
 
-        ToggleRow {
-            text: qsTr("Low battery")
-            reset: ({ node: GlobalConfig.audio.sounds, setting: "lowBattery" })
-            checked: GlobalConfig.audio.sounds.lowBattery
-            enabled: GlobalConfig.audio.sounds.enabled
-            onToggled: GlobalConfig.audio.sounds.lowBattery = checked
-        }
+            ToggleRow {
+                text: qsTr("Low battery")
+                reset: ({ node: GlobalConfig.audio.sounds, setting: "lowBattery" })
+                checked: GlobalConfig.audio.sounds.lowBattery
+                enabled: GlobalConfig.audio.sounds.enabled
+                onToggled: GlobalConfig.audio.sounds.lowBattery = checked
+            }
 
-        ToggleRow {
-            last: true
-            text: qsTr("Screen recording")
-            reset: ({ node: GlobalConfig.audio.sounds, setting: "screenRecord" })
-            checked: GlobalConfig.audio.sounds.screenRecord
-            enabled: GlobalConfig.audio.sounds.enabled
-            onToggled: GlobalConfig.audio.sounds.screenRecord = checked
+            ToggleRow {
+                text: qsTr("Screen recording")
+                reset: ({ node: GlobalConfig.audio.sounds, setting: "screenRecord" })
+                checked: GlobalConfig.audio.sounds.screenRecord
+                enabled: GlobalConfig.audio.sounds.enabled
+                onToggled: GlobalConfig.audio.sounds.screenRecord = checked
+            }
         }
     }
 }

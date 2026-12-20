@@ -6,9 +6,6 @@ import Quickshell.Io
 import Caelestia.Services.QuickShare
 import qs.utils
 
-/// The system half of Quick Share. A transfer arrives on the fixed port
-/// `QuickShareService.listenPort`, which has to be open, behind an mDNS advertisement
-/// that has to be published, and the shell can grant neither by itself:
 /// `scripts/quickshare_setup.sh` answers for both, as a report and as a privileged run.
 /// This is where that conversation lives, so that the switch and the Settings row can
 /// read an answer instead of assembling one.
@@ -16,9 +13,7 @@ Singleton {
     id: root
 
     enum State {
-        /// Nothing has been asked this session.
         Unknown,
-        /// Avahi is running and nothing is known to be blocking the port.
         Ready,
         /// Something is missing that a privileged run can put right.
         NeedsSetup,
@@ -27,11 +22,7 @@ Singleton {
         Unverified
     }
 
-    /// The helper, as installed where only root can change it. Empty when there is no
-    /// such copy: a source install also keeps one next to the shell, but that one is this
-    /// user's to rewrite, and polkit would run the rewrite as root.
     readonly property string script: PrivilegedHelpers.path("quickshare_setup.sh")
-    /// Whether a copy this shell may elevate exists at all.
     readonly property bool canElevate: root.script !== ""
 
     property int state: QuickShareSetup.State.Unknown
@@ -47,7 +38,6 @@ Singleton {
     readonly property bool ready: root.state === QuickShareSetup.State.Ready
     readonly property bool needsSetup: root.state === QuickShareSetup.State.NeedsSetup
 
-    /// For the Settings row this flow belongs to, which is the only place it is shown.
     readonly property string status: {
         if (root.message !== "")
             return root.message;
@@ -64,8 +54,6 @@ Singleton {
     /// whoever asked can act on a final answer rather than a half-read one.
     signal reported()
 
-    /// Asks the helper what the machine looks like. A report already in flight is left to
-    /// finish: it is about to answer the same question.
     function check(): void {
         if (root.busy)
             return;
@@ -86,8 +74,6 @@ Singleton {
         reportProc.running = true;
     }
 
-    /// Runs the helper as root, which is the only thing that enables Avahi and opens the
-    /// port, and asks again afterwards.
     function run(): void {
         if (root.busy)
             return;
@@ -129,8 +115,6 @@ Singleton {
         onExited: code => {
             root.busy = false;
 
-            // A report that never arrived is not a firewall the helper could not read,
-            // and the row should not describe it as one.
             if (code !== 0 || root.state === QuickShareSetup.State.Unknown) {
                 root.state = QuickShareSetup.State.Unverified;
                 if (root.message === "" && !root.lastRunSucceeded)

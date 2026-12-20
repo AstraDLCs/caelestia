@@ -1,20 +1,10 @@
 import QtQuick
 
-/// The notification dock's data, kept out of the lock screen page itself.
-///
-/// The shell owns the live list: `notifs.json` is only its debounced persistence copy,
-/// so reading that file makes this dock lag seconds behind the notification page. Ask
-/// the shell for the live snapshot instead. Do-not-disturb is the shell's too — the
-/// dino game asks for quiet while it runs, and the shell holds that reason separately
-/// from the user's own switch, so nothing here has to remember what it was before.
 Item {
     id: root
 
-    /// Polling is pointless while the dock is hidden behind a maximised window.
     property bool active: true
-    /// The notifications the shell is showing, as plain objects.
     property var items: []
-    /// Quiet for any reason, the user's switch or a holder's.
     property bool quiet: false
 
     function refresh(): void {
@@ -22,8 +12,6 @@ Item {
     }
 
     function clearAll(): void {
-        // The snapshot is authoritative, so drop the local copy for instant feedback
-        // and let the next poll confirm it.
         root.items = [];
         clear.send("notifs clear");
     }

@@ -11,7 +11,7 @@ NexusDialog {
 
     dismissible: false
     title: qsTr("Keep this display setup?")
-    message: qsTr("Going back to the setup that was there before in %1 seconds unless this one is kept.").arg(Displays.revertSecondsLeft)
+    message: qsTr("Reverts to the previous setup in %1 seconds unless you keep this one.").arg(Displays.revertSecondsLeft)
     confirmText: qsTr("Keep")
     cancelText: qsTr("Revert")
 

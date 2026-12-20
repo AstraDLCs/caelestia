@@ -2,38 +2,55 @@
 
 set -uo pipefail
 
-# shellcheck source=scripts/lib/log.sh
+if [[ -n "${BUNDLE_DIR:-}" ]]; then
+    source "$BUNDLE_DIR/scripts/lib/privileges.sh"
+else
+    __caelestia_script_dir="${BASH_SOURCE[0]%/*}"
+    [[ "$__caelestia_script_dir" != "${BASH_SOURCE[0]}" ]] || __caelestia_script_dir="."
+    source "$__caelestia_script_dir/../../../scripts/lib/privileges.sh"
+    unset __caelestia_script_dir
+fi
 source "${BUNDLE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}/scripts/lib/log.sh"
-# shellcheck source=scripts/lib/toolchain.sh
 source "${BUNDLE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}/scripts/lib/toolchain.sh"
-# shellcheck source=scripts/lib/privileges.sh
-source "${BUNDLE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}/scripts/lib/privileges.sh"
-# shellcheck source=scripts/lib/packages.sh
 source "${BUNDLE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}/scripts/lib/packages.sh"
-# shellcheck source=scripts/lib/darkly.sh
 source "${BUNDLE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}/scripts/lib/darkly.sh"
-# shellcheck source=scripts/lib/install-fs.sh
 source "${BUNDLE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}/scripts/lib/install-fs.sh"
-# shellcheck source=scripts/lib/skwd-wall.sh
 source "${BUNDLE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}/scripts/lib/skwd-wall.sh"
-# shellcheck source=scripts/lib/plasma-audio-visualizer.sh
 source "${BUNDLE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}/scripts/lib/plasma-audio-visualizer.sh"
 
 info "Installing Arch packages..."
 
-INSTALL_FISH="${INSTALL_FISH:-true}"
+APP2UNIT_REF="v1.5.3"
+APP2UNIT_COMMIT="78519f3ab22bee2721e25a11e25f5c3b71be1fd9"
+TTF_RUBIK_VF_COMMIT="e337a5f69a9bea30e58d05bd40184d79cc099628"
+
+DEFAULT_SHELL="${DEFAULT_SHELL:-zsh}"
+if [[ -z "${INSTALL_FISH+x}" ]]; then
+    if [[ "$DEFAULT_SHELL" == "fish" ]]; then INSTALL_FISH=true; else INSTALL_FISH=false; fi
+fi
+if [[ -z "${INSTALL_ZSH+x}" ]]; then
+    if [[ "$DEFAULT_SHELL" == "zsh" ]]; then INSTALL_ZSH=true; else INSTALL_ZSH=false; fi
+fi
 INSTALL_PAPIRUS="${INSTALL_PAPIRUS:-true}"
 INSTALL_DARKLY="${INSTALL_DARKLY:-true}"
+
+build_and_install_aur_package() {
+    local dir="$1" package_file
+    if ! ( cd "$dir" || exit 1; makepkg --noconfirm ); then
+        return 1
+    fi
+    package_file="$(find "$dir" -maxdepth 1 -type f -name '*.pkg.tar.*' -print -quit 2>/dev/null)"
+    [[ -n "$package_file" ]] || return 1
+    caelestia_sudo pacman -U --noconfirm "$package_file"
+}
 
 if ! command -v yay >/dev/null 2>&1; then
     info "yay not found - installing..."
     caelestia_sudo pacman -S --needed --noconfirm base-devel git || true
     tmpdir="$(mktemp -d)"
-    git clone --depth 1 https://aur.archlinux.org/yay-bin.git "$tmpdir"
-    (
-        cd "$tmpdir" || exit 1
-        makepkg -si --noconfirm
-    )
+    if git clone --depth 1 -- https://aur.archlinux.org/yay-bin.git "$tmpdir"; then
+        build_and_install_aur_package "$tmpdir"
+    fi
     rm -rf "$tmpdir"
 fi
 
@@ -41,8 +58,9 @@ PACKAGE_GROUP="${PACKAGE_GROUP:-all}"
 
 CORE_PACKAGES=(
     cmake ninja ccache qt6-tools extra-cmake-modules gcc-libs glibc rsync
+    vulkan-headers
 
-    wl-clipboard cliphist wl-clip-persist inotify-tools app2unit wireplumber trash-cli jq
+    wl-clipboard cliphist wl-clip-persist app2unit wireplumber jq
 
     aubio lm_sensors libpipewire pulseaudio-qt libpulse fftw
 
@@ -54,16 +72,16 @@ CORE_PACKAGES=(
 
     krunner baloo
 
-    ffmpeg libqalculate libsecret ksshaskpass libx11 vulkan-headers
+    ffmpeg libqalculate libsecret ksshaskpass libx11
 
     protobuf openssl avahi icu
 )
 
 SHELL_PACKAGES=(
     quickshell matugen python
-    skwd-wall-v2-bin skwd-lens-bin skwd-paper-plasma
+    skwd-wall-v2-bin skwd-lens-bin skwd-drawing-model skwd-paper-plasma
     plasma6-applets-audio-visualizer
-    foot eza fastfetch starship btop bash
+    konsole eza fastfetch starship btop bash
     pciutils
 )
 
@@ -73,9 +91,9 @@ THEME_PACKAGES=(
 )
 
 UTILITY_PACKAGES=(
-    fuzzel swappy ddcutil networkmanager iw imagemagick tesseract tesseract-data-eng
-    satty spectacle gpu-screen-recorder slurp grim brightnessctl power-profiles-daemon
-    xdg-utils sassc bat ripgrep lazygit xdg-user-dirs
+    swappy networkmanager imagemagick tesseract tesseract-data-eng
+    spectacle gpu-screen-recorder power-profiles-daemon
+    xdg-utils sassc lazygit xdg-user-dirs
     print-manager plasma-keyboard
 )
 
@@ -89,6 +107,11 @@ case "$PACKAGE_GROUP" in
 esac
 
 if [[ "$PACKAGE_GROUP" == "all" || "$PACKAGE_GROUP" == "shell" ]]; then
+    if [[ "$INSTALL_ZSH" == "true" ]]; then
+        PACKAGES+=(zsh)
+    else
+        info "Skipping Zsh installation by user choice."
+    fi
     if [[ "$INSTALL_FISH" == "true" ]]; then
         PACKAGES+=(fish)
     else
@@ -145,25 +168,63 @@ source_repo_for() {
     return 1
 }
 
+clone_pinned_source() {
+    local pkg="$1" repo="$2" tmpdir="$3"
+    case "$pkg" in
+        app2unit)
+            git clone --depth 1 --branch "$APP2UNIT_REF" "$repo" "$tmpdir" 2>/dev/null || return 1
+            [[ "$(git -C "$tmpdir" rev-parse HEAD 2>/dev/null)" == "$APP2UNIT_COMMIT" ]] || return 1
+            ;;
+        ttf-rubik-vf)
+            git -C "$tmpdir" init -q || return 1
+            git -C "$tmpdir" remote add origin "$repo" || return 1
+            git -C "$tmpdir" fetch --depth 1 origin "$TTF_RUBIK_VF_COMMIT" 2>/dev/null || return 1
+            git -C "$tmpdir" checkout -q FETCH_HEAD || return 1
+            [[ "$(git -C "$tmpdir" rev-parse HEAD 2>/dev/null)" == "$TTF_RUBIK_VF_COMMIT" ]] || return 1
+            ;;
+        *)
+            return 1
+            ;;
+    esac
+}
+
 build_from_source() {
     local pkg="$1" repo="$2" tmpdir
+    local -a allow=()
+    case "$pkg" in
+        app2unit)
+            allow=(
+                --allow usr/local/bin/app2unit
+                --allow usr/local/bin/app2unit-open
+                --allow usr/local/bin/app2unit-open-scope
+                --allow usr/local/bin/app2unit-open-service
+                --allow usr/local/bin/app2unit-term
+                --allow usr/local/bin/app2unit-term-scope
+                --allow usr/local/bin/app2unit-term-service
+                --allow usr/local/share/man/man1/app2unit.1.gz
+            )
+            ;;
+        ttf-rubik-vf)
+            allow=(--allow usr/share/fonts/ --allow usr/local/share/fonts/)
+            ;;
+    esac
     tmpdir="$(mktemp -d)"
-    if ! git clone --depth 1 "$repo" "$tmpdir"; then
-        err "Failed to clone source for $pkg from $repo."
+    if ! clone_pinned_source "$pkg" "$repo" "$tmpdir"; then
+        err "$pkg: refusing to build a clone that is not the pinned commit."
         rm -rf "$tmpdir"
         return 1
     fi
     (
         cd "$tmpdir" || exit 1
         if [ -f "meson.build" ]; then
-            meson setup build && meson compile -C build && install_staged_tree / meson install -C build
+            meson setup build && meson compile -C build && install_staged_tree / "${allow[@]}" -- meson install -C build
         elif [ -f "CMakeLists.txt" ]; then
-            cmake -B build && cmake --build build && install_staged_tree / cmake --install build
+            cmake -B build && cmake --build build && install_staged_tree / "${allow[@]}" -- cmake --install build
         elif [ -x "autogen.sh" ] || [ -f "configure.ac" ] || [ -f "configure" ]; then
             if [ -x "autogen.sh" ]; then ./autogen.sh; fi
-            ./configure && make && install_staged_tree / make install
+            ./configure && make && install_staged_tree / "${allow[@]}" -- make install
         elif [ -f "Makefile" ] || [ -f "makefile" ] || [ -f "GNUmakefile" ]; then
-            make && install_staged_tree / make install
+            make && install_staged_tree / "${allow[@]}" -- make install
         else
             err "No recognized build system for $pkg; skipping source build."
             exit 1
@@ -190,11 +251,8 @@ if (( ${#MISSING_PKGS[@]} > 0 )); then
                 info "yay failed to install $pkg. Attempting manual build from AUR..."
                 _built=no
                 tmpdir="$(mktemp -d)"
-                if git clone --depth 1 "https://aur.archlinux.org/${pkg}.git" "$tmpdir"; then
-                    (
-                        cd "$tmpdir" || exit 1
-                        makepkg -si --noconfirm
-                    ) && _built=yes || {
+                if git clone --depth 1 -- "https://aur.archlinux.org/${pkg}.git" "$tmpdir"; then
+                    build_and_install_aur_package "$tmpdir" && _built=yes || {
                         err "Manual build from AUR for $pkg failed."
                     }
                 else

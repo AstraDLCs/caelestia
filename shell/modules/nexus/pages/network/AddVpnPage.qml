@@ -94,7 +94,7 @@ PageBase {
         StyledText {
             Layout.fillWidth: true
             Layout.leftMargin: Tokens.padding.small
-            text: qsTr("Built-in names (wireguard, warp, tailscale, netbird) auto-fill their commands. For others, provide the connect/disconnect commands.")
+            text: qsTr("Built-in names fill their own commands. For anything else, give the connect and disconnect commands.")
             color: Colours.palette.m3onSurfaceVariant
             font: Tokens.font.body.small
             wrapMode: Text.WordWrap
@@ -138,83 +138,83 @@ PageBase {
             onAccepted: connectField.forceActiveFocus()
         }
 
-        SectionHeader {
-            text: qsTr("Custom commands (optional)")
-        }
+        SettingsSection {
+            title: qsTr("Custom commands")
 
-        StyledTextField {
-            id: connectField
+            StyledTextField {
+                id: connectField
 
-            Layout.fillWidth: true
-            placeholderText: qsTr("Connect command")
-            leadingIcon: "play_arrow"
-            supportingText: qsTr("Leave empty to use the built-in default")
-            inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
-
-            onAccepted: disconnectField.forceActiveFocus()
-        }
-
-        StyledTextField {
-            id: disconnectField
-
-            Layout.fillWidth: true
-            placeholderText: qsTr("Disconnect command")
-            leadingIcon: "stop"
-            supportingText: qsTr("Leave empty to use the built-in default")
-            inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
-
-            onAccepted: root.submit()
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.topMargin: (root.editing ? Tokens.spacing.medium : Tokens.spacing.extraSmall) - parent.spacing
-            spacing: Tokens.spacing.small
-
-            IconTextButton {
-                visible: root.editing
-                isRound: true
-                horizontalPadding: Tokens.padding.extraLarge
-                verticalPadding: Tokens.padding.medium
-                inactiveColour: Colours.palette.m3errorContainer
-                inactiveOnColour: Colours.palette.m3onErrorContainer
-                iconLabel.fill: 1
-                iconLabel.grade: 25
-                icon: "delete_forever"
-                text: qsTr("Delete")
-                onClicked: {
-                    if (root.existing.id === VPN.selectedProvider && VPN.connected)
-                        VPN.disconnect();
-                    VPN.deleteProvider(root.editIndex);
-                    root.nState.closeSubPage();
-                }
-            }
-
-            Item {
                 Layout.fillWidth: true
+                placeholderText: qsTr("Connect command")
+                leadingIcon: "play_arrow"
+                supportingText: qsTr("Leave empty to use the built-in default")
+                inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
+
+                onAccepted: disconnectField.forceActiveFocus()
             }
 
-            ButtonRow {
-                spacing: parent.spacing
+            StyledTextField {
+                id: disconnectField
 
-                TextButton {
+                Layout.fillWidth: true
+                placeholderText: qsTr("Disconnect command")
+                leadingIcon: "stop"
+                supportingText: qsTr("Leave empty to use the built-in default")
+                inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
+
+                onAccepted: root.submit()
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.topMargin: (root.editing ? Tokens.spacing.medium : Tokens.spacing.extraSmall) - parent.spacing
+                spacing: Tokens.spacing.small
+
+                IconTextButton {
+                    visible: root.editing
                     isRound: true
-                    shapeMorph: true
                     horizontalPadding: Tokens.padding.extraLarge
                     verticalPadding: Tokens.padding.medium
-                    type: TextButton.Tonal
-                    text: qsTr("Cancel")
-                    onClicked: root.nState.closeSubPage()
+                    inactiveColour: Colours.palette.m3errorContainer
+                    inactiveOnColour: Colours.palette.m3onErrorContainer
+                    iconLabel.fill: 1
+                    iconLabel.grade: 25
+                    icon: "delete_forever"
+                    text: qsTr("Delete")
+                    onClicked: {
+                        if (root.existing.id === VPN.selectedProvider && VPN.connected)
+                            VPN.disconnect();
+                        VPN.deleteProvider(root.editIndex);
+                        root.nState.closeSubPage();
+                    }
                 }
 
-                TextButton {
-                    isRound: true
-                    shapeMorph: true
-                    horizontalPadding: Tokens.padding.extraLarge
-                    verticalPadding: Tokens.padding.medium
-                    text: root.editing ? qsTr("Save") : qsTr("Add")
-                    disabled: !nameField.text.trim()
-                    onClicked: root.submit()
+                Item {
+                    Layout.fillWidth: true
+                }
+
+                ButtonRow {
+                    spacing: parent.spacing
+
+                    TextButton {
+                        isRound: true
+                        shapeMorph: true
+                        horizontalPadding: Tokens.padding.extraLarge
+                        verticalPadding: Tokens.padding.medium
+                        type: TextButton.Tonal
+                        text: qsTr("Cancel")
+                        onClicked: root.nState.closeSubPage()
+                    }
+
+                    TextButton {
+                        isRound: true
+                        shapeMorph: true
+                        horizontalPadding: Tokens.padding.extraLarge
+                        verticalPadding: Tokens.padding.medium
+                        text: root.editing ? qsTr("Save") : qsTr("Add")
+                        disabled: !nameField.text.trim()
+                        onClicked: root.submit()
+                    }
                 }
             }
         }

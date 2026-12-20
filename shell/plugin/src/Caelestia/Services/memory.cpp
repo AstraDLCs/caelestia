@@ -51,14 +51,9 @@ void Memory::tick() {
     m_lastTotal = totalKib;
     m_lastUsed = usedKib;
 
-    QMetaObject::invokeMethod(
-        this,
-        [this, totalKib, usedKib] {
-            m_total = static_cast<qreal>(totalKib);
-            m_used = static_cast<qreal>(usedKib);
-            emit changed();
-        },
-        Qt::QueuedConnection);
+    m_total = static_cast<qreal>(totalKib);
+    m_used = static_cast<qreal>(usedKib);
+    emit changed();
 }
 
 } // namespace caelestia::services

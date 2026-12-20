@@ -1,0 +1,40 @@
+// Rosé Pine for fastfetch. Colors from github.com/rose-pine/palette (main variant).
+// Keys: iris, foam, rose. Separator: muted.
+// The color blocks at the bottom show your terminal palette: set the matching Rosé Pine terminal theme too.
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+  "logo": {
+    "color": {
+      "1": "#ebbcba",
+      "2": "#c4a7e7"
+    }
+  },
+  "display": {
+    "separator": " › ",
+    "color": {
+      "keys": "#c4a7e7",
+      "title": "#eb6f92",
+      "separator": "#6e6a86",
+      "output": "#e0def4"
+    }
+  },
+  "modules": [
+    { "type": "title", "color": { "user": "#eb6f92", "at": "#6e6a86", "host": "#f6c177" } },
+    { "type": "separator", "outputColor": "#6e6a86" },
+    { "type": "os", "keyColor": "#c4a7e7" },
+    { "type": "host", "keyColor": "#c4a7e7" },
+    { "type": "kernel", "keyColor": "#c4a7e7" },
+    { "type": "uptime", "keyColor": "#c4a7e7" },
+    { "type": "packages", "keyColor": "#9ccfd8" },
+    { "type": "shell", "keyColor": "#9ccfd8" },
+    { "type": "de", "keyColor": "#9ccfd8" },
+    { "type": "wm", "keyColor": "#9ccfd8" },
+    { "type": "terminal", "keyColor": "#9ccfd8" },
+    { "type": "cpu", "keyColor": "#ebbcba" },
+    { "type": "gpu", "keyColor": "#ebbcba" },
+    { "type": "memory", "keyColor": "#ebbcba" },
+    { "type": "disk", "keyColor": "#ebbcba" },
+    "break",
+    { "type": "colors", "symbol": "circle" }
+  ]
+}

@@ -80,68 +80,30 @@ PageBase {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.extraSmall / 2
+        spacing: Tokens.spacing.large
 
-        SectionHeader {
-            first: true
-            text: qsTr("Configuration")
-        }
+        SettingsSection {
+            title: qsTr("Configuration")
 
-        InfoRow {
-            first: true
-            icon: root.githubStatusIcon
-            iconColour: root.githubStatusColour
-            label: root.githubStatusLabel
-            subtext: root.githubStatusDetail
-        }
-
-        ToggleRow {
-            Layout.fillWidth: true
-            text: qsTr("Component background")
-            subtext: qsTr("Render a solid background behind the GitHub activity widget")
-            reset: ({ node: GlobalConfig.bar.github, setting: "background" })
-            checked: Config.bar.github.background
-            onToggled: GlobalConfig.bar.github.background = checked
-        }
-
-        Item {
-            Layout.fillWidth: true
-            Layout.preferredHeight: contentRow.implicitHeight + Tokens.padding.medium * 2
-
-            ConnectedRect {
-                id: bg
-
-                anchors.fill: parent
-                last: true
+            SettingsRow {
+                icon: root.githubStatusIcon
+                iconColour: root.githubStatusColour
+                label: root.githubStatusLabel
+                subtext: root.githubStatusDetail
             }
 
-            RowLayout {
-                id: contentRow
+            ToggleRow {
+                Layout.fillWidth: true
+                text: qsTr("Component background")
+                subtext: qsTr("Render a solid background behind the GitHub activity widget")
+                reset: ({ node: GlobalConfig.bar.github, setting: "background" })
+                checked: Config.bar.github.background
+                onToggled: GlobalConfig.bar.github.background = checked
+            }
 
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.leftMargin: Tokens.padding.largeIncreased
-                anchors.rightMargin: Tokens.padding.medium
-                spacing: Tokens.spacing.medium
-
-                Column {
-                    Layout.fillWidth: true
-                    spacing: 0
-
-                    StyledText {
-                        text: qsTr("Personal Access Token")
-                        font: Tokens.font.body.small
-                        elide: Text.ElideRight
-                    }
-
-                    StyledText {
-                        text: qsTr("Used to fetch your contribution graph (read:user)")
-                        font: NexusStyle.secondaryFont
-                        color: Colours.palette.m3onSurfaceVariant
-                        elide: Text.ElideRight
-                    }
-                }
+            SettingsRow {
+                label: qsTr("Personal access token")
+                subtext: qsTr("Needs the read:user scope")
 
                 StyledRect {
                     Layout.preferredWidth: 200
@@ -175,8 +137,8 @@ PageBase {
                     Layout.preferredHeight: 32
                     icon: "close"
                     onClicked: {
-                        tokenInput.text = ""
-                        root.saveToken("")
+                        tokenInput.text = "";
+                        root.saveToken("");
                     }
                 }
             }

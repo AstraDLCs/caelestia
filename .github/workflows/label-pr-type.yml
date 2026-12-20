@@ -1,0 +1,56 @@
+# Runs from the base branch and never checks out the pull request, so it is
+# safe to give it write access for pull requests from forks.
+name: Label PR type
+
+on:
+  pull_request_target:
+    types: [opened, edited, reopened]
+    branches: ["dev"]
+
+permissions: {}
+
+concurrency:
+  group: label-pr-type-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  label:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Sync the type label with the PR title
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          EVENT_PATH: ${{ github.event_path }}
+        run: |
+          set -euo pipefail
+
+          title="$(jq -r '.pull_request.title' "$EVENT_PATH")"
+          desired=""
+          case "$title" in
+            fix:* | fix\(*\):* | fix!:* | fix\(*\)!:*) desired="bug" ;;
+            feat:* | feat\(*\):* | feat!:* | feat\(*\)!:*) desired="feature" ;;
+            docs:* | docs\(*\):* | docs!:* | docs\(*\)!:*) desired="docs" ;;
+          esac
+
+          current="$(jq -r '.pull_request.labels[]?.name' "$EVENT_PATH")"
+          edit_args=()
+          for label in bug feature docs; do
+            if grep -Fxq -- "$label" <<< "$current"; then
+              if [[ "$label" != "$desired" ]]; then
+                edit_args+=(--remove-label "$label")
+              fi
+            elif [[ "$label" == "$desired" ]]; then
+              edit_args+=(--add-label "$label")
+            fi
+          done
+
+          if (( ${#edit_args[@]} )); then
+            gh pr edit "$PR_NUMBER" --repo "$REPO" "${edit_args[@]}"
+          else
+            echo "type labels already match the title"
+          fi

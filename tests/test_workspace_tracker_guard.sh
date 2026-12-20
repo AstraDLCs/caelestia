@@ -8,8 +8,6 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GUARD="$REPO_ROOT/shell/scripts/check-workspace-tracker.sh"
 BUILD_SHELL="$REPO_ROOT/scripts/08-build-shell.sh"
 
-# The guard asks KWin and kwinrc through these two tools, so the test supplies
-# them and controls both answers.
 stub_tools() {
     local dir="$1" enabled="${2:-true}" probe_status="${3:-0}" with_kreadconfig="${4:-1}" with_qdbus="${5:-1}"
     mkdir -p "$dir"
@@ -161,8 +159,6 @@ test_the_guard_shows_what_the_script_said() {
 }
 
 test_the_toast_stays_short_enough_to_read() {
-    # One elided title line above a box about 410px wide. A message that runs past it
-    # is a message nobody finishes.
     local guard="$REPO_ROOT/shell/services/WorkspaceTrackerGuard.qml" body
     assert_file_contains "$guard" 'Desktop tracking is off' "the title must say what the user loses, in one line"
     assert_file_contains "$guard" 'caelestia update' "and how to fix it"
@@ -172,8 +168,6 @@ test_the_toast_stays_short_enough_to_read() {
 }
 
 test_the_same_failure_is_only_announced_once() {
-    # Every login brings the same mismatch back, and a toast that covers the panels each
-    # time is worse than the missing effect it reports. The reason is remembered instead.
     local guard="$REPO_ROOT/shell/services/WorkspaceTrackerGuard.qml"
     assert_file_contains "$guard" 'property string announced: ""' "what was announced has to be kept"
     assert_file_contains "$guard" 'if (detail === memory.announced)' "and compared before a toast is raised"

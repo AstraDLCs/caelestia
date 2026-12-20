@@ -16,8 +16,6 @@ import "keepawake.js" as KeepAwake
 Singleton {
     id: root
 
-    // How the hold was asked for. `interval` and `until` both end at a moment and differ
-    // only in which menu entry set it, so the menu can tick the right one.
     readonly property string modeOff: KeepAwake.OFF
     readonly property string modeInterval: KeepAwake.INTERVAL
     readonly property string modeUntil: KeepAwake.UNTIL
@@ -26,16 +24,13 @@ Singleton {
     // The mode, the moment it ends and the time it was raised move together, so restoring
     // the file cannot look like a toggle, and no reader can catch half of a change. The
     // functions below are the only way in: writing `enabled` directly would skip the file.
-    // `until` is an epoch and 0 means "no end", so it survives a round trip as a number.
     property var state: ({ mode: KeepAwake.OFF, since: new Date(), until: 0 })
-    // What was last written, so a change that leaves the state alone does not touch the disk.
     property string savedState: ""
 
     readonly property bool enabled: root.state.mode !== root.modeOff
     readonly property string mode: root.state.mode
     readonly property date enabledSince: root.state.since
     readonly property bool hasExpiry: root.state.until > 0
-    /// When the hold lets go on its own, or null while it is indefinite.
     readonly property var expiresAt: root.hasExpiry ? new Date(root.state.until) : null
 
     /// How the current hold reads in the bar chip and in the utilities card. Owned here
@@ -44,7 +39,6 @@ Singleton {
     readonly property string periodText: root.hasExpiry
         ? qsTr("Until %1").arg(Time.clockTime(root.expiresAt))
         : qsTr("Active since %1").arg(Time.clockTime(root.enabledSince))
-    /// The card's one-line description of what the inhibitor is doing.
     readonly property string summaryText: !root.enabled
         ? qsTr("Normal power management")
         : root.hasExpiry
@@ -58,12 +52,10 @@ Singleton {
         root.save();
     }
 
-    /// Keeps the machine awake for a while and then lets go on its own.
     function keepAwakeFor(seconds: int): void {
         root.raise(root.modeInterval, Date.now() + Math.max(1, Math.round(seconds)) * 1000);
     }
 
-    /// Keeps the machine awake until the given moment, picked by hand rather than counted.
     function keepAwakeUntil(when: date): void {
         root.raise(root.modeUntil, when instanceof Date ? when.getTime() : NaN);
     }
@@ -101,9 +93,6 @@ Singleton {
         root.savedState = KeepAwake.serialize(root.state);
     }
 
-    // One ticker for the whole shell. Not a one-shot armed to the expiry: QML timers are
-    // monotonic, so a long sleep would fire one late, while comparing the wall clock again
-    // every second lets go within a second of the machine waking.
     Timer {
         interval: 1000
         repeat: true
@@ -152,12 +141,10 @@ Singleton {
             root.setEnabled(false);
         }
 
-        /// Keeps the machine awake for this many seconds, e.g. `1800` for half an hour.
         function setFor(seconds: int): void {
             root.keepAwakeFor(seconds);
         }
 
-        /// Seconds left before an expiring hold lets go, or -1 while it is indefinite.
         function remaining(): int {
             return root.hasExpiry ? Math.max(0, Math.round((root.state.until - Date.now()) / 1000)) : -1;
         }

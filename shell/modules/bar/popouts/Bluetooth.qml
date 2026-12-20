@@ -50,12 +50,8 @@ ColumnLayout {
                 scaleOffset: root.scaleOffset
                 fontScale: root.fontScale
                 label: qsTr("Enabled")
-                checked: Bluetooth.defaultAdapter?.enabled ?? false // qmllint disable unresolved-type
-                toggle.onToggled: {
-                    const adapter = Bluetooth.defaultAdapter; // qmllint disable unresolved-type
-                    if (adapter)
-                        adapter.enabled = checked;
-                }
+                checked: Radios.bluetoothEnabled
+                toggle.onToggled: Radios.setBluetoothEnabled(checked)
             }
 
             PopoutToggleRow {
@@ -73,6 +69,8 @@ ColumnLayout {
             StyledText {
                 Layout.topMargin: Tokens.spacing.small * root.scaleOffset
                 Layout.rightMargin: Tokens.padding.extraSmall * root.scaleOffset
+                Layout.fillWidth: true
+                elide: Text.ElideRight
                 text: {
                     const devices = Bluetooth.devices.values; // qmllint disable unresolved-type
                     let available = qsTr("%1 device%2 available").arg(devices.length).arg(devices.length === 1 ? "" : "s");

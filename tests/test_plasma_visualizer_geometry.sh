@@ -207,7 +207,6 @@ test_export_plasma_config_sync_generates_dynamic_item_geometries() {
     local tmp
     tmp="$(new_tmpdir)"
 
-    # Create dummy appletsrc
     cat > "$tmp/plasma-org.kde.plasma.desktop-appletsrc" << 'EOF'
 [Containments][1]
 plugin=org.kde.desktopcontainment
@@ -222,7 +221,6 @@ immutability=1
 plugin=luisbocanegra.audio.visualizer
 EOF
 
-    # Create dummy double_reversed.conf
     local conf_dir="$tmp/caelestia/plasma-audio-visualizer"
     mkdir -p "$conf_dir"
     cat > "$conf_dir/double_reversed.conf" << 'EOF'
@@ -235,7 +233,6 @@ immutability=1
 plugin=luisbocanegra.audio.visualizer
 EOF
 
-    # Run sync in test mode via export-plasma-config.sh with custom 2560x1440 coordinates
     (
         USER_CONFIG_DIR="$tmp"
         CAELESTIA_TEST_MODE=1

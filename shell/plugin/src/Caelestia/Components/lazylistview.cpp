@@ -330,8 +330,6 @@ LazyListView::HeightUpdate LazyListView::setKnownHeight(int index, qreal height)
     return previous;
 }
 
-// A resize above the viewport shifts everything below it, so opted-in delegates
-// report the delta and let the consumer compensate its scroll position.
 void LazyListView::adjustViewportIfAbove(int index, QQuickItem* item, qreal delta) {
     auto* attached = attachedFor(item);
     if (attached && attached->trackViewport() && m_layout[index].targetY < viewportTop())

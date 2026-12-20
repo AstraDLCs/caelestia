@@ -1,10 +1,5 @@
 .pragma library
 
-/// KRunner and the launcher's own app search overlap: the same application can
-/// arrive from both, and some KRunner runners repeat a shell source. Keep the
-/// launcher's rows first and append only the results whose label is not there
-/// yet, so the merged list never shows the same name twice.
-///
 /// Null or missing rows/matches are safely skipped: a null array element would
 /// crash `row?.name` in plain JavaScript engines, and a missing `name`/`text`
 /// property must not pollute the dedup Set with the string "undefined".

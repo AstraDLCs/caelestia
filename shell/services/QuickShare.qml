@@ -27,7 +27,6 @@ Singleton {
     property string promptFileName: ""
     property real promptFileSize: 0
     property string promptPin: ""
-    /// The send waiting for the user to compare codes, while one is pending.
     property NotifData sendPrompt: null
     readonly property bool sendPromptLive: root.sendPrompt !== null && Notifs.list.includes(root.sendPrompt) && !root.sendPrompt.closed
     property string sendDeviceName: ""
@@ -43,16 +42,11 @@ Singleton {
     /// than from the service, because the system check a first enable sets off can put a
     /// password dialog in the way, and a switch is not where that is explained.
     readonly property bool enabled: QuickShareService.isEnabled || root.pendingEnable
-    /// Whether an enable is waiting on the answer QuickShareSetup is collecting for it.
     property bool pendingEnable: false
     /// Whether this session has already been told what its setup needs, so a
     /// second enable neither repeats the prompt nor the warning.
     property bool raised: false
 
-    /// Turns the service on or off, asking the system first: whether this machine can be
-    /// reached is the thing a first enable has to settle, and QuickShareSetup is what
-    /// answers it. Turning it on also makes this shell visible to nearby devices, which
-    /// the service keeps in step.
     function setEnabled(on: bool): void {
         root.pendingEnable = on;
 
@@ -67,9 +61,6 @@ Singleton {
             root.finishEnable();
     }
 
-    /// Lets a pending enable through, which is what every answer from QuickShareSetup
-    /// ends in: the system is either ready now, or was found to need something the user
-    /// was just told about. A user who changed their mind by then is left alone.
     function finishEnable(): void {
         if (!root.pendingEnable)
             return;
@@ -103,7 +94,6 @@ Singleton {
     }
 
     function formatPrompt(message: string, values: list<string>): string {
-        // Match placeholders in the translation without reprocessing inserted names.
         return message.replace(/%([1-9][0-9]?)/g, (placeholder, number) => values[Number(number) - 1] ?? placeholder);
     }
 
@@ -130,7 +120,6 @@ Singleton {
     function promptBody(): string {
         let body = root.formatPrompt(qsTr("%1 wants to send you %2 (%3)"),
             [root.promptDeviceName, root.promptFileName, Units.formatBytes(root.promptFileSize)]);
-        // The code is the only thing that says the sender is the device that was picked.
         // It is worth nothing unless the person on this end is told to compare it.
         if (root.promptPin)
             body += root.formatPrompt(qsTr("\nCheck that %1 shows this code before accepting: %2"),
@@ -159,7 +148,7 @@ Singleton {
                     Toaster.toast(qsTr("Quick Share"),
                         qsTr("Quick Share needs administrator rights to start Avahi and open the transfer port."), "info", Toast.Info, 15000);
                     QuickShareSetup.run();
-                    return; // the run reports again, and comes back through here
+                    return;
                 }
 
                 if (QuickShareSetup.state === QuickShareSetup.State.Unverified) {
@@ -235,7 +224,6 @@ Singleton {
         }
 
         function onIncomingTransferFinished(success: bool): void {
-            // Ended either way: the request is no longer answerable.
             root.pendingIncoming = false;
             root.clearPrompt();
         }

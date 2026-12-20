@@ -7,14 +7,10 @@ import qs.components
 import qs.components.effects
 import qs.services
 
-// The floating card the desktop's panels hang off: one elevation, one fold, one
-// clamped placement, one click catcher. Only what goes inside differs, so a panel
-// declares its rows and leaves the rest here.
 Elevation {
     id: root
 
     property bool open: false
-    // Where the card would like its top-left corner. It stays on the screen either way.
     property point target: Qt.point(0, 0)
 
     readonly property real edge: Tokens.padding.large
@@ -42,8 +38,6 @@ Elevation {
         }
     }
 
-    // The card takes the clicks that land on it and leaves the rest of the desktop
-    // alone: this is an inspector, not a modal.
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.RightButton

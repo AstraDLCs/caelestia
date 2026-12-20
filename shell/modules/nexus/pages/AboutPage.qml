@@ -5,7 +5,9 @@ import Quickshell.Io
 import Caelestia
 import Caelestia.Config
 import qs.components
+import qs.components.controls
 import qs.services
+import qs.services.api
 import qs.utils
 import qs.modules.nexus
 import qs.modules.nexus.common
@@ -13,11 +15,11 @@ import qs.modules.nexus.common
 PageBase {
     id: root
 
-    property string pluginCount
-
     property string quickshellVersion
     property string cliVersion
     property string exportStatus: qsTr("Save shell.json as YAML")
+
+    readonly property int pluginCount: CaelestiaApi.plugins.available.count
 
     title: qsTr("About")
 
@@ -25,7 +27,7 @@ PageBase {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.extraSmall / 2
+        spacing: Tokens.spacing.large
 
         Process {
             running: true
@@ -54,14 +56,6 @@ PageBase {
                 }
             }
         }
-        Process {
-            running: true
-            command: ["caelestia", "shell", "plugins", "count"]
-            stdout: StdioCollector {
-                onStreamFinished: root.pluginCount = text.trim()
-            }
-        }
-
         ConnectedRect {
             Layout.fillWidth: true
             first: true
@@ -97,128 +91,113 @@ PageBase {
             }
         }
 
-        SectionHeader {
-            text: qsTr("System")
-        }
+        SettingsSection {
+            title: qsTr("System")
 
-        InfoRow {
-            first: true
-            label: qsTr("Hostname")
-            value: SysInfo.hostname
-        }
+            SettingsRow {
+                label: qsTr("Hostname")
+                readout: SysInfo.hostname
+            }
 
-        InfoRow {
-            label: qsTr("Device")
-            value: SysInfo.device
-        }
+            SettingsRow {
+                label: qsTr("Device")
+                readout: SysInfo.device
+            }
 
-        InfoRow {
-            label: qsTr("Distro")
-            value: SysInfo.osPrettyName || SysInfo.osName
-        }
+            SettingsRow {
+                label: qsTr("Distro")
+                readout: SysInfo.osPrettyName || SysInfo.osName
+            }
 
-        InfoRow {
-            label: qsTr("Kernel")
-            value: SysInfo.kernel
-        }
+            SettingsRow {
+                label: qsTr("Kernel")
+                readout: SysInfo.kernel
+            }
 
-        InfoRow {
-            last: true
-            label: qsTr("Firmware")
-            value: SysInfo.firmware
-        }
-
-        SectionHeader {
-            text: qsTr("Software")
-        }
-
-        InfoRow {
-            first: true
-            label: qsTr("Shell")
-            value: CUtils.version || "…"
-        }
-
-        InfoRow {
-            label: qsTr("CLI")
-            value: root.cliVersion || "…"
-        }
-
-        InfoRow {
-            label: qsTr("Quickshell")
-            value: root.quickshellVersion || "…"
-        }
-
-        InfoRow {
-            last: true
-            label: qsTr("Qt")
-            value: CUtils.qtVersion || "…"
-        }
-
-        SectionHeader {
-            text: qsTr("Plugins")
-        }
-
-        NavRow {
-            first: true
-            last: true
-            icon: "extension"
-            label: qsTr("Enabled plugins")
-            status: root.pluginCount || "…"
-            onClicked: {
-                root.nState.selectSubCategory(9);
+            SettingsRow {
+                label: qsTr("Firmware")
+                readout: SysInfo.firmware
             }
         }
 
-        SectionHeader {
-            text: qsTr("Advanced")
-        }
+        SettingsSection {
+            title: qsTr("Software")
 
-        ToggleRow {
-            first: true
-            text: qsTr("Debug Mode")
-            subtext: qsTr("Enable verbose debug logging for troubleshooting. Run 'caelestia shell -l' to view.")
-            checked: GlobalConfig.general.debugLogs
-            onClicked: GlobalConfig.general.debugLogs = !GlobalConfig.general.debugLogs
-        }
+            SettingsRow {
+                label: qsTr("Shell")
+                readout: CUtils.version || "…"
+            }
 
-        NavRow {
-            last: true
-            icon: "file_download"
-            label: qsTr("Export configuration")
-            status: root.exportStatus
-            onClicked: {
-                root.exportStatus = qsTr("Exporting...");
-                exportProc.running = true;
+            SettingsRow {
+                label: qsTr("CLI")
+                readout: root.cliVersion || "…"
+            }
+
+            SettingsRow {
+                label: qsTr("Quickshell")
+                readout: root.quickshellVersion || "…"
+            }
+
+            SettingsRow {
+                label: qsTr("Qt")
+                readout: CUtils.qtVersion || "…"
+            }
+
+            NavRow {
+                icon: "extension"
+                label: qsTr("Plugins")
+                status: qsTr("%1 installed").arg(root.pluginCount)
+                pageKey: "plugins"
+                onClicked: root.nState.goToSubPage(PageRegistry.indexForKey("plugins"), "plugins")
             }
         }
 
-        SectionHeader {
-            text: qsTr("Uninstall")
-        }
+        SettingsSection {
+            title: qsTr("Advanced")
 
-        NavRow {
-            first: true
-            last: true
-            icon: "delete_forever"
-            label: qsTr("Uninstall Caelestia")
-            status: {
-                if (Uninstaller.state === "probing")
-                    return qsTr("Checking for the uninstaller…");
-                if (Uninstaller.state === "script")
-                    return qsTr("Remove the shell, its configs and its services");
-                if (Uninstaller.state === "package")
-                    return qsTr("This install belongs to a package. Remove it with: %1").arg(Uninstaller.manualCommand);
-                return qsTr("No uninstaller was found. Remove the install with your package manager.");
+            ToggleRow {
+                text: qsTr("Debug Mode")
+                subtext: qsTr("Enable verbose debug logging for troubleshooting. Run 'caelestia shell -l' to view.")
+                checked: GlobalConfig.general.debugLogs
+                onClicked: GlobalConfig.general.debugLogs = !GlobalConfig.general.debugLogs
             }
-            onClicked: uninstallDialog.open()
+
+            NavRow {
+                icon: "file_download"
+                label: qsTr("Export configuration")
+                status: root.exportStatus
+                onClicked: {
+                    root.exportStatus = qsTr("Exporting...");
+                    exportProc.running = true;
+                }
+            }
         }
 
-        UninstallDialog {
-            id: uninstallDialog
+        SettingsSection {
+            title: qsTr("Uninstall")
 
-            state: Uninstaller.state
-            manualCommand: Uninstaller.manualCommand
-            onConfirmed: Uninstaller.launch()
+            NavRow {
+                icon: "delete_forever"
+                label: qsTr("Uninstall Caelestia")
+                status: {
+                    if (Uninstaller.state === "probing")
+                        return qsTr("Checking for the uninstaller…");
+                    if (Uninstaller.state === "script")
+                        return qsTr("Remove the shell, its configs and its services");
+                    if (Uninstaller.state === "package")
+                        return qsTr("This install belongs to a package. Remove it with: %1").arg(Uninstaller.manualCommand);
+                    return qsTr("No uninstaller was found. Remove the install with your package manager.");
+                }
+                onClicked: uninstallDialog.open()
+            }
+
+            UninstallDialog {
+                id: uninstallDialog
+
+                state: Uninstaller.state
+                manualCommand: Uninstaller.manualCommand
+                onConfirmed: Uninstaller.launch()
+            }
         }
     }
 }

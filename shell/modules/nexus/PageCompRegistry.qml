@@ -16,22 +16,13 @@ import qs.modules.nexus.pages.desktop
 import qs.modules.nexus.pages.display
 import qs.modules.nexus.pages.network
 import qs.modules.nexus.pages.panels
+import qs.modules.nexus.pages.plugins
 import qs.modules.nexus.pages.services
-import qs.modules.nexus.pages.startup
 import qs.modules.nexus.pages.wallandstyle
 import qs.modules.nexus.pages.panels.taskbar
 
 QtObject {
     id: root
-
-    readonly property Component hubPageComp: Component {
-        CategoryHubPage {}
-    }
-
-    readonly property SubPage hubSubPage: SubPage {
-        key: "hub"
-        component: root.hubPageComp
-    }
 
     readonly property Component placeholderComp: Component {
         PlaceholderComp {}
@@ -43,16 +34,15 @@ QtObject {
             key: "appearance"
             label: qsTr("Appearance")
             icon: "palette"
-            description: qsTr("Wallpapers, colors, themes")
+            description: qsTr("Wallpapers, colors, typography, effects")
             defaultPage: "wallpaperSelect"
 
             Page {
                 key: "wallpaperSelect"
                 label: qsTr("Wallpapers")
                 icon: "wallpaper"
-                section: qsTr("Wallpaper")
                 status: qsTr("Browse and select wallpapers")
-                description: qsTr("Browse local wallpapers, online sources, and collections")
+                description: qsTr("Local wallpapers, online sources, and collections")
                 keywords: ["wallpaper", "background", "image", "photo"]
                 component: Component { WallpaperSelect {} }
 
@@ -74,7 +64,6 @@ QtObject {
                 key: "libraryAndCommunity"
                 label: qsTr("Library & Components")
                 icon: "cloud_download"
-                section: qsTr("Wallpaper")
                 status: qsTr("Wallhaven, online wallpapers, tags and filters")
                 description: qsTr("Community wallpaper sources, tag filters, and downloads")
                 keywords: ["library", "community", "wallhaven", "online", "tags"]
@@ -85,30 +74,17 @@ QtObject {
                 key: "wallpaperSettings"
                 label: qsTr("Wallpaper Settings")
                 icon: "settings_suggest"
-                section: qsTr("Wallpaper")
-                status: Wallpapers.hasSkwd ? qsTr("Configure wallpaper engine, mixer, and effects") : qsTr("Configure scaling, recoloring, video playback, and slideshows")
-                description: qsTr("Configure wallpaper engine, scaling, slideshow timing, and video playback")
+                status: Wallpapers.hasSkwd ? qsTr("Configure wallpaper engine, mixer, and effects") : qsTr("Wallpaper scaling, recoloring, video playback, and slideshows")
+                description: qsTr("Wallpaper engine, scaling, slideshow timing, and video playback")
                 keywords: ["filters", "thumbnails", "scaling", "video", "slideshow"]
                 component: Component { WallpaperSettingsPage {} }
-            }
-
-            Page {
-                key: "lockScreen"
-                label: qsTr("Lock Screen")
-                icon: "lock"
-                section: qsTr("Lock Screen")
-                status: qsTr("Wallpaper sync and lock screen settings")
-                description: qsTr("Configure lock screen wallpaper sync and biometric fingerprint unlocking")
-                keywords: ["lock", "wallpaper sync", "screen lock", "fingerprint", "biometric"]
-                component: Component { LockScreenPage {} }
             }
 
             Page {
                 key: "colourSelect"
                 label: qsTr("Colors")
                 icon: "palette"
-                section: qsTr("Colors")
-                status: qsTr("Caelestia owns color management and not skwd-wall.")
+                status: qsTr("Scheme, accent color, and contrast")
                 description: qsTr("Material You color palette, scheme styles, and accent colors")
                 keywords: ["accent", "palette", "scheme", "theme", "color"]
                 component: Component { ColourSelect {} }
@@ -122,45 +98,62 @@ QtObject {
             }
 
             Page {
+                key: "typography"
+                label: qsTr("Typography")
+                icon: "font_download"
+                status: qsTr("%1% text, %2% spacing, %3% padding").arg(Math.round(GlobalConfig.appearance.font.scale * 100)).arg(Math.round(GlobalConfig.appearance.spacing.scale * 100)).arg(Math.round(GlobalConfig.appearance.padding.scale * 100))
+                description: qsTr("Fonts, the monospace font, and the shell's text, spacing and padding scales")
+                keywords: ["font", "typeface", "monospace", "text size", "scale", "spacing", "padding"]
+                component: Component { TypographyPage {} }
+            }
+
+            Page {
                 key: "appearance"
                 label: qsTr("Theme & Effects")
                 icon: "style"
-                section: qsTr("Theme")
                 status: qsTr("Islands, Pitch Black, Transparency")
-                description: qsTr("UI blur, opacity, pitch black bezel mode, fonts, and corner radius")
+                description: qsTr("Blur, opacity, pitch black bezel mode, and corner radius")
                 keywords: ["theme", "effects", "blur", "opacity", "corner radius", "font", "monospace", "bezel"]
                 component: Component { AppearancePage {} }
+            }
+
+            Page {
+                key: "cursor"
+                label: qsTr("Cursor")
+                icon: "mouse"
+                status: qsTr("Light and dark pointer themes")
+                description: qsTr("Choose the cursor theme and size, with a separate theme for light and dark mode")
+                keywords: ["cursor", "pointer", "mouse", "bibata", "material", "size", "light", "dark"]
+                component: Component { CursorPage {} }
             }
 
             Page {
                 key: "performance"
                 label: qsTr("Performance")
                 icon: "speed"
-                section: qsTr("Theme")
-                status: PerformancePresets.hasSnapshot ? qsTr("Preset active — restore available") : qsTr("Visual presets")
-                description: qsTr("Quality and performance presets for transparency, blur, animations and the compositor's effects")
-                keywords: ["performance", "preset", "graphics", "quality", "blur", "transparency", "animations", "fps"]
+                status: PerformancePresets.hasSnapshot ? qsTr("Preset active, restore available") : qsTr("Visual presets")
+                description: qsTr("Quality and performance presets for transparency, blur, animations, desktop widgets and the compositor's effects")
+                keywords: ["performance", "preset", "graphics", "quality", "blur", "transparency", "animations", "fps", "widgets", "desktop"]
                 component: Component { PerformancePage {} }
             }
 
             Page {
-                key: "nexusSettings"
-                label: qsTr("Nexus settings")
-                icon: "tune"
-                section: qsTr("Nexus")
-                status: GlobalConfig.nexus.sidePane ? qsTr("3-pane layout") : qsTr("2-pane layout")
-                description: qsTr("Nexus window layout and subcategory side pane")
-                keywords: ["nexus", "layout", "sidepane", "subpanel", "side pane", "settings window"]
-                component: Component { NexusSettingsPage {} }
+                key: "lockScreen"
+                label: qsTr("Lock Screen")
+                icon: "lock"
+                status: qsTr("Wallpaper sync and lock screen settings")
+                description: qsTr("Lock screen wallpaper sync, fingerprint and face unlock")
+                keywords: ["lock", "wallpaper sync", "screen lock", "fingerprint", "face", "howdy", "visage", "biometric"]
+                component: Component { LockScreenPage {} }
             }
         },
 
         Category {
             categoryIdx: 1
             key: "desktop"
-            label: qsTr("Desktop & Tiling")
+            label: qsTr("Desktop")
             icon: "desktop_windows"
-            description: qsTr("Desktop, addons, tiling")
+            description: qsTr("Desktop, icons, tiling, overview")
             defaultPage: "desktop"
 
             Page {
@@ -177,7 +170,7 @@ QtObject {
                 key: "desktopAddons"
                 label: qsTr("Desktop Addons")
                 icon: "extension"
-                status: qsTr("Visualiser, auto-hide, styling")
+                status: qsTr("Visualizer, auto-hide, styling")
                 description: qsTr("Audio visualizer, wallpaper clock, auto-hide, and desktop widgets")
                 enabled: !Config.background.disableQuickshellDesktop
                 keywords: ["visualiser", "addons", "widgets", "clock"]
@@ -186,10 +179,10 @@ QtObject {
 
             Page {
                 key: "contextMenu"
-                label: qsTr("Right Click Menu")
+                label: qsTr("Right-click menu")
                 icon: "menu_open"
                 status: qsTr("Configure desktop right click menu")
-                description: qsTr("Customize desktop context menu entries, actions, and tools")
+                description: qsTr("Desktop context menu entries, actions, and tools")
                 enabled: !Config.background.disableQuickshellDesktop
                 keywords: ["menu", "context", "right click", "desktop actions"]
                 component: Component { ContextMenuPage {} }
@@ -204,14 +197,24 @@ QtObject {
                 keywords: ["krohnkite", "tiling", "layouts", "floating", "windows"]
                 component: Component { KrohnkitePage {} }
             }
+
+            Page {
+                key: "overview"
+                label: qsTr("Overview")
+                icon: "view_carousel"
+                status: Config.overview.enabled ? qsTr("Enabled") : qsTr("Disabled")
+                description: qsTr("Window overview, workspace thumbnails, and gesture hot corners")
+                keywords: ["overview", "gestures", "hot corner", "workspaces"]
+                component: Component { OverviewPanel {} }
+            }
         },
 
         Category {
             categoryIdx: 2
             key: "panels"
-            label: qsTr("Panels & Interface")
+            label: qsTr("Panels")
             icon: "dock_to_bottom"
-            description: qsTr("Dashboard, taskbar, launcher")
+            description: qsTr("Taskbar, dock, launcher, overlays")
             defaultPage: "dashboard"
 
             Page {
@@ -222,6 +225,8 @@ QtObject {
                 description: qsTr("Performance monitor, media visualizer, and dashboard clock widgets")
                 keywords: ["dashboard", "performance widgets", "stats", "clock"]
                 component: Component { DashboardPanel {} }
+
+                SubPage { key: "dashboardSettings"; label: qsTr("Dashboard Settings"); keywords: ["hover", "trigger", "drag", "weather", "notes", "terminal"]; Component { DashboardPanelSettings {} } }
             }
 
             Page {
@@ -260,6 +265,8 @@ QtObject {
                 description: qsTr("Independent floating pill dock, magnification, intellihide, and pinned apps")
                 keywords: ["dock", "floating dock", "magnification", "intellihide", "pinned", "pill"]
                 component: Component { DockPanel {} }
+
+                SubPage { key: "dockPanelSettings"; label: qsTr("Panel Settings"); keywords: ["position", "alignment", "dodge", "autohide", "islands", "size"]; Component { DockPanelSettings {} } }
             }
 
             Page {
@@ -293,16 +300,6 @@ QtObject {
             }
 
             Page {
-                key: "overview"
-                label: qsTr("Overview")
-                icon: "view_carousel"
-                status: Config.overview.enabled ? qsTr("Enabled") : qsTr("Disabled")
-                description: qsTr("Window overview, workspace thumbnails, and gesture hot corners")
-                keywords: ["overview", "gestures", "hot corner", "workspaces"]
-                component: Component { OverviewPanel {} }
-            }
-
-            Page {
                 key: "tabSwitcher"
                 label: qsTr("Window Switcher")
                 icon: "view_array"
@@ -331,21 +328,30 @@ QtObject {
                 keywords: ["osd", "volume", "brightness", "pill", "radial", "card", "slider"]
                 component: Component { OsdPanel {} }
             }
+
+            Page {
+                key: "clipboard"
+                label: qsTr("Clipboard")
+                icon: "content_paste"
+                status: qsTr("History limit, clear confirmation, and default panel")
+                description: qsTr("Clipboard history panel, bar icon, and Meta+V target")
+                keywords: ["clipboard", "history", "paste", "cliphist", "bar", "launcher"]
+                component: Component { ClipboardPage {} }
+            }
         },
 
         Category {
             categoryIdx: 3
-            key: "network"
-            label: qsTr("Network & Connectivity")
+            key: "connections"
+            label: qsTr("Connections & Devices")
             icon: "wifi"
-            description: qsTr("Wi-Fi, Bluetooth, network")
+            description: qsTr("Network, Bluetooth, displays, sound")
             defaultPage: "network"
 
             Page {
                 key: "network"
                 label: qsTr("Network")
                 icon: "wifi"
-                section: qsTr("Network")
                 status: Nmcli.activeWifiSsid ? Nmcli.activeWifiSsid : (Nmcli.wifiEnabled ? qsTr("Disconnected") : qsTr("Disabled"))
                 description: qsTr("Wi-Fi, wired ethernet, IPv4 gateways, and VPN tunnel connections")
                 keywords: ["wireless", "internet", "connections", "network", "vpn", "ethernet"]
@@ -361,9 +367,8 @@ QtObject {
                 key: "allNetworks"
                 label: qsTr("All Networks")
                 icon: "network_check"
-                section: qsTr("Network")
                 status: qsTr("%1 available").arg(Nmcli.networks.length)
-                description: qsTr("Scan and connect to available Wi-Fi access points")
+                description: qsTr("Wi-Fi access points in range")
                 keywords: ["list", "available", "scan", "wifi"]
                 component: Component { AllNetworksPage {} }
             }
@@ -372,9 +377,8 @@ QtObject {
                 key: "savedNetworks"
                 label: qsTr("Saved Networks")
                 icon: "history"
-                section: qsTr("Network")
                 status: qsTr("Manage known connections")
-                description: qsTr("Manage remembered Wi-Fi profiles and stored credentials")
+                description: qsTr("Remembered Wi-Fi profiles and stored credentials")
                 keywords: ["remembered", "forget", "profiles"]
                 component: Component { SavedNetworksPage {} }
             }
@@ -383,52 +387,39 @@ QtObject {
                 key: "hotspot"
                 label: qsTr("Hotspot")
                 icon: "wifi_tethering"
-                section: qsTr("Network")
                 status: Nmcli.hotspot.active ? qsTr("Active") : qsTr("Inactive")
-                description: qsTr("Share network connection with other devices via Wi-Fi hotspot")
+                description: qsTr("Wi-Fi hotspot sharing with other devices")
                 keywords: ["hotspot", "tethering", "access point", "share connection"]
                 component: Component { HotspotPage {} }
-            }
-
-            Page {
-                key: "proxy"
-                label: qsTr("Proxy")
-                icon: "vpn_key"
-                section: qsTr("Network")
-                status: qsTr("Network proxy settings")
-                description: qsTr("HTTP, HTTPS, SOCKS, and automatic PAC proxy configurations")
-                keywords: ["proxy", "http", "socks", "pac", "kioslaverc"]
-                component: Component { ProxyPage {} }
             }
 
             Page {
                 key: "bluetooth"
                 label: qsTr("Bluetooth")
                 icon: "bluetooth"
-                section: qsTr("Bluetooth")
                 status: (Bluetooth.defaultAdapter?.enabled ?? false) ? qsTr("Enabled") : qsTr("Disabled")
-                description: qsTr("Manage paired Bluetooth accessories, discoverable visibility, and audio sinks")
+                description: qsTr("Paired Bluetooth accessories, discoverable visibility, and audio sinks")
                 keywords: ["wireless", "devices", "accessories", "bluetooth", "discoverable", "pairable"]
                 component: Component { BluetoothPage {} }
 
                 SubPage { key: "btDeviceInfo"; label: qsTr("Device Info"); keywords: ["battery", "device"]; Component { BtDeviceInfo {} } }
-                SubPage { key: "bluetoothPairing"; label: qsTr("Pair New Device"); keywords: ["pairing", "pair", "search", "bluetooth"]; Component { BluetoothPairing {} } }
+                SubPage { key: "bluetoothPairing"; label: qsTr("Pair new device"); keywords: ["pairing", "pair", "search", "bluetooth"]; Component { BluetoothPairing {} } }
             }
-        },
 
-        Category {
-            categoryIdx: 4
-            key: "displays"
-            label: qsTr("Display & Sound")
-            icon: "monitor"
-            description: qsTr("Displays, audio, notifications")
-            defaultPage: "displays"
+            Page {
+                key: "quickShare"
+                label: qsTr("Quick Share")
+                icon: "near_me"
+                status: qsTr("Send files to nearby devices")
+                description: qsTr("Nearby file sharing over Wi-Fi and Bluetooth to Android and Linux devices")
+                keywords: ["bluetooth", "nearby", "file sharing", "send file", "receive file", "android"]
+                component: Component { QuickSharePage {} }
+            }
 
             Page {
                 key: "displays"
                 label: qsTr("Displays")
                 icon: "display_settings"
-                section: qsTr("Display")
                 status: qsTr("%1 display(s) connected").arg(Displays.outputs.length)
                 description: qsTr("Resolution, refresh rate, orientation, fractional scaling, and HDR")
                 keywords: ["displays", "scale", "fractional", "zoom", "hidpi", "screen", "rotation", "hdr"]
@@ -441,7 +432,6 @@ QtObject {
                 key: "audio"
                 label: qsTr("Audio")
                 icon: "volume_up"
-                section: qsTr("Sound & Audio")
                 status: Audio.muted ? qsTr("Muted") : qsTr("%1%").arg(Math.round(Audio.volume * 100))
                 description: qsTr("Output speakers, input microphones, master volume, and balances")
                 keywords: ["speakers", "output", "volume", "playback", "sink", "microphone", "recording"]
@@ -451,12 +441,30 @@ QtObject {
                 SubPage { key: "soundEffects"; label: qsTr("Sounds"); keywords: ["sfx", "feedback", "camera", "screen lock", "sounds"]; Component { SoundEffectsPage {} } }
                 SubPage { key: "notificationSilencing"; label: qsTr("Muted Apps"); keywords: ["silence", "mute", "muted", "turn off notifications", "hide notifications"]; Component { NotificationSilencingPage {} } }
             }
+        },
+
+        Category {
+            categoryIdx: 4
+            key: "services"
+            label: qsTr("Services")
+            icon: "notifications"
+            description: qsTr("Notifications, calendar, integrations")
+            defaultPage: "services"
+
+            Page {
+                key: "services"
+                label: qsTr("System Services")
+                icon: "build"
+                status: qsTr("Lyrics, GPU, and system integration")
+                description: qsTr("Background services, cava audio visualizer, GPU monitors, and systemd daemons")
+                keywords: ["daemons", "systemd", "tuning", "visualiser", "microphone", "cava"]
+                component: Component { ServicesPage {} }
+            }
 
             Page {
                 key: "notificationPreferences"
-                label: qsTr("Notification Behaviour")
+                label: qsTr("Notification Behavior")
                 icon: "notifications"
-                section: qsTr("Notifications")
                 status: qsTr("Popup corner, timeout, and display behavior")
                 description: qsTr("Notification banners, positions, timeouts, toasts, and focus sessions")
                 keywords: ["notifications", "fullscreen", "position", "timeout", "taskbar"]
@@ -467,21 +475,41 @@ QtObject {
                 SubPage { key: "focus"; label: qsTr("Focus Sessions"); keywords: ["do not disturb", "dnd", "schedule", "focus", "quiet"]; Component { FocusPage {} } }
                 SubPage { key: "notifications"; label: qsTr("Notifications"); keywords: ["history", "alerts"]; Component { NotificationsPage {} } }
             }
-        },
 
-        Category {
-            categoryIdx: 5
-            key: "utilities"
-            label: qsTr("Utilities & Tools")
-            icon: "build"
-            description: qsTr("Utilities panel, toggles, game mode, AI")
-            defaultPage: "gameMode"
+            Page {
+                key: "calendar"
+                label: qsTr("Calendar")
+                icon: "calendar_today"
+                status: qsTr("Sync calendar events and accounts")
+                description: qsTr("Google, Nextcloud, and local ICS calendar sync with taskbar popout")
+                keywords: ["agenda", "events", "ics", "ical", "google", "nextcloud", "reminder"]
+                component: Component { CalendarPage {} }
+            }
+
+            Page {
+                key: "arpc"
+                label: qsTr("Discord Rich Presence")
+                icon: "sports_esports"
+                status: qsTr("Broadcast your activity to Discord")
+                description: qsTr("System media playback and active games on Discord")
+                keywords: ["discord", "steamgriddb", "activity", "arpc", "rpc"]
+                component: Component { ArpcPage {} }
+            }
+
+            Page {
+                key: "ai"
+                label: qsTr("AI Assistant")
+                icon: "smart_toy"
+                status: qsTr("Models, providers, and parameters")
+                description: qsTr("Ollama local models, Claude accounts, and API provider configurations")
+                keywords: ["claude", "ai", "llm", "cli", "assistant", "accounts", "providers", "ollama", "openai"]
+                component: Component { AiSettingsPage {} }
+            }
 
             Page {
                 key: "gameMode"
                 label: qsTr("Game Mode")
                 icon: "sports_esports"
-                section: qsTr("Performance")
                 status: qsTr("Auto-enable rules and performance overrides")
                 description: qsTr("Performance mode, window rule targets, and GPU profile boosts")
                 keywords: ["hyprland overrides", "performance", "games", "game mode"]
@@ -490,46 +518,84 @@ QtObject {
                 SubPage { key: "gameModeTargets"; label: qsTr("Auto-enable rules"); keywords: ["game mode", "rules", "target windows"]; Component { GameModeTargetsPage {} } }
             }
 
+        },
+
+        Category {
+            categoryIdx: 5
+            key: "system"
+            label: qsTr("System")
+            icon: "settings_suggest"
+            description: qsTr("Session, health, language, accessibility, storage")
+            defaultPage: "session"
+
             Page {
-                key: "quickShare"
-                label: qsTr("Quick Share")
-                icon: "near_me"
-                section: qsTr("File sharing")
-                status: qsTr("Send files to nearby devices")
-                description: qsTr("Nearby file sharing over Wi-Fi and Bluetooth to Android and Linux devices")
-                keywords: ["bluetooth", "nearby", "file sharing", "send file", "receive file", "android"]
-                component: Component { QuickSharePage {} }
+                key: "shellHealth"
+                label: qsTr("Shell health")
+                icon: "health_and_safety"
+                status: qsTr("Overall health, one-click fixes, recovery, and checks by area")
+                description: qsTr("See the shell's health at a glance, fix issues with one click or open where they belong, and understand restarts, safe mode, and config problems")
+                keywords: ["doctor", "check", "checks", "fix", "diagnose", "crash", "recovery", "safe mode", "diagnostics", "health", "report", "log", "dashboard", "repair", "config"]
+                component: Component { ShellHealthPage {} }
             }
 
             Page {
-                key: "clipboard"
-                label: qsTr("Clipboard")
-                icon: "content_paste"
-                section: qsTr("Tools")
-                status: qsTr("History limit, clear confirmation, and default panel")
-                description: qsTr("Clipboard history panel, bar icon, and Meta+V target")
-                keywords: ["clipboard", "history", "paste", "cliphist", "bar", "launcher"]
-                component: Component { ClipboardPage {} }
+                key: "session"
+                label: qsTr("Session")
+                icon: "power_settings_new"
+                status: qsTr("Power, lock, and logout options")
+                description: qsTr("Shutdown, restart, sleep, hibernate, lock screen, and logout controls")
+                keywords: ["power", "shutdown", "logout", "reboot", "hibernate"]
+                component: Component { SessionPage {} }
             }
 
             Page {
-                key: "ai"
-                label: qsTr("AI Assistant")
-                icon: "smart_toy"
-                section: qsTr("AI")
-                status: qsTr("Models, providers, and parameters")
-                description: qsTr("Ollama local models, Claude accounts, and API provider configurations")
-                keywords: ["claude", "ai", "llm", "cli", "assistant", "accounts", "providers", "ollama", "openai"]
-                component: Component { AiSettingsPage {} }
+                key: "language"
+                label: qsTr("Language & Region")
+                icon: "language"
+                status: qsTr("System locale, spellcheck, and formats")
+                description: qsTr("Display language, regional formats, timezones, and spellcheck options")
+                keywords: ["locale", "translation", "ui", "clock", "timezone", "format"]
+                component: Component { LanguageAndRegion {} }
             }
+
+            Page {
+                key: "accessibility"
+                label: qsTr("Accessibility")
+                icon: "accessibility_new"
+                status: qsTr("Vision, hearing, and interaction aids")
+                description: qsTr("Font scale, motion reduction, color filters, and screen reader assistance")
+                keywords: ["font scale", "reduce motion", "magnifier", "invert colors", "color filters", "screen reader", "a11y"]
+                component: Component { AccessibilityPage {} }
+            }
+
+            Page {
+                key: "storage"
+                label: qsTr("Storage")
+                icon: "storage"
+                status: qsTr("Mount points, free space, and drives")
+                description: qsTr("Disks, partition free space, mount points, and removable drives")
+                keywords: ["mount", "usb", "disk", "partition", "filesystem", "drive", "unmount", "eject"]
+                component: Component { StoragePage {} }
+            }
+
+            Page {
+                key: "about"
+                label: qsTr("About")
+                icon: "info"
+                status: qsTr("System specifications and versions")
+                description: qsTr("Hardware specs, kernel release, Quickshell version, and license details")
+                keywords: ["hardware", "specs", "cpu", "ram", "caelestia", "quickshell", "release", "uninstall"]
+                component: Component { AboutPage {} }
+            }
+
         },
 
         Category {
             categoryIdx: 6
             key: "apps"
-            label: qsTr("Applications & Shortcuts")
+            label: qsTr("Applications")
             icon: "apps"
-            description: qsTr("Default apps, shortcuts")
+            description: qsTr("Default apps, installed apps, shortcuts")
             defaultPage: "apps"
 
             Page {
@@ -547,7 +613,7 @@ QtObject {
                 label: qsTr("All Apps")
                 icon: "list_alt"
                 status: qsTr("Browse and manage desktop apps")
-                description: qsTr("Inspect installed applications, launcher favorites, and uninstalled items")
+                description: qsTr("Installed applications, launcher favorites, and uninstalled items")
                 keywords: ["installed", "list", "all apps", "uninstall", "favorites", "hidden"]
                 component: Component { AllApps {} }
 
@@ -559,7 +625,7 @@ QtObject {
                 label: qsTr("Keyboard Shortcuts")
                 icon: "keyboard"
                 status: qsTr("View and configure shell keybindings")
-                description: qsTr("Configure system hotkeys, window management keys, and custom scripts")
+                description: qsTr("System hotkeys, window management keys, and custom scripts")
                 keywords: ["global", "keys", "hotkeys", "keybinds", "shortcuts", "custom keybinds"]
                 component: Component { ShortcutManagerPage {} }
             }
@@ -567,129 +633,6 @@ QtObject {
 
         Category {
             categoryIdx: 7
-            key: "services"
-            label: qsTr("System & Services")
-            icon: "settings_suggest"
-            description: qsTr("Session, services, storage, about")
-            defaultPage: "session"
-
-            Page {
-                key: "session"
-                label: qsTr("Session")
-                icon: "power_settings_new"
-                section: qsTr("System")
-                status: qsTr("Power, lock, and logout options")
-                description: qsTr("Shutdown, restart, sleep, hibernate, lock screen, and logout controls")
-                keywords: ["power", "shutdown", "logout", "reboot", "hibernate"]
-                component: Component { SessionPage {} }
-            }
-
-            Page {
-                key: "services"
-                label: qsTr("System Services")
-                icon: "build"
-                section: qsTr("System")
-                status: qsTr("Lyrics, GPU, and system integration")
-                description: qsTr("Background services, cava audio visualizer, GPU monitors, and systemd daemons")
-                keywords: ["daemons", "systemd", "tuning", "visualiser", "microphone", "cava"]
-                component: Component { ServicesPage {} }
-            }
-
-            Page {
-                key: "language"
-                label: qsTr("Language & Region")
-                icon: "language"
-                section: qsTr("System")
-                status: qsTr("System locale, spellcheck, and formats")
-                description: qsTr("Display language, regional formats, timezones, and spellcheck options")
-                keywords: ["locale", "translation", "ui", "clock", "timezone", "format"]
-                component: Component { LanguageAndRegion {} }
-            }
-
-            Page {
-                key: "accessibility"
-                label: qsTr("Accessibility")
-                icon: "accessibility_new"
-                section: qsTr("System")
-                status: qsTr("Vision, hearing, and interaction aids")
-                description: qsTr("Font scale, motion reduction, color filters, and screen reader assistance")
-                keywords: ["font scale", "reduce motion", "magnifier", "invert colours", "colour filters", "screen reader", "a11y"]
-                component: Component { AccessibilityPage {} }
-            }
-
-            Page {
-                key: "storage"
-                label: qsTr("Storage")
-                icon: "storage"
-                section: qsTr("System")
-                status: qsTr("Mount points, free space, and drives")
-                description: qsTr("Inspect disks, partition free space, mount points, and eject removable drives")
-                keywords: ["mount", "usb", "disk", "partition", "filesystem", "drive", "unmount", "eject"]
-                component: Component { StoragePage {} }
-            }
-
-            Page {
-                key: "about"
-                label: qsTr("About")
-                icon: "info"
-                section: qsTr("System")
-                status: qsTr("System specifications and versions")
-                description: qsTr("Hardware specs, kernel release, Quickshell shell version, and license details")
-                keywords: ["hardware", "specs", "cpu", "ram", "caelestia", "quickshell", "release", "uninstall"]
-                component: Component { AboutPage {} }
-            }
-
-            Page {
-                key: "arpc"
-                label: qsTr("Discord Rich Presence")
-                icon: "sports_esports"
-                section: qsTr("Services")
-                status: qsTr("Broadcast your activity to Discord")
-                description: qsTr("Connect system media playback and active games to Discord rich presence")
-                keywords: ["discord", "steamgriddb", "activity", "arpc", "rpc"]
-                component: Component { ArpcPage {} }
-            }
-
-            Page {
-                key: "calendar"
-                label: qsTr("Calendar")
-                icon: "calendar_today"
-                section: qsTr("Services")
-                status: qsTr("Sync calendar events and accounts")
-                description: qsTr("Google, Nextcloud, and local ICS calendar sync with taskbar popout")
-                keywords: ["agenda", "events", "ics", "ical", "google", "nextcloud", "reminder"]
-                component: Component { CalendarPage {} }
-            }
-
-            Page {
-                key: "startup"
-                label: qsTr("Startup Applications")
-                icon: "rocket_launch"
-                section: qsTr("Services")
-                status: qsTr("Manage apps launched upon login")
-                description: qsTr("Configure autostart programs, services, and background scripts on login")
-                keywords: ["login", "startup", "autostart", "boot", "session"]
-                component: Component { AutostartPage {} }
-
-                SubPage { key: "startupAppPicker"; label: qsTr("Add to startup"); keywords: ["add", "application", "login"]; Component { AutostartAppPicker {} } }
-            }
-
-            Page {
-                key: "plugins"
-                label: qsTr("Plugins")
-                icon: "extension"
-                section: qsTr("Services")
-                status: qsTr("Manage installed extensions and add-ons")
-                description: qsTr("Configure, enable, or disable Caelestia shell plugins and extensions")
-                keywords: ["extensions", "addons", "plugins"]
-                component: Component { PluginsPage {} }
-            }
-        },
-
-        // Its own entry at the foot of the list: the one thing in the window that changes
-        // the window, and the one most often wanted, so it is not a page inside a section.
-        Category {
-            categoryIdx: 8
             key: "updates"
             label: qsTr("Updates")
             icon: "system_update"
@@ -701,11 +644,37 @@ QtObject {
                 key: "updates"
                 label: qsTr("Updates")
                 icon: "system_update"
-                section: qsTr("Updates")
                 status: qsTr("Check for package and system updates")
                 description: qsTr("Pacman, flatpak, firmware updates, and Caelestia shell version upgrades")
                 keywords: ["upgrade", "packages", "pacman", "dnf", "apt", "firmware"]
                 component: Component { UpdatesPage {} }
+            }
+        },
+
+        Category {
+            categoryIdx: 8
+            key: "plugins"
+            label: qsTr("Plugins")
+            icon: "extension"
+            description: qsTr("Installed extensions and the plugin store")
+            defaultPage: "plugins"
+            singlePage: true
+
+            Page {
+                key: "plugins"
+                label: qsTr("Plugins")
+                icon: "extension"
+                status: qsTr("Manage installed extensions and add-ons")
+                description: qsTr("Caelestia shell plugins and extensions")
+                keywords: ["extensions", "addons", "plugins"]
+                component: Component { PluginsPage {} }
+
+                SubPage {
+                    key: "pluginDetail"
+                    label: qsTr("Plugin")
+                    keywords: ["plugin", "extension", "capabilities", "permissions"]
+                    component: Component { PluginDetailPage {} }
+                }
             }
         }
     ]
@@ -725,7 +694,7 @@ QtObject {
     function collectAllPagesForCategory(catIdx: int): var {
         const cat = categories[catIdx];
         if (!cat) return [];
-        const list = cat.singlePage ? [] : [root.hubSubPage];
+        const list = [];
         for (let i = 0; i < cat.pages.length; i++) {
             const p = cat.pages[i];
             list.push(p);
@@ -738,26 +707,19 @@ QtObject {
         return list;
     }
 
-    function isSinglePageCategory(idx: int): bool {
-        return idx >= 0 && idx < categories.length && categories[idx].singlePage;
-    }
-
     function defaultPageForCategory(idx: int): string {
-        return (idx >= 0 && idx < categories.length) ? categories[idx].defaultPage : "hub";
+        return (idx >= 0 && idx < categories.length) ? categories[idx].defaultPage : "";
     }
 
-    function parentPageFor(catIdx: int, pageKey: string): string {
+    function isRootPage(catIdx: int, pageKey: string): bool {
         const cat = categories[catIdx];
-        if (!cat || !pageKey) return pageKey;
+        if (!cat || !pageKey)
+            return false;
         for (let i = 0; i < cat.pages.length; i++) {
-            const page = cat.pages[i];
-            if (page.key === pageKey) return pageKey;
-            const subs = page.subPages || [];
-            for (let j = 0; j < subs.length; j++) {
-                if (subs[j].key === pageKey) return page.key;
-            }
+            if (cat.pages[i].key === pageKey)
+                return true;
         }
-        return pageKey;
+        return false;
     }
 
     function categoryIdxForKey(key: string): int {

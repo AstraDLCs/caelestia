@@ -31,6 +31,22 @@ constexpr qint64 kSharingGraceMs = 5000;
     return sharingSinceMs != 0 && nowMs - sharingSinceMs >= kSharingGraceMs;
 }
 
+[[nodiscard]] bool isWhitelistedCaptureName(const QString& name) {
+    static const QStringList s_whitelist = {
+        u"quickshell"_s,
+        u"caelestia-shell"_s,
+        u"com.dec05eba.gpu_screen_recorder"_s,
+        u"gpu-screen-recorder"_s,
+        u"gpu_screen_recorder"_s,
+        u"gpu screen recorder"_s,
+    };
+    const QString normalized = name.trimmed().toLower();
+    if (s_whitelist.contains(normalized)) {
+        return true;
+    }
+    return normalized.contains(u"gpu-screen-recorder"_s) || normalized.contains(u"gpu_screen_recorder"_s);
+}
+
 } // namespace
 
 class PipewireStreamWatcherPrivate;
@@ -55,8 +71,8 @@ bool TrackedNode::looksLikeShare() const {
         if (mediaName.isEmpty()) {
             return false;
         }
-        // Exclude internal quickshell / caelestia-shell previews and KDE screencast helpers
-        if (nodeName == u"quickshell"_s || nodeName == u"caelestia-shell"_s) {
+        // Exclude internal previews, the shell's own recorders, and KDE screencast helpers
+        if (isWhitelistedCaptureName(nodeName) || isWhitelistedCaptureName(mediaName)) {
             return false;
         }
         return !mediaName.startsWith(u"plasma-screencast-"_s);

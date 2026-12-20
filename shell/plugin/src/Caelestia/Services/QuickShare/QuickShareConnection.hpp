@@ -40,12 +40,10 @@ public:
     /// and a user who has not compared them has not agreed that this peer is the device
     /// they picked, so nothing leaves until they say it matches.
     void confirmSend();
-    /// Ends the connection without reporting it as a failure: the user changed their mind.
     void cancel();
 
     QString incomingFileName() const { return m_incomingFileName; }
 
-    /// Where a received file was written. Empty until the last chunk arrives.
     QString incomingFilePath() const { return m_incomingFilePath; }
 
     QString deviceName() const { return m_deviceName; }
@@ -55,9 +53,7 @@ signals:
     void transferRequested(const QString& fileName, qint64 fileSize);
     void pinCodeReady(const QString& pinCode);
     void transferProgress(qint64 bytesSent, qint64 bytesTotal);
-    /// The transfer ended, successfully or not. Emitted once per connection.
     void transferFinished(bool success);
-    /// The socket is gone. The service drops its handle on this.
     void closed();
 
 private slots:
@@ -71,14 +67,9 @@ private:
     class PayloadAssembler {
     public:
         enum class Result {
-            /// The chunk does not continue a payload; nothing was kept.
             Ignored,
-            /// The chunk was kept and the payload is not whole yet.
             Pending,
-            /// The last chunk landed. `payload` holds the whole thing and the
-            /// assembler has already let it go.
             Complete,
-            /// The chunk would take the assembler past its budget.
             Refused,
         };
 
@@ -117,8 +108,6 @@ private:
     void handlePayloadTransfer(const location::nearby::connections::PayloadTransferFrame& packet);
     void handleFileChunk(const location::nearby::connections::PayloadTransferFrame& packet, const QByteArray& body);
     void handleByteChunk(const location::nearby::connections::PayloadTransferFrame& packet, const QByteArray& body);
-    /// Opens the destination for an accepted transfer. False (with the transfer
-    /// already failed and reported) when no file could be created.
     bool openIncomingFile();
     void finishIncomingFile();
 
@@ -126,8 +115,6 @@ private:
     void sendConnectionResponse();
     void sendDisconnection();
     void sendFilePayload();
-    /// Keeps the socket's write buffer fed while it drains, so sending a file
-    /// neither blocks the shell nor holds the whole file in memory.
     void pumpOutgoingFile();
     void sendPayloadChunk(qint64 payloadId,
         location::nearby::connections::PayloadTransferFrame::PayloadHeader::PayloadType type, qint64 totalSize,
@@ -168,8 +155,6 @@ private:
     bool m_peerAccepted = false;
     /// Ends a connection that stops making progress.
     QTimer* m_idleTimer = nullptr;
-    /// The destination file, written as chunks arrive so a large transfer never
-    /// sits in memory. Only open while a file is arriving.
     QFile m_incomingHandle;
     QString m_incomingSavedPath;
     qint64 m_incomingOffset = 0;
@@ -181,7 +166,6 @@ private:
     qint64 m_outgoingFileSize = 0;
     qint64 m_outgoingOffset = 0;
     QFile m_outgoingFile;
-    /// The file and its trailer are on the wire; only the socket draining is left.
     bool m_outgoingFileQueued = false;
 
     PayloadAssembler m_payloads;

@@ -86,4 +86,8 @@ Singleton {
     function percent(val: var): string {
         return `${Math.round(val ?? 0)}%`;
     }
+
+    function percentOne(val: var): string {
+        return `${((val ?? 0) * 100).toFixed(1)}%`;
+    }
 }

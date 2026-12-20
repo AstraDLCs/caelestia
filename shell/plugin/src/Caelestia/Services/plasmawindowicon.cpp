@@ -26,8 +26,6 @@ Q_LOGGING_CATEGORY(logPlasmaWindowIcon, "caelestia.services.plasmawindowicon");
 QImage largestPixmap(const QIcon& icon) {
     const auto sizes = icon.availableSizes();
 
-    //  Ref #759. Discard any icons that are not raw pixel data.
-    // (the pipe is for raw pixel data, not theme lookups.)
     if (sizes.isEmpty() && !icon.name().isEmpty()) {
         return {};
     }
@@ -160,9 +158,6 @@ void PlasmaWindowIcon::deliver(const QString& uuid, const QByteArray& payload) {
     const auto path = cacheRoot + QStringLiteral("/") + digest + QStringLiteral(".png");
 
     if (!QFile::exists(path)) {
-        // The name is a digest anyone can compute, so a file already sitting there may be
-        // a link to somewhere else. QSaveFile writes beside it and renames over the name,
-        // which replaces the link instead of following it.
         QDir().mkpath(cacheRoot);
         QSaveFile file(path);
         if (!file.open(QIODevice::WriteOnly) || file.write(png) != png.size() || !file.commit()) {

@@ -1,21 +1,27 @@
 name: Label issue type
 
-# Every issue carries exactly one type label: bug, feature, or help me. A type
-# label is never replaced, so re-running on edits is safe, and an issue a human
-# already typed is left alone.
 on:
   issues:
     types: [opened, edited]
 
-permissions:
-  issues: write
+permissions: {}
+
+concurrency:
+  group: label-issue-type-${{ github.event.issue.number }}
+  cancel-in-progress: true
 
 jobs:
   label:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - name: Apply a type label
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -25,21 +31,28 @@ jobs:
         run: |
           set -euo pipefail
 
-          # Read the payload with jq rather than through a workflow
-          # expression: issue bodies contain quotes, backticks and newlines,
-          # and the round-trip mangles them.
+          action="$(jq -r '.action' "$EVENT_PATH")"
           title="$(jq -r '.issue.title' "$EVENT_PATH")"
           body_file="$(mktemp)"
           trap 'rm -f "$body_file"' EXIT
           jq -r '.issue.body // ""' "$EVENT_PATH" > "$body_file"
 
+          triage_args=()
+          if [[ "$action" == "opened" ]]; then
+            triage_args=(--add-label "needs triage")
+          fi
+
           if jq -e '.issue.labels[]
                    | select(.name == "bug" or .name == "feature" or .name == "help me")' \
                "$EVENT_PATH" > /dev/null; then
             echo "issue already carries a type label, leaving it alone"
+            if [[ "$action" == "opened" ]] &&
+               ! jq -e '.issue.labels[] | select(.name == "needs triage")' "$EVENT_PATH" > /dev/null; then
+              gh issue edit "$ISSUE_NUMBER" --repo "$REPO" "${triage_args[@]}"
+            fi
             exit 0
           fi
 
           label="$(bash .github/scripts/classify_issue_type.sh "$title" < "$body_file")"
           echo "applying type label: ${label}"
-          gh issue edit "$ISSUE_NUMBER" --repo "$REPO" --add-label "$label"
+          gh issue edit "$ISSUE_NUMBER" --repo "$REPO" --add-label "$label" "${triage_args[@]}"

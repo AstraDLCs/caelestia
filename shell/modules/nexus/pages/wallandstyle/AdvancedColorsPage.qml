@@ -40,7 +40,6 @@ PageBase {
     property real intensityPosition: Colours.intensityFraction
     property bool draggingIntensity: false
 
-    /// The hour of an "HH:MM" config value, for the steppers.
     function schemeHour(time: string): int {
         const minutes = Solar.parseTime(time);
         return minutes < 0 ? 0 : Math.floor(minutes / 60);
@@ -76,16 +75,12 @@ PageBase {
             Layout.preferredHeight: Tokens.spacing.small
         }
 
-        SectionHeader {
-            text: qsTr("Theme Automation")
-        }
-
-        ColumnLayout {
+        SettingsSection {
+            title: qsTr("Theme Automation")
             Layout.fillWidth: true
             spacing: 0
 
             ToggleRow {
-                first: true
                 text: qsTr("Smart color scheme")
                 subtext: qsTr("Automatically select color variants and theme mode")
                 reset: ({ node: GlobalConfig.services, setting: "smartScheme" })
@@ -129,7 +124,6 @@ PageBase {
             StepperRow {
                 visible: GlobalConfig.services.autoSchemeEnabled && GlobalConfig.services.autoSchemeMode === "fixed"
                 Layout.topMargin: Tokens.spacing.extraSmall / 2
-                last: true
                 label: qsTr("Dark mode hour")
                 subtext: qsTr("Switches at %1, also used when sunrise and sunset are unavailable").arg(GlobalConfig.services.autoSchemeDarkTime)
                 reset: ({ node: GlobalConfig.services, setting: "autoSchemeDarkTime" })
@@ -140,51 +134,46 @@ PageBase {
             }
         }
 
-        SectionHeader {
-            text: qsTr("Theme mode")
+        SettingsSection {
+            title: qsTr("Theme mode")
+
+            SelectRow {
+                enabled: !GlobalConfig.services.autoSchemeEnabled
+                label: qsTr("Mode")
+                subtext: enabled ? qsTr("Switch the color scheme between light and dark") : qsTr("Managed by the automatic light and dark schedule")
+                menuItems: root.modeItems
+                active: root.modeItems.find(i => i.value === (Colours.light ? "light" : "dark"))
+                onSelected: item => Colours.setMode(item.value)
+            }
         }
 
-        SelectRow {
-            first: true
-            last: true
-            enabled: !GlobalConfig.services.autoSchemeEnabled
-            label: qsTr("Mode")
-            subtext: enabled ? qsTr("Switch the color scheme between light and dark") : qsTr("Managed by the automatic light and dark schedule")
-            menuItems: root.modeItems
-            active: root.modeItems.find(i => i.value === (Colours.light ? "light" : "dark"))
-            onSelected: item => Colours.setMode(item.value)
-        }
+        SettingsSection {
+            title: qsTr("Palette")
 
-        SectionHeader {
-            text: qsTr("Palette")
-        }
-
-        SliderRow {
-            first: true
-            last: true
-            enabled: Colours.scheme === "dynamic"
-            label: qsTr("Color intensity")
-            subtext: enabled ? qsTr("Chroma of the wallpaper-derived palette, at 100% by default") : qsTr("%1 keeps its own colors, so this does not apply").arg(Colours.scheme)
-            valueLabel: Math.round(value * Colours.maxIntensity * 100) + "%"
-            value: root.intensityPosition
-            // Custom reset: intensity lives in Colours, not in a config node
-            reset: ({
-                customGet: () => root.intensityPosition,
-                customDef: 0.5,
-                customSet: v => {
+            SliderRow {
+                enabled: Colours.scheme === "dynamic"
+                label: qsTr("Color intensity")
+                subtext: enabled ? qsTr("Chroma of the wallpaper-derived palette, at 100% by default") : qsTr("%1 keeps its own colors, so this does not apply").arg(Colours.scheme)
+                valueLabel: Math.round(value * Colours.maxIntensity * 100) + "%"
+                value: root.intensityPosition
+                reset: ({
+                    customGet: () => root.intensityPosition,
+                    customDef: 0.5,
+                    customSet: v => {
+                        root.intensityPosition = v;
+                        Colours.setIntensity(v);
+                    }
+                })
+                onInteraction: root.draggingIntensity = true
+                onMoved: v => {
+                    if (root.draggingIntensity)
+                        root.intensityPosition = v;
+                }
+                onReleased: v => {
+                    root.draggingIntensity = false;
                     root.intensityPosition = v;
                     Colours.setIntensity(v);
                 }
-            })
-            onInteraction: root.draggingIntensity = true
-            onMoved: v => {
-                if (root.draggingIntensity)
-                    root.intensityPosition = v;
-            }
-            onReleased: v => {
-                root.draggingIntensity = false;
-                root.intensityPosition = v;
-                Colours.setIntensity(v);
             }
         }
     }

@@ -15,9 +15,6 @@ Singleton {
     readonly property string toolCallStart: "<" + "tool_call" + ">"
     readonly property string toolCallEnd: "</" + "tool_call" + ">"
 
-    // Bookkeeping for one tool batch: how many dispatched tools are still
-    // outstanding and what has come back so far. The assistant resets this
-    // before dispatching and receives the batch via onAllToolsFinished.
     property int runningToolsCount: 0
     property string accumulatedToolResults: ""
     property string accumulatedToolImage: ""
@@ -38,8 +35,6 @@ Singleton {
             "version": ["version"]
         })
 
-    // Assigned by the assistant: function(results, imageB64OrNull).
-    // Fired once every dispatched tool has reported back.
     property var onAllToolsFinished: null
 
     function reset() {

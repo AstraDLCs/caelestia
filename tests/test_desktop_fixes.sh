@@ -21,10 +21,6 @@ have_node() {
 
 test_a_smaller_grid_keeps_every_item_when_it_has_room_for_all_of_them() {
     have_node || { skip_test "node is not installed"; return 0; }
-    # Eight icons and a 2x2 widget scattered over a 6x5 grid, which then
-    # shrinks to 4x3: exactly 12 cells for 12 cells of items. Keeping each item
-    # where it was and filling the gaps leaves one icon without a cell, packing
-    # them all again does not.
     check_engine_js "fitIntoGrid must pack again when that leaves fewer items outside" '
 const spans = { w1: { w: 2, h: 2 } };
 const positions = {
@@ -124,7 +120,6 @@ EOF
     assert_contains "$(cat "$tmp/config/skwd-wall-v2/config.json")" "SKWD_WALLD=1 PATH=" \
         "post-processing command should have SKWD_WALLD=1 prepended"
 
-    # Test idempotency
     (
         export XDG_CONFIG_HOME="$tmp/config"
         bash "$task"
@@ -152,6 +147,14 @@ test_desktop_grid_and_overlay_use_exclusive_zone_to_prevent_hover_shift() {
         "edit mode overlay barZone must reference exclusiveZone instead of visualThickness"
     assert_file_not_contains "$edit_mode_overlay" '?.visualThickness' \
         "edit mode overlay must not read visualThickness which changes on mouse hover"
+}
+
+test_toggling_desktop_icons_rebuilds_the_entries() {
+    local desktop_icons="$REPO_ROOT/shell/modules/background/DesktopIcons.qml"
+    assert_file_contains "$desktop_icons" 'onIconsEnabledChanged:' \
+        "the icon visibility toggle must react to the setting"
+    assert_contains "$(sed -n '/onIconsEnabledChanged:/,/^    }/p' "$desktop_icons")" 'Qt.callLater(root.syncEntries);' \
+        "re-enabling desktop icons must repopulate the entries without a shell restart"
 }
 
 run_tests

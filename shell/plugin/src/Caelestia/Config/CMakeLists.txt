@@ -44,3 +44,14 @@ target_link_libraries(caelestia-config PUBLIC
     caelestia-core
     caelestia-settings
 )
+option(CAELESTIA_FAST_CONFIG_METATYPES
+    "Compile Caelestia.Config's generated moc and type-registration TUs at -O0" ON)
+if(CAELESTIA_FAST_CONFIG_METATYPES)
+    foreach(generated
+            "${CMAKE_CURRENT_BINARY_DIR}/caelestia-config_autogen/mocs_compilation.cpp"
+            "${CMAKE_CURRENT_BINARY_DIR}/caelestia-config_qmltyperegistrations.cpp")
+        set_source_files_properties("${generated}" PROPERTIES
+            COMPILE_OPTIONS -O0
+            SKIP_PRECOMPILE_HEADERS ON)
+    endforeach()
+endif()

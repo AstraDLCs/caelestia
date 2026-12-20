@@ -10,6 +10,7 @@ import qs.components.controls
 import qs.components.images
 import qs.services
 import qs.utils
+import "sessionLabels.js" as SessionLabels
 
 Column {
     id: root
@@ -27,8 +28,6 @@ Column {
         changeUser: qsTr("Switch user")
     })
 
-    // Localised labels vary a lot in width ("Log out" vs "Перезагрузка"), so the
-    // buttons share the width of the longest one instead of a fixed square.
     readonly property real buttonWidth: {
         let maxW = Tokens.sizes.session.button;
         for (let i = 0; i < entriesRepeater.count; i++) {
@@ -40,11 +39,7 @@ Column {
     }
 
     function resolvedLabel(entry: var): string {
-        if (!entry)
-            return "";
-        if (entry.label && entry.label.length > 0)
-            return entry.label;
-        return root.defaultLabels[entry.id] ?? "";
+        return SessionLabels.resolve(entry, root.defaultLabels);
     }
 
     function resolvedIcon(entry: var): string {
@@ -166,21 +161,40 @@ Column {
             id: mediaComponent
 
             Item {
+                id: mediaItem
+
                 readonly property bool useDino: GlobalConfig.general.caelestiaMode && entryDelegate.modelData?.id === "gif" && !(entryDelegate.modelData?.media)
                 readonly property string mediaSource: useDino ? "root:/assets/dino.gif" : root.resolvedMedia(entryDelegate.modelData)
+                readonly property string mediaLabel: root.resolvedLabel(entryDelegate.modelData)
+                readonly property bool hasCustomLabel: mediaLabel.length > 0 && (entryDelegate.modelData?.label ?? "") !== "Session animation" && mediaLabel !== qsTr("Session animation")
 
                 implicitWidth: root.buttonWidth
-                implicitHeight: Tokens.sizes.session.button
+                implicitHeight: mediaColumn.implicitHeight
 
-                MediaView {
+                Column {
+                    id: mediaColumn
+
                     anchors.centerIn: parent
-                    width: Tokens.sizes.session.button
-                    height: Tokens.sizes.session.button
-                    path: parent.mediaSource
-                    speed: Config.general.sessionGifSpeed
-                    playing: root.visible && visible
-                    colourise: parent.useDino
-                    visible: parent.mediaSource !== ""
+                    spacing: Tokens.spacing.extraSmall
+
+                    MediaView {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: Tokens.sizes.session.button
+                        height: Tokens.sizes.session.button
+                        path: mediaItem.mediaSource
+                        speed: Config.general.sessionGifSpeed
+                        playing: root.visible && visible
+                        colourise: mediaItem.useDino
+                        visible: mediaItem.mediaSource !== ""
+                    }
+
+                    StyledText {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        visible: !mediaItem.useDino && mediaItem.hasCustomLabel
+                        text: mediaItem.mediaLabel
+                        color: Colours.palette.m3onSurface
+                        font: Tokens.font.body.small
+                    }
                 }
             }
         }

@@ -6,8 +6,6 @@
 if [[ -z "${CAELESTIA_ESCAPE_SOURCED:-}" ]]; then
 CAELESTIA_ESCAPE_SOURCED=1
 
-# js_string escapes everything outside [A-Za-z0-9/._:-] as \uXXXX, giving a
-# JavaScript string literal that is safe inside a QML script.
 js_string() {
     local text="$1" out="" i ch code
 
@@ -30,7 +28,6 @@ js_string() {
     printf '%s' "$out"
 }
 
-# sed_replacement escapes a value for the replacement half of a sed expression.
 # A line break cannot be escaped — sed reads it as the start of another command,
 # and GNU's `e` flag would then run it — so such a value is refused and the caller
 # is expected to skip the edit.

@@ -9,8 +9,6 @@
 
 namespace caelestia::services {
 
-/// One org_kde_plasma_window handle, held for as long as something has a use
-/// for the window it names.
 class PlasmaWindowHandle : public QObject, public QtWayland::org_kde_plasma_window {
     Q_OBJECT
 
@@ -55,12 +53,8 @@ public:
 
     QStringList activities() const { return m_activities; }
 
-    /// Whether KWin has sent this window's state. Until then it reads as an
-    /// unminimised, empty window at the origin.
     bool hasInitialState() const { return m_hasInitialState; }
 
-    /// Sets or clears one window state flag.
-    ///
     /// The protocol request carries a flags bitfield (which states are being
     /// touched) and a state bitfield (their new values), so clearing a flag is
     /// flags=flag, state=0. Passing flags=0 matches no state at all and does
@@ -167,21 +161,14 @@ public:
     bool available();
     void refresh();
 
-    /// The handle for @p uuid, or nullptr if the interface is unavailable or
-    /// the connection is already gone. Uuids are normalised, so callers need
-    /// not care whether theirs arrived brace-wrapped.
     PlasmaWindowHandle* handleFor(const QString& uuid);
 
-    /// The handle for @p uuid if there already is one. Unlike handleFor, it
-    /// never asks KWin for a window, which may have closed.
     PlasmaWindowHandle* existingHandle(const QString& uuid) const { return m_handles.value(normaliseUuid(uuid)); }
 
     QList<QString> windowUuids() const { return m_handles.keys(); }
 
-    /// Window uuids from the bottom of KWin's stack to the top.
     QStringList stackingOrder() const { return m_stackingOrder; }
 
-    /// KWin hands out window ids as QUuid::toString(), i.e. brace-wrapped.
     static QString normaliseUuid(const QString& uuid);
 
 signals:

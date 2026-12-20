@@ -18,10 +18,9 @@ PageBase {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.extraSmall / 2
+        spacing: Tokens.spacing.large
 
         PolicySection {
-            first: true
             title: qsTr("Notifications turned off")
             description: qsTr("Nothing arrives from these applications: no banner, no sound, and nothing added to the notification list.")
             status: qsTr("Turn its notifications off completely")
@@ -44,16 +43,12 @@ PageBase {
         }
     }
 
-    /// One per-app policy: the list it edits, and everything the page says about it.
-    /// Which config list a section owns is one line where the section is used, so there
-    /// is no name for every function to dispatch on and no branch to keep in step.
-    component PolicySection: ColumnLayout {
+    component PolicySection: SettingsSection {
         id: section
 
         required property string title
         required property string description
         required property string status
-        /// The applications this policy applies to, and what writing them means.
         required property var apps
         required property var write
 
@@ -72,36 +67,11 @@ PageBase {
         }
 
         Layout.fillWidth: true
-        spacing: Tokens.spacing.extraSmall / 2
-
-        SectionHeader {
-            first: section.first
-            text: section.title
-        }
-
-        ConnectedRect {
-            Layout.fillWidth: true
-            first: true
-            implicitHeight: helper.implicitHeight + Tokens.padding.medium * 2
-
-            StyledText {
-                id: helper
-
-                anchors.top: parent.top
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.topMargin: Tokens.padding.medium
-                anchors.leftMargin: Tokens.padding.largeIncreased
-                anchors.rightMargin: Tokens.padding.largeIncreased
-                text: section.description
-                color: Colours.palette.m3onSurfaceVariant
-                font: NexusStyle.secondaryFont
-                wrapMode: Text.Wrap
-            }
-        }
+        first: section.first
+        title: section.title
+        description: section.description
 
         AppPickerRow {
-            last: true
             icon: "add"
             label: qsTr("Add an application")
             status: section.status

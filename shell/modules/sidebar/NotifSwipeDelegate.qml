@@ -15,11 +15,10 @@ MouseArea {
 
     signal closeRequested()
     signal expandRequested(expanded: bool)
-    /// Plain left click, not the end of a swipe.
     signal activateRequested()
 
     hoverEnabled: true
-    cursorShape: pressed ? Qt.ClosedHandCursor : undefined
+    cursorShape: pressed ? Qt.ClosedHandCursor : GlobalConfig.notifs.actionOnClick ? Qt.PointingHandCursor : undefined
     acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
     preventStealing: root.preventStealingDrag
     enabled: !root.closed

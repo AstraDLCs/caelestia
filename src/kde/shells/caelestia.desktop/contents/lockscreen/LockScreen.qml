@@ -25,6 +25,21 @@ Item {
         }
     }
 
+    // kscreenlocker parents the wallpaper plugin item under the view root and shares one
+    // `wallpaper` context property across every view, so the per-view wallpaper is the
+    // root child that is not this lock screen.
+    readonly property var viewWallpaper: {
+        const kids = root.children;
+        for (let i = 0; i < kids.length; ++i) {
+            const child = kids[i];
+            if (child && child !== lockScreenUi)
+                return child;
+        }
+        return null;
+    }
+
+    readonly property bool showOnThisOutput: LockScreenMonitors.showsOn(Screen.name || "", Screen.virtualX, Screen.virtualY)
+
     LayoutMirroring.enabled: Application.layoutDirection === Qt.RightToLeft
     LayoutMirroring.childrenInherit: true
     implicitWidth: 800
@@ -35,5 +50,7 @@ Item {
 
         anchors.fill: parent
         viewVisible: root.viewVisible
+        wallpaperItem: root.viewWallpaper
+        showOnThisOutput: root.showOnThisOutput
     }
 }

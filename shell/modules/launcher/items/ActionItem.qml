@@ -9,8 +9,6 @@ Item {
     required property var modelData
     required property var list
 
-    /// The one activation this row has, so the launcher can trigger it from the
-    /// keyboard without knowing which kind of row it is.
     function activate(): void {
         root.modelData?.onClicked(root.list);
     }

@@ -10,18 +10,32 @@ Item {
     id: root
 
     required property var bar
-    // The dock's launcher tile asks for a larger logo than the bar's default.
+
     property real iconSize: Math.round(Tokens.font.body.large.pointSize * 1.2)
+    property bool registerForLauncher: false
+
+    property bool interactive: true
 
     implicitWidth: Math.round(root.iconSize)
     implicitHeight: Math.round(root.iconSize)
+
+    Component.onCompleted: {
+        if (root.registerForLauncher && root.bar)
+            root.bar.osIconItem = root;
+    }
+
+    Component.onDestruction: {
+        if (root.bar && root.bar.osIconItem === root)
+            root.bar.osIconItem = null;
+    }
 
     StateLayer {
         anchors.fill: undefined
         anchors.centerIn: parent
         implicitWidth: root.implicitWidth + Tokens.padding.medium
         implicitHeight: root.implicitHeight + Tokens.padding.medium
-        radius: Tokens.rounding.full
+        radius: Config.bar.roundedWidgets ? Tokens.rounding.small : Tokens.rounding.full
+        visible: root.interactive
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onClicked: mouse => {
             if (mouse.button === Qt.RightButton) {
@@ -31,6 +45,7 @@ Item {
                 if (popouts.hasCurrent && popouts.currentName === "osiconcontext") {
                     popouts.hasCurrent = false;
                 } else {
+                    popouts.sourcePanel = "bar";
                     popouts.currentName = "osiconcontext";
                     popouts.currentCenter = root.bar.isHorizontal ? root.mapToItem(null, root.implicitWidth / 2, 0).x : (root.mapToItem(null, 0, root.implicitHeight / 2).y ?? 0);
                     popouts.hasCurrent = true;

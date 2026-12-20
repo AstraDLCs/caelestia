@@ -7,10 +7,14 @@ import Quickshell.Services.Pipewire
 import Caelestia.Config
 import Caelestia.Services
 import qs.components
+import qs.components.controls
+import qs.components.effects
+import qs.components.images
 import qs.services
 import qs.modules.bar
 
-// Compact now-playing entry: truncated title plus the cava visualiser.
+// Now-playing card: a round progress badge, the track title and the player it
+// comes from, with transport controls that stay put even when nothing plays.
 StyledRect {
     id: root
 
@@ -23,21 +27,25 @@ StyledRect {
     readonly property int maxLen: Config.bar.media.maxTitleLength
     readonly property string rawTitle: player?.trackTitle || qsTr("Nothing playing")
     readonly property string trackTitle: rawTitle.length > maxLen ? rawTitle.substring(0, maxLen) + "…" : rawTitle
+    readonly property string sourceName: player ? Players.getIdentity(root.player) : qsTr("No media")
     readonly property bool isPlaying: player?.isPlaying ?? false
     readonly property bool available: player !== null
+    readonly property string artUrl: root.available ? Players.getArtUrl(root.player) : ""
     readonly property bool showTitle: Config.bar.media.showTitle
-    readonly property bool showVisualiser: Config.bar.media.showVisualiser
-    // Text mode only while actually playing; paused, stopped or missing
-    // players fall back to the icon.
-    readonly property bool showText: root.showTitle && root.isPlaying
-    readonly property bool showBars: root.showVisualiser && root.isPlaying
-    readonly property bool hasContent: root.showText || root.showBars
-    readonly property real contentWidth: root.hasContent ? contentLayout.implicitWidth : modeIcon.implicitWidth
-    readonly property real contentHeight: root.hasContent ? contentLayout.implicitHeight : modeIcon.implicitHeight
+    readonly property real progress: (root.player?.length ?? 0) > 0 ? Math.min(1, Math.max(0, root.player.position / root.player.length)) : 0
 
-    // Stream-aware volume: matching PipeWire stream app volume first,
-    // then the global sink. Driven by mouse scroll.
-    // Shared with the popout through Players so both stay in sync.
+    readonly property real circleSize: Math.max(22, root.barThickness - Tokens.padding.extraSmall * 2)
+    readonly property font titleFont: Qt.font({
+        family: Tokens.font.body.medium.family,
+        pointSize: Tokens.font.body.medium.pointSize,
+        weight: Font.DemiBold
+    })
+    readonly property font sourceFont: Qt.font({
+        family: Tokens.font.body.small.family,
+        pointSize: Math.max(8, Tokens.font.body.small.pointSize - 2),
+        weight: Font.Normal
+    })
+
     readonly property PwNode playerStream: Audio.appStreams ? Players.playerStream(root.player, Audio) : null
     readonly property real currentVolume: (root.playerStream && root.playerStream.audio) ? root.playerStream.audio.volume : (root.playerStream ? Audio.getAppVolume(root.playerStream) : Audio.volume)
 
@@ -45,112 +53,18 @@ StyledRect {
         Players.setPlayerVolume(root.player, root.playerStream, Audio, v);
     }
 
-    implicitWidth: isHorizontal ? (root.hasContent && root.showText ? contentWidth + Tokens.padding.medium * 2 : Math.max(root.barThickness, contentWidth + Tokens.padding.medium * 2)) : root.barThickness
-    implicitHeight: isHorizontal ? root.barThickness : (root.hasContent && root.showText ? contentHeight + Tokens.padding.medium * 2 : Math.max(root.barThickness, contentHeight + Tokens.padding.medium * 2))
+    implicitWidth: root.isHorizontal ? contentLayout.implicitWidth + Tokens.padding.medium * 2 : root.barThickness
+    implicitHeight: root.isHorizontal ? root.barThickness : contentLayout.implicitHeight + Tokens.padding.medium * 2
 
-    color: Config.bar.media.background ? Colours.tPalette.m3surfaceContainer : Qt.alpha(Colours.tPalette.m3surfaceContainer, 0)
-    radius: Tokens.rounding.full
+    color: Qt.alpha(Colours.tPalette.m3surfaceContainer, Config.bar.media.background ? Config.bar.widgetBackgroundOpacity : 0)
+    radius: Config.bar.roundedWidgets ? Tokens.rounding.small : Tokens.rounding.full
 
-    ServiceRef {
-        service: Config.bar.media.showVisualiser ? Audio.cava : null
-    }
-
-    GridLayout {
-        id: contentLayout
-
-        anchors.centerIn: parent
-        columns: root.isHorizontal ? (root.showText && root.showBars ? 2 : 1) : 1
-        rows: root.isHorizontal ? 1 : (root.showText && root.showBars ? 2 : 1)
-        rowSpacing: (root.showText && root.showBars) ? Tokens.spacing.small : 0
-        columnSpacing: (root.showText && root.showBars) ? Tokens.spacing.small : 0
-
-        Item {
-            id: textContainer
-
-            visible: root.showText
-
-            Layout.alignment: Qt.AlignCenter
-            Layout.row: root.isHorizontal ? 0 : (Config.bar.media.inverted ? 1 : 0)
-            Layout.column: 0
-
-            implicitWidth: root.showText ? (root.isHorizontal ? titleText.implicitWidth : titleText.implicitHeight) : 0
-            implicitHeight: root.showText ? (root.isHorizontal ? titleText.implicitHeight : titleText.implicitWidth) : 0
-
-            StyledText {
-                id: titleText
-
-                anchors.centerIn: parent
-                text: root.trackTitle
-                font: Tokens.font.body.medium
-                color: Colours.palette.m3onSurface
-                elide: Text.ElideRight
-                animate: true
-
-                rotation: root.isHorizontal ? 0 : (Config.bar.media.inverted ? 270 : 90)
-            }
-        }
-
-        Item {
-            id: equalizerContainer
-
-            Layout.alignment: Qt.AlignCenter
-            Layout.row: root.isHorizontal ? 0 : (root.showText && Config.bar.media.inverted ? 0 : 1)
-            Layout.column: (root.isHorizontal && root.showText) ? 1 : 0
-
-            visible: root.showBars
-            implicitWidth: root.showBars ? (root.isHorizontal ? 23 : 20) : 0
-            implicitHeight: root.showBars ? (root.isHorizontal ? 20 : 23) : 0
-
-            Item {
-                anchors.centerIn: parent
-                width: 23
-                height: 20
-
-                rotation: root.isHorizontal ? 0 : (Config.bar.media.inverted ? 270 : 90)
-
-                Repeater {
-                    model: 5
-
-                    Rectangle {
-                        id: barItem
-
-                        required property int index
-
-                        readonly property real cavaVal: (Audio.cava && Audio.cava.values && Audio.cava.values.length > index * 2) ? Audio.cava.values[index * 2] : 0
-                        // Parked flat while animations are off: the bars are decoration, and
-                        // motion is their only channel.
-                        readonly property real rawHeight: root.isPlaying && Tokens.anim.enabled ? Math.max(3, Math.min(18, 3 + cavaVal * 15)) : 3
-
-                        x: index * 5
-                        width: 3
-                        height: Math.round(rawHeight)
-                        y: Math.round((20 - height) / 2)
-                        radius: 1.5
-                        color: Colours.palette.m3primary
-
-                        Behavior on height {
-                            NumberAnimation {
-                                // Audio tracking: the bars follow the level, they are not
-                                // animating a state change, so this stays far shorter than
-                                // any transition token.
-                                duration: Tokens.anim.duration(50)
-                                easing.type: Easing.OutQuad
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    MaterialIcon {
-        id: modeIcon
-
-        anchors.centerIn: parent
-        visible: !root.hasContent
-        text: "graphic_eq"
-        color: Colours.palette.m3onSurface
-        fontStyle: Tokens.font.icon.builders.medium.build()
+    Timer {
+        running: root.visible && root.isPlaying
+        interval: GlobalConfig.dashboard.mediaUpdateInterval
+        triggeredOnStart: true
+        repeat: true
+        onTriggered: root.player?.positionChanged()
     }
 
     PopoutMouseArea {
@@ -159,6 +73,157 @@ StyledRect {
         isHorizontal: root.isHorizontal
         popoutName: "media"
         contextName: "mediacontext"
+    }
+
+    GridLayout {
+        id: contentLayout
+
+        anchors.centerIn: parent
+        flow: root.isHorizontal ? GridLayout.LeftToRight : GridLayout.TopToBottom
+        rowSpacing: Tokens.spacing.small
+        columnSpacing: Tokens.spacing.small
+
+        Item {
+            id: progressBadge
+
+            implicitWidth: root.circleSize
+            implicitHeight: root.circleSize
+            Layout.alignment: Qt.AlignCenter
+
+            Rectangle {
+                id: circle
+
+                anchors.centerIn: parent
+                width: parent.width - ring.strokeWidth * 2 - Tokens.padding.extraSmall
+                height: width
+                radius: Tokens.rounding.full
+                color: Colours.palette.m3surfaceContainerHighest
+
+                Item {
+                    id: coverClip
+
+                    anchors.fill: parent
+                    visible: root.artUrl !== ""
+
+                    layer.enabled: coverClip.visible
+                    layer.effect: Mask {
+                        maskSource: coverMask
+
+                        Rectangle {
+                            id: coverMask
+
+                            layer.enabled: coverClip.visible
+                            visible: false
+                            implicitWidth: coverClip.width
+                            implicitHeight: coverClip.height
+                            radius: coverClip.width / 2
+                        }
+                    }
+
+                    FadeImage {
+                        anchors.centerIn: parent
+                        width: coverClip.width * 1.4143
+                        height: width
+                        source: root.visible ? root.artUrl : ""
+
+                        RotationAnimator on rotation {
+                            running: root.visible && root.isPlaying && root.artUrl !== "" && Tokens.anim.enabled
+                            from: 0
+                            to: 360
+                            duration: 24000
+                            loops: Animation.Infinite
+                        }
+                    }
+                }
+
+                MaterialIcon {
+                    anchors.centerIn: parent
+                    visible: root.artUrl === ""
+                    text: root.isPlaying ? "graphic_eq" : "music_note"
+                    color: root.available ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+                    fontStyle: Tokens.font.icon.builders.medium.scale(root.circleSize / 34).build()
+                }
+            }
+
+            CircularProgress {
+                id: ring
+
+                anchors.fill: parent
+                implicitSize: parent.width
+                padding: 0
+                strokeWidth: Math.max(2, Math.round(root.circleSize * 0.09))
+                value: root.progress
+                fgColour: Colours.palette.m3primary
+                bgColour: Qt.alpha(Colours.palette.m3outlineVariant, 0.25)
+                hasEndIndicator: false
+            }
+        }
+
+        ColumnLayout {
+            id: textColumn
+
+            visible: root.isHorizontal && root.showTitle
+            Layout.alignment: Qt.AlignVCenter
+            spacing: 0
+
+            StyledText {
+                id: titleText
+
+                Layout.fillWidth: true
+                text: root.trackTitle
+                font: root.titleFont
+                color: Colours.palette.m3onSurface
+                animate: true
+            }
+
+            StyledText {
+                id: sourceText
+
+                visible: titleText.implicitHeight + implicitHeight <= root.barThickness
+                Layout.fillWidth: true
+                text: root.sourceName
+                font: root.sourceFont
+                color: Colours.palette.m3onSurfaceVariant
+                elide: Text.ElideRight
+                animate: true
+            }
+        }
+
+        GridLayout {
+            visible: Config.bar.media.showControls
+            Layout.alignment: Qt.AlignCenter
+            flow: root.isHorizontal ? GridLayout.LeftToRight : GridLayout.TopToBottom
+            rowSpacing: 0
+            columnSpacing: 0
+
+            IconButton {
+                type: IconButton.Text
+                icon: "skip_previous"
+                font: Tokens.font.icon.small
+                disabled: !root.player?.canGoPrevious
+                accessibleName: qsTr("Previous")
+                onClicked: root.player?.previous()
+            }
+
+            IconButton {
+                type: IconButton.Text
+                icon: root.isPlaying ? "pause" : "play_arrow"
+                animateIcon: true
+                font: Tokens.font.icon.small
+                disabled: !root.player?.canTogglePlaying
+                accessibleName: root.isPlaying ? qsTr("Pause") : qsTr("Play")
+                onClicked: root.player?.togglePlaying()
+            }
+
+            IconButton {
+                type: IconButton.Text
+                icon: "skip_next"
+                font: Tokens.font.icon.small
+                disabled: !root.player?.canGoNext
+                accessibleName: qsTr("Next")
+                onClicked: root.player?.next()
+            }
+        }
     }
 
     WheelHandler {

@@ -13,9 +13,6 @@ Singleton {
 
     readonly property string apiBase: "https://wallhaven.cc/api/v1"
 
-    // The API's answers name a file on disk and are turned into a path, so they are
-    // checked before use: an id is a plain name, and an extension has to be one of the
-    // formats a wallpaper can be, never something the shell would load back as code.
     readonly property var wallpaperExts: ["jpg", "png", "webp", "gif", "bmp", "avif"]
 
     property string apiKey: GlobalConfig.services.wallhavenApiKey ?? ""

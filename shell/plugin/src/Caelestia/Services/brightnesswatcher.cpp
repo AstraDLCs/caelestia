@@ -119,9 +119,6 @@ BrightnessWatcher::BrightnessWatcher(QObject* parent)
     connect(m_registry, &KdeOutputDeviceRegistry::deviceAdded, this, &BrightnessWatcher::onDeviceAdded);
 
     m_management = new KdeOutputManagement(this);
-
-    // QtWayland requires us to explicitly check if the extension was successfully bound.
-    // However, it binds asynchronously. If QGuiApplication is already running, it binds immediately.
 }
 
 qreal BrightnessWatcher::brightness(const QString& outputName) const {

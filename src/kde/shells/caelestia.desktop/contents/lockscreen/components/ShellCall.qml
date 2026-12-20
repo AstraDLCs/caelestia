@@ -14,7 +14,6 @@ Plasma5Support.DataSource {
     engine: "executable"
     connectedSources: []
 
-    /// `request` is the whole IPC call, e.g. `notifs list`.
     function send(request: string): void {
         connectSource(root.ipcBin + " call " + request);
     }

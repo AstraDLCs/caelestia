@@ -19,8 +19,6 @@ assert_no_match() {
     fi
 }
 
-# The switch has to exist, be global (one animation policy for the session, not per
-# screen) and collapse every token duration rather than only hiding the setting.
 test_the_animation_switch_is_a_global_key_that_collapses_durations() {
     assert_file_contains "$REPO_ROOT/shell/plugin/src/Caelestia/Config/appearanceconfig.hpp" \
         'CONFIG_GLOBAL_PROPERTY(bool, enabled, true)' \
@@ -39,8 +37,6 @@ test_the_animation_switch_is_a_global_key_that_collapses_durations() {
         "a duration the tokens do not name still has to honour the switch"
 }
 
-# Every animated state change in the shell is supposed to reach its duration through one
-# of these two, which is what makes the switch in the settings page mean anything.
 test_the_shared_animations_carry_token_durations() {
     assert_file_contains "$COMPONENTS/Anim.qml" 'Tokens.anim.durations' \
         "Anim must take its duration from the tokens"
@@ -57,10 +53,6 @@ test_a_scaled_duration_still_honours_the_switch() {
     fi
 }
 
-# The overview's durations come from its own config rather than the tokens, so the switch
-# only reaches them if they are routed through Tokens.anim.duration() by hand. The
-# overview and the drawer blob it morphs are the shell's biggest motion, so a duration
-# that skips the switch is the one that is noticed.
 test_the_overview_motion_honours_the_switch() {
     local file
     for file in \
@@ -76,10 +68,6 @@ test_the_overview_motion_honours_the_switch() {
         "$SHELL_DIR/modules/overview/Anim.qml"
 }
 
-# `type` names a duration and an easing together. Overriding only one of them beside a
-# `type` leaves the other coming from the type, so the pair ends up half from the token and
-# half from the caller - a spatial duration on an effects curve, or the reverse. Set the
-# pair yourself and drop the type, or name the type alone.
 test_an_anim_type_is_not_half_overridden() {
     local file offenders
     while IFS= read -r file; do
@@ -248,8 +236,6 @@ test_the_settings_page_offers_the_switch() {
         "the animations switch belongs on the appearance page"
 }
 
-# A theme switch replaces the whole palette at once; without suppression a few hundred
-# colour transitions start in the same frame and the switch smears.
 test_a_theme_switch_suppresses_colour_transitions() {
     assert_file_contains "$SHELL_DIR/services/Colours.qml" 'function holdColourTransitions(): void' \
         "Colours has to be able to suspend colour transitions"
@@ -264,7 +250,6 @@ test_a_theme_switch_suppresses_colour_transitions() {
     assert_file_contains "$COMPONENTS/CAnim.qml" 'import qs.services' \
         "CAnim reads the flag off Colours"
 
-    # Which only covers the shell while every colour animation routes through CAnim.
     local raw
     raw="$(grep -rl 'ColorAnimation' "$SHELL_DIR" --include='*.qml' | grep -v '/CAnim.qml$' || true)"
     if [[ -n "$raw" ]]; then
@@ -272,8 +257,6 @@ test_a_theme_switch_suppresses_colour_transitions() {
     fi
 }
 
-# Bounce is always zero: the M3 Expressive curves overshoot on their own, and OutBack,
-# OutElastic and friends are not part of that vocabulary.
 test_no_off_token_bounce_remains() {
     assert_no_match 'Easing\.(Out|In|InOut)?(Back|Elastic|Bounce)' \
         "an easing outside the token curves is still in place"
@@ -320,8 +303,6 @@ test_circles_go_through_the_rounding_tokens() {
     fi
 }
 
-# Month navigation is a scroll-driven state change, so it has to retarget mid-flight
-# rather than replay a fixed sequence.
 test_the_calendars_animate_months_reversibly() {
     local shared="$COMPONENTS/CalendarMonthSlide.qml"
     local file
@@ -332,16 +313,12 @@ test_the_calendars_animate_months_reversibly() {
         "the shared month motion should slide with a Behavior"
     assert_file_not_contains "$shared" 'trOutAnim' \
         "the fixed out-then-in sequence has to be gone"
-    # The parked frame sits opposite the direction of travel, or the month appears to come
-    # from the side the wheel was not turned towards.
     assert_file_matches "$shared" 'const parked = offset .* \? 1 : -1' \
         "the shared month motion must park the incoming month opposite the scroll direction"
 
-    # One month view now serves both surfaces, so the motion is asserted where it lives
-    # and the callers are asserted to stay out of it.
     assert_file_contains "$COMPONENTS/CalendarMonth.qml" 'CalendarMonthSlide {' \
         "the shared month view should own the month motion"
-    for file in "$SHELL_DIR/modules/bar/popouts/CalendarPopout.qml" "$SHELL_DIR/modules/dashboard/dash/Calendar.qml"; do
+    for file in "$SHELL_DIR/modules/bar/popouts/clock/CalendarPage.qml" "$SHELL_DIR/modules/dashboard/dash/Calendar.qml"; do
         assert_file_not_contains "$file" 'animRepositioning' \
             "$(basename "$file") should not keep its own copy of the parking protocol"
         assert_file_not_contains "$file" '_prevDate' \
@@ -349,18 +326,6 @@ test_the_calendars_animate_months_reversibly() {
         assert_file_not_contains "$file" 'MonthGrid {' \
             "$(basename "$file") should draw the month through the shared view"
     done
-}
-
-# A state carried by motion alone leaves nothing to read once the motion stops.
-test_a_pulsing_state_also_has_a_static_cue() {
-    local file="$SHELL_DIR/modules/bar/components/StatusIcon.qml"
-
-    assert_file_contains "$file" 'readonly property bool pending' \
-        "StatusIcon should name the connecting state"
-    assert_file_contains "$file" 'device.pending ? Qt.alpha(root.colour, 0.5) : root.colour' \
-        "StatusIcon should carry that state in the icon colour"
-    assert_file_contains "$file" 'running: device.pending && Tokens.anim.enabled' \
-        "StatusIcon should stop the pulse with the animations switch"
 }
 
 test_the_dialogs_share_one_transition_with_a_shorter_exit() {

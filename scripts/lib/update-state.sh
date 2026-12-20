@@ -1,19 +1,5 @@
 #!/usr/bin/env bash
 # Single contract for the shell update state files.
-#
-# ~/.config/quickshell/caelestia/.current_commit  the revision the running
-#                                                 shell was built from
-# ~/.config/quickshell/caelestia/.update_branch  the tracked update channel
-#                                                 (main or dev only)
-# ~/.config/quickshell/caelestia/.current_version  the version.env of that
-#                                                   revision
-#
-# Writers: record_installed_revision() names what is actually installed and
-# is the only writer of the commit and version files. The branch file has
-# exactly two more writers, both user intent: an explicit branch pick in the
-# Nexus updates page, and the timer's self-heal when the tracked branch
-# disappears from the remote. Readers use the helpers below so the main/dev
-# validation and main default have one implementation.
 
 record_installed_revision() {
     local bundle="$1" config="$2" channel="${3:-}"
@@ -22,7 +8,7 @@ record_installed_revision() {
         return 1
     fi
 
-    if [[ ! -d "$bundle/.git" ]]; then
+    if ! git -C "$bundle" rev-parse --git-dir >/dev/null 2>&1; then
         return 1
     fi
 
@@ -31,9 +17,6 @@ record_installed_revision() {
     # A checkout parked on a feature branch must not silently re-point the
     # update channel (issue #565): only a real channel is a fact worth
     # recording, anything else leaves the previously tracked branch alone.
-    # The updater resets the checkout it created from `git init`, which can
-    # leave HEAD on a branch that is not the channel it just installed
-    # (#1327), so an explicit channel always wins over the git branch name.
     local branch
     branch="$(git -C "$bundle" rev-parse --abbrev-ref HEAD 2>/dev/null)" || branch=""
     if [[ -n "$channel" ]]; then
@@ -93,4 +76,111 @@ update_state_read_branch() {
 update_state_read_commit() {
     local config="$1"
     cat "$config/.current_commit" 2>/dev/null || true
+}
+
+update_state_dir() {
+    printf '%s\n' "${XDG_STATE_HOME:-$HOME/.local/state}/caelestia"
+}
+
+update_state_read_line() { # <dir> <file>
+    local line=""
+    line="$(cat "$1/$2" 2>/dev/null)" || line=""
+    printf '%s\n' "$line"
+}
+
+update_state_write_line() { # <dir> <file> <line>
+    local dir="$1" file="$2" line="$3"
+    mkdir -p -- "$dir" 2>/dev/null || return 1
+    printf '%s\n' "$line" > "$dir/$file" 2>/dev/null || return 1
+}
+
+update_state_remove() { # <dir> <file>
+    rm -f -- "$1/$2" 2>/dev/null || true
+}
+
+update_state_set_deferral() { # <dir> <target> <until> [reason]
+    update_state_write_line "$1" deferral "${2}|${3}|${4:-}"
+}
+
+update_state_read_deferral() {
+    update_state_read_line "$1" deferral
+}
+
+update_state_mark_seen() { # <dir> <target> <epoch>
+    local dir="$1" seen
+    seen="$(update_state_read_line "$dir" seen)"
+    [ -n "$seen" ] && return 0
+    update_state_write_line "$dir" seen "${2}|${3}"
+}
+
+update_state_read_seen() {
+    update_state_read_line "$1" seen
+}
+
+update_state_mark_highest() { # <dir> <target> <released> <now>
+    local dir="$1" line previous
+    line="$(update_state_read_line "$dir" highest)"
+    previous="$(printf '%s' "$line" | cut -d'|' -f2)"
+    if [ -n "$previous" ] && [ "${3:-0}" -le "${previous:-0}" ]; then
+        return 0
+    fi
+    update_state_write_line "$dir" highest "${2}|${3}|${4}"
+}
+
+update_state_read_highest() {
+    update_state_read_line "$1" highest
+}
+
+update_state_set_rollback_point() { # <dir> <commit> <version> <now>
+    update_state_write_line "$1" rollback-point "${2}|${3}|${4}"
+}
+
+update_state_read_rollback_point() {
+    update_state_read_line "$1" rollback-point
+}
+
+update_state_clear_rollback_point() {
+    update_state_remove "$1" rollback-point
+}
+
+update_state_write_verify() { # <dir> <status> <check> <now>
+    update_state_write_line "$1" verify "${2}|${3}|${4}"
+}
+
+update_state_read_verify() {
+    update_state_read_line "$1" verify
+}
+
+update_state_append_log() { # <dir> <line>
+    mkdir -p -- "$1" 2>/dev/null || return 1
+    printf '%s\n' "$2" >> "$1/update-log" 2>/dev/null || return 1
+}
+
+update_state_read_log() { # <dir> [count]
+    local file="$1/update-log"
+    [ -f "$file" ] || return 0
+    tail -n "${2:-10}" "$file" 2>/dev/null || true
+}
+
+# The time lets the shell skip an outcome that is no longer news.
+update_state_write_record() { # <dir> <file> <status> <label> [code] [logout]
+    update_state_write_line "$1" "$2" "${3}|${4}|${5:-0}|${6:-0}|$(date +%s)"
+}
+
+update_state_write_progress() { # <dir> <index> <total> <text>
+    update_state_write_line "$1" progress "${2}|${3}|${4}|$(date +%s)"
+}
+
+# A development run moves between commits, so a record naming only the channel says nothing
+# about what changed. The main channel keeps talking in versions.
+update_state_build_label() { # <channel> <revision> <fallback>
+    if [ "$1" = "main" ] || [ -z "${2:-}" ]; then
+        printf '%s\n' "${3:-}"
+        return 0
+    fi
+    printf '%s\n' "${2:0:7}"
+}
+
+update_state_log_run() { # <dir> <from> <to> <channel> <result> <seconds>
+    update_state_append_log "$1" "$(date -Iseconds 2>/dev/null || date)|${2:-unknown}|${3:-}|${4:-}|${5}|${6:-0}"
 }

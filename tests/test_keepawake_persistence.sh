@@ -30,8 +30,6 @@ test_the_only_way_in_writes_the_file() {
     assert_file_contains "$SERVICE" 'readonly property bool enabled: root.state.mode !== root.modeOff' \
         "and the flag has to be read-only, so nothing can bypass it"
 
-    # One write path is the invariant: a second `setText` would mean something learned
-    # to write the file behind the setter's back.
     assert_eq "$(grep -c 'setText' "$SERVICE")" "1" "the file is written in exactly one place"
 }
 
@@ -111,21 +109,18 @@ assert.strictEqual(new Date(restored.since).getTime(), since.getTime());
 }
 
 test_the_widget_opens_the_menu_rather_than_the_settings_card() {
-    # A bar icon opens its menu through the one helper every icon uses, so the check is
-    # that it asks for the menu by name rather than that it sets the popout itself.
     assert_file_contains "$WIDGET" 'openPopout("keepawakemenu")' \
         "the right click has to open the new menu"
     assert_file_contains "$POBOUTS" 'name: "keepawakemenu"' "the menu is a registered popout"
-    assert_file_contains "$POBOUTS" 'sourceComponent: KeepAwakeMenu' "and is drawn by the menu itself"
+    assert_file_contains "$POBOUTS" 'source: "KeepAwakeMenu.qml"' "and is drawn by the menu itself"
     assert_file_contains "$POBOUTS" 'name: "keepawakeexpiry"' "the expiry picker is a popout too"
-    assert_file_contains "$POBOUTS" 'sourceComponent: KeepAwakeExpiry' "drawn by the picker"
-    assert_file_contains "$POBOUTS" 'name: "keepawakecontext"' "the settings card stays reachable from the menu"
+    assert_file_contains "$POBOUTS" 'source: "KeepAwakeExpiry.qml"' "drawn by the picker"
+    assert_file_contains "$POBOUTS" 'settingsRow("keepawakecontext"' "the settings card stays reachable from the menu"
 }
 
 test_the_menu_offers_every_mode_and_the_expiry() {
     assert_file_contains "$MENU" 'currentName = "keepawakeexpiry"' \
         "the third entry hands off to the expiry picker"
-    # Every mode is set through the service, so none of them can write the file behind it.
     assert_file_contains "$MENU" 'IdleInhibitor.keepAwakeFor(' "the interval presets"
     assert_file_contains "$MENU" 'IdleInhibitor.setEnabled(' "the indefinite hold and off"
 }

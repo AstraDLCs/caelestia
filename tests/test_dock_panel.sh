@@ -18,6 +18,9 @@ WINICONS="$REPO_ROOT/shell/services/WinIcons.qml"
 BAR_DOCK="$REPO_ROOT/shell/modules/bar/components/Dock.qml"
 DOCK_HOVER="$REPO_ROOT/shell/modules/bar/popouts/DockHover.qml"
 EXCLUSIONS="$REPO_ROOT/shell/modules/drawers/Exclusions.qml"
+LAUNCHER_MENU="$REPO_ROOT/shell/modules/launcher/items/AppContextMenu.qml"
+NEXUS_APP_INFO="$REPO_ROOT/shell/modules/nexus/pages/apps/AppInfo.qml"
+DESKTOP_MENU="$REPO_ROOT/shell/modules/background/DesktopIconContextMenu.qml"
 
 check_tiles() { check_js "$1" "$DOCK_TILES" DockTiles "$2"; }
 
@@ -120,15 +123,15 @@ test_dock_manager_exposes_one_record_per_screen() {
 
     assert_contains "$manager" 'pragma Singleton' \
         "DockManager must be a singleton service"
-    assert_contains "$manager" 'function dock(screen: string): var' \
-        "the dock must answer with one record per screen"
+    assert_contains "$manager" 'function dock(screen: string, source: string): var' \
+        "the dock must answer with one record per screen and dock"
     assert_contains "$manager" 'readonly property bool reordering:' \
         "a reorder session must be readable as one flag"
     assert_not_contains "$manager" 'function modelFor(' \
         "the per-fact accessors must be gone"
     assert_not_contains "$manager" 'modelUpdateTrigger' \
         "tiles are replaced, so no invalidation counter is needed"
-    assert_contains "$manager" 'function tileFor(screen: string, id: string): var' \
+    assert_contains "$manager" 'function tileFor(screen: string, id: string, source: string): var' \
         "the dock must resolve a tile by its id"
     assert_contains "$item" 'DockManager.tileFor(' \
         "the delegate must ask for its own tile"
@@ -137,12 +140,70 @@ test_dock_manager_exposes_one_record_per_screen() {
 
     assert_contains "$bar_dock" 'DockItem {' \
         "bar dock must delegate tile rendering to shared DockItem component"
-    assert_contains "$bar_dock" 'model: DockManager.dock(root.screenName).model' \
-        "bar dock must read its own screen's record"
-    assert_contains "$wrapper" 'model: DockManager.dock(root.screen.name).model' \
-        "dock panel must read its own screen's record"
+    assert_contains "$bar_dock" 'model: DockManager.dock(root.screenName, "bar").model' \
+        "bar dock must read the bar record of its screen"
+    assert_contains "$wrapper" 'model: DockManager.dock(root.screen.name, "dockPanel").model' \
+        "dock panel must read the panel record of its screen"
     assert_not_contains "$bar_dock" 'activeIndicators: Config.bar.dock' \
         "bar dock must not reference obsolete Config.bar.dock properties"
+}
+
+test_the_two_docks_keep_their_own_tiles() {
+    local manager
+    manager="$(cat "$DOCK_MANAGER")"
+
+    assert_contains "$manager" 'function _pinnedAppsFor(source: string): var' \
+        "pinned apps must be read for the dock that asks, not for whichever dock is enabled"
+    assert_contains "$manager" 'function _groupingFor(source: string): int' \
+        "window grouping must be read for the dock that asks"
+    assert_contains "$manager" 'function _currentDesktopOnlyFor(source: string): bool' \
+        "the desktop filter must be read for the dock that asks"
+    assert_not_contains "$manager" 'readonly property var _pinnedApps:' \
+        "one global pinned list would let one dock rewrite the other's order"
+    assert_contains "$manager" 'return `${root.dockId(source)}|${screen || ""}`;' \
+        "each dock's tiles must be stored under their own key"
+    assert_contains "$manager" 'return source === "bar" || source === "dockPanel" ? source : root.configuredDock;' \
+        "a dock must be named with the popout source the rest of the shell already uses"
+    assert_not_contains "$manager" 'return "panel";' \
+        "a third name for the floating dock would need translating at every call"
+    assert_not_contains "$manager" '_watchGrouping' \
+        "change detection must not be encoded as arithmetic on config values"
+}
+
+test_a_surface_without_a_dock_names_the_configured_one() {
+    local manager menu app_info desktop_menu
+    manager="$(cat "$DOCK_MANAGER")"
+    menu="$(cat "$LAUNCHER_MENU")"
+    app_info="$(cat "$NEXUS_APP_INFO")"
+    desktop_menu="$(cat "$DESKTOP_MENU")"
+
+    assert_contains "$manager" 'readonly property string configuredDock:' \
+        "the dock a context-free surface means must be stated once, not inferred"
+    assert_contains "$manager" 'return source === "bar" || source === "dockPanel" ? source : root.configuredDock;' \
+        "a missing dock context must resolve through the one named rule"
+
+    assert_contains "$menu" 'DockManager.isPinned(app.id, DockManager.configuredDock)' \
+        "the launcher menu must ask the configured dock whether the app is pinned"
+    assert_contains "$menu" 'DockManager.pinApp(root.app.id, DockManager.configuredDock)' \
+        "the launcher menu must pin to a named dock"
+    assert_contains "$menu" 'DockManager.unpinApp(root.app.id, DockManager.configuredDock)' \
+        "the launcher menu must unpin from a named dock"
+
+    assert_contains "$app_info" 'DockManager.pinnedByPattern(app.id, DockManager.configuredDock)' \
+        "nexus must report regex pins for a named dock"
+    assert_contains "$app_info" 'DockManager.isPinned(root.app.id, DockManager.configuredDock)' \
+        "nexus must read the pin state of a named dock"
+    assert_contains "$app_info" 'DockManager.pinApp(root.app.id, DockManager.configuredDock)' \
+        "nexus must pin to a named dock"
+    assert_contains "$app_info" 'DockManager.unpinApp(root.app.id, DockManager.configuredDock)' \
+        "nexus must unpin from a named dock"
+
+    assert_contains "$desktop_menu" 'DockManager.isPinned(appEntry.id, DockManager.configuredDock)' \
+        "the desktop menu must read the pin state of a named dock"
+    assert_contains "$desktop_menu" 'DockManager.pinApp(appEntry.id, DockManager.configuredDock)' \
+        "the desktop menu must pin to a named dock"
+    assert_contains "$desktop_menu" 'DockManager.unpinApp(appEntry.id, DockManager.configuredDock)' \
+        "the desktop menu must unpin from a named dock"
 }
 
 test_tiles_keep_the_order_and_follow_pinned_changes() {
@@ -295,6 +356,69 @@ test_dock_launcher_tile_adapts_to_vertical_bar() {
         "dock launcher tile width must collapse only on horizontal bars"
     assert_contains "$dock" 'height: root.bar.isHorizontal ? container.itemSize : (root.launcherShown ? container.itemSize + root.spacing : 0)' \
         "dock launcher tile height must collapse when hidden and include spacing when shown on vertical bars"
+}
+
+# A dock lists the windows of its own monitor unless allMonitors is on, and while
+# currentDesktopOnly is on each window is judged by the desktop its own monitor shows.
+test_all_monitors_decides_which_windows_a_dock_lists() {
+    have_node || { skip_test "node is not installed"; return 0; }
+
+    check_qml_function "all monitors widens the list, and current desktop still applies per monitor" \
+        "$DOCK_MANAGER" _selectToplevels '
+const activeByOutput = {"DP-1": 1, "HDMI-1": 2};
+globalThis.Kwin = {
+    activeWorkspaceFor: name => activeByOutput[name] || 1,
+    isWindowOnWorkspace: (win, ws) => win.workspace === ws,
+    filterWindows: (list, ws, screenName, includeAll) => list.filter(w => {
+        if (ws !== undefined && ws !== null && !globalThis.Kwin.isWindowOnWorkspace(w, ws, includeAll))
+            return false;
+        if (screenName && w.output && w.output !== screenName)
+            return false;
+        return true;
+    })
+};
+const ids = wins => wins.map(w => w.id).join(",");
+const windows = [
+    {id: "a", output: "DP-1", workspace: 1},
+    {id: "b", output: "HDMI-1", workspace: 1},
+    {id: "c", output: "HDMI-1", workspace: 2},
+    {id: "d", workspace: 3}
+];
+
+assert.strictEqual(ids(_selectToplevels(windows, "DP-1", 2, false, false)), "a,d",
+    "off keeps the dock on its own monitor");
+assert.strictEqual(ids(_selectToplevels(windows, "DP-1", 2, true, false)), "a,b,c,d",
+    "on lists every monitor");
+assert.strictEqual(ids(_selectToplevels(windows, "DP-1", 2, true, true)), "a,c",
+    "on current desktop only, a window counts on the desktop its own monitor shows");
+assert.strictEqual(ids(_selectToplevels(windows, "DP-1", 2, false, true)), "a",
+    "off all monitors, current desktop only still drops other monitors and desktops");
+assert.strictEqual(ids(_selectToplevels(windows, "DP-1", 1, true, false)), "a,b,c,d",
+    "a single screen never narrows by monitor");'
+}
+
+test_all_monitors_defaults_off_for_both_docks() {
+    local manager bar_cfg dock_cfg bar_page panel_page
+    manager="$(cat "$DOCK_MANAGER")"
+    bar_cfg="$(cat "$REPO_ROOT/shell/plugin/src/Caelestia/Config/barconfig.hpp")"
+    dock_cfg="$(cat "$REPO_ROOT/shell/plugin/src/Caelestia/Config/dockconfig.hpp")"
+    bar_page="$(cat "$REPO_ROOT/shell/modules/nexus/pages/panels/taskbar/BarDock.qml")"
+    panel_page="$(cat "$REPO_ROOT/shell/modules/nexus/pages/panels/DockPanel.qml")"
+
+    assert_contains "$bar_cfg" 'CONFIG_PROPERTY(bool, allMonitors, false)' \
+        "bar.dock.allMonitors must default off, keeping the per-monitor list"
+    assert_contains "$dock_cfg" 'CONFIG_PROPERTY(bool, allMonitors, false)' \
+        "dockPanel.allMonitors must default off, keeping the per-monitor list"
+    assert_contains "$bar_page" 'pageKey: "dockPanel"' \
+        "the taskbar dock page must link to the dock panel settings page"
+    assert_contains "$panel_page" 'windowMgmtRow.setSetting("allMonitors", checked)' \
+        "the dock panel settings must offer the all monitors toggle for both docks"
+    assert_contains "$manager" 'function _allMonitorsFor(source: string): bool' \
+        "the dock manager must read allMonitors per dock, like the other dock settings"
+    assert_contains "$manager" 'GlobalConfig.bar.dock.allMonitors,' \
+        "toggling the bar dock's allMonitors must schedule a rebuild"
+    assert_contains "$manager" 'GlobalConfig.dockPanel.allMonitors' \
+        "toggling the dock panel's allMonitors must schedule a rebuild"
 }
 
 run_tests

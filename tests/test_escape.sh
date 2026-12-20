@@ -7,11 +7,9 @@ source "$(dirname "${BASH_SOURCE[0]}")/helpers.sh"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$REPO_ROOT/scripts/lib/escape.sh"
 
-# The escaper counts characters, so a locale name is not enough: this shell can
-# report UTF-8 while still counting bytes. Ask it with a two-byte character.
 locale_is_utf8() {
     local probe
-    probe=$(printf '\303\251') # é in UTF-8
+    probe=$(printf '\303\251')
     [[ ${#probe} -eq 1 ]]
 }
 

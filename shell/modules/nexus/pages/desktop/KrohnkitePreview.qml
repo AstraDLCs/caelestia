@@ -401,16 +401,6 @@ Item {
                     }
                 }
             }
-
-
-            //     StyledText {
-            //         id: badgeLabel
-            //         anchors.centerIn: parent
-            //         text: root.layout
-            //         font: Tokens.font.label.small
-            //         color: Colours.palette.m3onSurface
-            //     }
-            // }
         }
     }
 }

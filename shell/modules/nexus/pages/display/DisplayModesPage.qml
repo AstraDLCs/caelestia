@@ -10,8 +10,6 @@ import qs.modules.nexus.common
 PageBase {
     id: root
 
-    /// Reached straight from the IPC (`openPage 5 1`) there is no screen picked yet, so the
-    /// list falls back to the one that is actually in use rather than showing nothing.
     readonly property var output: Displays.outputFor(root.nState.selectedOutput) ?? Displays.enabled[0] ?? Displays.connected[0] ?? null
     readonly property var modes: Displays.modesFor(root.output)
 
@@ -26,7 +24,7 @@ PageBase {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.extraSmall / 2
+        spacing: Tokens.spacing.large
 
         StyledText {
             Layout.fillWidth: true

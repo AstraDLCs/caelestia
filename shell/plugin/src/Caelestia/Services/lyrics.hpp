@@ -4,6 +4,7 @@
 #include <qjsonobject.h>
 #include <qnetworkaccessmanager.h>
 #include <qnetworkreply.h>
+#include <qtimer.h>
 
 #include <functional>
 

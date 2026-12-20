@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Widgets
 import Caelestia.Config
 import qs.components
 import qs.components.containers
@@ -23,8 +22,6 @@ Item {
     property real downloadProgressValue: 0
     property string downloadingWallpaperId: ""
     property string downloadState: "idle"
-    // Set to false when embedded in a full page (e.g. Nexus) where the
-    // drawer-style frame would look like a stray gray border.
     property bool showFrame: true
     property string downloadMessage: ""
     property var selectedWallpaper: null
@@ -61,7 +58,7 @@ Item {
         }
     }
 
-    ClippingRectangle {
+    ClipRect {
         id: mainClippingRect
 
         anchors.fill: parent
@@ -138,7 +135,7 @@ Item {
                             }
 
                             StyledText {
-                                text: qsTr("Search, preview, and set wallpapers instantly")
+                                text: qsTr("Find a wallpaper here and set it without leaving this panel")
                                 font: Tokens.font.body.small
                                 color: Colours.palette.m3onSurfaceVariant
                             }
@@ -264,8 +261,6 @@ Item {
 
                             radius: Tokens.rounding.large
                             color: Colours.layer(Colours.palette.m3surfaceContainerHigh, 1)
-                            // A 1px edge so the thumbnail does not dissolve into the grid
-                            // cell behind it. Pure black or white, never a tinted neutral.
                             border.width: 1
                             border.color: Colours.light ? Qt.rgba(0, 0, 0, 0.1) : Qt.rgba(1, 1, 1, 0.1)
 

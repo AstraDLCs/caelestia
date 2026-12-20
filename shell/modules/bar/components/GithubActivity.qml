@@ -20,9 +20,6 @@ StyledRect {
     property var weekDays: []
     property int total: 0
     property string lastError: ""
-    // A missing token is a configuration state rather than a fetch failure, so it
-    // gets its own flag. Without it the widget just disappears from the bar and
-    // the only trace is a line in the log.
     property bool tokenMissing: false
     property int refreshInterval: 1800
     property color colour: Colours.palette.m3secondary
@@ -68,8 +65,6 @@ StyledRect {
         console.error("[GitHubWidget] " + msg);
     }
 
-    // Say so once in the UI, pointing at the page that
-    // fixes it, instead of leaving the user to find it in the log.
     function setTokenMissing(): void {
         root.lastError = "";
         root.tokenMissing = true;
@@ -91,8 +86,8 @@ StyledRect {
     implicitWidth: isHorizontal ? (cells.implicitWidth + root.padding * 2) : barThickness
     implicitHeight: isHorizontal ? barThickness : (cells.implicitHeight + root.padding * 2)
 
-    color: Qt.alpha(Colours.tPalette.m3surfaceContainer, Config.bar.github.background ? Colours.tPalette.m3surfaceContainer.a : 0)
-    radius: Tokens.rounding.full
+    color: Qt.alpha(Colours.tPalette.m3surfaceContainer, Config.bar.github.background ? Config.bar.widgetBackgroundOpacity : 0)
+    radius: Config.bar.roundedWidgets ? Tokens.rounding.small : Tokens.rounding.full
 
     PopoutMouseArea {
         target: root

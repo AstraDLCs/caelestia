@@ -28,7 +28,6 @@ Loader {
     opacity: root.props.quickShareDeviceSelectorOpen ? 1 : 0
     active: opacity > 0
 
-    // The beacon only has to be up while the selector is open.
     onActiveChanged: {
         if (active)
             QuickShareService.startBleWakeupBroadcast();

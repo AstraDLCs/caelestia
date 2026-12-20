@@ -54,7 +54,6 @@ def check() -> list[str]:
     files = page_files()
     errors: list[str] = []
 
-    # 1. Check for legacy slot artifacts in the registry
     if "slot:" in content:
         errors.append("PageCompRegistry.qml still contains 'slot:' declarations")
     if "defaultSlot:" in content:
@@ -181,7 +180,6 @@ def check() -> list[str]:
                 f"Category {cat_idx} ({cat_key}) defaultPage '{default_page}' not found in category pages or subpages"
             )
 
-    # 2. Key uniqueness checks
     cat_counts = Counter(cat_keys)
     for k, count in cat_counts.items():
         if count > 1:
@@ -201,7 +199,6 @@ def check() -> list[str]:
     if overlap_page_sub:
         errors.append(f"Page and subpage key collision: {sorted(overlap_page_sub)}")
 
-    # Check for cross-category collisions (a page or subpage matching a category key must belong to that category)
     for cat_name, child_keys in cat_page_map.items():
         for other_cat, other_children in cat_page_map.items():
             if cat_name != other_cat:
@@ -210,7 +207,6 @@ def check() -> list[str]:
                         f"Cross-category key collision: Category '{cat_name}' contains child key '{other_cat}' which matches another category"
                     )
 
-    # 3. Check pageComps list matches categories count
     page_comps_match = re.search(r"readonly property list<Component> pageComps:\s*\[(.*?)\]", content, re.S)
     if page_comps_match:
         comps = re.findall(r"Component\s*\{", page_comps_match.group(1))

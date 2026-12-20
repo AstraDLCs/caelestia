@@ -86,7 +86,6 @@ void syncNodeRecursive(Node* node, const QVariantMap& props) {
 ListNode::ListNode(ListNode* fallback, QObject* parent, bool globalOnly)
     : Node(fallback, parent, globalOnly) {
     if (fallback) {
-        // Disconnect generic fallback notify, lists use a custom one
         QObject::disconnect(fallback, &ListNode::optionChanged, this, nullptr);
 
         // Global lists must not follow the overlay they were read through
@@ -273,8 +272,15 @@ QJsonValue ListNode::toJson(bool sparse) const {
 }
 
 bool ListNode::syncJson(const QJsonValue& json, QList<Diagnostic>& diagnostics) {
-    if (!json.isArray()) {
-        const auto d = Diagnostic::mismatch(ExpectedType::Array, json, path());
+    // A release or two wrote a list as `{"values": [...]}`. Reading that back as the array
+    // it stands for is what keeps an upgrade from rejecting the key: a rejected key is
+    // dropped on the next save, and the keys written around it go with it.
+    QJsonValue list = json;
+    if (list.isObject() && list.toObject().value(valuesKey()).isArray())
+        list = list.toObject().value(valuesKey());
+
+    if (!list.isArray()) {
+        const auto d = Diagnostic::mismatch(ExpectedType::Array, list, path());
         qCWarning(lcSettings, "Error decoding option %s: %s", qUtf8Printable(d.option), qUtf8Printable(d.message));
         diagnostics << d;
         return false;
@@ -284,7 +290,7 @@ bool ListNode::syncJson(const QJsonValue& json, QList<Diagnostic>& diagnostics) 
         return false;
 
     const WriteScope scope(this, WriteOrigin::File);
-    setValue(valuesKey(), json.toArray(), &diagnostics);
+    setValue(valuesKey(), list.toArray(), &diagnostics);
 
     return true;
 }

@@ -11,8 +11,6 @@ import qs.utils
 import qs.modules.nexus
 import qs.modules.dashboard.dash
 
-// Weather popout: dashboard SmallWeather plus stats and an hourly strip,
-// all reusing the shared WeatherCards visuals.
 ColumnLayout {
     id: root
 

@@ -4,138 +4,150 @@ on:
   push:
     branches: ["main", "dev"]
   pull_request:
-    branches: ["**"]
+    branches: ["dev", "main"]
+  merge_group:
+  schedule:
+    - cron: "23 4 * * 1"
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  python-quality:
-    runs-on: ubuntu-latest
+  changes:
+    name: Classify changed files
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      shell: ${{ steps.classify.outputs.shell }}
+      cpp: ${{ steps.classify.outputs.cpp }}
+      qml: ${{ steps.classify.outputs.qml }}
+      installer: ${{ steps.classify.outputs.installer }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Prepare diff base
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+        run: bash .github/scripts/prepare_diff_base.sh
+
+      - name: Classify changed files
+        id: classify
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+        run: python3 .github/scripts/ci_changes.py
+
+  lint-python:
+    name: Python and QML static checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
-          python-version: '3.x'
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements-ci.txt
 
-      - name: Install lint tools
-        run: pip install flake8
+      - name: Install pinned Python tooling
+        run: python -m pip install --require-hashes -r requirements-ci.txt
 
-      - name: Python compile check
+      - name: Prepare diff base
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+        run: bash .github/scripts/prepare_diff_base.sh
+
+      - name: Run Python and QML checks
+        run: make check-ci-python
+
+      - name: Check file hygiene
+        run: make hygiene
+
+  lint-shell-workflows:
+    name: Shell and workflow lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Install pinned shellcheck
+        env:
+          SHELLCHECK_VERSION: "0.12.0"
+          SHELLCHECK_SHA256: "28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754"
         run: |
-          echo "::group::Python compile check"
-          find . -name '*.py' \
-            -not -path './.git/*' \
-            -not -path '*/build/*' \
-            -not -path '*/__pycache__/*' \
-            -print0 | xargs -0 -n1 python3 -m py_compile
-          echo "::endgroup::"
+          set -euo pipefail
+          archive="$RUNNER_TEMP/shellcheck.tar.xz"
+          curl -fsSL -o "$archive" \
+            "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz"
+          echo "${SHELLCHECK_SHA256}  ${archive}" | sha256sum -c -
+          tar -xJf "$archive" -C "$RUNNER_TEMP"
+          mkdir -p "$RUNNER_TEMP/bin"
+          install -m 0755 "$RUNNER_TEMP/shellcheck-v${SHELLCHECK_VERSION}/shellcheck" "$RUNNER_TEMP/bin/shellcheck"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
-      - name: flake8 lint
+      - name: Install pinned actionlint
+        env:
+          ACTIONLINT_VERSION: "1.7.12"
+          ACTIONLINT_SHA256: "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
         run: |
-          echo "::group::flake8"
-          flake8 .github/scripts/ shell/scripts/ \
-            --exclude 'orion_search.py,menu_perf_stats.py' \
-            --max-line-length=120 \
-            --extend-ignore=E402,W503,E501,E203 \
-            --count \
-            --show-source \
-            --statistics
-          echo "::endgroup::"
+          set -euo pipefail
+          archive="$RUNNER_TEMP/actionlint.tar.gz"
+          curl -fsSL -o "$archive" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "${ACTIONLINT_SHA256}  ${archive}" | sha256sum -c -
+          tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
+          mkdir -p "$RUNNER_TEMP/bin"
+          install -m 0755 "$RUNNER_TEMP/actionlint" "$RUNNER_TEMP/bin/actionlint"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
-  repo-integrity:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Run shell quality checks
+        run: make check-shell
 
-      - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-        with:
-          python-version: '3.x'
-
-      - name: Install PyYAML
-        run: pip install pyyaml
-
-      - name: Run repository integrity tests
-        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
-
-      - name: Audit settings search coverage
-        run: python3 .github/scripts/audit_search_coverage.py
-
-  json-validation:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-        with:
-          python-version: '3.x'
-
-      - name: Validate theme.json and menu.json
-        run: python3 .github/scripts/validate_json_configs.py
-
-  file-hygiene:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-        with:
-          python-version: '3.x'
-
-      - name: Run file hygiene checks
-        run: python3 .github/scripts/check_file_hygiene.py ${{ github.event_name == 'push' && '--all' || '' }}
-        continue-on-error: ${{ github.event_name == 'push' }}
-
-  qml-conventions:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-        with:
-          python-version: '3.x'
-
-      - name: Run QML convention regression check
-        run: python3 .github/scripts/check_qml_conventions.py
-
-  qml-syntax:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-        with:
-          python-version: '3.x'
-
-      - name: Check QML structural syntax
-        run: python3 .github/scripts/check_qml_syntax.py --source-root shell
-
+      - name: Lint workflow files
+        run: actionlint -color -ignore 'missing input "app-id"' -ignore 'input "client-id" is not defined'
 
   qml-finals:
     name: Check QML final-member shadows
-    runs-on: ubuntu-latest
-    container: archlinux:base-devel
+    needs: changes
+    if: needs.changes.outputs.qml == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    container: ghcr.io/caelestia-kde/archlinux@sha256:fde2616274d89c37d4840c97527bded090d66148ddf484c916fe1aa8dbf4eb33 # archlinux:base-devel
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Install the Qt tooling
         uses: ./.github/actions/install-build-deps
@@ -143,159 +155,15 @@ jobs:
       - name: Check that no component shadows a final member
         run: python3 .github/scripts/check_qml_finals.py --source-root shell
 
-  embedded-bash:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-        with:
-          python-version: '3.x'
-
-      - name: Check bash/sh scripts embedded in QML
-        run: python3 .github/scripts/check_embedded_bash.py
-
-  config-cross-ref:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-        with:
-          python-version: '3.x'
-
-      - name: Cross-check QML config references against C++ declarations
-        run: python3 .github/scripts/check_config_references.py
-
-  actionlint:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Download actionlint
-        run: |
-          curl -sSL -o /tmp/actionlint.tar.gz \
-            https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
-          tar -xzf /tmp/actionlint.tar.gz -C /tmp actionlint
-          sudo mv /tmp/actionlint /usr/local/bin/actionlint
-
-      - name: Lint workflow files
-        run: actionlint -shellcheck= -color -ignore 'missing input "app-id"' -ignore 'input "client-id" is not defined'
-
-  wayland-static-lifetime:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-        with:
-          python-version: '3.x'
-
-      - name: Check for value-typed statics of Wayland proxy-wrapping types
-        run: python3 .github/scripts/check_wayland_static_lifetime.py
-
-  qml-imports:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-        with:
-          python-version: '3.x'
-
-      - name: Check QML import completeness
-        run: python3 .github/scripts/check_qml_imports.py --shell-root shell
-
-  qml-template-interp:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-        with:
-          python-version: '3.x'
-
-      - name: Check for unescaped bash interpolation in QML template literals
-        run: python3 .github/scripts/check_qml_template_interp.py
-
-  # Only the strings a change touches are checked; the older tree has a backlog
-  # that would drown out the one the change introduced.
-  translation-strings:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          # Two commits, so a push can diff against its parent.
-          fetch-depth: 2
-
-      - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-        with:
-          python-version: '3.x'
-
-      - name: Fetch the base branch
-        if: github.event_name == 'pull_request'
-        run: git fetch --no-tags --depth=1 origin "${{ github.base_ref }}"
-
-      - name: Check qsTr source strings
-        run: python3 .github/scripts/check_qs_tr.py
-
-  shell-quality:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Install shellcheck
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck
-
-      - name: Run shell quality checks
-        run: bash .github/scripts/check_shell_quality.sh
-
-  # The plugin has a backlog of files that predate the formatter, so the check is
-  # scoped to changed files rather than the whole tree.
-  cpp-format:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          # Two commits, so a push can diff against its parent.
-          fetch-depth: 2
-
-      - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-        with:
-          python-version: '3.x'
-
-      - name: Fetch the base branch
-        if: github.event_name == 'pull_request'
-        run: git fetch --no-tags --depth=1 origin "${{ github.base_ref }}"
-
-      - name: Install clang-format
-        run: pip install clang-format==22.1.8
-
-      - name: Check C++ formatting
-        run: python3 .github/scripts/check_cpp_format.py
-
-  # Same shape as cpp-format: the plugin predates the tidy config, so a change
-  # is linted for the files it touches instead of the whole backlog.
   cpp-tidy:
     name: Lint changed C++ sources with clang-tidy
-    runs-on: ubuntu-latest
-    container: archlinux:base-devel
+    needs: changes
+    if: needs.changes.outputs.cpp == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    container: ghcr.io/caelestia-kde/archlinux@sha256:fde2616274d89c37d4840c97527bded090d66148ddf484c916fe1aa8dbf4eb33 # archlinux:base-devel
     steps:
       # The image has no git, so checkout would fall back to a source tarball
       # with no .git, and the base-branch fetch and changed-file diff would
@@ -315,8 +183,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          # Two commits, so a push can diff against its parent.
           fetch-depth: 2
+          persist-credentials: false
 
       # The checkout runs outside the container, so the files are owned by a
       # different uid and git refuses to read the repository until it is trusted.
@@ -334,9 +202,12 @@ jobs:
           export CAELESTIA_DEPS_DIR="$PWD/.ci-deps"
           bash scripts/fetch-dependencies.sh
 
-      - name: Fetch the base branch
-        if: github.event_name == 'pull_request'
-        run: git fetch --no-tags --depth=1 origin "${{ github.base_ref }}"
+      - name: Prepare diff base
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+        run: bash .github/scripts/prepare_diff_base.sh
 
       - name: Configure with a compilation database
         env:
@@ -346,58 +217,70 @@ jobs:
           all_proxy: http://127.0.0.1:9
         run: |
           set -euo pipefail
-          cmake -G Ninja -B build-tidy -S shell \
-            -DCMAKE_BUILD_TYPE=Debug \
-            -DCMAKE_CXX_COMPILER=clang++ \
-            -DCAELESTIA_CACHE_DEPS=ON -DCAELESTIA_OFFLINE=ON \
-            -DCAELESTIA_PACKAGE=OFF -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
-            -DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON
+          cd shell
+          cmake --preset tidy
 
       - name: Run clang-tidy on changed sources
         run: python3 .github/scripts/check_cpp_tidy.py --build-dir build-tidy
 
   shell-tests:
-    runs-on: ubuntu-latest
+    name: Bash test suite
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Run the shell test suite
         run: bash tests/run-tests.sh --artifacts test-artifacts
 
       - name: Upload Bash test diagnostics
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: bash-test-diagnostics
           path: test-artifacts/
+          retention-days: 7
           if-no-files-found: ignore
 
   # Alongside shell-tests rather than inside it: this one needs the release tags, which a
-  # shallow checkout does not have. The job runs on every pull request so the gate below
-  # stays satisfied; the check is what is release-only, because a promotion onto main is
-  # the one pull request where this tree and the tree on a user's machine are a release
-  # apart and the updater that runs is the deployed one (issue #1075).
+  # shallow checkout does not have. The job is skipped unless this is a promotion PR to
+  # main; the gate accepts that expected skip on every other pull request.
   release-update-safety:
-    runs-on: ubuntu-latest
+    name: Update across release versions
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          # The release an update comes from is a tag in this history.
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Check an update from the previous release
-        if: github.base_ref == 'main'
         run: bash tests/run-tests.sh --suite isolated test_update_across_versions.sh
 
   build-parity:
     name: Clean offline build and artifact parity
-    runs-on: ubuntu-latest
-    container: archlinux:base-devel
+    needs: changes
+    if: needs.changes.outputs.shell == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    container: ghcr.io/caelestia-kde/archlinux@sha256:fde2616274d89c37d4840c97527bded090d66148ddf484c916fe1aa8dbf4eb33 # archlinux:base-devel
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Install shell build dependencies
         uses: ./.github/actions/install-build-deps
@@ -408,19 +291,28 @@ jobs:
           export CAELESTIA_DEPS_DIR="$PWD/.ci-deps"
           bash scripts/fetch-dependencies.sh
 
+      - name: Restore compiler cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ github.workspace }}/.ccache
+          key: ccache-source-${{ runner.os }}-${{ hashFiles('shell/**', 'scripts/**', '.github/actions/install-build-deps/action.yml') }}
+          restore-keys: |
+            ccache-source-${{ runner.os }}-
+
       - name: Build and stage source layout offline
         env:
           CAELESTIA_DEPS_DIR: ${{ github.workspace }}/.ci-deps
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
+          CCACHE_MAXSIZE: 2G
           http_proxy: http://127.0.0.1:9
           https_proxy: http://127.0.0.1:9
           all_proxy: http://127.0.0.1:9
         run: |
           set -euo pipefail
-          cmake -G Ninja -B build-source -S shell -DCMAKE_BUILD_TYPE=Release \
-            -DCAELESTIA_CACHE_DEPS=ON -DCAELESTIA_OFFLINE=ON \
-            -DCAELESTIA_PACKAGE=OFF -DCMAKE_INSTALL_PREFIX=/ \
-            -DINSTALL_DATADIR=usr/share/caelestia
-          cmake --build build-source --parallel
+          cd shell
+          cmake --preset source
+          cmake --build --preset source --parallel
+          cd ..
           DESTDIR="$PWD/stage-source" cmake --install build-source
           python3 .github/scripts/write_provenance_hash.py \
             stage-source/usr/share/caelestia/build-provenance.json stage-source
@@ -428,16 +320,17 @@ jobs:
       - name: Build and stage package layout offline
         env:
           CAELESTIA_DEPS_DIR: ${{ github.workspace }}/.ci-deps
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
+          CCACHE_MAXSIZE: 2G
           http_proxy: http://127.0.0.1:9
           https_proxy: http://127.0.0.1:9
           all_proxy: http://127.0.0.1:9
         run: |
           set -euo pipefail
-          cmake -G Ninja -B build-package -S shell -DCMAKE_BUILD_TYPE=Release \
-            -DCAELESTIA_CACHE_DEPS=ON -DCAELESTIA_OFFLINE=ON \
-            -DCAELESTIA_PACKAGE=ON -DCMAKE_INSTALL_PREFIX=/ \
-            -DINSTALL_DATADIR=usr/share/caelestia
-          cmake --build build-package --parallel
+          cd shell
+          cmake --preset package
+          cmake --build --preset package --parallel
+          cd ..
           DESTDIR="$PWD/stage-package" cmake --install build-package
           python3 .github/scripts/write_provenance_hash.py \
             stage-package/usr/share/caelestia/build-provenance.json stage-package
@@ -454,55 +347,64 @@ jobs:
           python3 .github/scripts/check_provenance.py \
             stage-package/usr/share/caelestia/build-provenance.json
 
-  installer-build:
-    name: Build installer TUI with strict warnings
-    runs-on: ubuntu-latest
+  installer:
+    name: Build installer TUI (${{ matrix.label }})
+    needs: changes
+    if: needs.changes.outputs.installer == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: strict
+            sanitizers: false
+          - label: sanitizers
+            sanitizers: true
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-      - name: Set up CMake and compiler
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq cmake g++
+      - name: Verify CMake and compiler
+        run: |
+          set -euo pipefail
+          cmake --version
+          g++ --version
 
-      - name: Configure installer
+      - name: Configure installer (strict warnings)
+        if: matrix.sanitizers == false
         run: cmake -S installer/tui -B installer/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS="-Wall -Wextra -Werror"
+
+      - name: Configure installer (sanitizers)
+        if: matrix.sanitizers == true
+        run: cmake -S installer/tui -B installer/build -DCMAKE_BUILD_TYPE=Debug -DCAELESTIA_ENABLE_SANITIZERS=ON
 
       - name: Build installer
         run: cmake --build installer/build --parallel
 
       - name: Run installer unit tests
         run: |
-          cmake --build installer/build --target step-policy-tests --parallel
-          ctest --test-dir installer/build --output-on-failure -R step-policy-tests
-
-  installer-sanitizers:
-    name: Build installer with sanitizers
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Set up CMake and compiler
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq cmake g++
-
-      - name: Configure sanitizer build
-        run: cmake -S installer/tui -B installer/build-sanitizers -DCMAKE_BUILD_TYPE=Debug -DCAELESTIA_ENABLE_SANITIZERS=ON
-
-      - name: Build sanitizer target
-        run: cmake --build installer/build-sanitizers --parallel
-
-      - name: Run sanitizer unit tests
-        run: |
-          cmake --build installer/build-sanitizers --target step-policy-tests --parallel
-          ctest --test-dir installer/build-sanitizers --output-on-failure -R step-policy-tests
+          cmake --build installer/build --parallel
+          ctest --test-dir installer/build --output-on-failure
 
   runtime-smoke:
     name: Installed QML runtime smoke
-    runs-on: ubuntu-latest
-    container: archlinux:base-devel
+    needs: changes
+    if: needs.changes.outputs.shell == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    container: ghcr.io/caelestia-kde/archlinux@sha256:fde2616274d89c37d4840c97527bded090d66148ddf484c916fe1aa8dbf4eb33 # archlinux:base-devel
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Install runtime and build dependencies
         uses: ./.github/actions/install-build-deps
@@ -515,7 +417,18 @@ jobs:
           export CAELESTIA_DEPS_DIR="$PWD/.ci-deps"
           bash scripts/fetch-dependencies.sh
 
+      - name: Restore compiler cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ github.workspace }}/.ccache
+          key: ccache-runtime-${{ runner.os }}-${{ hashFiles('shell/**', 'scripts/**', '.github/actions/runtime-smoke/action.yml') }}
+          restore-keys: |
+            ccache-runtime-${{ runner.os }}-
+
       - name: Build and run the installed runtime smoke
+        env:
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
+          CCACHE_MAXSIZE: 1G
         uses: ./.github/actions/runtime-smoke
         with:
           deps-dir: .ci-deps
@@ -524,11 +437,18 @@ jobs:
 
   shell-sanitizers:
     name: Build shell plugins with sanitizers
-    runs-on: ubuntu-latest
-    container: archlinux:base-devel
+    needs: changes
+    if: needs.changes.outputs.cpp == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    container: ghcr.io/caelestia-kde/archlinux@sha256:fde2616274d89c37d4840c97527bded090d66148ddf484c916fe1aa8dbf4eb33 # archlinux:base-devel
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Install shell build dependencies
         uses: ./.github/actions/install-build-deps
@@ -539,95 +459,66 @@ jobs:
           export CAELESTIA_DEPS_DIR="$PWD/.ci-deps"
           bash scripts/fetch-dependencies.sh
 
+      - name: Restore compiler cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ github.workspace }}/.ccache
+          key: ccache-sanitizers-${{ runner.os }}-${{ hashFiles('shell/plugin/**', 'shell/extras/**', 'shell/CMakeLists.txt', 'shell/CMakePresets.json') }}
+          restore-keys: |
+            ccache-sanitizers-${{ runner.os }}-
+
       - name: Configure sanitizer build
         env:
           CAELESTIA_DEPS_DIR: ${{ github.workspace }}/.ci-deps
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
+          CCACHE_MAXSIZE: 2G
           http_proxy: http://127.0.0.1:9
           https_proxy: http://127.0.0.1:9
           all_proxy: http://127.0.0.1:9
         run: |
           set -euo pipefail
-          cmake -G Ninja -B build-shell-sanitizers -S shell \
-            -DCMAKE_BUILD_TYPE=Debug \
-            -DCAELESTIA_CACHE_DEPS=ON -DCAELESTIA_OFFLINE=ON \
-            -DCAELESTIA_PACKAGE=OFF -DCAELESTIA_ENABLE_SANITIZERS=ON
+          cd shell
+          cmake --preset sanitizers
 
       - name: Build sanitized shell plugins
-        run: cmake --build build-shell-sanitizers --parallel
+        env:
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
+          CCACHE_MAXSIZE: 2G
+        run: |
+          set -euo pipefail
+          cd shell
+          cmake --build --preset sanitizers --parallel
 
   validate-gate:
+    name: validate-gate
     needs:
-      - python-quality
+      - changes
+      - lint-python
+      - lint-shell-workflows
+      - qml-finals
+      - cpp-tidy
       - shell-tests
       - release-update-safety
-      - repo-integrity
-      - json-validation
-      - file-hygiene
-      - qml-conventions
-      - qml-finals
-      - embedded-bash
-      - config-cross-ref
-      - actionlint
-      - wayland-static-lifetime
-      - qml-imports
-      - qml-template-interp
-      - translation-strings
-      - shell-quality
-      - cpp-format
-      - cpp-tidy
       - build-parity
-      - installer-build
-      - installer-sanitizers
+      - installer
       - runtime-smoke
       - shell-sanitizers
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
     if: always()
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
       - name: Report status
-        run: |
-          echo "## Validate Results" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-
-          declare -A job_results
-          job_results[python-quality]="${{ needs.python-quality.result }}"
-          job_results[repo-integrity]="${{ needs.repo-integrity.result }}"
-          job_results[json-validation]="${{ needs.json-validation.result }}"
-          job_results[file-hygiene]="${{ needs.file-hygiene.result }}"
-          job_results[qml-conventions]="${{ needs.qml-conventions.result }}"
-          job_results[embedded-bash]="${{ needs.embedded-bash.result }}"
-          job_results[config-cross-ref]="${{ needs.config-cross-ref.result }}"
-          job_results[actionlint]="${{ needs.actionlint.result }}"
-          job_results[wayland-static-lifetime]="${{ needs.wayland-static-lifetime.result }}"
-          job_results[qml-imports]="${{ needs.qml-imports.result }}"
-          job_results[qml-template-interp]="${{ needs.qml-template-interp.result }}"
-          job_results[translation-strings]="${{ needs.translation-strings.result }}"
-          job_results[shell-quality]="${{ needs.shell-quality.result }}"
-          job_results[shell-tests]="${{ needs.shell-tests.result }}"
-          job_results[release-update-safety]="${{ needs.release-update-safety.result }}"
-          job_results[cpp-format]="${{ needs.cpp-format.result }}"
-          job_results[cpp-tidy]="${{ needs.cpp-tidy.result }}"
-          job_results[build-parity]="${{ needs.build-parity.result }}"
-          job_results[installer-build]="${{ needs.installer-build.result }}"
-          job_results[installer-sanitizers]="${{ needs.installer-sanitizers.result }}"
-          job_results[runtime-smoke]="${{ needs.runtime-smoke.result }}"
-          job_results[shell-sanitizers]="${{ needs.shell-sanitizers.result }}"
-
-          all_passed=true
-          for job in "${!job_results[@]}"; do
-            result="${job_results[$job]}"
-            if [[ "$result" == "success" ]]; then
-              echo "- [PASS] **${job}**" >> $GITHUB_STEP_SUMMARY
-            elif [[ "$result" == "skipped" ]]; then
-              echo "- [FAIL] **${job}** - applicable job was skipped" >> $GITHUB_STEP_SUMMARY
-              all_passed=false
-            else
-              echo "- [FAIL] **${job}** - ${result}" >> $GITHUB_STEP_SUMMARY
-              all_passed=false
-            fi
-          done
-
-          if [[ "$all_passed" != "true" ]]; then
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "Some checks failed. Please review the job logs above." >> $GITHUB_STEP_SUMMARY
-            exit 1
-          fi
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+          CHANGES_JSON: ${{ toJSON(needs.changes.outputs) }}
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          AREA_MAP: '{"qml-finals":"qml","cpp-tidy":"cpp","shell-sanitizers":"cpp","build-parity":"shell","runtime-smoke":"shell","installer":"installer"}'
+        run: python3 .github/scripts/check_gate.py --title "Validate Results"

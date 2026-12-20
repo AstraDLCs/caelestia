@@ -11,8 +11,8 @@ on:
   schedule:
     # Work done on Crowdin's side -- a translator filling in a language, a
     # machine translation run -- pushes nothing here, so the schedule is what
-    # turns it into a pull request. Runs every day at 03:00 UTC.
-    - cron: '0 3 * * *'
+    # turns it into a pull request. Runs every day at 03:23 UTC.
+    - cron: '23 3 * * *'
   workflow_dispatch:
     inputs:
       upload_sources:
@@ -32,13 +32,15 @@ concurrency:
   group: crowdin
   cancel-in-progress: false
 
+permissions: {}
+
 jobs:
   synchronize:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     if: github.repository == 'caelestia-kde/caelestia'
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
     steps:
       - name: Create GitHub App Token
         id: app-token
@@ -56,6 +58,8 @@ jobs:
           # default branch, uploading sources that are behind dev.
           ref: dev
           token: ${{ steps.app-token.outputs.token }}
+          # The localization action commits and pushes the branch itself.
+          persist-credentials: true
           fetch-depth: 0
 
       - name: Install Qt Linguist Tools
@@ -89,12 +93,26 @@ jobs:
           pull_request_base_branch_name: dev
           localization_branch_name: i18n/crowdin
           create_pull_request: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.download_translations) }}
-          pull_request_title: "i18n: new translations from Crowdin"
+          pull_request_title: "chore(i18n): new translations from Crowdin"
           pull_request_body: |
-            Translations downloaded from Crowdin.
+            ## What does this change?
 
-            The compiled `.qm` catalogs are refreshed by the workflow on this
-            branch, so this can be merged as it stands.
+            Translations downloaded from Crowdin. The compiled `.qm` catalogs are
+            refreshed by the workflow on this branch, so this can be merged as it
+            stands.
+
+            ## Related issue
+
+            - [x] No issue applies (small fix or maintenance)
+
+            ## How did you test it?
+
+            The `compile` job recompiled every `.ts` catalog with `lrelease` and
+            pushed the `.qm` files to this branch.
+
+            ## Type
+
+            - [x] Other
           commit_message: "i18n: new translations from Crowdin"
           config: crowdin.yml
         env:
@@ -103,10 +121,11 @@ jobs:
           CROWDIN_PERSONAL_TOKEN: ${{ secrets.CROWDIN_PERSONAL_TOKEN }}
 
   compile:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     if: github.repository == 'caelestia-kde/caelestia' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.download_translations))
     permissions:
-      contents: write
+      contents: read
     steps:
       - name: Create GitHub App Token
         id: app-token
@@ -121,6 +140,8 @@ jobs:
         with:
           ref: i18n/crowdin
           token: ${{ steps.app-token.outputs.token }}
+          # This job commits and pushes compiled catalogs.
+          persist-credentials: true
           fetch-depth: 0
         continue-on-error: true
         id: checkout

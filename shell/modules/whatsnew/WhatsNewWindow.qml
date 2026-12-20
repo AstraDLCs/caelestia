@@ -3,79 +3,43 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
-import QtMultimedia
+import QtQuick.Window
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io
-import Caelestia
 import Caelestia.Config
 import Caelestia.Blobs
 import qs.components
+import qs.components.containers
 import qs.components.controls
-import qs.components.misc
 import qs.services
 import qs.utils
 import qs.modules.nexus
-import qs.modules.nexus.common
 
 FloatingWindow {
     id: root
 
-    readonly property var entries: entriesModel.list
-    readonly property var history: entriesModel.list.slice().sort((a, b) => b.revision - a.revision)
-    readonly property int unreadCount: entriesModel.list.filter(entry => !root.acknowledged.includes(entry.revision)).length
-    readonly property string latestRelease: root.history.length > 0 ? root.history[0].version : ""
-    // The full list of changes for the release this shell is running. It used to be the
-    // last row of the list; the footer keeps it one click away without it reading as
-    // another change.
-    readonly property string releaseNotesUrl: CUtils.version ? `https://github.com/caelestia-kde/caelestia/releases/tag/v${CUtils.version}` : ""
-    // A dot on every row marks nothing, so the dots only appear once part of the release is read.
-    readonly property bool partlyRead: root.unreadCount > 0 && root.unreadCount < root.entries.length
+    readonly property bool windowWide: root.width >= 760
+    readonly property var currentScreen: root.screen ? root.screen : (Screens.screens[0] ?? Quickshell.screens[0] ?? null)
+    readonly property real screenWidth: root.currentScreen && root.currentScreen.width ? root.currentScreen.width : 860
+    readonly property real screenHeight: root.currentScreen && root.currentScreen.height ? root.currentScreen.height : 700
+    readonly property real blobSmoothing: Tokens.rounding.medium
 
+    property string filterKey: "all"
     property var acknowledged: []
     property bool showAfterUpdate: true
     property bool stateResolved: false
     property bool resolved: false
     property bool loaded: false
     property bool shown: false
-    property bool hasAnimated: false
+    property bool headerEntered: true
+    property bool heroEntered: true
+    property bool listEntered: true
+    property bool animateReveal: false
     property string expandedId: ""
+    property var initialState: null
 
-    function isUnread(entry: var): bool {
-        return !root.acknowledged.includes(entry.revision);
-    }
-
-    function isVideo(url: var): bool {
-        if (!url)
-            return false;
-        const lower = String(url).toLowerCase();
-        return lower.endsWith(".mp4") || lower.endsWith(".webm") || lower.endsWith(".mkv") || lower.endsWith(".avi") || lower.endsWith(".mov");
-    }
-
-    // Only an entry with media has anything the row cannot show.
-    function isExpandable(entry: var): bool {
-        if (!entry)
-            return false;
-        return !!entry.mediaUrl;
-    }
-
-    function releaseDate(version: var): string {
-        for (const entry of root.entries) {
-            if (entry.version !== version)
-                continue;
-            if (!entry.date)
-                break;
-            const parts = String(entry.date).split("-");
-            if (parts.length !== 3)
-                return String(entry.date);
-            return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])).toLocaleDateString(Time.locale, "d MMM yyyy");
-        }
-        return "";
-    }
-
-    function releaseCount(version: var): int {
-        return root.entries.filter(entry => entry.version === version).length;
-    }
+    signal dismissed()
 
     function acknowledge(revisions: var): void {
         const next = root.acknowledged.slice();
@@ -89,15 +53,98 @@ FloatingWindow {
     }
 
     function acknowledgeAll(): void {
-        root.acknowledge(root.entries.map(entry => entry.revision));
+        root.acknowledge(whatsnewModel.entries.map(entry => entry.revision));
     }
 
-    function toggleEntry(entry: var): void {
+    function togglePreview(entry: var, card: var): void {
         if (!entry)
             return;
         root.acknowledge([entry.revision]);
-        if (root.isExpandable(entry))
-            root.expandedId = root.expandedId === entry.id ? "" : entry.id;
+        const willExpand = root.expandedId !== entry.id;
+        root.expandedId = willExpand ? entry.id : "";
+        if (willExpand && card) {
+            expandRevealTimer.target = card;
+            expandRevealTimer.restart();
+        }
+    }
+
+    function openEntrySettings(entry: var): void {
+        if (!entry || entry.settingsPage === undefined || entry.settingsPage === null || entry.settingsPage === "")
+            return;
+        root.acknowledge([entry.revision]);
+        const pageKey = entry.settingsPage;
+        const subPage = entry.settingsSubPage ?? PageRegistry.defaultSubPageForKey(pageKey);
+        WindowFactory.create(null, {
+            "initialPageIdx": pageKey,
+            "initialSubPage": subPage
+        });
+        root.close();
+    }
+
+    function openEntryUrl(entry: var): void {
+        if (!entry || !entry.url)
+            return;
+        root.acknowledge([entry.revision]);
+        Launch.openUrl(entry.url);
+    }
+
+    function openReleaseNotes(): void {
+        if (whatsnewModel.releaseNotesUrl !== "")
+            Launch.openUrl(whatsnewModel.releaseNotesUrl);
+    }
+
+    function setFilter(key: string): void {
+        if (root.filterKey === key)
+            return;
+        root.filterKey = key;
+        if (root.expandedId !== "") {
+            const entry = whatsnewModel.entries.find(e => e.id === root.expandedId);
+            if (!entry || (key !== "all" && whatsnewModel.categoryKey(entry) !== key))
+                root.expandedId = "";
+        }
+        scrollAnim.stop();
+        scroller.contentY = 0;
+    }
+
+    function focusInitial(): void {
+        if (!filterBar.focusSelected())
+            container.forceActiveFocus();
+    }
+
+    function ensureVisible(item: var): void {
+        if (!item || !scroller || !contentColumn)
+            return;
+        let parent = item;
+        let inside = false;
+        while (parent) {
+            if (parent === scroller) {
+                inside = true;
+                break;
+            }
+            parent = parent.parent;
+        }
+        if (!inside)
+            return;
+        const pos = item.mapToItem(contentColumn, 0, 0);
+        const top = pos.y;
+        const bottom = pos.y + item.height;
+        const margin = Tokens.spacing.large;
+        const viewTop = scroller.contentY;
+        const viewBottom = viewTop + scroller.height;
+        let target = viewTop;
+        if (top - margin < viewTop)
+            target = Math.max(0, top - margin);
+        else if (bottom + margin > viewBottom)
+            target = Math.min(Math.max(0, scroller.contentHeight - scroller.height), bottom + margin - scroller.height);
+        if (Math.abs(target - viewTop) < 0.5)
+            return;
+        if (Tokens.anim.enabled) {
+            scrollAnim.stop();
+            scrollAnim.to = target;
+            scrollAnim.restart();
+        } else {
+            scroller.contentY = target;
+        }
     }
 
     function saveState(): void {
@@ -114,33 +161,44 @@ FloatingWindow {
         root.resolved = true;
 
         root.loaded = true;
-        if (root.unreadCount > 0 && root.showAfterUpdate)
+        if (root.shown)
+            return;
+        if (whatsnewModel.unreadCount > 0 && root.showAfterUpdate)
             root.reveal(true);
         else
-            root.applyVisibility();
+            Qt.callLater(() => {
+                if (!root.shown)
+                    root.dismissed();
+            });
     }
 
     function reveal(animate: bool): void {
-        if (!animate || !Tokens.anim.enabled)
-            root.hasAnimated = true;
-        root.shown = true;
-        root.applyVisibility();
-    }
-
-    function skipIntro(): void {
-        if (root.hasAnimated)
+        const shouldAnimate = animate && Tokens.anim.enabled;
+        if (!shouldAnimate) {
+            root.animateReveal = false;
+            root.headerEntered = true;
+            root.heroEntered = true;
+            root.listEntered = true;
+            root.shown = true;
             return;
-        startupTimer.stop();
-        holdTimer.stop();
-        root.hasAnimated = true;
+        }
+        root.animateReveal = false;
+        root.headerEntered = false;
+        root.heroEntered = false;
+        root.listEntered = false;
+        root.shown = true;
+        Qt.callLater(() => {
+            root.animateReveal = true;
+            entranceAnim.restart();
+        });
     }
 
-    // Closing is the acknowledgement. It used to write nothing, so a user who dismissed the
-    // window was handed the same release again at the next login.
     function close(): void {
+        if (!root.shown && !root.visible)
+            return;
         root.acknowledgeAll();
         root.shown = false;
-        root.applyVisibility();
+        root.dismissed();
     }
 
     function toggle(): void {
@@ -150,23 +208,41 @@ FloatingWindow {
             root.reveal(false);
     }
 
-    function applyVisibility(): void {
-        root.visible = root.loaded && root.shown;
-    }
+    Config.screen: screen ? screen.name : (Screens.screens[0]?.name ?? Quickshell.screens[0]?.name ?? "")
+    Tokens.screen: screen ? screen.name : (Screens.screens[0]?.name ?? Quickshell.screens[0]?.name ?? "")
+    contentItem.Config.screen: screen ? screen.name : (Screens.screens[0]?.name ?? Quickshell.screens[0]?.name ?? "")
+    contentItem.Tokens.screen: screen ? screen.name : (Screens.screens[0]?.name ?? Quickshell.screens[0]?.name ?? "")
+
+    // A window is visible unless it is told otherwise, so this has to be a binding: set from
+    // the state file instead, the window maps for the moment it takes to read that file and
+    // anyone with everything already read sees a flash of it at every start.
+    visible: root.loaded && root.shown
 
     color: Colours.tPalette.m3surface
     surfaceFormat.opaque: false
     title: qsTr("What's New in Caelestia")
 
-    implicitWidth: 680
-    implicitHeight: 620
-    minimumSize.width: 680
+    implicitWidth: Math.max(600, Math.min(860, root.screenWidth - 96))
+    implicitHeight: Math.max(480, Math.min(820, root.screenHeight - 128))
+    minimumSize.width: 600
     minimumSize.height: 480
 
     onVisibleChanged: {
-        if (!root.visible && root.shown) {
+        if (root.visible)
+            return;
+        if (root.shown) {
             root.shown = false;
             root.acknowledgeAll();
+            root.dismissed();
+        }
+    }
+
+    onInitialStateChanged: {
+        if (root.initialState && !root.stateResolved) {
+            root.acknowledged = Array.isArray(root.initialState.acknowledged) ? root.initialState.acknowledged : [];
+            root.showAfterUpdate = root.initialState.showAfterUpdate !== false;
+            root.stateResolved = true;
+            root.resolveState();
         }
     }
 
@@ -177,6 +253,14 @@ FloatingWindow {
 
     Entries {
         id: entriesModel
+    }
+
+    WhatsNewModel {
+        id: whatsnewModel
+
+        entries: entriesModel.list
+        acknowledged: root.acknowledged
+        filterKey: root.filterKey
     }
 
     FileView {
@@ -206,37 +290,77 @@ FloatingWindow {
         }
     }
 
-    // qmllint disable unresolved-type
-    CustomShortcut {
-        // qmllint enable unresolved-type
-        name: "whatsnew"
-        description: qsTr("What's New")
-        onPressed: root.toggle()
+    SequentialAnimation {
+        id: entranceAnim
+
+        ScriptAction {
+            script: root.headerEntered = true
+        }
+
+        PauseAnimation {
+            duration: 50
+        }
+
+        ScriptAction {
+            script: root.heroEntered = true
+        }
+
+        PauseAnimation {
+            duration: 80
+        }
+
+        ScriptAction {
+            script: root.listEntered = true
+        }
     }
 
-    IpcHandler {
-        function open(): void {
-            root.reveal(false);
-        }
+    Anim {
+        id: scrollAnim
 
-        function toggle(): void {
-            root.toggle();
-        }
+        target: scroller
+        property: "contentY"
+        type: Anim.DefaultSpatial
+    }
 
-        target: "whatsnew"
+    Timer {
+        id: expandRevealTimer
+
+        property var target: null
+
+        interval: Tokens.anim.durations.expressiveFastSpatial + 40
+        onTriggered: {
+            if (expandRevealTimer.target)
+                root.ensureVisible(expandRevealTimer.target);
+        }
+    }
+
+    Timer {
+        id: initialFocusTimer
+
+        interval: 80
+        running: root.visible
+        onTriggered: root.focusInitial()
     }
 
     Item {
         id: container
 
-        anchors.fill: parent
+        readonly property Item focusedItem: Window.window ? Window.window.activeFocusItem : null
 
-        Keys.onEscapePressed: root.hasAnimated ? root.close() : root.skipIntro()
+        anchors.fill: parent
+        focus: true
+
+        Keys.onEscapePressed: root.close()
+
+        onFocusedItemChanged: {
+            if (focusedItem)
+                Qt.callLater(() => root.ensureVisible(focusedItem));
+        }
 
         BlobGroup {
             id: blobGroup
 
-            smoothing: Tokens.rounding.medium
+            smoothing: root.blobSmoothing
             color: Colours.tPalette.m3surfaceContainerLow
         }
 
@@ -244,489 +368,135 @@ FloatingWindow {
             anchors.fill: parent
             group: blobGroup
             opacity: Colours.tPalette.m3surfaceContainerLow.a
-            radius: Tokens.rounding.large
+            radius: Tokens.rounding.largeIncreased
             borderLeft: Tokens.padding.medium
             borderRight: Tokens.padding.medium
             borderTop: Tokens.padding.medium
             borderBottom: Tokens.padding.medium
         }
 
-        Item {
-            id: content
-
-            readonly property real headerHeight: 56
-            readonly property real blockHeight: 90.38 + Tokens.spacing.large + titleText.implicitHeight + versionText.implicitHeight
-            readonly property real titleBlockWidth: Math.max(titleText.implicitWidth, versionText.implicitWidth)
-
+        ColumnLayout {
             anchors.fill: parent
             anchors.margins: Tokens.padding.large
+            spacing: 0
 
-            Item {
-                id: logoItem
-
-                width: 128
-                height: 90.38
-                transformOrigin: Item.TopLeft
-                scale: root.hasAnimated ? 64 / 128 : 1
-                x: root.hasAnimated ? (content.width - (64 + Tokens.spacing.medium + content.titleBlockWidth)) / 2 : (content.width - width) / 2
-                y: root.hasAnimated ? (content.headerHeight - 45.19) / 2 : (content.height - content.blockHeight) / 2 - 40
-
-                Behavior on x {
-                    Anim {
-                        type: Anim.SlowSpatial
-                    }
-                }
-
-                Behavior on y {
-                    Anim {
-                        type: Anim.SlowSpatial
-                    }
-                }
-
-                Behavior on scale {
-                    Anim {
-                        type: Anim.SlowSpatial
-                    }
-                }
-
-                AnimatedLogo {
-                    id: logoAnim
-
-                    anchors.fill: parent
-                }
+            WhatsNewHeader {
+                subtitle: whatsnewModel.subtitleText
+                unreadCount: whatsnewModel.unreadCount
+                showReleaseNotes: whatsnewModel.releaseNotesUrl !== ""
+                revealed: root.headerEntered
+                entranceAnimate: root.animateReveal
+                onReleaseNotesRequested: root.openReleaseNotes()
+                onCloseRequested: root.close()
             }
 
-            StyledText {
-                id: titleText
-
-                text: qsTr("What's New in Caelestia")
-                font: Tokens.font.title.builders.large.weight(Font.Medium).build()
-                color: Colours.palette.m3onSurface
-                x: root.hasAnimated ? logoItem.x + 64 + Tokens.spacing.medium : (content.width - implicitWidth) / 2
-                y: root.hasAnimated ? (content.headerHeight - implicitHeight) / 2 : (content.height - content.blockHeight) / 2 - 40 + 90.38 + Tokens.spacing.large
-
-                Behavior on x {
-                    Anim {
-                        type: Anim.SlowSpatial
-                    }
-                }
-
-                Behavior on y {
-                    Anim {
-                        type: Anim.SlowSpatial
-                    }
-                }
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 1
+                Layout.topMargin: Tokens.spacing.medium
+                color: Colours.palette.m3outlineVariant
+                opacity: 0.55
             }
 
-            StyledText {
-                id: versionText
+            WhatsNewFilterBar {
+                id: filterBar
 
-                text: {
-                    const version = CUtils.version ? `v${CUtils.version}` : "";
-                    const date = root.releaseDate(root.latestRelease);
-                    if (!date)
-                        return version;
-                    return version ? `${version} \u00b7 ${date}` : date;
-                }
-                font: Tokens.font.body.builders.medium.weight(Font.Medium).build()
-                color: Colours.palette.m3onSurfaceVariant
-                opacity: root.hasAnimated ? 0 : 1
-                x: root.hasAnimated ? titleText.x : (content.width - implicitWidth) / 2
-                y: titleText.y + titleText.implicitHeight
-
-                Behavior on x {
-                    Anim {
-                        type: Anim.SlowSpatial
-                    }
-                }
+                models: whatsnewModel.filterModels
+                activeFilter: whatsnewModel.activeFilter
+                revealed: root.headerEntered
+                entranceAnimate: root.animateReveal
+                onFilterSelected: key => root.setFilter(key)
             }
 
-            Timer {
-                id: startupTimer
+            StyledFlickable {
+                id: scroller
 
-                interval: 2300
-                running: root.shown && !root.hasAnimated && !holdTimer.running && Tokens.anim.enabled
-
-                onTriggered: holdTimer.start()
-            }
-
-            // The animation finishes on its own but the header holds its centred place for a
-            // beat before the window rearranges. Moving the logo and title to the top on the
-            // frame the animation stops reads as the hand-off arriving too early.
-            Timer {
-                id: holdTimer
-
-                interval: 1000
-
-                onTriggered: root.hasAnimated = true
-            }
-
-            TextButton {
-                id: skipButton
-
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                text: qsTr("Skip")
-                type: TextButton.Text
-                opacity: root.hasAnimated ? 0 : 1
-                visible: opacity > 0
-                activeFocusOnTab: true
-
-                onClicked: root.skipIntro()
-
-                Behavior on opacity {
-                    Anim {
-                        type: Anim.FastEffects
-                    }
-                }
-            }
-
-            ListView {
-                id: featuresList
-
-                anchors.top: parent.top
-                anchors.topMargin: content.headerHeight + Tokens.spacing.large
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: footer.top
-                anchors.bottomMargin: Tokens.spacing.medium
-
-                opacity: root.hasAnimated ? 1 : 0
-                visible: opacity > 0
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.topMargin: Tokens.spacing.extraSmall
                 clip: true
-                spacing: Tokens.spacing.medium
-                model: root.history
-                currentIndex: -1
-                keyNavigationEnabled: true
-                focus: root.hasAnimated
-
-                Keys.onReturnPressed: root.toggleEntry(featuresList.currentItem ? featuresList.currentItem.entry : null)
-                Keys.onEnterPressed: root.toggleEntry(featuresList.currentItem ? featuresList.currentItem.entry : null)
-
+                boundsBehavior: Flickable.StopAtBounds
+                contentWidth: width
+                contentHeight: contentColumn.implicitHeight + Tokens.spacing.large * 2
                 ScrollBar.vertical: StyledScrollBar {
-                    flickable: featuresList
-                    policy: ScrollBar.AlwaysOn
-                }
-
-                delegate: EntryRow {}
-
-                Behavior on opacity {
-                    Anim {
-                        type: Anim.SlowEffects
-                    }
-                }
-            }
-
-            RowLayout {
-                id: footer
-
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                height: 56
-                spacing: Tokens.spacing.medium
-
-                opacity: root.hasAnimated ? 1 : 0
-                visible: opacity > 0
-
-                Behavior on opacity {
-                    Anim {
-                        type: Anim.SlowEffects
-                    }
-                }
-
-                StyledText {
-                    text: qsTr("Show after updates")
-                    font: Tokens.font.body.builders.medium.build()
-                    color: Colours.palette.m3onSurfaceVariant
-                }
-
-                StyledSwitch {
-                    id: showSwitch
-
-                    text: qsTr("Show after updates")
-                    checked: root.showAfterUpdate
-
-                    onToggled: {
-                        root.showAfterUpdate = showSwitch.checked;
-                        root.saveState();
-                    }
-                }
-
-                Item {
-                    Layout.fillWidth: true
-                }
-
-                IconTextButton {
-                    visible: root.releaseNotesUrl !== ""
-                    icon: "open_in_new"
-                    text: qsTr("Release notes")
-
-                    onClicked: {
-                        Launch.openUrl(root.releaseNotesUrl);
-                        root.close();
-                    }
-                }
-
-                TextButton {
-                    text: qsTr("Got it")
-                    type: TextButton.Filled
-                    activeFocusOnTab: true
-
-                    onClicked: root.close()
-                }
-            }
-        }
-    }
-
-    component EntryRow: Item {
-        id: row
-
-        required property var modelData
-        required property int index
-
-        readonly property var entry: row.modelData
-        readonly property bool expandable: root.isExpandable(row.entry)
-        readonly property bool expanded: root.expandedId !== "" && root.expandedId === (row.entry ? row.entry.id : "")
-        readonly property bool hasMedia: !!row.entry && !!row.entry.mediaUrl
-        readonly property string release: row.entry ? row.entry.version : ""
-        readonly property bool firstOfRelease: row.index === 0 || root.history[row.index - 1].version !== row.release
-
-        width: ListView.view ? ListView.view.width : 0
-        height: body.implicitHeight
-        activeFocusOnTab: row.expandable
-
-        Accessible.role: Accessible.ListItem
-        Accessible.name: row.entry ? row.entry.title : ""
-        Accessible.description: row.entry ? row.entry.description : ""
-        Accessible.focusable: true
-        Accessible.onPressAction: root.toggleEntry(row.entry)
-
-        Keys.onReturnPressed: root.toggleEntry(row.entry)
-        Keys.onEnterPressed: root.toggleEntry(row.entry)
-        Keys.onSpacePressed: root.toggleEntry(row.entry)
-
-        Behavior on height {
-            Anim {
-                type: Anim.SlowSpatial
-            }
-        }
-
-        Column {
-            id: body
-
-            width: parent.width
-            spacing: Tokens.spacing.small
-
-            RowLayout {
-                width: body.width - Tokens.padding.small
-                visible: row.firstOfRelease
-                spacing: Tokens.spacing.small
-
-                StyledText {
-                    text: row.release
-                    font: Tokens.font.body.builders.medium.weight(Font.DemiBold).build()
-                    color: Colours.palette.m3onSurface
-                }
-
-                StyledText {
-                    text: root.releaseDate(row.release)
-                    font: Tokens.font.body.builders.small.build()
-                    color: Colours.palette.m3onSurfaceVariant
-                }
-
-                Item {
-                    Layout.fillWidth: true
-                }
-
-                StyledText {
-                    text: qsTr("%1 changes").arg(root.releaseCount(row.release))
-                    font: Tokens.font.body.builders.small.build()
-                    color: Colours.palette.m3onSurfaceVariant
-                }
-            }
-
-            StyledRect {
-                id: card
-
-                width: body.width - Tokens.padding.small
-                height: cardColumn.implicitHeight + Tokens.padding.large * 2
-                radius: Tokens.rounding.medium
-                color: Colours.layer(Colours.palette.m3surfaceContainerHigh, 2)
-                antialiasing: true
-                border.width: row.activeFocus || (featuresList.activeFocus && row.ListView.isCurrentItem) ? 2 : 0
-                border.color: Colours.palette.m3primary
-
-                Behavior on height {
-                    Anim {
-                        type: Anim.SlowSpatial
-                    }
-                }
-
-                StateLayer {
-                    anchors.fill: parent
-                    topLeftRadius: parent.radius
-                    topRightRadius: parent.radius
-                    bottomLeftRadius: parent.radius
-                    bottomRightRadius: parent.radius
-
-                    onClicked: root.toggleEntry(row.entry)
+                    flickable: scroller
+                    policy: ScrollBar.AsNeeded
                 }
 
                 ColumnLayout {
-                    id: cardColumn
+                    id: contentColumn
 
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.margins: Tokens.padding.large
-                    spacing: Tokens.spacing.small
+                    x: 0
+                    y: Tokens.spacing.large
+                    width: scroller.width - Tokens.padding.medium
+                    spacing: Tokens.spacing.large
 
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: Tokens.spacing.medium
+                    Repeater {
+                        model: whatsnewModel.groups
 
-                        StyledRect {
-                            Layout.preferredWidth: 40
-                            Layout.preferredHeight: 40
-                            Layout.alignment: Qt.AlignTop
-                            radius: Tokens.rounding.full
-                            color: Colours.palette.m3secondaryContainer
+                        delegate: ReleaseGroup {
+                            required property var modelData
+                            required property int index
 
-                            MaterialIcon {
-                                anchors.centerIn: parent
-                                text: row.entry && row.entry.icon ? row.entry.icon : "new_releases"
-                                color: Colours.palette.m3onSecondaryContainer
-                                fontStyle: Tokens.font.icon.builders.medium.weight(Font.Medium).build()
-                                grade: 25
-                                fill: 1
-                            }
-
-                            StyledRect {
-                                anchors.top: parent.top
-                                anchors.right: parent.right
-                                width: 10
-                                height: 10
-                                radius: Tokens.rounding.full
-                                color: Colours.palette.m3primary
-                                visible: root.partlyRead && root.isUnread(row.entry)
-                            }
-                        }
-
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 2
-
-                            StyledText {
-                                Layout.fillWidth: true
-                                text: row.entry ? row.entry.title : ""
-                                font: Tokens.font.body.builders.large.weight(Font.DemiBold).build()
-                                color: Colours.palette.m3onSurface
-                                elide: Text.ElideRight
-                            }
-
-                            StyledText {
-                                Layout.fillWidth: true
-                                text: row.entry ? row.entry.description : ""
-                                font: Tokens.font.body.builders.small.build()
-                                color: Colours.palette.m3onSurfaceVariant
-                                wrapMode: Text.WordWrap
-                            }
-                        }
-
-                        MaterialIcon {
-                            Layout.alignment: Qt.AlignTop
-                            visible: row.hasMedia
-                            text: "expand_more"
-                            color: Colours.palette.m3onSurfaceVariant
-                            fontStyle: Tokens.font.icon.builders.medium.weight(Font.Medium).build()
-                            rotation: row.expanded ? 180 : 0
-
-                            Behavior on rotation {
-                                Anim {
-                                    type: Anim.SlowSpatial
-                                }
-                            }
+                            group: modelData
+                            hero: whatsnewModel.hero
+                            showHero: index === 0 && whatsnewModel.heroVisible
+                            latest: index === 0
+                            acknowledged: root.acknowledged
+                            expandedId: root.expandedId
+                            heroRevealed: root.heroEntered
+                            listRevealed: root.listEntered
+                            entranceAnimate: root.animateReveal
+                            wide: root.windowWide
+                            autoplay: Tokens.anim.enabled
+                            onPreviewToggled: (entry, card) => root.togglePreview(entry, card)
+                            onOpenSettings: entry => root.openEntrySettings(entry)
+                            onOpenUrl: entry => root.openEntryUrl(entry)
                         }
                     }
 
-                    Item {
+                    ColumnLayout {
+                        visible: !whatsnewModel.hasVisibleContent
                         Layout.fillWidth: true
-                        Layout.preferredHeight: media.visible ? 240 : 0
-                        visible: row.expanded && row.hasMedia
-
-                        StyledRect {
-                            id: media
-
-                            anchors.fill: parent
-                            radius: Tokens.rounding.small
-                            color: Colours.palette.m3surface
-                            opacity: 0.5
-                            visible: row.entry && !row.entry.mediaTransparent
-                        }
-
-                        AnimatedImage {
-                            id: still
-
-                            anchors.fill: parent
-                            anchors.margins: Tokens.padding.small
-                            source: visible ? entriesModel.mediaSource(row.entry) : ""
-                            visible: row.expanded && row.hasMedia && !root.isVideo(row.entry.mediaUrl)
-                            fillMode: Image.PreserveAspectFit
-                            playing: visible
-                        }
-
-                        VideoOutput {
-                            id: vidOut
-
-                            anchors.fill: parent
-                            anchors.margins: Tokens.padding.small
-                            visible: row.expanded && row.hasMedia && root.isVideo(row.entry.mediaUrl)
-                            fillMode: VideoOutput.PreserveAspectFit
-                        }
-
-                        AudioOutput {
-                            id: aOut
-
-                            muted: true
-                        }
-
-                        MediaPlayer {
-                            id: mediaPlayer
-
-                            videoOutput: vidOut
-                            audioOutput: aOut
-                            source: vidOut.visible ? entriesModel.mediaSource(row.entry) : ""
-                            loops: MediaPlayer.Infinite
-
-                            onSourceChanged: {
-                                if (vidOut.visible)
-                                    mediaPlayer.play();
-                            }
-                        }
-                    }
-
-                    RowLayout {
-                        Layout.alignment: Qt.AlignLeft
+                        Layout.topMargin: Tokens.spacing.extraExtraLarge
                         spacing: Tokens.spacing.small
 
-                        IconTextButton {
-                            visible: row.entry && row.entry.settingsPage !== undefined
-                            icon: "settings"
-                            text: qsTr("Open in Settings")
+                        MaterialIcon {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: "task_alt"
+                            color: Colours.palette.m3onSurfaceVariant
+                            fontStyle: Tokens.font.icon.extraLarge
+                            fill: 1
+                        }
 
-                            onClicked: {
-                                const pageKey = row.entry.settingsPage;
-                                const subPage = row.entry.settingsSubPage ?? PageRegistry.defaultSubPageForKey(pageKey);
-                                WindowFactory.create(null, {
-                                    initialPageIdx: pageKey,
-                                    initialSubPage: subPage
-                                });
-                                root.close();
-                            }
+                        StyledText {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: qsTr("No updates in this view")
+                            color: Colours.palette.m3onSurfaceVariant
+                            font: Tokens.font.body.medium
                         }
                     }
                 }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 1
+                color: Colours.palette.m3outlineVariant
+                opacity: 0.55
+            }
+
+            WhatsNewFooter {
+                unreadCount: whatsnewModel.unreadCount
+                showAfterUpdate: root.showAfterUpdate
+                revealed: root.listEntered
+                entranceAnimate: root.animateReveal
+                onShowAfterUpdateToggled: show => {
+                    root.showAfterUpdate = show;
+                    root.saveState();
+                }
+                onMarkAllReadRequested: root.acknowledgeAll()
+                onCloseRequested: root.close()
             }
         }
     }

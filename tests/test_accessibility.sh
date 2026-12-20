@@ -18,12 +18,9 @@ test_shell_text_follows_kdes_font_size() {
 
     assert_contains "$config" 'CONFIG_PROPERTY(bool, followSystemScale, true)' \
         "following KDE's text size has to be a setting"
-    # The file is watched, not polled: spawning kreadconfig6 every 30s to learn a value
-    # that only changes when the user changes it is work for nothing.
     assert_contains "$service" 'watchChanges: true' "kdeglobals must be watched"
     assert_contains "$service" 'onFileChanged: reload()' "and re-read when KDE writes it"
     assert_not_contains "$service" 'kreadconfig6' "the font size must not be polled through a process"
-    # kdeglobals stores "Family,11,-1,5,…": the point size is the second field.
     assert_contains "$service" 'const size = parseInt(line.substring(5).split(",")[1] ?? "", 10)' \
         "the size has to be taken from the font entry"
     assert_contains "$service" 'const scale = points / root.basePointSize' \
@@ -49,7 +46,6 @@ test_visual_helpers_drive_kwin_effects() {
     assert_contains "$service" 'org.kde.kwin.Effects.${method}' "toggling must go through KWin's interface"
     assert_contains "$service" 'effectsReload.restart()' "and the list is re-read after the call"
 
-    # The page is data: one row per effect, so a fourth effect is a line, not a copy.
     assert_contains "$page" 'readonly property var effectRows' "the effects belong in one list"
     assert_contains "$page" 'checked: Accessibility.isEffectLoaded(modelData.id)' \
         "each row asks whether KWin has it loaded"

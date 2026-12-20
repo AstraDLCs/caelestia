@@ -26,9 +26,8 @@ Item {
     readonly property real barScale: Math.max(0.6, !isNaN(Config.bar.scale) ? Config.bar.scale : 1.0)
     readonly property int padding: Math.max(Tokens.padding.small, Config.border.thickness)
     readonly property int contentWidth: Math.round(Tokens.sizes.bar.innerWidth * barScale) + padding * 2
+    readonly property Item osIconItem: content.item?.osIconItem ?? null
     readonly property bool dodgeEnabled: Config.bar.dodgeWindows && Config.bar.persistent && !disabled
-    // The strip the bar occupies, in the absolute multi-monitor coordinates
-    // KWin reports window geometry in — hence the screen origin offset.
     readonly property rect dodgeRect: {
         const ox = screen.x ?? 0;
         const oy = screen.y ?? 0;
@@ -84,7 +83,7 @@ Item {
         (content.item as Bar)?.handleWheel(y, angleDelta);
     }
 
-    clip: true
+    clip: root.isHorizontal ? root.height < root.contentWidth : root.width < root.contentWidth
     visible: isHorizontal ? height > Config.border.thickness : width > Config.border.thickness
     implicitWidth: isHorizontal ? 0 : (fullscreen ? 0 : Config.border.thickness)
     implicitHeight: isHorizontal ? (fullscreen ? 0 : Config.border.thickness) : 0

@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import QtCore
 import Quickshell
 import Quickshell.Io
 import Caelestia
@@ -20,52 +19,9 @@ import qs.modules.nexus.common
 PageBase {
     id: root
 
-    readonly property var fontFamilies: {
-        const families = Qt.fontFamilies();
-        families.sort((a, b) => a.localeCompare(b));
-        return families;
-    }
-
-    readonly property var fontPresets: [
-        { label: qsTr("Follow system"), value: "" },
-        { label: "Google Sans Flex", value: "GoogleSansFlex" },
-        { label: "Rubik", value: "Rubik" }
-    ]
-
-    readonly property var monoPresets: [
-        { label: qsTr("Follow system"), value: "" },
-        { label: "CaskaydiaCove NF", value: "CaskaydiaCove NF" },
-        { label: "JetBrainsMono Nerd Font", value: "JetBrainsMono Nerd Font" }
-    ]
-
-    readonly property var fontMenuModel: root.menuModel(root.fontPresets, GlobalConfig.appearance.font.body.family)
-    readonly property var monoMenuModel: root.menuModel(root.monoPresets, GlobalConfig.appearance.font.mono.family)
-    readonly property string fontLabel: root.labelFor(root.fontMenuModel, GlobalConfig.appearance.font.body.family)
-    readonly property string monoLabel: root.labelFor(root.monoMenuModel, GlobalConfig.appearance.font.mono.family)
-
-    function menuModel(presets: var, current: string): var {
-        const items = [];
-        if (current && !presets.some(p => p.value === current))
-            items.push({ label: current, value: current });
-        items.push(...presets);
-        items.push({ label: qsTr("Choose system font…"), value: "__pick__" });
-        return items;
-    }
-
-    function labelFor(items: var, current: string): string {
-        const item = items.find(i => i.value === current);
-        return item ? item.label : (current || qsTr("Follow system"));
-    }
-
-    function applyFont(family: string): void {
-        GlobalConfig.appearance.font.headline.family = family;
-        GlobalConfig.appearance.font.title.family = family;
-        GlobalConfig.appearance.font.body.family = family;
-        GlobalConfig.appearance.font.label.family = family;
-    }
-
-    function applyMonoFont(family: string): void {
-        GlobalConfig.appearance.font.mono.family = family;
+    readonly property bool dirty: {
+        const nodes = [GlobalConfig.appearance, GlobalConfig.border, GlobalConfig.appearance.rounding, GlobalConfig.appearance.transparency, GlobalConfig.appearance.anim.durations];
+        return nodes.some(n => n.overrides.length > 0);
     }
 
     isSubPage: true
@@ -73,7 +29,7 @@ PageBase {
 
     headerActions: [
         IconTextButton {
-            text: qsTr("Restart Shell")
+            text: qsTr("Restart shell")
             icon: "restart_alt"
             type: TextButton.Filled
             onClicked: Launch.exec(["bash", "-c", `bash "${Quickshell.shellPath("scripts/restart_shell.sh")}"; sleep 1; caelestia shell nexus openPage appearance appearance`])
@@ -82,15 +38,11 @@ PageBase {
             id: resetBtn
 
             property bool armed: false
-            readonly property bool dirty: {
-                const nodes = [GlobalConfig.appearance, GlobalConfig.border, GlobalConfig.appearance.rounding, GlobalConfig.appearance.transparency, GlobalConfig.appearance.font, GlobalConfig.appearance.spacing, GlobalConfig.appearance.padding, GlobalConfig.appearance.anim.durations];
-                return nodes.some(n => n.overrides.length > 0);
-            }
 
-            text: resetBtn.armed ? qsTr("Sure?") : qsTr("Reset settings")
+            text: resetBtn.armed ? qsTr("Sure?") : qsTr("Reset theme")
             icon: "restart_alt"
-            type: resetBtn.dirty ? TextButton.Filled : TextButton.Tonal
-            enabled: resetBtn.dirty || resetBtn.armed
+            type: TextButton.Tonal
+            enabled: root.dirty || resetBtn.armed
             onClicked: {
                 if (resetBtn.armed) {
                     resetBtn.armed = false;
@@ -118,113 +70,37 @@ PageBase {
         width: root.cappedWidth
         spacing: Tokens.spacing.large
 
-        SectionHeader {
-            first: true
-            text: qsTr("Font")
-        }
-
-        Variants {
-            id: fontVariants
-
-            model: root.fontMenuModel
-
-            MenuItem {
-                required property var modelData
-
-                text: modelData.label
-                value: modelData.value
-                icon: modelData.value === "__pick__" ? "search" : "font_download"
-            }
-        }
-
-        SelectRow {
-            first: true
-            label: qsTr("Font")
-            subtext: qsTr("Used by every text style in the shell")
-            menuItems: fontVariants.instances
-            active: menuItems.find(i => i.value === GlobalConfig.appearance.font.body.family) ?? null
-            fallbackText: root.fontLabel
-            onSelected: item => {
-                if (item.value === "__pick__")
-                    fontPicker.open = true;
-                else
-                    root.applyFont(item.value);
-            }
-        }
-
-        FontPickerRow {
-            id: fontPicker
-
-            visible: false
-            label: qsTr("Choose a system font")
-            rootParent: root.flickable
-            onFontSelected: family => root.applyFont(family)
-        }
-
-        SectionHeader {
-            text: qsTr("Monospace font")
-        }
-
-        Variants {
-            id: monoVariants
-
-            model: root.monoMenuModel
-
-            MenuItem {
-                required property var modelData
-
-                text: modelData.label
-                value: modelData.value
-                icon: modelData.value === "__pick__" ? "search" : "font_download"
-            }
-        }
-
-        SelectRow {
-            first: true
-            last: true
-            label: qsTr("Monospace font")
-            subtext: qsTr("Used by code, terminal previews and fixed width labels")
-            menuItems: monoVariants.instances
-            active: menuItems.find(i => i.value === GlobalConfig.appearance.font.mono.family) ?? null
-            fallbackText: root.monoLabel
-            onSelected: item => {
-                if (item.value === "__pick__")
-                    monoPicker.open = true;
-                else
-                    root.applyMonoFont(item.value);
-            }
-        }
-
-        FontPickerRow {
-            id: monoPicker
-
-            visible: false
-            mono: true
-            label: qsTr("Choose a monospace font")
-            rootParent: root.flickable
-            onFontSelected: family => root.applyMonoFont(family)
-        }
-
-        SectionHeader {
-            text: qsTr("Theme")
-        }
-
-        ColumnLayout {
+        SettingsSection {
             id: bbdxContainer
 
             property bool isBbdxEnabled: false
 
-            spacing: 0
+            title: qsTr("Theme")
+
+            Process {
+                id: bbdxCheck
+
+                command: ["bash", "-c", "kreadconfig6 --file kwinrc --group Plugins --key better_blur_dxEnabled"]
+                running: true
+                stdout: StdioCollector {
+                    onStreamFinished: bbdxContainer.isBbdxEnabled = text.trim() === "true"
+                }
+            }
+
+            Process {
+                id: bbdxFixProcess
+
+                command: ["bash", Quickshell.shellDir + "/scripts/bbdx-window-classes.sh"]
+            }
 
             ToggleRow {
                 reset: ({ node: GlobalConfig.appearance, setting: "pitchBlack" })
-                first: true
-                text: qsTr("Bezel mode (Pitch black)")
-                subtext: qsTr("Make the shell pitch black to blend with display bezels")
+                text: qsTr("Bezel blend")
+                subtext: qsTr("Paint the shell pure black so it disappears into the display bezel")
                 checked: GlobalConfig.appearance.pitchBlack
                 onToggled: GlobalConfig.appearance.pitchBlack = checked
-                Layout.fillWidth: true
             }
+
             ToggleRow {
                 reset: ({ node: GlobalConfig.appearance.transparency, setting: "enabled" })
                 text: qsTr("Transparency")
@@ -236,9 +112,14 @@ PageBase {
                         GlobalConfig.appearance.blur = false
                     }
                 }
-                Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
-                Layout.fillWidth: true
             }
+        }
+
+        SettingsSection {
+            title: qsTr("Blur & opacity")
+            enabled: GlobalConfig.appearance.transparency.enabled
+            disabledReason: qsTr("Turn on Transparency above to change these.")
+
             StepperRow {
                 reset: ({ node: GlobalConfig.appearance.transparency, setting: "base" })
                 label: qsTr("Base opacity")
@@ -246,43 +127,27 @@ PageBase {
                 from: 0.0
                 to: 1.0
                 stepSize: 0.05
-                enabled: GlobalConfig.appearance.transparency.enabled
                 onMoved: v => GlobalConfig.appearance.transparency.base = v
-                Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
             }
+
             StepperRow {
                 reset: ({ node: GlobalConfig.appearance.transparency, setting: "layers" })
                 label: qsTr("Layers opacity")
-                subtext: qsTr("Requires shell restart")
+                badge: qsTr("Restart")
                 value: GlobalConfig.appearance.transparency.layers
                 from: 0.0
                 to: 1.0
                 stepSize: 0.05
-                enabled: GlobalConfig.appearance.transparency.enabled
                 onMoved: v => GlobalConfig.appearance.transparency.layers = v
-                Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
             }
-            Process {
-                id: bbdxCheck
 
-                command: ["bash", "-c", "kreadconfig6 --file kwinrc --group Plugins --key better_blur_dxEnabled"]
-                running: true
-                stdout: StdioCollector {
-                    onStreamFinished: bbdxContainer.isBbdxEnabled = text.trim() === "true"
-                }
-            }
-            Process {
-                id: bbdxFixProcess
-
-                command: ["bash", Quickshell.shellDir + "/scripts/bbdx-window-classes.sh"]
-            }
             ToggleRow {
                 reset: ({ node: GlobalConfig.appearance, setting: "blur" })
-                text: qsTr("Background Blur")
+                text: qsTr("Background blur")
                 beta: true
-                subtext: parent.isBbdxEnabled ? qsTr("Disabling has no effect if Better Blur dx is enabled") : qsTr("Enable a frosted glass effect by blurring the background")
-                checked: parent.isBbdxEnabled ? true : GlobalConfig.appearance.blur
-                enabled: GlobalConfig.appearance.transparency.enabled && !parent.isBbdxEnabled
+                subtext: bbdxContainer.isBbdxEnabled ? qsTr("Has no effect while Better Blur dx is on") : qsTr("Frost the background behind the shell's surfaces")
+                checked: bbdxContainer.isBbdxEnabled ? true : GlobalConfig.appearance.blur
+                enabled: GlobalConfig.appearance.transparency.enabled && !bbdxContainer.isBbdxEnabled
                 onToggled: {
                     bbdxFixProcess.running = true;
                     GlobalConfig.appearance.blur = checked
@@ -298,126 +163,30 @@ PageBase {
                     interval: 50
                     onTriggered: GlobalConfig.appearance.transparency.enabled = true
                 }
-                Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
-                Layout.fillWidth: true
             }
+
             ToggleRow {
                 reset: ({ node: GlobalConfig.appearance, setting: "blurMask" })
-                text: qsTr("High Quality Blur Masks")
-                subtext: qsTr("Disable this to use high performance Wayland/KWin blur")
+                text: qsTr("High quality blur masks")
+                subtext: qsTr("Off uses KWin's faster blur")
                 checked: GlobalConfig.appearance.blurMask
                 enabled: GlobalConfig.appearance.transparency.enabled && GlobalConfig.appearance.blur
                 onToggled: GlobalConfig.appearance.blurMask = checked
-                Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
-                Layout.fillWidth: true
             }
-            Settings {
-                id: blurSettings
-
-                property int blurQuality: 20
-
-                category: "Blur"
-            }
-            StepperRow {
-                last: true
-                reset: ({
-                    customGet: () => blurSettings.blurQuality,
-                    customSet: v => blurSettings.blurQuality = v,
-                    customDef: 20
-                })
-                label: qsTr("Blur Corner Quality")
-                subtext: qsTr("Increasing this can cause lags! Requires shell restart")
-                value: blurSettings.blurQuality
-                enabled: GlobalConfig.appearance.transparency.enabled && GlobalConfig.appearance.blur
-                from: 1
-                to: 100
-                stepSize: 1
-                onMoved: v => blurSettings.blurQuality = Math.round(v)
-                Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
-            }
-            Layout.fillWidth: true
         }
 
-        SectionHeader {
-            text: qsTr("Scaling")
-        }
-
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 0
+        SettingsSection {
+            title: qsTr("Animations")
 
             ToggleRow {
-                first: true
-                Layout.fillWidth: true
-                text: qsTr("Follow system text size")
-                subtext: qsTr("Match the text size set in KDE's settings")
-                reset: ({ node: GlobalConfig.appearance.font, setting: "followSystemScale" })
-                checked: GlobalConfig.appearance.font.followSystemScale
-                onToggled: {
-                    GlobalConfig.appearance.font.followSystemScale = checked;
-                    GlobalConfig.save();
-                }
-            }
-
-            StepperRow {
-                reset: ({ node: GlobalConfig.appearance.font, setting: "scale" })
-                Layout.fillWidth: true
-                label: qsTr("Font scale")
-                value: GlobalConfig.appearance.font.scale
-                from: 0.5
-                to: 2
-                stepSize: 0.05
-                onMoved: v => {
-                    GlobalConfig.appearance.font.scale = v;
-                    GlobalConfig.appearance.font.followSystemScale = false;
-                    GlobalConfig.save();
-                }
-            }
-
-            StepperRow {
-                reset: ({ node: GlobalConfig.appearance.spacing, setting: "scale" })
-                Layout.fillWidth: true
-                label: qsTr("Spacing scale")
-                value: GlobalConfig.appearance.spacing.scale
-                from: 0.5
-                to: 2
-                stepSize: 0.05
-                onMoved: v => GlobalConfig.appearance.spacing.scale = v
-            }
-
-            StepperRow {
-                last: true
-                reset: ({ node: GlobalConfig.appearance.padding, setting: "scale" })
-                Layout.fillWidth: true
-                label: qsTr("Padding scale")
-                value: GlobalConfig.appearance.padding.scale
-                from: 0.5
-                to: 2
-                stepSize: 0.05
-                onMoved: v => GlobalConfig.appearance.padding.scale = v
-            }
-        }
-
-        SectionHeader {
-            text: qsTr("Animations")
-        }
-
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 0
-
-            ToggleRow {
-                first: true
-                Layout.fillWidth: true
                 reset: ({ node: GlobalConfig.appearance.anim, setting: "enabled" })
-                text: qsTr("Enable animations")
-                subtext: qsTr("Toggle fluid animations across the shell")
+                text: qsTr("Animations")
+                subtext: qsTr("Animate the shell's surfaces as they open, move and close")
                 checked: GlobalConfig.appearance.anim.enabled
                 onToggled: GlobalConfig.appearance.anim.enabled = checked
             }
 
             SelectRow {
-                Layout.fillWidth: true
                 enabled: GlobalConfig.appearance.anim.enabled
                 label: qsTr("Animation preset")
                 subtext: qsTr("Motion curves and timing profile")
@@ -440,12 +209,10 @@ PageBase {
             }
 
             StepperRow {
-                last: true
                 reset: ({ node: GlobalConfig.appearance.anim.durations, setting: "scale" })
-                Layout.fillWidth: true
                 enabled: GlobalConfig.appearance.anim.enabled
-                label: qsTr("Animation speed scale")
-                subtext: qsTr("Speed multiplier applied to all animation durations")
+                label: qsTr("Animation speed")
+                subtext: qsTr("Multiplier applied to every animation duration")
                 value: GlobalConfig.appearance.anim.durations.scale
                 from: 0.25
                 to: 4
@@ -454,20 +221,13 @@ PageBase {
             }
         }
 
-        SectionHeader {
-            text: qsTr("Corners & effects")
-        }
-
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 0
+        SettingsSection {
+            title: qsTr("Corners & borders")
 
             StepperRow {
                 reset: ({ node: GlobalConfig.border, setting: "thickness" })
-                first: true
-                Layout.fillWidth: true
                 label: qsTr("Border thickness")
-                subtext: qsTr("Thickness of the shell border in pixels. Set to 0 for a borderless look")
+                subtext: qsTr("Pixels. Set to 0 for a borderless look")
                 value: GlobalConfig.border.thickness
                 from: 0
                 to: 50
@@ -477,7 +237,6 @@ PageBase {
 
             StepperRow {
                 reset: ({ node: GlobalConfig.border, setting: "rounding" })
-                Layout.fillWidth: true
                 label: qsTr("Border rounding")
                 value: GlobalConfig.border.rounding
                 from: 0
@@ -488,7 +247,6 @@ PageBase {
 
             StepperRow {
                 reset: ({ node: GlobalConfig.border, setting: "smoothing" })
-                Layout.fillWidth: true
                 label: qsTr("Border smoothing")
                 value: GlobalConfig.border.smoothing
                 from: 0
@@ -499,9 +257,8 @@ PageBase {
 
             StepperRow {
                 reset: ({ node: GlobalConfig.appearance.rounding, setting: "scale" })
-                Layout.fillWidth: true
                 label: qsTr("Corner radius scale")
-                subtext: qsTr("Multiplies the shell's corner rounding")
+                subtext: qsTr("Multiplies the shell and window corner rounding")
                 value: GlobalConfig.appearance.rounding.scale
                 from: 0.5
                 to: 2.0
@@ -509,10 +266,17 @@ PageBase {
                 onMoved: v => GlobalConfig.appearance.rounding.scale = v
             }
 
+            ToggleRow {
+                reset: ({ node: GlobalConfig.appearance, setting: "windowRounding" })
+                text: qsTr("Rounded window corners")
+                subtext: !WindowRounding.available ? qsTr("The rounded corners effect is not installed") : WindowRounding.failed ? qsTr("The rounded corners effect could not be loaded") : qsTr("Round the corners of application windows")
+                checked: WindowRounding.available && GlobalConfig.appearance.windowRounding
+                enabled: WindowRounding.available
+                onToggled: GlobalConfig.appearance.windowRounding = checked
+            }
+
             StepperRow {
                 reset: ({ node: GlobalConfig.appearance, setting: "deformScale" })
-                last: true
-                Layout.fillWidth: true
                 label: qsTr("Blur deform")
                 value: GlobalConfig.appearance.deformScale
                 from: 0

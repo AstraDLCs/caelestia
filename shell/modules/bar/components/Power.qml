@@ -21,7 +21,7 @@ Item {
         anchors.centerIn: parent
         implicitWidth: implicitHeight
         implicitHeight: icon.implicitHeight + Tokens.padding.small
-        radius: Tokens.rounding.full
+        radius: Config.bar.roundedWidgets ? Tokens.rounding.small : Tokens.rounding.full
         Accessible.name: qsTr("Power and session menu")
         Accessible.role: Accessible.Button
         Accessible.description: qsTr("Opens the power, restart, and logout menu")

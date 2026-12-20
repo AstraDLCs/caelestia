@@ -51,77 +51,72 @@ PageBase {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.extraSmall / 2
+        spacing: Tokens.spacing.large
 
-        SectionHeader {
-            first: true
-            text: qsTr("Specific widgets")
-        }
+        SettingsSection {
+            title: qsTr("Specific widgets")
 
-        SelectRow {
-            first: true
-            label: qsTr("Pill style")
-            subtext: qsTr("Choose the shape of the specific pills")
-            menuItems: root.styleItems
-            active: root.styleItems[root.styleIndex]
-            onSelected: item => {
-                GlobalConfig.bar.performance.pillStyle = root.styleValues[root.styleItems.indexOf(item)];
-                GlobalConfig.save();
+            SelectRow {
+                label: qsTr("Pill style")
+                subtext: qsTr("Choose the shape of the specific pills")
+                menuItems: root.styleItems
+                active: root.styleItems[root.styleIndex]
+                onSelected: item => {
+                    GlobalConfig.bar.performance.pillStyle = root.styleValues[root.styleItems.indexOf(item)];
+                    GlobalConfig.save();
+                }
+            }
+
+            ToggleRow {
+                text: qsTr("Show values")
+                subtext: qsTr("Show the value next to the icon in each pill")
+                reset: ({ node: GlobalConfig.bar.performance, setting: "showText" })
+                checked: Config.bar.performance.showText
+                onToggled: {
+                    GlobalConfig.bar.performance.showText = checked;
+                    GlobalConfig.save();
+                }
             }
         }
 
-        ToggleRow {
-            last: true
-            text: qsTr("Show values")
-            subtext: qsTr("Show the value next to the icon in each pill")
-            reset: ({ node: GlobalConfig.bar.performance, setting: "showText" })
-            checked: Config.bar.performance.showText
-            onToggled: {
-                GlobalConfig.bar.performance.showText = checked;
-                GlobalConfig.save();
+        SettingsSection {
+            title: qsTr("Panel widget")
+
+            SelectRow {
+                label: qsTr("Style")
+                subtext: qsTr("Speed icon or a stat pill in the panel")
+                menuItems: root.widgetStyleItems
+                active: root.widgetStyleItems[root.widgetStyleIndex]
+                onSelected: item => {
+                    GlobalConfig.bar.performance.widgetStyle = root.widgetStyleValues[root.widgetStyleItems.indexOf(item)];
+                    GlobalConfig.save();
+                }
             }
-        }
 
-        SectionHeader {
-            text: qsTr("Panel widget")
-        }
-
-        SelectRow {
-            first: true
-            label: qsTr("Style")
-            subtext: qsTr("Speed icon or a stat pill in the panel")
-            menuItems: root.widgetStyleItems
-            active: root.widgetStyleItems[root.widgetStyleIndex]
-            onSelected: item => {
-                GlobalConfig.bar.performance.widgetStyle = root.widgetStyleValues[root.widgetStyleItems.indexOf(item)];
-                GlobalConfig.save();
+            SelectRow {
+                label: qsTr("Metric")
+                subtext: qsTr("Stat shown in the bar, the full data is in the popout")
+                enabled: root.widgetStyle !== "icon"
+                opacity: root.widgetStyle !== "icon" ? 1 : 0.5
+                menuItems: root.pillItems
+                active: root.pillItems[root.pillIndex]
+                onSelected: item => {
+                    GlobalConfig.bar.performance.pill = root.pillValues[root.pillItems.indexOf(item)];
+                    GlobalConfig.save();
+                }
             }
-        }
 
-        SelectRow {
-            label: qsTr("Metric")
-            subtext: qsTr("Stat shown in the bar, the full data is in the popout")
-            enabled: root.widgetStyle !== "icon"
-            opacity: root.widgetStyle !== "icon" ? 1 : 0.5
-            menuItems: root.pillItems
-            active: root.pillItems[root.pillIndex]
-            onSelected: item => {
-                GlobalConfig.bar.performance.pill = root.pillValues[root.pillItems.indexOf(item)];
-                GlobalConfig.save();
-            }
-        }
-
-        ToggleRow {
-            last: true
-            text: qsTr("Show values")
-            subtext: qsTr("Show the value next to the icon in the panel widget")
-            enabled: root.widgetStyle !== "icon"
-            opacity: root.widgetStyle !== "icon" ? 1 : 0.5
-            reset: ({ node: GlobalConfig.bar.performance, setting: "widgetShowText" })
-            checked: Config.bar.performance.widgetShowText
-            onToggled: {
-                GlobalConfig.bar.performance.widgetShowText = checked;
-                GlobalConfig.save();
+            ToggleRow {
+                text: qsTr("Show values")
+                subtext: qsTr("Show the value next to the icon in the panel widget")
+                enabled: root.widgetStyle !== "icon"
+                opacity: root.widgetStyle !== "icon" ? 1 : 0.5
+                reset: ({ node: GlobalConfig.bar.performance, setting: "widgetShowText" })
+                checked: Config.bar.performance.widgetShowText
+                onToggled: {
+                    GlobalConfig.bar.performance.widgetShowText = checked;
+                    GlobalConfig.save();
+                }
             }
         }
     }

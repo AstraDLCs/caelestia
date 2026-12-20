@@ -49,7 +49,12 @@ execute_process(COMMAND git rev-parse --abbrev-ref HEAD
     OUTPUT_VARIABLE _GIT_BRANCH
     OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET
 )
-if("${_GIT_BRANCH}" STREQUAL "dev")
+# Main, release branches and tagged checkouts carry just the version; development
+# branches add the short commit so a build from dev cannot be mistaken for a release.
+if(NOT "${_GIT_BRANCH}" STREQUAL ""
+    AND NOT "${_GIT_BRANCH}" STREQUAL "HEAD"
+    AND NOT "${_GIT_BRANCH}" STREQUAL "main"
+    AND NOT "${_GIT_BRANCH}" MATCHES "^[Rr]elease/")
     execute_process(COMMAND git rev-parse --short HEAD
         WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
         OUTPUT_VARIABLE _SHORT_HASH
@@ -73,11 +78,23 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-find_program(CCACHE_PROGRAM ccache)
-if(CCACHE_PROGRAM)
-    set(CMAKE_C_COMPILER_LAUNCHER "${CCACHE_PROGRAM}")
-    set(CMAKE_CXX_COMPILER_LAUNCHER "${CCACHE_PROGRAM}")
-    message(STATUS "ccache found — compiler caching enabled")
+set(CAELESTIA_COMPILER_CACHE "" CACHE STRING
+    "Compiler cache launcher; empty autodetects ccache, then sccache")
+if(CAELESTIA_COMPILER_CACHE)
+    set(CAELESTIA_LAUNCHER "${CAELESTIA_COMPILER_CACHE}")
+else()
+    find_program(CAELESTIA_CCACHE ccache)
+    find_program(CAELESTIA_SCCACHE sccache)
+    if(CAELESTIA_CCACHE)
+        set(CAELESTIA_LAUNCHER "${CAELESTIA_CCACHE}")
+    elseif(CAELESTIA_SCCACHE)
+        set(CAELESTIA_LAUNCHER "${CAELESTIA_SCCACHE}")
+    endif()
+endif()
+if(CAELESTIA_LAUNCHER)
+    set(CMAKE_C_COMPILER_LAUNCHER "${CAELESTIA_LAUNCHER}")
+    set(CMAKE_CXX_COMPILER_LAUNCHER "${CAELESTIA_LAUNCHER}")
+    message(STATUS "Compiler cache: ${CAELESTIA_LAUNCHER}")
 endif()
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
@@ -169,22 +186,56 @@ if("m3shapes" IN_LIST ENABLE_MODULES)
     endif()
 endif()
 
-add_compile_definitions(
+# Carried by an interface target rather than the directory, so a target added
+# above this point (the vendored M3Shapes build) never inherits the project's
+# warning set or its QT_NO_CAST_* semantics.
+option(CAELESTIA_STRICT_WARNINGS
+    "Enable the full warning set (a few percent of every translation unit)" ON)
+
+add_library(caelestia-cxx-flags INTERFACE)
+target_compile_definitions(caelestia-cxx-flags INTERFACE
     QT_NO_CAST_FROM_ASCII
     QT_NO_CAST_TO_ASCII
     QT_NO_CAST_FROM_BYTEARRAY
 )
-
-add_compile_options(
-    -Wall -Wextra -Wpedantic -Wshadow -Wconversion
-    -Wold-style-cast -Wnull-dereference -Wdouble-promotion
-    -Wformat=2 -Wfloat-equal -Woverloaded-virtual
-    -Wsign-conversion -Wredundant-decls -Wswitch
-    -Wunreachable-code
+target_compile_options(caelestia-cxx-flags INTERFACE
+    -Wall -Wextra -Wpedantic -Wshadow
 )
-
+if(CAELESTIA_STRICT_WARNINGS)
+    target_compile_options(caelestia-cxx-flags INTERFACE
+        -Wconversion -Wsign-conversion -Wold-style-cast -Wnull-dereference
+        -Wdouble-promotion -Wformat=2 -Wfloat-equal -Woverloaded-virtual
+        -Wredundant-decls -Wswitch -Wunreachable-code
+    )
+endif()
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-    add_compile_options(-Wunused-lambda-capture)
+    target_compile_options(caelestia-cxx-flags INTERFACE -Wunused-lambda-capture)
+endif()
+if(CAELESTIA_LAUNCHER MATCHES "ccache" AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    # ccache only caches precompiled-header compilations in direct mode when the
+    # preprocessed output carries GCC's pch_preprocess pragma.
+    target_compile_options(caelestia-cxx-flags INTERFACE -fpch-preprocess)
+endif()
+
+option(CAELESTIA_BUILD_TRANSLATIONS "Compile the translation catalogues during the build" ON)
+
+# Opt-in so a machine with mold or lld installed does not silently link
+# differently from the one that produced a release artifact.
+option(CAELESTIA_FAST_LINKER "Link with mold or lld when installed" OFF)
+if(CAELESTIA_FAST_LINKER AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    find_program(CAELESTIA_LD_MOLD ld.mold)
+    find_program(CAELESTIA_LD_LLD ld.lld)
+    if(CAELESTIA_LD_MOLD)
+        set(CAELESTIA_LINKER mold)
+    elseif(CAELESTIA_LD_LLD)
+        set(CAELESTIA_LINKER lld)
+    endif()
+    if(CAELESTIA_LINKER)
+        add_link_options("-fuse-ld=${CAELESTIA_LINKER}")
+        message(STATUS "Linking with ${CAELESTIA_LINKER}")
+    else()
+        message(STATUS "CAELESTIA_FAST_LINKER is on but neither mold nor lld is installed")
+    endif()
 endif()
 
 if("extras" IN_LIST ENABLE_MODULES)
@@ -199,7 +250,16 @@ if("shell" IN_LIST ENABLE_MODULES)
     set(CAELESTIA_ROOT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/..")
 
     function(caelestia_install_directory)
-        install(DIRECTORY ${ARGV} PATTERN ".git*" EXCLUDE)
+        set(resolved_args "")
+        foreach(arg IN LISTS ARGV)
+            if(IS_SYMLINK "${arg}")
+                get_filename_component(real_path "${arg}" REALPATH)
+                list(APPEND resolved_args "${real_path}")
+            else()
+                list(APPEND resolved_args "${arg}")
+            endif()
+        endforeach()
+        install(DIRECTORY ${resolved_args} PATTERN ".git*" EXCLUDE)
     endfunction()
 
     file(GLOB CAELESTIA_BIN_FILES CONFIGURE_DEPENDS "${CAELESTIA_ROOT_DIR}/src/bin/*")
@@ -298,7 +358,7 @@ if("shell" IN_LIST ENABLE_MODULES)
     file(GLOB TS_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/translations/*.ts")
     file(GLOB PREBUILT_QM_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/translations/*.qm")
 
-    if(Qt6LinguistTools_FOUND AND TS_FILES)
+    if(Qt6LinguistTools_FOUND AND TS_FILES AND CAELESTIA_BUILD_TRANSLATIONS)
         set(QM_DIR "${CMAKE_BINARY_DIR}/translations")
         set(QM_FILES "")
 
@@ -319,9 +379,9 @@ if("shell" IN_LIST ENABLE_MODULES)
         add_custom_target(caelestia-translations ALL DEPENDS ${QM_FILES})
         install(FILES ${QM_FILES} DESTINATION "${INSTALL_QSCONFDIR}/translations")
     elseif(PREBUILT_QM_FILES)
-        message(STATUS "Qt Linguist tools not found - installing the committed catalogues as-is")
+        message(STATUS "Installing the committed translation catalogues as-is")
         install(FILES ${PREBUILT_QM_FILES} DESTINATION "${INSTALL_QSCONFDIR}/translations")
-    elseif(TS_FILES)
+    elseif(TS_FILES AND CAELESTIA_BUILD_TRANSLATIONS)
         message(WARNING "Qt Linguist tools not found and no compiled catalogues - the shell will only be available in English")
     endif()
 endif()

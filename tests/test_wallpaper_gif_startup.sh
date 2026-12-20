@@ -21,8 +21,8 @@ from pathlib import Path
 import sys
 source = Path(sys.argv[1]).read_text()
 start = source.index('            CachingAnimatedImage {')
-end = source.index('            CachingVideo {', start)
-block = source[start:end].replace('Config.background.wallpaperFillMode', 'Image.PreserveAspectCrop')
+end = source.index('\n            }\n', start) + len('\n            }')
+block = source[start:end]
 block = block.replace('                onStatusChanged: {',
     '                onCurrentFrameChanged: { if (currentFrame > 0) root.frameSeen = true; }\n                onStatusChanged: {')
 Path(sys.argv[2]).write_text('''import QtQuick
@@ -31,20 +31,23 @@ Scope {
     id: root
     property var current
     property bool frameSeen: false
+    readonly property bool spanned: false
+    readonly property int fillMode: Image.PreserveAspectCrop
+    readonly property string source: Quickshell.env("WALL_TEST")
     FloatingWindow {
         visible: true
         implicitWidth: 640; implicitHeight: 360
         Item {
             id: img
             width: 0; height: 0
-            property string imagePath: Quickshell.env("WALL_TEST")
+            property string imagePath: root.source
             property bool isVideoImage: false
             property bool tiled: false
 ''' + block + '''
             Timer { interval: 400; running: true; onTriggered: { img.width = 640; img.height = 360; } }
             Timer { interval: 4500; running: true; onTriggered: {
                 const gif = /\\.gif$/i.test(img.imagePath);
-                const ok = wallpaperImage.status === Image.Ready && (!gif || root.frameSeen);
+                const ok = root.current === img && wallpaperImage.status === Image.Ready && (!gif || root.frameSeen);
                 console.log("WALLPAPER_TEST", ok ? "PASS" : "FAIL");
                 Qt.exit(ok ? 0 : 1);
             } }

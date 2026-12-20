@@ -77,12 +77,30 @@ def write_atomic(path, text):
         raise
 
 
+def load_notes(state_dir):
+    """The notes tab keeps one markdown file per note; export them keyed by file name."""
+    notes_dir = os.path.join(state_dir, "notes")
+    notes = {}
+    if not os.path.isdir(notes_dir):
+        return notes
+    for name in sorted(os.listdir(notes_dir)):
+        path = os.path.join(notes_dir, name)
+        if not name.endswith(".md") or not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                notes[name] = f.read()
+        except OSError as e:
+            errors.append(f"{path}: {e}")
+    return notes
+
+
 def main():
     config_dir, state_dir = sys.argv[1:3]
     out = {}
     for file in ROOTS + GLOBAL_ONLY:
         out[os.path.splitext(file)[0]] = load_json(os.path.join(config_dir, file), {})
-    out["notes"] = load_json(os.path.join(state_dir, "notes_tab.json"), [])
+    out["notes"] = load_notes(state_dir)
 
     monitors = {}
     mon_dir = os.path.join(config_dir, "monitors")

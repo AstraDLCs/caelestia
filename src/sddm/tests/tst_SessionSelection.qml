@@ -13,8 +13,6 @@ TestCase {
             outline: "grey",
             inverseOnSurface: "white"
         })
-    // SDDM's SessionModel reports lastIndex as a constant that starts at 0 and
-    // only ever moves to a matching row, so it is all the saved state there is.
     // Its names sit under SessionModel::NameRole (Qt.UserRole + 4), a role a
     // ListModel cannot have, so this stands in for the calls the picker makes.
     property var sessionModel: QtObject {

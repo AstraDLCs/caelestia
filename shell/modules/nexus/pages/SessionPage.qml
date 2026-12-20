@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
 import qs.components
+import qs.components.controls
 import qs.services
 import qs.modules.nexus.common
 
@@ -41,175 +42,157 @@ PageBase {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.extraSmall / 2
+        spacing: Tokens.spacing.large
 
-        SectionHeader {
-            first: true
-            text: qsTr("General")
-        }
+        SettingsSection {
+            title: qsTr("General")
 
-        ToggleRow {
-            first: true
-            Layout.fillWidth: true
-            text: qsTr("Enabled")
-            subtext: qsTr("Show the session (power) menu")
-            reset: ({ node: GlobalConfig.session, setting: "enabled" })
-            checked: Config.session.enabled
-            onToggled: GlobalConfig.session.enabled = checked
-        }
-
-        ToggleRow {
-            Layout.fillWidth: true
-            text: qsTr("Vim keybinds")
-            subtext: qsTr("Navigate the session menu with hjkl")
-            reset: ({ node: GlobalConfig.session, setting: "vimKeybinds" })
-            checked: Config.session.vimKeybinds
-            onToggled: GlobalConfig.session.vimKeybinds = checked
-        }
-
-        StepperRow {
-            last: !root.hasMediaEntry
-            label: qsTr("Drag threshold")
-            subtext: qsTr("Pixels to drag before the menu moves")
-            reset: ({ node: GlobalConfig.session, setting: "dragThreshold" })
-            value: Config.session.dragThreshold
-            from: 10
-            to: 200
-            stepSize: 5
-            onMoved: v => GlobalConfig.session.dragThreshold = v
-        }
-
-        StepperRow {
-            visible: root.hasMediaEntry
-            last: true
-            label: qsTr("Media speed")
-            subtext: qsTr("Playback speed multiplier for animated session media")
-            reset: ({ node: GlobalConfig.general, setting: "sessionGifSpeed" })
-            value: Config.general.sessionGifSpeed
-            from: 0.2
-            to: 2.5
-            stepSize: 0.1
-            onMoved: v => GlobalConfig.general.sessionGifSpeed = v
-        }
-
-        SectionHeaderAction {
-            text: qsTr("Menu entries")
-            actionText: qsTr("Reset defaults")
-            onActionClicked: resetDialog.open()
-        }
-
-        StyledText {
-            Layout.fillWidth: true
-            Layout.leftMargin: Tokens.padding.small
-            Layout.rightMargin: Tokens.padding.small
-            Layout.bottomMargin: Tokens.spacing.extraSmall
-            text: qsTr("Drag entries to rearrange the session menu. Predefined actions keep their shared Launcher commands; custom entries and media are fully configurable.")
-            color: Colours.palette.m3onSurfaceVariant
-            font: NexusStyle.secondaryFont
-            wrapMode: Text.Wrap
-        }
-
-        SessionEntryList {
-            id: entryList
-
-            first: true
-            last: false
-            entries: Config.session.entries.values
-            predefinedIds: root.predefinedIds
-            defaultLabels: root.defaultLabels
-            mediaSpeed: Config.general.sessionGifSpeed
-
-            onEntryMoved: (from, to) => {
-                GlobalConfig.session.entries.move(from, to);
-                GlobalConfig.save();
+            ToggleRow {
+                Layout.fillWidth: true
+                text: qsTr("Enabled")
+                subtext: qsTr("Show the session (power) menu")
+                reset: ({ node: GlobalConfig.session, setting: "enabled" })
+                checked: Config.session.enabled
+                onToggled: GlobalConfig.session.enabled = checked
             }
 
-            onEntryRemoved: index => {
-                GlobalConfig.session.entries.remove(index);
-                GlobalConfig.save();
+            ToggleRow {
+                Layout.fillWidth: true
+                enabled: Config.session.enabled
+                text: qsTr("Vim keybinds")
+                subtext: qsTr("Navigate the session menu with hjkl")
+                reset: ({ node: GlobalConfig.session, setting: "vimKeybinds" })
+                checked: Config.session.vimKeybinds
+                onToggled: GlobalConfig.session.vimKeybinds = checked
             }
 
-            onEntryLabelChanged: (index, label) => {
-                const entry = GlobalConfig.session.entries.at(index);
-                if (entry) {
-                    entry.label = label;
+            StepperRow {
+                visible: root.hasMediaEntry
+                enabled: Config.session.enabled
+                opacity: enabled ? 1 : 0.5
+                label: qsTr("Animation speed")
+                subtext: qsTr("Playback speed multiplier for the session animation")
+                reset: ({ node: GlobalConfig.general, setting: "sessionGifSpeed" })
+                value: Config.general.sessionGifSpeed
+                from: 0.2
+                to: 2.5
+                stepSize: 0.1
+                onMoved: v => GlobalConfig.general.sessionGifSpeed = v
+            }
+        }
+
+        SettingsSection {
+            title: qsTr("Menu entries")
+            enabled: Config.session.enabled
+            disabledReason: qsTr("Turn on Enabled above to change these.")
+            description: qsTr("Drag entries to rearrange the session menu. Predefined actions keep their shared Launcher commands; custom entries and media are fully configurable.")
+
+            action: SectionAction {
+                text: qsTr("Reset defaults")
+                onClicked: resetDialog.open()
+            }
+
+            SessionEntryList {
+                id: entryList
+
+                entries: Config.session.entries.values
+                predefinedIds: root.predefinedIds
+                defaultLabels: root.defaultLabels
+                mediaSpeed: Config.general.sessionGifSpeed
+
+                onEntryMoved: (from, to) => {
+                    GlobalConfig.session.entries.move(from, to);
+                    GlobalConfig.save();
+                }
+
+                onEntryRemoved: index => {
+                    GlobalConfig.session.entries.remove(index);
+                    GlobalConfig.save();
+                }
+
+                onEntryLabelChanged: (index, label) => {
+                    const entry = GlobalConfig.session.entries.at(index);
+                    if (entry) {
+                        // Keep a predefined entry translated while its label is the default one.
+                        entry.label = label === root.defaultLabels[entry.id] ? "" : label;
+                        GlobalConfig.save();
+                    }
+                }
+
+                onEntryIconChanged: (index, icon) => {
+                    const entry = GlobalConfig.session.entries.at(index);
+                    if (entry) {
+                        entry.icon = icon;
+                        GlobalConfig.save();
+                    }
+                }
+
+                onEntryCommandChanged: (index, command) => {
+                    const entry = GlobalConfig.session.entries.at(index);
+                    if (entry && (!entry.id || !root.predefinedIds.includes(entry.id))) {
+                        entry.command = command;
+                        GlobalConfig.save();
+                    }
+                }
+
+                onEntryMediaChanged: (index, media) => {
+                    const entry = GlobalConfig.session.entries.at(index);
+                    if (entry) {
+                        entry.media = media;
+                        GlobalConfig.save();
+                    }
+                }
+            }
+
+            AddSessionEntryButton {
+                rootParent: root.flickable
+                predefinedItems: root.predefinedItems
+
+                onAddPredefined: id => {
+                    GlobalConfig.session.entries.insert({
+                        type: "button",
+                        id: id,
+                        label: ""
+                    });
+                    GlobalConfig.save();
+                }
+
+                onAddCustom: (label, icon, command) => {
+                    GlobalConfig.session.entries.insert({
+                        type: "button",
+                        id: "",
+                        label: label,
+                        icon: icon,
+                        command: root.commandList(command)
+                    });
+                    GlobalConfig.save();
+                }
+
+                onAddMedia: (label, mediaPath) => {
+                    GlobalConfig.session.entries.insert({
+                        type: "media",
+                        id: mediaPath === "" ? "gif" : "",
+                        label: label,
+                        media: mediaPath
+                    });
                     GlobalConfig.save();
                 }
             }
 
-            onEntryIconChanged: (index, icon) => {
-                const entry = GlobalConfig.session.entries.at(index);
-                if (entry) {
-                    entry.icon = icon;
+            NexusDialog {
+                id: resetDialog
+
+                title: qsTr("Reset session entries?")
+                message: qsTr("This will restore the default 5 session menu entries and their original order.")
+                confirmText: qsTr("Reset")
+                destructive: true
+                onConfirmed: {
+                    entryList.collapse();
+                    const session = GlobalConfig.session;
+                    session.resetOption("entries");
+                    session.resetOption("icons");
                     GlobalConfig.save();
                 }
-            }
-
-            onEntryCommandChanged: (index, command) => {
-                const entry = GlobalConfig.session.entries.at(index);
-                if (entry && (!entry.id || !root.predefinedIds.includes(entry.id))) {
-                    entry.command = command;
-                    GlobalConfig.save();
-                }
-            }
-
-            onEntryMediaChanged: (index, media) => {
-                const entry = GlobalConfig.session.entries.at(index);
-                if (entry) {
-                    entry.media = media;
-                    GlobalConfig.save();
-                }
-            }
-        }
-
-        AddSessionEntryButton {
-            rootParent: root.flickable
-            predefinedItems: root.predefinedItems
-
-            onAddPredefined: id => {
-                GlobalConfig.session.entries.insert({
-                    type: "button",
-                    id: id,
-                    label: root.defaultLabels[id] ?? ""
-                });
-                GlobalConfig.save();
-            }
-
-            onAddCustom: (label, icon, command) => {
-                GlobalConfig.session.entries.insert({
-                    type: "button",
-                    id: "",
-                    label: label,
-                    icon: icon,
-                    command: root.commandList(command)
-                });
-                GlobalConfig.save();
-            }
-
-            onAddMedia: (label, mediaPath) => {
-                GlobalConfig.session.entries.insert({
-                    type: "media",
-                    id: mediaPath === "" ? "gif" : "",
-                    label: label,
-                    media: mediaPath
-                });
-                GlobalConfig.save();
-            }
-        }
-
-        NexusDialog {
-            id: resetDialog
-
-            title: qsTr("Reset session entries?")
-            message: qsTr("This will restore the default 5 session menu entries and their original order.")
-            confirmText: qsTr("Reset")
-            destructive: true
-            onConfirmed: {
-                entryList.collapse();
-                const session = GlobalConfig.session;
-                session.resetOption("entries");
-                session.resetOption("icons");
-                GlobalConfig.save();
             }
         }
     }

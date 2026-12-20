@@ -17,7 +17,6 @@ Item {
     required property int index
     required property bool selected
     required property var browser
-    /// Only the pinned grid can be rearranged; every other use leaves this false.
     property bool reorderable: false
 
     readonly property bool isFavourite: root.modelData && Strings.testRegexList(GlobalConfig.launcher.favouriteApps, root.modelData.id)
@@ -27,19 +26,13 @@ Item {
     readonly property bool dragging: root.reorderable && (root.browser?.dragFromIndex ?? -1) === root.index
     readonly property bool dropTarget: root.reorderable && (root.browser?.reordering ?? false) && (root.browser?.dragToIndex ?? -1) === root.index && !root.dragging
 
-    // Measured rather than read back off the label: the label's own truncation depends on the
-    // line count these drive, so reading it would be circular.
     readonly property bool nameOverflows: nameMetrics.advanceWidth > name.width
     readonly property bool hovered: tileArea.containsMouse && !favArea.containsMouse && root.nameOverflows
     readonly property bool flipped: root.hovered && root.nameMode === LauncherNameOverflow.Flip
     readonly property bool shrunk: root.hovered && root.nameMode === LauncherNameOverflow.Shrink
     readonly property bool labelTruncated: root.flipped ? (flipFace.item?.truncated ?? false) : name.truncated
     readonly property int maxNameLines: nameMetrics.height > 0 ? Math.max(1, Math.floor((root.implicitHeight - Tokens.spacing.small) / nameMetrics.height)) : 1
-    // A long name reads in full rather than as an ellipsis; hovering with the shrink
-    // overflow mode halves the icon and buys it a line more.
     readonly property int labelLines: root.shrunk ? 3 : 2
-    // The icon takes whatever height is left once the label has its lines, so
-    // a large font or a long name can no longer push the block past the tile.
     readonly property int lineHeight: Math.max(1, Math.round(nameMetrics.height))
     readonly property int labelHeight: root.lineHeight * root.labelLines
     readonly property int baseIconSize: Math.min(Math.round(root.implicitWidth * 0.5), Math.max(16, root.implicitHeight - root.labelHeight - Tokens.spacing.extraSmall * 2))
@@ -47,7 +40,6 @@ Item {
     implicitWidth: Tokens.sizes.launcher.browseTileWidth
     implicitHeight: Tokens.sizes.launcher.browseTileHeight
 
-    // The dragged tile lifts off the grid so the gap it will land in reads clearly.
     scale: root.dragging ? 1.06 : 1
     z: root.dragging ? 2 : 0
     opacity: root.dragging ? 0.92 : 1
@@ -129,7 +121,6 @@ Item {
         anchors.fill: parent
         clip: true
 
-        // Two stacked pages: the icon with its one-line label, then the full name a flip reveals.
         Item {
             id: track
 
@@ -182,8 +173,6 @@ Item {
                     clip: true
                     implicitWidth: root.implicitWidth
 
-                    // Fixed room for both lines, so every tile keeps its icon at the
-                    // same height whether the name needs one line or two.
                     implicitHeight: root.labelHeight
 
                     NameLabel {
@@ -267,7 +256,7 @@ Item {
             }
 
             ToolTip.visible: favArea.containsMouse && root.favouriteByRegex
-            ToolTip.text: qsTr("Matched by a regex in favouriteApps - edit the config file to change")
+            ToolTip.text: qsTr("Pinned by a pattern in your favorites")
         }
     }
 
@@ -280,8 +269,6 @@ Item {
         elide: Text.ElideRight
         wrapMode: Text.Wrap
         maximumLineCount: maxLines
-        // The label is clipped by the tile anyway, so it gets the tile's full width: the
-        // 24px inset it used to keep left a quarter of a 96px tile showing an ellipsis.
         width: Math.max(0, root.width - Tokens.padding.extraSmall * 2)
         horizontalAlignment: Text.AlignHCenter
     }

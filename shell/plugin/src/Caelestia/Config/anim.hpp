@@ -40,8 +40,6 @@ public:
     void bindAnim(AppearanceAnim* anim);
 
     [[nodiscard]] bool enabled() const;
-    // A duration the tokens do not have a name for, such as a hand-tuned bloom, that
-    // still lands immediately while animations are switched off.
     [[nodiscard]] Q_INVOKABLE int duration(int ms) const;
     [[nodiscard]] QEasingCurve emphasized() const;
     [[nodiscard]] QEasingCurve emphasizedAccel() const;

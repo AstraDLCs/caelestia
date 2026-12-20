@@ -6,14 +6,13 @@ import qs.components
 import qs.components.controls
 import qs.services
 
-/// The dashboard's month: the same view the bar popout shows, so only where the date
-/// lives differs. The wheel and the middle click belong here; the grid is shared.
 CustomMouseArea {
     id: root
 
     required property ScreenState screenState
 
     property date currentDate: screenState.dashboardDate
+    property date previousToday
     readonly property int currMonth: currentDate.getMonth()
     readonly property int currYear: currentDate.getFullYear()
 
@@ -32,12 +31,32 @@ CustomMouseArea {
             shiftMonth(1);
     }
 
+    function isSameDay(a: date, b: date): bool {
+        return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+    }
+
+    Component.onCompleted: root.previousToday = Time.date
+
     anchors.left: parent.left
     anchors.right: parent.right
     implicitHeight: calendar.implicitHeight + Tokens.padding.large * 2
 
     acceptedButtons: Qt.MiddleButton
     onClicked: root.goToToday()
+
+    Connections {
+        function onDateChanged(): void {
+            const now = Time.date;
+            const previous = root.previousToday;
+            if (root.isSameDay(now, previous))
+                return;
+            if (root.currentDate.getFullYear() === previous.getFullYear() && root.currentDate.getMonth() === previous.getMonth())
+                root.screenState.dashboardDate = now;
+            root.previousToday = now;
+        }
+
+        target: Time
+    }
 
     CalendarMonth {
         id: calendar

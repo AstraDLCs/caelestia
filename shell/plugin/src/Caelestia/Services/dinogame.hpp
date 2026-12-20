@@ -68,8 +68,6 @@ public:
     Q_INVOKABLE void startGame();
     Q_INVOKABLE void gameOver();
     Q_INVOKABLE void jump();
-    // Called once per rendered frame with the time since the last one, so motion follows
-    // the display's refresh instead of a timer that drifts against it.
     Q_INVOKABLE void advance(qreal elapsedMs);
     Q_INVOKABLE void pause();
 
@@ -93,7 +91,6 @@ signals:
     void gameDied();
 
 private:
-    // f is the step length in 60 Hz frames, the unit the tuning below is written in.
     void step(qreal f);
     void readHighScore();
     void writeHighScore();

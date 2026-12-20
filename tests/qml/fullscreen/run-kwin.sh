@@ -35,7 +35,6 @@ ln -s "$shell_dir"/{assets,components,modules,scripts,services,utils} "$test_dir
 # and runs the same compositor without requiring additional privileges.
 install -m 755 "$(command -v kwin_wayland)" "$test_dir/kwin_wayland"
 
-# A separate bus and runtime directory keep the test's windows and focus changes off the user's desktop.
 dbus-run-session -- bash -s -- "$test_dir" <<'SESSION'
 set -euo pipefail
 test_dir=$1
@@ -83,7 +82,23 @@ if [[ "$compositing" != true ]]; then
     cat "$test_dir/kwin.log" >&2
     exit 1
 fi
-qs -p "$test_dir/probe" >"$test_dir/qs.log" 2>&1 &
+# Hold the first settings read until the game has already ended.
+mkdir "$test_dir/bin"
+cat >"$test_dir/bin/kreadconfig6" <<'STUB'
+#!/bin/bash
+if [[ $* == *"blurEnabled --default true"* && -f $XDG_RUNTIME_DIR/hold-read ]]; then
+    touch "$XDG_RUNTIME_DIR/reading"
+    for _ in {1..200}; do
+        [[ -f $XDG_RUNTIME_DIR/hold-read ]] || break
+        sleep .05
+    done
+fi
+exec "$REAL_READ" "$@"
+STUB
+chmod +x "$test_dir/bin/kreadconfig6"
+kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled true
+kwriteconfig6 --file kdeglobals --group KDE --key AnimationDurationFactor 0.25
+REAL_READ=$(command -v kreadconfig6) PATH="$test_dir/bin:$PATH" qs -p "$test_dir/probe" >"$test_dir/qs.log" 2>&1 &
 qs_pid=$!
 expect() {
     local action=$1 expected=$2 actual=
@@ -112,7 +127,52 @@ JS
 }
 
 expect ready true
+call() { qs ipc --pid "$qs_pid" call test "$@"; }
+[[ $(call switchScreens) == true ]] || { echo "Launcher lost its mode on the second screen" >&2; exit 1; }
+for delay in 100 0; do
+    [[ $(call quickTap "$delay") == true ]] || { echo "Quick tap did not start a hidden session" >&2; exit 1; }
+    expect switcherClosed true
+done
+# Without a release event, missing modifier state can mean the press is still in flight.
+call scaleSwitcher
+call beforePress
+expect switcherVisible true
+expect switcherFits true
+call filterSwitcher
+expect switcherFits true
+call clearFilter
+expect switcherFits true
+call gridLayout
+expect switcherFits true
+call cancelSwitcher
+expect switcherClosed true
+call resetSwitcher
 step foreground 'workspace.sendClientToScreen(game, first); workspace.sendClientToScreen(app, first); workspace.activeWindow = game;' Virtual-0
+# Exercise both an existing drawer behind the game and a freshly mapped one.
+call gridLayout
+for enabled in false true; do
+    if [[ $enabled == true ]]; then qs ipc --pid "$qs_pid" call gameMode enable; fi
+    expect gameEnabled "$enabled"
+    expect effectsIdle true
+    expect fullscreenSettled true
+    for attempt in 1 2; do
+        [[ $(call openFullscreenGrid) == true ]] || { echo "The grid did not open at full opacity" >&2; exit 1; }
+        expect gridFocused true
+        if [[ $attempt == 1 ]]; then
+            call cancelSwitcher
+            expect switcherClosed true
+            expect gameActive true
+        fi
+    done
+    call releaseSwitcher
+    expect appActive true
+    expect switcherClosed true
+    step refocus 'workspace.activeWindow = game;' Virtual-0
+    expect fullscreenSettled true
+done
+qs ipc --pid "$qs_pid" call gameMode disable
+expect effectsIdle true
+call resetSwitcher
 step covered 'workspace.activeWindow = app;' none
 step lowered 'app.keepBelow = true;' Virtual-0
 step raised 'app.keepBelow = false; workspace.raiseWindow(app);' none
@@ -129,7 +189,6 @@ qdbus6 org.kde.ActivityManager /ActivityManager/Activities org.kde.ActivityManag
 step other_activity 'game.activities = workspace.activities.filter(id => id !== workspace.currentActivity);' none
 step current_activity 'game.activities = workspace.activities; workspace.activeWindow = game;' Virtual-1
 step drawer_output 'workspace.sendClientToScreen(game, first); workspace.activeWindow = game;' Virtual-0
-call() { qs ipc --pid "$qs_pid" call test "$@"; }
 call openLauncher
 expect launcherReady true
 [[ $(call crossDock) == true ]] || { echo "The pinned dock item is missing" >&2; exit 1; }
@@ -155,6 +214,56 @@ qs -p "$test_dir/outside" >"$test_dir/outside.log" 2>&1 &
 outside_pid=$!
 expect outsideOpen true
 step outside 'workspace.sendClientToScreen(outside, second); workspace.activeWindow = outside;' Virtual-1
+
+# With three windows, holding Alt cycles onward but two separate taps toggle.
+step order_game 'workspace.activeWindow = game;' Virtual-0,Virtual-1
+expect activeTitle "Fullscreen test game"
+step order_app 'workspace.activeWindow = app;' Virtual-1
+expect activeTitle "Fullscreen test app"
+step order_outside 'workspace.activeWindow = outside;' Virtual-1
+expect activeTitle "Outside game"
+call pressTab
+expect selectedTitle "Fullscreen test app"
+call pressTab
+expect selectedTitle "Fullscreen test game"
+call cancelSwitcher
+for late in false true; do
+    pair=$(call twoTaps "$late")
+    [[ $pair == "Fullscreen test app,Outside game" ]] || { echo "Two taps (late=$late) selected $pair" >&2; exit 1; }
+    expect switcherClosed true
+    expect focusSettled true
+    expect activeTitle "Outside game"
+done
+
+# Press Alt again before the delayed release runs, then deliver Tab later.
+[[ $(call rePressAlt) == true ]] || { echo "Re-pressing Alt kept the released session open" >&2; exit 1; }
+expect activeTitle "Fullscreen test app"
+call pressTab
+expect selectedTitle "Outside game"
+call releaseAlt
+expect activeTitle "Outside game"
+
+# An intermediate activation during the switch must not displace its origin.
+call pressTab
+expect selectedTitle "Fullscreen test app"
+step intermediate 'workspace.activeWindow = game;' Virtual-0,Virtual-1
+expect activeTitle "Fullscreen test game"
+call releaseAlt
+expect activeTitle "Fullscreen test app"
+call pressTab
+expect selectedTitle "Outside game"
+call releaseAlt
+expect activeTitle "Outside game"
+expect outputs Virtual-1
+
+mode() { qs ipc --pid "$qs_pid" call gameMode "$@"; }
+# The user can turn off Game Mode until the game ends, even across a reload.
+marker="$XDG_RUNTIME_DIR/caelestia-game-output"
+echo Virtual-1 >"$marker"
+expect gameEnabled true
+mode disable
+expect gameEnabled false
+expect effectsIdle true
 loaded=$(call loadedAt)
 # Quickshell reloads in place when shell.qml changes. The reloaded probe has no windows of its own.
 grep -v '^    Window {' "$test_dir/probe/shell.qml" >"$test_dir/reloaded.qml"
@@ -164,7 +273,86 @@ for _ in {1..80}; do
     sleep 0.06
 done
 [[ $(call loadedAt) != "$loaded" ]] || { echo "The probe did not reload" >&2; exit 1; }
+expect helperActive true
+expect gameEnabled false
+rm "$marker"
+expect helperActive false
 step outside_minimized 'outside.minimized = true;' none
 step outside_restored 'outside.minimized = false; workspace.activeWindow = outside;' Virtual-1
+
+# The three flags are Game Mode, the native drawer window and the desktop window.
+step game_output 'workspace.sendClientToScreen(outside, first); workspace.activeWindow = outside;' Virtual-0
+# Load desktop widgets after the reload so this test does not tear down resource polling.
+call loadDesktop
+expect gameSurfaces false,true,true
+touch "$XDG_RUNTIME_DIR/hold-read"
+echo Virtual-0 >"$marker"
+expect gameSurfaces true,false,false
+for _ in {1..80}; do
+    [[ -e "$XDG_RUNTIME_DIR/reading" ]] && break
+    sleep .05
+done
+[[ -e "$XDG_RUNTIME_DIR/reading" ]]
+rm "$marker"
+expect gameSurfaces false,true,true
+expect effectsIdle false
+rm "$XDG_RUNTIME_DIR/hold-read"
+expect effectsIdle true
+[[ ! -e "$XDG_CACHE_HOME/caelestia/gamemode-state" ]]
+[[ $(kreadconfig6 --file kwinrc --group Plugins --key blurEnabled) == true ]]
+[[ $(kreadconfig6 --file kdeglobals --group KDE --key AnimationDurationFactor) == 0.25 ]]
+echo Virtual-1 >"$marker"
+expect gameSurfaces true,true,true
+echo Virtual-0 >"$marker"
+expect gameSurfaces true,false,false
+call showToast
+expect gameSurfaces true,true,false
+call closeToast
+expect gameSurfaces true,false,false
+expect cutOffToast false
+call osd true
+expect gameSurfaces true,true,false
+call osd false
+expect gameSurfaces true,false,false
+call openLauncher
+expect launcherReady true
+call closeLauncher
+expect gameSurfaces true,false,false
+step game_minimized 'outside.minimized = true;' none
+expect gameSurfaces true,true,true
+step game_resumed 'outside.minimized = false; workspace.activeWindow = outside;' Virtual-0
+expect gameSurfaces true,false,false
+mode disable
+expect gameSurfaces false,true,true
+expect helperActive true
+rm "$marker"
+expect helperActive false
+expect gameSurfaces false,true,true
+mode enable
+expect gameSurfaces true,false,false
+echo Virtual-1 >"$marker"
+expect helperActive true
+expect gameSurfaces true,false,false
+rm "$marker"
+expect helperActive false
+expect gameSurfaces true,false,false
+mode disable
+expect gameSurfaces false,true,true
+
+# Move a real window to the reloaded drawer and interrupt the first close.
+step preview_output 'outside.fullScreen = false; workspace.sendClientToScreen(outside, first); workspace.activeWindow = outside;' none
+scenario=overview
+call setOverview true
+expect hasOverviewPreview true
+call setOverview false
+call setOverview true
+expect hasOverviewPreview true
+call setOverview false
+expect hasOverviewPreview false
+call setOverview true
+expect hasOverviewPreview true
+call setOverview false
+expect hasOverviewPreview false
+
 echo "Fullscreen stacking and drawer tests passed."
 SESSION

@@ -1,16 +1,9 @@
 #!/usr/bin/env bash
 
-# Whether `$1` is a regular file this user pointed at directly rather than a symlink
-# to somewhere else. Privileged installs copy from user-writable directories, and
-# `install` follows a link: checking this first is what keeps a planted link from
-# being copied as root.
 regular_file() {
     [[ -f "$1" && ! -L "$1" ]]
 }
 
-# Whether a tree can be copied as root unchanged: a symlink anywhere inside it is either
-# followed - which puts whatever it points at into a world-readable place - or left as a
-# link root later opens. Neither is content the tree actually carried.
 tree_has_no_symlinks() {
     local dir="$1" found
 
@@ -19,163 +12,503 @@ tree_has_no_symlinks() {
     [[ -z "$found" ]]
 }
 
-# Copies "$1" to "$2" as root with mode "$3". The source is opened with O_NOFOLLOW, so a
-# link planted between a check and the copy is refused by the kernel rather than followed;
-# that is what a check-then-copy cannot promise.
-privileged_copy_file() {
-    local src="$1" dest="$2" mode="${3:-0644}"
-
-    regular_file "$src" || return 1
-    caelestia_sudo dd if="$src" of="$dest" iflag=nofollow status=none 2>/dev/null || return 1
-    caelestia_sudo chmod "$mode" "$dest" || return 1
+privileged_sha256_bin() {
+    if [[ -x /usr/bin/sha256sum ]]; then
+        printf '%s\n' /usr/bin/sha256sum
+    elif [[ -x /bin/sha256sum ]]; then
+        printf '%s\n' /bin/sha256sum
+    else
+        return 1
+    fi
 }
 
-# Where a staged build may write, as the first directory component of a relative path. A
-# build that installs into /usr stages usr/..., and one that installs into a home prefix
-# stages share/ or lib/. Anything else - etc/sudoers.d, etc/systemd, a PAM stack - is a
-# path no build here produces, and a build tree this user can write must not be able to
-# name one.
-staged_path_is_installable() {
-    local rel="$1"
+privileged_copy_file() {
+    local src="$1" dest="$2" mode="${3:-0644}" sum_bin line digest
 
-    case "$rel" in
-        *//*|*/../*|*/..) return 1 ;;
-        # Paths that make something else run, or change how it authenticates. No build here
-        # installs one, and each is a way to turn a file write into a different privilege.
-        usr/lib/systemd/*|usr/lib64/systemd/*) return 1 ;;
-        usr/share/dbus-1/system.d/*|usr/share/dbus-1/system-services/*) return 1 ;;
-        usr/lib/tmpfiles.d/*|usr/lib64/tmpfiles.d/*) return 1 ;;
-        usr/lib/sysctl.d/*|usr/lib64/sysctl.d/*) return 1 ;;
-        usr/lib/binfmt.d/*|usr/lib64/binfmt.d/*) return 1 ;;
-        usr/*|share/*|lib/*|lib64/*|bin/*|sbin/*) return 0 ;;
-        # A generated configuration file belongs under a directory the project owns.
-        etc/xdg/*|etc/fonts/*) return 0 ;;
+    regular_file "$src" || return 1
+    [[ "$dest" == /* && "$dest" != *//* ]] || return 1
+    [[ "$mode" =~ ^[0-7]{3,4}$ ]] || return 1
+    case "$src" in
+        /*) ;;
+        *) src="$PWD/$src" ;;
+    esac
+    sum_bin="$(privileged_sha256_bin)" || return 1
+    line="$("$sum_bin" -- "$src" 2>/dev/null)" || return 1
+    digest="${line%% *}"
+    [[ "$digest" =~ ^[0-9a-f]{64}$ ]] || return 1
+    caelestia_sudo bash -s -- "$src" "$dest" "$mode" "$digest" <<'EOF' || return 1
+set -euo pipefail
+src="$1"
+dest="$2"
+mode="$3"
+expected="$4"
+path_components_are_safe() {
+    local path="$1" part prefix="" parts=()
+    [[ "$path" == /* ]] || return 1
+    IFS=/ read -ra parts <<< "$path"
+    for part in "${parts[@]}"; do
+        [[ -n "$part" ]] || continue
+        [[ "$part" != "." && "$part" != ".." ]] || return 1
+        prefix="$prefix/$part"
+        if [[ "$prefix" == "$path" ]]; then
+            return 0
+        fi
+        if [[ -L "$prefix" ]]; then
+            [[ "$(stat -c %u -- "$prefix" 2>/dev/null)" == "0" ]] || return 1
+            continue
+        fi
+        [[ -d "$prefix" ]] || return 1
+    done
+    return 1
+}
+case "$src" in *//*|*/./*|*/../*|*/.|*/..) exit 1 ;; esac
+case "$dest" in *//*|*/./*|*/../*|*/.|*/..) exit 1 ;; esac
+path_components_are_safe "$src" || exit 1
+[[ -f "$src" && ! -L "$src" ]] || exit 1
+path_components_are_safe "$dest" || exit 1
+[[ ! -L "$dest" ]] || exit 1
+[[ ! -e "$dest" || -f "$dest" ]] || exit 1
+if [[ -x /usr/bin/sha256sum ]]; then
+    sum_bin=/usr/bin/sha256sum
+elif [[ -x /bin/sha256sum ]]; then
+    sum_bin=/bin/sha256sum
+else
+    exit 1
+fi
+[[ "$expected" =~ ^[0-9a-f]{64}$ ]] || exit 1
+parent="${dest%/*}"
+[[ -n "$parent" ]] || parent="/"
+tmp="$(mktemp -- "$parent/.caelestia-copy.XXXXXX")" || exit 1
+trap 'rm -f -- "$tmp"' EXIT
+dd if="$src" of="$tmp" iflag=nofollow oflag=nofollow status=none 2>/dev/null || exit 1
+line="$("$sum_bin" -- "$tmp" 2>/dev/null)" || exit 1
+actual="${line%% *}"
+[[ "$actual" == "$expected" ]] || exit 1
+chmod "$mode" -- "$tmp" || exit 1
+mv -f -- "$tmp" "$dest" || exit 1
+trap - EXIT
+EOF
+}
+
+privileged_write_file() {
+    local dest="$1" mode="$2" content="$3"
+
+    [[ "$dest" == /* && "$dest" != *//* ]] || return 1
+    [[ "$mode" =~ ^[0-7]{3,4}$ ]] || return 1
+    caelestia_sudo bash -s -- "$dest" "$mode" "$content" <<'EOF' || return 1
+set -euo pipefail
+dest="$1"
+mode="$2"
+content="$3"
+path_components_are_safe() {
+    local path="$1" part prefix="" parts=()
+    [[ "$path" == /* ]] || return 1
+    IFS=/ read -ra parts <<< "$path"
+    for part in "${parts[@]}"; do
+        [[ -n "$part" ]] || continue
+        [[ "$part" != "." && "$part" != ".." ]] || return 1
+        prefix="$prefix/$part"
+        if [[ "$prefix" == "$path" ]]; then
+            return 0
+        fi
+        [[ -L "$prefix" ]] && return 1
+        [[ -d "$prefix" ]] || return 1
+    done
+    return 1
+}
+case "$dest" in *//*|*/./*|*/../*|*/.|*/..) exit 1 ;; esac
+path_components_are_safe "$dest" || exit 1
+[[ ! -L "$dest" ]] || exit 1
+[[ ! -e "$dest" || -f "$dest" ]] || exit 1
+parent="${dest%/*}"
+[[ -n "$parent" ]] || parent="/"
+tmp="$(mktemp -- "$parent/.caelestia-write.XXXXXX")" || exit 1
+trap 'rm -f -- "$tmp"' EXIT
+printf '%s' "$content" > "$tmp"
+chmod "$mode" -- "$tmp" || exit 1
+mv -f -- "$tmp" "$dest" || exit 1
+trap - EXIT
+EOF
+}
+
+staged_path_is_sensitive() {
+    local rel="$1" normalized
+
+    path_has_no_traversal "$rel" || return 0
+    normalized="${rel#./}"
+    case "$normalized" in
+        bin/*|sbin/*|lib/*|lib64/*) normalized="usr/$normalized" ;;
+    esac
+    case "/$normalized/" in
+        */systemd/*|*/udev/*|*/polkit-1/*|*/autostart/*|*/security/*) return 0 ;;
+        */pam.d/*|*/sudoers/*|*/sudoers.d/*|*/tmpfiles.d/*|*/sysctl.d/*|*/binfmt.d/*|*/modprobe.d/*) return 0 ;;
+        */modules-load.d/*|*/ld.so.conf.d/*|*/profile.d/*|*/init.d/*|*/cron*/) return 0 ;;
+        */dbus-1/system.d/*|*/dbus-1/system-services/*) return 0 ;;
+    esac
+    case "$normalized" in
+        etc/passwd|etc/shadow|etc/group|etc/gshadow|etc/sudoers|etc/ld.so.preload|etc/profile|etc/bash.bashrc|etc/environment) return 0 ;;
+        usr/bin/sudo|usr/bin/su|usr/bin/dd|usr/bin/chmod|usr/bin/chown|usr/bin/install|usr/bin/cp|usr/bin/mv|usr/bin/rm|usr/bin/ln|usr/bin/bash|usr/bin/sh|usr/bin/env|usr/bin/systemctl|usr/bin/pkexec) return 0 ;;
+        usr/local/bin/sudo|usr/local/bin/su|usr/local/bin/dd|usr/local/bin/chmod|usr/local/bin/chown|usr/local/bin/install|usr/local/bin/cp|usr/local/bin/mv|usr/local/bin/rm|usr/local/bin/ln|usr/local/bin/bash|usr/local/bin/sh|usr/local/bin/env|usr/local/bin/systemctl|usr/local/bin/pkexec) return 0 ;;
     esac
     return 1
 }
 
-# Whether a relative path stays where it is put: no component that would climb out of the
-# directory root copies it into. The layout itself is not judged here.
+staged_path_is_installable() {
+    return 1
+}
+
+contained_destination_is_safe() {
+    local normalized="${1%/}"
+
+    [[ -n "$normalized" && "$normalized" == /* && "$normalized" != *//* ]] || return 1
+    case "$normalized" in
+        *"/./"*|*"/../"*|*/.|*/..) return 1 ;;
+        /usr/share/sddm/themes/?*) return 0 ;;
+    esac
+    return 1
+}
+
 path_has_no_traversal() {
     case "$1" in
-        *//*|*/../*|*/..|..|.) return 1 ;;
+        ""|.|..|./*|../*|*/.|*/..|*/./*|*/../*|*//*|/*) return 1 ;;
     esac
     return 0
 }
 
-# Installs the tree at "$1" under "$2", which must already exist, as root. The tree comes
-# from a build this user ran, so root copies what it holds rather than executing anything
-# from it, and the only link allowed across is one staying in its own directory - a
-# versioned library or a command alias - which root recreates from the same relative
-# target. One privileged step, because a prompt per file is not something a build can ask
-# for.
-#
-# "$3" says which layout the tree may have. A staged build installs where this project
-# installs, so "prefix" (the default) only lets through the paths listed above. A tree
-# dropped into a directory the caller already picked says "contained": a login theme lives
-# at Main.qml rather than at usr/share/..., and every file still lands under "$dest".
+staged_path_matches_allowlist() {
+    local rel="$1" pattern matched=0
+    shift
+
+    path_has_no_traversal "$rel" || return 1
+    staged_path_is_sensitive "$rel" && return 1
+    for pattern in "$@"; do
+        path_has_no_traversal "${pattern%/}" || return 1
+        case "$pattern" in
+            */) [[ "$rel" == "$pattern"* ]] && matched=1 ;;
+            *) [[ "$rel" == "$pattern" ]] && matched=1 ;;
+        esac
+    done
+    [[ "$matched" -eq 1 ]]
+}
+
+staged_entry_is_safe() {
+    local src="$1" entry="$2" rel="$3" target target_rel raw
+
+    path_has_no_traversal "$rel" || return 1
+    if [[ -L "$entry" ]]; then
+        target="$(readlink -- "$entry" 2>/dev/null)" || return 1
+        case "$target" in ""|*/*|.|..) return 1 ;; esac
+        target_rel="$(dirname -- "$rel")/$target"
+        [[ -f "$src/$target_rel" && ! -L "$src/$target_rel" ]] || return 1
+        return 0
+    fi
+    [[ -f "$entry" ]] || return 1
+    raw="$(stat -c %a -- "$entry" 2>/dev/null)" || return 1
+    (( (8#$raw & 06000) == 0 )) || return 1
+    (( (8#$raw & 0022) == 0 )) || return 1
+    return 0
+}
+
 privileged_copy_tree() {
-    local src="${1%/}" dest="$2" layout="${3:-prefix}" escaping status=0
+    local src="${1%/}" dest="$2" layout="${3:-prefix}" status=0
+    local -a allow=()
 
-    [[ -d "$src" && ! -L "$src" && -d "$dest" ]] || return 1
+    if (( $# > 3 )); then
+        allow=("${@:4}")
+    fi
+    if [[ "$layout" != "contained" && "$layout" != "prefix" ]]; then
+        allow=("$layout" "${allow[@]}")
+        layout="prefix"
+    fi
+    local normalized_dest="${dest%/}"
+    [[ -n "$normalized_dest" ]] || normalized_dest="/"
+    [[ "$normalized_dest" == /* ]] || return 1
+    if [[ "$layout" == "contained" ]]; then
+        contained_destination_is_safe "$normalized_dest" || return 1
+    else
+        (( ${#allow[@]} > 0 )) || return 1
+    fi
+    [[ -d "$src" && ! -L "$src" && -d "$normalized_dest" && ! -L "$normalized_dest" ]] || return 1
 
-    # Two things a build has no business staging: a link that leaves its own directory,
-    # which would let the build pick a path root later opens, and a setuid or setgid file,
-    # which would arrive as root's. Both fail here, before the prompt; the privileged side
-    # checks the first again and drops the bits of the second.
-    escaping="$(find "$src" -type l \( -lname '*/*' -o -lname . -o -lname .. \) -print -quit 2>/dev/null || true)"
-    [[ -z "$escaping" ]] || return 1
-    escaping="$(find "$src" -type f \( -perm -4000 -o -perm -2000 \) -print -quit 2>/dev/null || true)"
-    [[ -z "$escaping" ]] || return 1
+    local bad entry rel count=0
+    bad="$(find "$src" -mindepth 1 ! -type d ! -type f ! -type l -print -quit 2>/dev/null || true)"
+    [[ -z "$bad" ]] || return 1
+    bad="$(find "$src" -mindepth 1 -type d -perm /022 -print -quit 2>/dev/null || true)"
+    [[ -z "$bad" ]] || return 1
+    bad="$(find "$src" -mindepth 1 ! -type l \( -perm /6000 -o -perm /022 \) -print -quit 2>/dev/null || true)"
+    [[ -z "$bad" ]] || return 1
 
-    # And a staged tree may only put files where an install of this project puts them.
-    # Without this, a build tool that staged etc/sudoers.d/… would have root write it: the
-    # copy below trusts the tree's own layout, and the tree is this user's to shape. A
-    # contained tree is exempt because its destination is a directory chosen here, not a
-    # prefix, so its paths cannot name anything outside that directory anyway.
-    local entry rel
-    while IFS= read -r entry; do
+    while IFS= read -r -d "" entry; do
         rel="${entry#"$src"/}"
         path_has_no_traversal "$rel" || return 1
         if [[ "$layout" != "contained" ]]; then
-            staged_path_is_installable "$rel" || return 1
+            staged_path_matches_allowlist "$rel" "${allow[@]}" || return 1
         fi
-    done < <(find "$src" -mindepth 1 \( -type f -o -type l \) -print 2>/dev/null)
+        staged_entry_is_safe "$src" "$entry" "$rel" || return 1
+        count=$((count + 1))
+    done < <(find "$src" -mindepth 1 ! -type d -print0 2>/dev/null)
+    (( count > 0 )) || return 1
 
-    caelestia_sudo bash -s -- "$src" "$dest" << 'EOF' || status=$?
+    caelestia_sudo bash -s -- "$src" "$normalized_dest" "$layout" "${allow[@]}" << 'EOF' || status=$?
 src="$1"
-dest="${2%/}"
+dest="$2"
+layout="$3"
+shift 3
+allow=("$@")
 status=0
 copied=0
+work="$(mktemp -d)" || exit 1
+trap 'rm -rf -- "$work"' EXIT
+tree="$work/tree"
+mkdir -m 0700 -- "$tree" || exit 1
 
-while IFS= read -r -d "" path; do
-    rel="${path#"$src"/}"
-    if ! mkdir -p -- "$dest/$(dirname -- "$rel")"; then
-        status=1
-        continue
+path_has_no_traversal() {
+    case "$1" in
+        ""|.|..|./*|../*|*/.|*/..|*/./*|*/../*|*//*|/*) return 1 ;;
+    esac
+    return 0
+}
+
+root_path_sensitive() {
+    local rel="$1" normalized
+    path_has_no_traversal "$rel" || return 0
+    normalized="$rel"
+    case "$normalized" in
+        bin/*|sbin/*|lib/*|lib64/*) normalized="usr/$normalized" ;;
+    esac
+    case "/$normalized/" in
+        */systemd/*|*/udev/*|*/polkit-1/*|*/autostart/*|*/security/*) return 0 ;;
+        */pam.d/*|*/sudoers/*|*/sudoers.d/*|*/tmpfiles.d/*|*/sysctl.d/*|*/binfmt.d/*|*/modprobe.d/*) return 0 ;;
+        */modules-load.d/*|*/ld.so.conf.d/*|*/profile.d/*|*/init.d/*|*/cron*/) return 0 ;;
+        */dbus-1/system.d/*|*/dbus-1/system-services/*) return 0 ;;
+    esac
+    case "$normalized" in
+        etc/passwd|etc/shadow|etc/group|etc/gshadow|etc/sudoers|etc/ld.so.preload|etc/profile|etc/bash.bashrc|etc/environment) return 0 ;;
+        usr/bin/sudo|usr/bin/su|usr/bin/dd|usr/bin/chmod|usr/bin/chown|usr/bin/install|usr/bin/cp|usr/bin/mv|usr/bin/rm|usr/bin/ln|usr/bin/bash|usr/bin/sh|usr/bin/env|usr/bin/systemctl|usr/bin/pkexec) return 0 ;;
+        usr/local/bin/sudo|usr/local/bin/su|usr/local/bin/dd|usr/local/bin/chmod|usr/local/bin/chown|usr/local/bin/install|usr/local/bin/cp|usr/local/bin/mv|usr/local/bin/rm|usr/local/bin/ln|usr/local/bin/bash|usr/local/bin/sh|usr/local/bin/env|usr/local/bin/systemctl|usr/local/bin/pkexec) return 0 ;;
+    esac
+    return 1
+}
+
+root_path_installable() {
+    local rel="$1"
+    path_has_no_traversal "$rel" || return 1
+    root_path_sensitive "$rel" && return 1
+    return 1
+}
+
+root_contained_destination_is_safe() {
+    local normalized="${1%/}"
+    [[ -n "$normalized" && "$normalized" == /* && "$normalized" != *//* ]] || return 1
+    case "$normalized" in
+        *"/./"*|*"/../"*|*/.|*/..) return 1 ;;
+        /usr/share/sddm/themes/?*) return 0 ;;
+    esac
+    return 1
+}
+
+root_path_exact_allowed() {
+    local rel="$1" pattern
+    [[ "$layout" == "contained" ]] && return 1
+    for pattern in "${allow[@]}"; do
+        [[ "$pattern" == */ ]] && continue
+        path_has_no_traversal "${pattern%/}" || return 1
+        [[ "$rel" == "$pattern" ]] && return 0
+    done
+    return 1
+}
+
+root_path_allowed() {
+    local rel="$1" pattern matched=0
+    path_has_no_traversal "$rel" || return 1
+    root_path_sensitive "$rel" && return 1
+    if [[ "$layout" == "contained" ]]; then
+        root_contained_destination_is_safe "$dest" || return 1
+        return 0
     fi
-
-    if [[ -L "$path" ]]; then
-        target="$(readlink -- "$path" 2>/dev/null)" || { status=1; continue; }
-        case "$target" in
-            ""|*/*|.|..) status=1; continue ;;
+    if (( ${#allow[@]} == 0 )); then
+        root_path_installable "$rel"
+        return
+    fi
+    for pattern in "${allow[@]}"; do
+        path_has_no_traversal "${pattern%/}" || return 1
+        case "$pattern" in
+            */) [[ "$rel" == "$pattern"* ]] && matched=1 ;;
+            *) [[ "$rel" == "$pattern" ]] && matched=1 ;;
         esac
-        ln -sfn -- "$target" "$dest/$rel" || status=1
-        continue
-    fi
+    done
+    [[ "$matched" -eq 1 ]]
+}
 
-    if [[ ! -f "$path" ]]; then
-        status=1
-        continue
+if [[ "$layout" == "contained" ]]; then
+    root_contained_destination_is_safe "$dest" || exit 1
+fi
+
+make_parent() {
+    local target="$1" part prefix=""
+    local -a parts=()
+    IFS=/ read -ra parts <<< "$target"
+    for part in "${parts[@]}"; do
+        [[ -n "$part" ]] || continue
+        prefix="$prefix/$part"
+        if [[ -L "$prefix" ]]; then
+            return 1
+        fi
+        if [[ -e "$prefix" ]]; then
+            [[ -d "$prefix" ]] || return 1
+        else
+            mkdir -m 0755 -- "$prefix" || return 1
+        fi
+    done
+    return 0
+}
+
+[[ -d "$src" && ! -L "$src" ]] || exit 1
+if ! cp -RP --preserve=mode --no-preserve=ownership -- "$src/." "$tree/"; then
+    exit 1
+fi
+
+bad="$(find "$tree" -mindepth 1 ! -type d ! -type f ! -type l -print -quit 2>/dev/null || true)"
+[[ -z "$bad" ]] || exit 1
+bad="$(find "$tree" -mindepth 1 -type d -perm /022 -print -quit 2>/dev/null || true)"
+[[ -z "$bad" ]] || exit 1
+bad="$(find "$tree" -mindepth 1 ! -type l \( -perm /6000 -o -perm /022 \) -print -quit 2>/dev/null || true)"
+[[ -z "$bad" ]] || exit 1
+
+while IFS= read -r -d "" entry; do
+    rel="${entry#"$tree"/}"
+    root_path_allowed "$rel" || exit 1
+    if [[ -L "$entry" ]]; then
+        target="$(readlink -- "$entry" 2>/dev/null)" || exit 1
+        case "$target" in ""|*/*|.|..) exit 1 ;; esac
+        target_rel="$(dirname -- "$rel")/$target"
+        [[ -f "$tree/$target_rel" && ! -L "$tree/$target_rel" ]] || exit 1
+    else
+        [[ -f "$entry" ]] || exit 1
+        raw="$(stat -c %a -- "$entry" 2>/dev/null)" || exit 1
+        (( (8#$raw & 06000) == 0 && (8#$raw & 0022) == 0 )) || exit 1
     fi
-    if ! raw="$(stat -c %a -- "$path" 2>/dev/null)"; then
-        status=1
-        continue
-    fi
-    # The tree is this user's, so a file they made setuid would arrive as root's setuid
-    # binary; only the read, write and execute bits are carried across.
-    printf -v mode '%o' "$(( 8#$raw & 0777 ))"
-    if ! dd if="$path" of="$dest/$rel" iflag=nofollow status=none 2>/dev/null; then
-        status=1
-        continue
-    fi
-    chmod "$mode" "$dest/$rel" || status=1
     copied=$((copied + 1))
-done < <(find "$src" \( -type f -o -type l \) -print0 2>/dev/null)
+done < <(find "$tree" -mindepth 1 ! -type d -print0 2>/dev/null)
+(( copied > 0 )) || exit 1
+copied=0
 
-[[ "$copied" -gt 0 ]] || status=1
+while IFS= read -r -d "" entry; do
+    rel="${entry#"$tree"/}"
+    if [[ "$dest" == "/" ]]; then
+        target="/$rel"
+    else
+        target="$dest/$rel"
+    fi
+    parent="$(dirname -- "$target")"
+    if ! make_parent "$parent"; then
+        status=1
+        continue
+    fi
+
+    if [[ -e "$target" || -L "$target" ]]; then
+        owner="$(stat -c %u -- "$target" 2>/dev/null || echo x)"
+        if [[ "$owner" == "0" ]]; then
+            case "/$rel/" in */bin/*|*/sbin/*)
+                status=1
+                continue
+                ;;
+            esac
+            if ! root_path_exact_allowed "$rel"; then
+                status=1
+                continue
+            fi
+        fi
+    fi
+
+    if [[ -L "$entry" ]]; then
+        target_name="$(readlink -- "$entry" 2>/dev/null)" || { status=1; continue; }
+        if [[ -d "$target" && ! -L "$target" ]]; then
+            status=1
+            continue
+        fi
+        ln -sfn -- "$target_name" "$target" || status=1
+        copied=$((copied + 1))
+        continue
+    fi
+
+    if [[ -L "$target" ]]; then
+        :
+    elif [[ -e "$target" && ! -f "$target" ]]; then
+        status=1
+        continue
+    fi
+    if ! raw="$(stat -c %a -- "$entry" 2>/dev/null)"; then
+        status=1
+        continue
+    fi
+    printf -v mode '%o' "$(( 8#$raw & 0777 ))"
+    tmp="$(mktemp -- "$parent/.caelestia.XXXXXX" 2>/dev/null)" || { status=1; continue; }
+    if ! dd if="$entry" of="$tmp" iflag=nofollow oflag=nofollow status=none 2>/dev/null; then
+
+        rm -f -- "$tmp"
+        status=1
+        continue
+    fi
+    if ! chmod "$mode" -- "$tmp"; then
+        rm -f -- "$tmp"
+        status=1
+        continue
+    fi
+    if ! mv -f -- "$tmp" "$target"; then
+        rm -f -- "$tmp"
+        status=1
+        continue
+    fi
+    copied=$((copied + 1))
+done < <(find "$tree" -mindepth 1 ! -type d -print0 2>/dev/null)
+
+(( copied > 0 )) || status=1
 exit "$status"
 EOF
 
     return "$status"
 }
 
-# Installs what "$@" writes into "$1" as root. Build systems install by running scripts out
-# of a directory this user can write, so they only ever run unprivileged here: DESTDIR
-# points them at a prefix of ours, and the tree that lands there is what root copies.
 install_staged_tree() {
     local dest="$1" stage status=0
+    local -a allow=()
     shift
 
+    while (( $# > 0 )); do
+        case "$1" in
+            --allow)
+                [[ $# -ge 2 ]] || return 1
+                allow+=("$2")
+                shift 2
+                ;;
+            --)
+                shift
+                break
+                ;;
+            *)
+                break
+                ;;
+        esac
+    done
+
+    if (( ${#allow[@]} == 0 )); then
+        return 1
+    fi
     stage="$(mktemp -d)" || return 1
     if ! DESTDIR="$stage" "$@" >/dev/null; then
         rm -rf -- "$stage"
         return 1
     fi
-    privileged_copy_tree "$stage" "$dest" || status=$?
+    privileged_copy_tree "$stage" "$dest" prefix "${allow[@]}" || status=$?
     rm -rf -- "$stage"
     return "$status"
 }
 
-# Where the helpers the shell is allowed to elevate live: a directory root owns, so that
-# a polkit prompt can only ever run a file nobody else can rewrite.
 privileged_helper_dir() {
     printf '%s\n' /usr/lib/caelestia/scripts
 }
 
-# Installs "$1" there as root and prints the path. Copying next to the shell is not
-# enough: a source install keeps the shell in the user's home, and pkexec given a path
-# from there would run whatever this user had put behind it.
 install_privileged_helper() {
     local src="$1" dest_dir name dest
 
@@ -185,9 +518,7 @@ install_privileged_helper() {
     dest="$dest_dir/$name"
 
     caelestia_sudo install -d -m 0755 -o root -g root "$dest_dir" || return 1
-    caelestia_sudo dd if="$src" of="$dest" iflag=nofollow status=none 2>/dev/null || return 1
-    caelestia_sudo chmod 0755 "$dest" || return 1
-    caelestia_sudo chown root:root "$dest" || return 1
+    privileged_copy_file "$src" "$dest" 0755 || return 1
 
     printf '%s\n' "$dest"
 }

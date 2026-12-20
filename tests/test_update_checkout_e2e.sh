@@ -1,19 +1,6 @@
 #!/usr/bin/env bash
 # suite: isolated
 #
-# The update checkout, end to end.
-#
-# tests/test_isolated_update.sh stubs git, so the sparse checkout the updater performs is
-# never really exercised there. That is the gap #1039 fell through: shell/CMakeLists.txt
-# installs files from outside shell/, the update path checks the repository out sparse, and
-# a rule that omits one of those paths stays invisible until `cmake --install`, which then
-# aborts the update after configure and build have already succeeded - on a user's machine,
-# not in CI.
-#
-# These tests drive the real src/bin/caelestia-update against a fixture repository built
-# from this very tree: real git, real sparse rules, real submodule initialisation. Only the
-# stages that want Qt6, sudo and the network are skipped, through the skip switches the
-# updater already honours.
 
 set -uo pipefail
 
@@ -27,8 +14,6 @@ TEST_ROOT="$(new_tmpdir)"
 mkdir -p "$TEST_ROOT/tmp"
 FIXTURE_REMOTE=""
 
-# The checkout is driven with real git, and the fixture is assembled with an archive of
-# this tree, so both tools have to be here for any of it to mean anything.
 require_tools() {
     local tool
     for tool in git tar; do
@@ -86,7 +71,6 @@ fixture_remote() {
     mkdir -p "$remote" "$subs" || return 1
     git -C "$REPO_ROOT" archive HEAD | tar -x -C "$remote" || return 1
 
-    # Gitlinks do not survive an archive, and the real submodule URLs are on the network.
     rm -rf "$remote/src/dots" "$remote/src/yet-another-monochrome-icon-set"
     dots="$(seed_submodule "$subs/dots.git" starship.toml)" || return 1
     icons="$(seed_submodule "$subs/icons.git" index.theme)" || return 1
@@ -120,9 +104,6 @@ ensure_fixture() {
 }
 
 # Runs the real updater against the fixture in $1, logging to $2, and prints its status.
-# $3 is the remote the updater's GitHub URL resolves to: the fixture, or a path that is
-# not a repository at all, which is how an unreachable remote looks to git.
-#
 # The updater updates the system and escalates through PATH lookups, so it is driven with a
 # PATH holding only the tools the checkout stage needs: the package-manager probes at the
 # top of stage 2 then find a machine that has none, and nothing here reaches sudo or
@@ -161,7 +142,6 @@ EOF
     printf '%s\n' "$?"
 }
 
-# The sparse rules, read out of the script under test rather than restated here.
 sparse_rules() {
     sed -n 's/.*echo "\([^"]*\)" >\+ \.git\/info\/sparse-checkout.*/\1/p' "$UPDATER"
 }
@@ -202,8 +182,6 @@ test_every_sparse_rule_selects_something_in_the_checkout() {
     done < <(sparse_rules)
     [[ "$rules" -gt 0 ]] || fail "no sparse rules were found in $UPDATER"
 
-    # A checkout that is not sparse would satisfy every rule above by accident; the update
-    # path is supposed to leave the rest of the tree behind.
     assert_file_missing "$repo/tests"
 }
 
@@ -224,8 +202,6 @@ test_a_second_update_reuses_the_checkout_without_losing_content() {
     assert_file_exists "$repo/src/dots/starship.toml"
 }
 
-# The channel is a stored choice, and a network that is down is not an answer about it.
-# Treating one as the other moved a dev install to main without anyone asking.
 test_an_unreachable_remote_leaves_the_channel_alone() {
     require_tools || return 0
     ensure_fixture || { fail "could not build the fixture repository"; return 0; }

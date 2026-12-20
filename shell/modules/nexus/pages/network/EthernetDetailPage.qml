@@ -29,7 +29,7 @@ PageBase {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.extraSmall / 2
+        spacing: Tokens.spacing.large
 
         ButtonRow {
             Layout.bottomMargin: Tokens.spacing.large - parent.spacing
@@ -78,53 +78,50 @@ PageBase {
             }
         }
 
-        SectionHeader {
-            first: true
-            text: qsTr("Connection")
-        }
+        SettingsSection {
+            title: qsTr("Connection")
 
-        InfoRow {
-            first: true
-            icon: "link"
-            label: qsTr("Status")
-            value: root.device?.connected ? qsTr("Connected") : qsTr("Not connected")
-        }
+            SettingsRow {
+                icon: "link"
+                label: qsTr("Status")
+                readout: root.device?.connected ? qsTr("Connected") : qsTr("Not connected")
+            }
 
-        InfoRow {
-            icon: "settings_ethernet"
-            label: qsTr("Interface")
-            value: root.ifaceName || qsTr("—")
-        }
+            SettingsRow {
+                icon: "settings_ethernet"
+                label: qsTr("Interface")
+                readout: root.ifaceName || qsTr("Unavailable")
+            }
 
-        InfoRow {
-            icon: "speed"
-            label: qsTr("Speed")
-            visible: Nmcli.ethernetSpeed.length > 0
-            value: Nmcli.ethernetSpeed
-        }
+            SettingsRow {
+                icon: "speed"
+                label: qsTr("Speed")
+                visible: Nmcli.ethernetSpeed.length > 0
+                readout: Nmcli.ethernetSpeed
+            }
 
-        InfoRow {
-            icon: "lan"
-            label: qsTr("IP address")
-            value: root.details?.ipAddress || qsTr("—")
-        }
+            SettingsRow {
+                icon: "lan"
+                label: qsTr("IP address")
+                readout: root.details?.ipAddress || qsTr("Unavailable")
+            }
 
-        InfoRow {
-            icon: "router"
-            label: qsTr("Gateway")
-            value: root.details?.gateway || qsTr("—")
-        }
+            SettingsRow {
+                icon: "router"
+                label: qsTr("Gateway")
+                readout: root.details?.gateway || qsTr("Unavailable")
+            }
 
-        InfoRow {
-            last: true
-            icon: "memory"
-            label: qsTr("MAC address")
-            value: root.details?.macAddress || qsTr("—")
-        }
+            SettingsRow {
+                icon: "memory"
+                label: qsTr("MAC address")
+                readout: root.details?.macAddress || qsTr("Unavailable")
+            }
 
-        Ipv4ConfigSection {
-            Layout.fillWidth: true
-            connectionId: root.connectionName
+            Ipv4ConfigSection {
+                Layout.fillWidth: true
+                connectionId: root.connectionName
+            }
         }
     }
 }

@@ -3,19 +3,17 @@ project(Caelestia)
 
 option(CAELESTIA_BUILD_LYRICS_TESTS "Build offline lyrics regression tests" OFF)
 option(CAELESTIA_BUILD_DINO_TESTS "Build the dino game loop tests" OFF)
-if(CAELESTIA_BUILD_LYRICS_TESTS OR CAELESTIA_BUILD_DINO_TESTS)
+option(CAELESTIA_BUILD_CURSOR_TESTS "Build the cursor theme bridge tests" OFF)
+option(CAELESTIA_BUILD_WINDOW_ROUNDING_TESTS "Build the window rounding bridge tests" OFF)
+if(CAELESTIA_BUILD_LYRICS_TESTS OR CAELESTIA_BUILD_DINO_TESTS OR CAELESTIA_BUILD_CURSOR_TESTS OR CAELESTIA_BUILD_WINDOW_ROUNDING_TESTS)
     enable_testing()
     find_package(Qt6 REQUIRED COMPONENTS Test)
 endif()
 
-# Unity builds compile many small translation units together, which speeds up
-# cold builds of the plugin. Opt-in: the installer enables it, while CI and
-# packaging keep per-TU builds for cache friendliness.
-option(CAELESTIA_UNITY_BUILD "Compile plugin sources as CMake unity builds" OFF)
-if(CAELESTIA_UNITY_BUILD)
-    set(CMAKE_UNITY_BUILD ON)
-    set(CMAKE_UNITY_BUILD_BATCH_SIZE 16)
-endif()
+# Unity builds are deliberately not offered: batching Caelestia.Services puts a
+# system header that defines a `Type` macro in the same translation unit as
+# QtCore's QJsonValue and the batch fails to compile. Per-TU builds plus the
+# compiler cache are the supported path.
 
 # Normally inherited from the top level project; defaulted here so the plugin
 # can still be configured on its own.
@@ -122,3 +120,6 @@ add_library(caelestia-util INTERFACE)
 target_include_directories(caelestia-util INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 
 add_subdirectory(src/Caelestia)
+
+add_executable(caelestia-xe-helper helpers/caelestia-xe-helper.cpp)
+install(TARGETS caelestia-xe-helper RUNTIME DESTINATION "${INSTALL_BINDIR}")

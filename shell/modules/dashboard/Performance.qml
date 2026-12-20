@@ -1,23 +1,28 @@
 pragma ComponentBehavior: Bound
 
 import "performance"
+import "performance/names.js" as Names
 import QtQuick
 import QtQuick.Layouts
 import Quickshell.Services.UPower
+import Caelestia.Components
 import Caelestia.Config
 import Caelestia.Services
 import qs.components
+import qs.components.controls
 import qs.services
 
 Item {
     id: root
 
-    // Compact mode for embedding (e.g. bar popout): tighter fixed cards.
-    // Defaults to false, so the dashboard is untouched.
     property bool compact: false
+    property bool showProcesses: false
 
     implicitWidth: placeholder.active ? Tokens.sizes.dashboard.perfPlaceholderWidth : content.implicitWidth
     implicitHeight: placeholder.active ? placeholder.implicitHeight + Tokens.padding.extraLarge * 2 : content.implicitHeight
+
+    Component.onCompleted: UsageHistory.refCount++
+    Component.onDestruction: UsageHistory.refCount--
 
     Loader {
         id: placeholder
@@ -68,47 +73,128 @@ Item {
             spacing: Tokens.spacing.medium
 
             RowLayout {
+                visible: cpuCard.active || gpuCard.active
                 spacing: Tokens.spacing.medium
+
+                ButtonRow {
+                    spacing: Tokens.spacing.extraSmall
+
+                    TextButton {
+                        type: TextButton.Tonal
+                        text: qsTr("Overview")
+                        checked: !root.showProcesses
+
+                        onClicked: root.showProcesses = false
+                    }
+
+                    TextButton {
+                        type: TextButton.Tonal
+                        text: qsTr("Processes")
+                        checked: root.showProcesses
+
+                        onClicked: root.showProcesses = true
+                    }
+                }
+
+                Item {
+                    Layout.fillWidth: true
+                }
+
+                ButtonRow {
+                    spacing: Tokens.spacing.extraSmall
+                    opacity: root.showProcesses ? 1 : 0
+                    visible: opacity > 0
+
+                    Behavior on opacity {
+                        Anim {}
+                    }
+
+                    TextButton {
+                        type: TextButton.Tonal
+                        text: qsTr("CPU")
+                        checked: ProcessReader.sortBy === "cpu"
+
+                        onClicked: ProcessReader.sortBy = "cpu"
+                    }
+
+                    TextButton {
+                        type: TextButton.Tonal
+                        text: qsTr("Memory")
+                        checked: ProcessReader.sortBy === "memory"
+
+                        onClicked: ProcessReader.sortBy = "memory"
+                    }
+                }
+            }
+
+            Item {
+                Layout.fillWidth: true
+                implicitHeight: heroRow.implicitHeight
                 visible: cpuCard.active || gpuCard.active
 
-                WrappedLoader {
-                    id: cpuCard
+                RowLayout {
+                    id: heroRow
 
-                    active: Config.dashboard.performance.showCpu
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    spacing: Tokens.spacing.medium
+                    opacity: root.showProcesses ? 0 : 1
+                    enabled: !root.showProcesses
 
-                    sourceComponent: HeroCard {
-                        cardWidth: root.compact ? 340 : Tokens.sizes.dashboard.perfHeroCardWidth
-                        icon: "memory"
-                        label: qsTr("CPU")
-                        subLabel: Cpu.name
-                        usage: Cpu.percentage
-                        temperature: Cpu.temperature
-                        accent: Colours.palette.m3primary
+                    Behavior on opacity {
+                        Anim {}
+                    }
 
-                        ServiceRef {
-                            service: Cpu
+                    WrappedLoader {
+                        id: cpuCard
+
+                        active: Config.dashboard.performance.showCpu
+
+                        sourceComponent: HeroCard {
+                            cardWidth: root.compact ? 340 : Tokens.sizes.dashboard.perfHeroCardWidth
+                            icon: "memory"
+                            label: qsTr("CPU")
+                            subLabel: Names.clean(Cpu.name)
+                            usage: Cpu.percentage
+                            temperature: Cpu.temperature
+                            accent: Colours.palette.m3primary
+                            history: UsageHistory.cpu
+                            active: !root.showProcesses
+
+                            ServiceRef {
+                                service: Cpu
+                            }
+                        }
+                    }
+
+                    WrappedLoader {
+                        id: gpuCard
+
+                        active: Config.dashboard.performance.showGpu && Gpu.type !== Gpu.None
+
+                        sourceComponent: HeroCard {
+                            cardWidth: root.compact ? 340 : Tokens.sizes.dashboard.perfHeroCardWidth
+                            icon: "desktop_windows"
+                            label: qsTr("GPU")
+                            subLabel: Names.clean(Gpu.name) || (Gpu.detecting ? qsTr("Detecting GPU...") : qsTr("None"))
+                            usage: Gpu.percentage
+                            temperature: Gpu.temperature
+                            accent: Colours.palette.m3secondary
+                            history: UsageHistory.gpu
+                            active: !root.showProcesses
+
+                            ServiceRef {
+                                service: Gpu
+                            }
                         }
                     }
                 }
 
-                WrappedLoader {
-                    id: gpuCard
+                Loader {
+                    anchors.fill: parent
+                    active: root.showProcesses
 
-                    active: Config.dashboard.performance.showGpu && Gpu.type !== Gpu.None
-
-                    sourceComponent: HeroCard {
-                        cardWidth: root.compact ? 340 : Tokens.sizes.dashboard.perfHeroCardWidth
-                        icon: "desktop_windows"
-                        label: qsTr("GPU")
-                        subLabel: Gpu.name
-                        usage: Gpu.percentage
-                        temperature: Gpu.temperature
-                        accent: Colours.palette.m3secondary
-
-                        ServiceRef {
-                            service: Gpu
-                        }
-                    }
+                    sourceComponent: ProcessCard {}
                 }
             }
 

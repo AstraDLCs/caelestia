@@ -14,7 +14,6 @@ LazyListView {
     required property Flickable container
     required property DrawerVisibilities visibilities
 
-    /// What the list is being narrowed to, empty when nothing is.
     property string filter: ""
 
     anchors.left: parent?.left
@@ -72,7 +71,6 @@ LazyListView {
 
             onExpandRequested: expanded => notifInner.toggleExpand(expanded)
             onCloseRequested: closeAnim.restart()
-            // Collapsed group: open the newest notification (expanded groups handle clicks per notification)
             onActivateRequested: {
                 if (GlobalConfig.notifs.actionOnClick && !notifInner.expanded && notifInner.activeNotifs[0]?.activate() && !Visibilities.sidebarPinned)
                     root.visibilities.sidebar = false;

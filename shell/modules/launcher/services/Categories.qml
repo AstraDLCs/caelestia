@@ -27,7 +27,6 @@ QtObject {
         { id: "other", name: qsTr("Other"), icon: "category" }
     ]
 
-    /// The curated category a desktop entry belongs to, or "other".
     function categoryForApp(app): string {
         let cats = [];
         const raw = app.categories;
@@ -71,9 +70,6 @@ QtObject {
         return all.filter(a => root.categoryForApp(a) === categoryId);
     }
 
-    /// Pinned apps in the order they were pinned, so dragging a tile can persist a new
-    /// order. Entries that only match by regex have no position of their own, so they
-    /// follow the literal ones in the app list's order.
     function favouriteApps(all: list<var>): list<var> {
         const entries = Array.from(GlobalConfig.launcher.favouriteApps ?? []);
         const byId = new Map();

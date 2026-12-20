@@ -87,8 +87,6 @@ GlobalShortcutDispatcher* GlobalShortcutDispatcher::instance() {
                         qDebug() << "[Caelestia] Crash recovery: restoring shortcut" << action << "for" << component;
                         QProcess::startDetached(QStringLiteral("gdbus"), buildRestoreArgs(component, action, keys));
 
-                        // Populate the collision index so the blinker shows collisions
-                        // even though no GlobalShortcut instances have been created yet.
                         QString label = componentFriendly.isEmpty() ? component : componentFriendly;
                         QString actionLabel = actionFriendly.isEmpty() ? action : actionFriendly;
                         QString friendlyLabel = label + QStringLiteral(" - ") + actionLabel;

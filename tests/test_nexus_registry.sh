@@ -47,22 +47,22 @@ test_warm_reuse_race_condition_guard() {
     local state_content
     state_content="$(cat "$STATE")"
 
-    assert_contains "$state_content" 'property string pendingSubPageKey: ""' \
-        "NexusState must have pendingSubPageKey to stage incoming subpages across category swaps"
+    assert_contains "$state_content" 'property int currentPageIdx: -1' \
+        "NexusState must track the current page"
 
-    assert_contains "$state_content" 'property string activeSubPageKey: ""' \
-        "NexusState must track activeSubPageKey as a string"
+    assert_contains "$state_content" 'property var openPages: []' \
+        "and the pages opened from it as one stack"
 
-    assert_contains "$state_content" 'property var subPageKeyStack: []' \
-        "NexusState subpage stack must track string keys"
+    assert_contains "$state_content" 'readonly property string activeSubPageKey' \
+        "the active sub-page must be derived, so no view can read a half-applied location"
 
     local body
-    body="$(sed -n '/function goToSubPage/,/^    }/p' "$STATE")"
-    assert_contains "$body" 'pendingSubPageKey = subPageKey;' \
-        "goToSubPage must stage pendingSubPageKey"
+    body="$(sed -n '/function goTo(/,/^    }/p' "$STATE")"
+    assert_contains "$body" 'root.currentPageIdx = pageIdx;' \
+        "goTo must move to the requested page"
 
-    assert_contains "$body" $'pendingSubPageKey = subPageKey;\n                currentPageIdx = pageIdx;' \
-        "pendingSubPageKey must be staged before currentPageIdx in 2-panel mode"
+    assert_contains "$body" 'root.openPages = target === rootKey ? [] : [target];' \
+        "and write its stack in the same step, so the page that loads already sees a complete location"
 }
 
 test_stack_page_key_mapping_and_stack() {
@@ -76,11 +76,14 @@ test_stack_page_key_mapping_and_stack() {
     assert_contains "$stack_content" 'function openSubPage(target: string, immediate: bool): void' \
         "StackPage.openSubPage must accept target: string"
 
-    assert_contains "$state_content" 'subPageKeyStack.push(target)' \
-        "NexusState.openSubPage must push string target onto subPageKeyStack"
+    assert_contains "$state_content" 'root.openPages = root.openPages.concat([pageKey])' \
+        "NexusState.openSubPage must append the page to the stack"
 
-    assert_contains "$state_content" 'activeSubPageKey = key' \
-        "NexusState.selectSubCategory must update activeSubPageKey"
+    assert_contains "$state_content" 'root.openPages = root.openPages.slice(0, -1)' \
+        "and closeSubPage must pop it"
+
+    assert_contains "$stack_content" 'for (let i = 0; i < nState.openPages.length; i++)' \
+        "StackPage must rebuild every page the state recorded"
 }
 
 test_window_factory_declarative_contract() {
@@ -90,8 +93,8 @@ test_window_factory_declarative_contract() {
     assert_contains "$wf_content" 'win.nexus.nState.goToSubPage(pageIdx, String(subPage))' \
         "WindowFactory must forward subpage as a string"
 
-    assert_contains "$wf_content" 'state.subPageKeyStack.length > 0' \
-        "WindowFactory.goBack must check subPageKeyStack length"
+    assert_contains "$wf_content" 'state.hasOpenPages' \
+        "WindowFactory.goBack must check whether the page has anything stacked"
 
     assert_contains "$wf_content" 'resolvedProps.initialSubPage = PageRegistry.defaultSubPageForKey(key)' \
         "WindowFactory must resolve category key to default subpage key"

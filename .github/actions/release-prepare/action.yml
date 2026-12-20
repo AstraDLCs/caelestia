@@ -1,0 +1,90 @@
+name: Prepare release
+description: >-
+  Check out the release commit, download and verify the built artifacts, resolve
+  the release state, and render the release notes. Both the real publish job and
+  the dry run call this action so a rehearsal exercises the same steps.
+
+inputs:
+  version:
+    description: Release version produced by the workflow's prepare job
+    required: true
+  token:
+    description: Token used to check out the repository and query GitHub
+    required: true
+  create_tag:
+    description: Create the release tag when it does not exist yet
+    required: false
+    default: "false"
+
+outputs:
+  version:
+    description: Release version read from version.env
+    value: ${{ steps.version.outputs.version }}
+  last_tag:
+    description: Previous release tag, empty when there is none
+    value: ${{ steps.state.outputs.last_tag }}
+  tag_exists:
+    description: Whether the release tag exists at this commit after preparation
+    value: ${{ steps.state.outputs.tag_exists }}
+  release_exists:
+    description: Whether a GitHub release for this version already exists
+    value: ${{ steps.state.outputs.exists }}
+
+runs:
+  using: composite
+  steps:
+    - name: Checkout Repository
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      with:
+        token: ${{ inputs.token }}
+        persist-credentials: false
+        fetch-depth: 0
+        fetch-tags: true
+
+    - name: Download release artifacts
+      uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      with:
+        pattern: release-*
+        path: dist
+        merge-multiple: true
+
+    - name: Verify release artifacts
+      shell: bash
+      run: bash .github/scripts/verify_release_artifacts.sh dist
+
+    - name: Load Version from Config
+      id: version
+      shell: bash
+      env:
+        PREPARED_VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        source .github/version.env
+        if [[ "$VERSION" != "$PREPARED_VERSION" ]]; then
+          echo "::error::prepared version $PREPARED_VERSION does not match .github/version.env ($VERSION)"
+          exit 1
+        fi
+        echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+    - name: Resolve release state
+      id: state
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        VERSION: ${{ steps.version.outputs.version }}
+        CREATE_TAG: ${{ inputs.create_tag }}
+      run: |
+        set -euo pipefail
+        if [[ "$CREATE_TAG" == "true" ]]; then
+          bash .github/scripts/release_state.sh --create-tag
+        else
+          bash .github/scripts/release_state.sh
+        fi
+
+    - name: Generate release notes
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        VERSION: ${{ steps.version.outputs.version }}
+        LAST_TAG: ${{ steps.state.outputs.last_tag }}
+      run: bash .github/scripts/generate_release_notes.sh release_notes.md

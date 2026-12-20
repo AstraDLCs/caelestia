@@ -187,7 +187,7 @@ ColumnLayout {
                         EthDetail {
                             id: ethIpAddr
 
-                            label: qsTr("Local IP Address")
+                            label: qsTr("Local IP address")
                         }
 
                         EthDetail {

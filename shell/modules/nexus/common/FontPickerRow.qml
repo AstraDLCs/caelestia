@@ -42,7 +42,7 @@ DialogRowButton {
     signal fontSelected(family: string)
 
     icon: "font_download"
-    label: root.mono ? qsTr("Choose a monospace font") : qsTr("Choose a system font")
+    label: root.mono ? qsTr("Monospace font") : qsTr("System font")
     header: root.mono ? qsTr("Monospace fonts") : qsTr("System fonts")
     acceptLabel: qsTr("Apply")
     acceptAllowed: root.allowAutomatic ? true : root.selectedFamily.length > 0

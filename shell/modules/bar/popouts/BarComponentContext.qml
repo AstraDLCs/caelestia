@@ -17,8 +17,6 @@ ColumnLayout {
     required property string label
     property string subPage: ""
 
-    // Optional second action row (e.g. every widget menu also links to
-    // Elements & Modules). Empty label hides it.
     property string secondLabel: ""
     property string secondSubPage: ""
     property string secondPageKey: "panels"

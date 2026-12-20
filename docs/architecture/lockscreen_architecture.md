@@ -2,7 +2,7 @@
 
 How the Caelestia lock screen is packaged, drawn, and authenticated on Plasma 6.
 
-![The Caelestia lock screen](../../assets/lockscreen-screenshot.png)
+![The Caelestia lock screen](../../assets/screenshots/lock-screen.webp)
 
 ## Why a Plasma shell package
 
@@ -12,11 +12,15 @@ The greeter renders in QtQuick inside KWin's compositor, so the lock screen is a
 
 ## Authentication
 
-`authenticator` is KDE's ScreenLocker backend. The greeter talks to it directly for password, grace-lock and fingerprint handling.
+`authenticator` is KDE's ScreenLocker backend. The greeter talks to it directly for password, grace-lock, fingerprint and face handling.
 
 The backend keeps one prompt open until the password answers it. Since the kscreenlocker 6.8 PAM rework, a second `startAuthenticating()` while that prompt is live is treated as a failed login. [`AuthHandler.qml`](../../src/kde/shells/caelestia.desktop/contents/lockscreen/components/AuthHandler.qml) tracks `promptPending` and never restarts authentication while a prompt (echo-off or echo-on) waits. The heartbeat and key-press paths only start a conversation when none is live, and a scan that did not match runs beside the password prompt instead of ending it.
 
 Neither `busy` nor the prompt strings can stand in for `promptPending`: `busy` is false while a prompt waits, `prompt` and `promptForSecret` keep their last value after the conversation ends, and they also change once with no prompt behind them when the backend resets its authenticator. When `kscreenlocker_greet` destroys and recreates a view (for example after a monitor disconnects and reconnects), the shared `PamAuthenticators` may already have a prompt waiting, so `AuthHandler` checks `state === 1` (`Authenticating`, compared numerically because Plasma 6.6 and earlier do not register `ScreenLocker.Authenticators` in QML), `!busy`, `!pamTimeout`, `!inPasswordDelay`, `!unlocked`, and `Boolean(promptForSecret || prompt)` on attach, and clears `promptPending` if `state` returns to `Idle` (`0`). Queued early passwords are flushed via `Qt.callLater()` rather than synchronously inside `onPromptChanged` / `onPromptForSecretChanged`, because `PamAuthenticator::promptInternal()` emits those signals before assigning `m_pendingPrompt = message()`. `stopAuthenticating()` is reserved for a successful unlock because in kscreenlocker 6.8 cancelling terminates the PAM worker permanently and nothing respawns it.
+
+Face authentication uses kscreenlocker's native `PamAuthenticators::Authenticator::Face` (Plasma 6.8+), selected by assigning `authenticator.authenticator` and backed by the system PAM service `/etc/pam.d/kde-face`. [`LockScreenUi.qml`](../../src/kde/shells/caelestia.desktop/contents/lockscreen/LockScreenUi.qml) runs [`face-auth-status.sh`](../../src/kde/shells/caelestia.desktop/contents/lockscreen/scripts/face-auth-status.sh) to confirm the selected provider binary, the matching PAM module and `kscreenlockerrc`'s `[Authenticators] Face=true`. `AuthHandler` starts face auth automatically when the lock screen becomes ready, on Enter with an empty password, and after suspend when `triggerFaceAuthOnWake` is enabled; typing a password aborts the scan. Failed or timed-out scans count against `maxFaceAuthTries` and fall back to the password prompt, delivering any password that was submitted while the scan was running. A watchdog catches providers that stop answering without emitting kscreenlocker's `failed` signal and disables face auth for that lock session; a recreated view that adopts an already-running scan arms the same watchdog.
+
+`shell/scripts/face_auth_setup.sh`, installed as a root-owned helper under `/usr/lib/caelestia/scripts`, writes `/etc/pam.d/kde-face` for Howdy (`pam_howdy.so`) or Visage (`pam_visage.so`). It refuses to overwrite an unmanaged file that uses another provider. Nexus exposes the provider, attempt limit, wake trigger and a setup row through [`FaceAuthSetup.qml`](../../shell/services/FaceAuthSetup.qml); setup and provider changes also set `kscreenlockerrc`'s `[Authenticators] Face=true`. Face auth is hidden on Plasma versions without `PamAuthenticators::authenticator`; password and fingerprint behavior is unchanged there.
 
 ## Component structure
 
@@ -35,7 +39,8 @@ src/kde/shells/caelestia.desktop/
         │   ├── ClockWidget.qml            # Stacked hour/minute clock & formatted date
         │   ├── GreetingPill.qml           # Time-based greeting pill with weather/time icon
         │   ├── ProfileAvatar.qml          # ~/.face avatar with M3 pentagon clip and fallback
-        │   ├── PasswordPill.qml           # Password input with animated M3 shapes & fingerprint icon
+        │   ├── AuthHandler.qml             # Authentication state, face/fingerprint/password backend
+        │   ├── PasswordPill.qml           # Password input with animated M3 shapes, fingerprint & face icons
         │   ├── WeatherCard.qml            # Weather forecast, temperatures, and condition icon
         │   ├── CaelestiafetchCard.qml     # System information card with Caelestia logo & palette dots
         │   ├── MediaCard.qml              # MPRIS media player with rounded album art and playback controls
@@ -44,7 +49,8 @@ src/kde/shells/caelestia.desktop/
         │   ├── NotifSync.qml              # The dock's live snapshot: polling, clear-all and the game's DND hold
         │   └── ShellCall.qml              # One caelestia-shell-ipc call, stdout only
         └── scripts/
-            └── sysinfo.py                 # system info fetch script
+            ├── sysinfo.py                 # system info fetch script
+            └── face-auth-status.sh        # face provider, PAM and kscreenlocker readiness probe
 ```
 
 ## Blur and radii
@@ -59,7 +65,7 @@ The blurred wallpaper is mapped onto the container (`lockBg`) and the layout reg
 
 The greeter puts up its first frame the better part of a second after the lock request, and the session is already dark by then, so whatever the theme paints first is the first thing anyone sees. That first frame is the blurred wallpaper and nothing else: the content fades and settles in from 0.98 over `animSlow` while the frost thaws off the background.
 
-The thaw is keyed on rendered frames rather than on a timer from component creation, because a timer that starts while the screen is still black has usually run out before the first frame is composited. `ready` — which drives every part of the reveal — is set on the second `frameSwapped`, with a fallback timer that opens the lock screen anyway if a greeter never reports one.
+The thaw is keyed on rendered frames rather than on a timer from component creation, because a timer that starts while the screen is still black has usually run out before the first frame is composited. `ready` (which drives every part of the reveal) is set on the second `frameSwapped`, with a fallback timer that opens the lock screen anyway if a greeter never reports one.
 
 The frost is the same `wallpaperBlur` layer the cards use, plus a `clSurface` film that makes a blur read as glass rather than as an out-of-focus wallpaper. With `lock.blurWallpaper` on, the overlay stays at full opacity instead of thawing, and the film is left out so a deliberately blurred wallpaper stays a plain blur.
 

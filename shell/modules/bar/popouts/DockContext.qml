@@ -16,11 +16,12 @@ ColumnLayout {
 
     required property PopoutState popouts
     property var model: popouts.dockModel
+    readonly property string dock: DockManager.dockId(root.popouts.sourcePanel)
 
     property bool isPinned: {
         if (!model)
             return false;
-        return DockManager.isPinned(model.id) || (model.entry && DockManager.isPinned(model.entry.id));
+        return DockManager.isPinned(model.id, root.dock) || (model.entry && DockManager.isPinned(model.entry.id, root.dock));
     }
 
     readonly property bool isNexus: {
@@ -56,13 +57,19 @@ ColumnLayout {
     property real scaleOffset: 1.0
     property real fontScale: 1.0
     property bool _isSidebarOpen: false
+    readonly property real minWidth: 200 * root.scaleOffset
+    readonly property real maxWidth: 480 * root.scaleOffset
+    readonly property real metricsWidth: Math.max(metrics.advanceWidth(qsTr("Pin to dock")), metrics.advanceWidth(qsTr("Unpin from dock")), metrics.advanceWidth(qsTr("Show all windows")), metrics.advanceWidth(qsTr("Open new window")), metrics.advanceWidth(qsTr("End task")) + 36 * root.scaleOffset)
+    readonly property real recentMetricsWidth: {
+        let widest = metrics.advanceWidth(qsTr("Recent files"));
+        for (const entry of Recents.entries)
+            widest = Math.max(widest, metrics.advanceWidth(entry.name ?? ""));
+        return widest;
+    }
+    readonly property real contentWidth: Math.max(root.metricsWidth, root.recentMetricsWidth) + Tokens.padding.medium * 4 * root.scaleOffset
 
-    /// The names this application is known by, for the recent-documents lookup: the
-    /// desktop entry id, the window class, and whatever the menu model carries.
     readonly property var appNames: [model?.id, model?.appClass, model?.entry?.id].filter(name => typeof name === "string" && name.length > 0)
 
-    /// Whether the overview would show anything for this application when opened from
-    /// here: it opens on the active workspace, so windows parked elsewhere do not count.
     readonly property bool hasWindows: {
         const wins = Kwin.filterWindows(Kwin.windowList || [], Kwin.activeWsId, "");
         return wins.some(w => Kwin.windowMatchesApp(w, root.appNames));
@@ -80,8 +87,7 @@ ColumnLayout {
     onAppNamesChanged: root.loadRecents()
     Component.onCompleted: root.loadRecents()
 
-    width: 200 * scaleOffset
-    implicitWidth: 200 * scaleOffset
+    width: Math.min(root.maxWidth, Math.max(root.minWidth, root.contentWidth))
     spacing: Tokens.spacing.medium * scaleOffset
 
     StyledRect {
@@ -110,11 +116,11 @@ ColumnLayout {
                     const idToPin = model.entry ? model.entry.id : model.id;
 
                     if (root.isPinned) {
-                        DockManager.unpinApp(model.id);
+                        DockManager.unpinApp(model.id, root.dock);
                         if (idToPin !== model.id)
-                            DockManager.unpinApp(idToPin);
+                            DockManager.unpinApp(idToPin, root.dock);
                     } else {
-                        DockManager.pinApp(idToPin);
+                        DockManager.pinApp(idToPin, root.dock);
                     }
 
                     root.popouts.hasCurrent = false;
@@ -148,9 +154,6 @@ ColumnLayout {
         }
     }
 
-    // Jump list: what this application opened last, straight out of the freedesktop
-    // recent-documents list. Absent when the application has no history or the list
-    // does not name it.
     StyledRect {
         Layout.fillWidth: true
         visible: Recents.entries.length > 0
@@ -225,7 +228,7 @@ ColumnLayout {
         onClicked: {
             for (const toplevel of model.toplevels) {
                 if (toplevel.pid) {
-                    Quickshell.execDetached({ command: ["kill", "-15", String(toplevel.pid)] });
+                    Quickshell.execDetached(["kill", "-15", String(toplevel.pid)]);
                 } else {
                     Kwin.closeWindow(String(toplevel.address));
                 }
@@ -234,8 +237,12 @@ ColumnLayout {
         }
     }
 
-    /// One tappable line in the application card. The menu is a list of these, and
-    /// only what it says and does differs.
+    FontMetrics {
+        id: metrics
+
+        font.pointSize: Tokens.font.body.medium.pointSize * root.fontScale
+    }
+
     component DockAction: StyledRect {
         id: action
 

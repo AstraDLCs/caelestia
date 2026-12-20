@@ -34,7 +34,7 @@ DialogRowButton {
         customLabel = "";
         customIcon = "terminal";
         customCommand = "";
-        customMediaLabel = qsTr("Session media");
+        customMediaLabel = "";
         customMediaPath = "";
     }
 
@@ -64,7 +64,7 @@ DialogRowButton {
         else if (mode === "custom")
             addCustom(customLabel.trim(), customIcon.trim() || "terminal", customCommand.trim());
         else if (mode === "media")
-            addMedia(customMediaLabel.trim() || qsTr("Session media"), customMediaPath);
+            addMedia(customMediaLabel.trim() || qsTr("Session animation"), customMediaPath);
     }
 
     content: Component {
@@ -91,7 +91,7 @@ DialogRowButton {
                 ModeTab {
                     tabMode: "media"
                     tabIcon: "perm_media"
-                    tabLabel: qsTr("Media")
+                    tabLabel: qsTr("Animation")
                 }
             }
 
@@ -229,73 +229,30 @@ DialogRowButton {
                         wrapMode: Text.WordWrap
                     }
 
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: Tokens.spacing.medium
-
-                        StyledText {
-                            Layout.preferredWidth: 88
-                            text: qsTr("Label")
-                            font: Tokens.font.body.small
-                        }
-
-                        StyledTextField {
-                            type: StyledTextField.Boxed
-                            Layout.fillWidth: true
-                            horizontalAlignment: TextInput.AlignLeft
-                            Accessible.name: qsTr("Button label")
-                            placeholderText: text.length === 0 ? qsTr("e.g. Suspend") : ""
-                            text: root.customLabel
-                            onTextChanged: root.customLabel = text
-                        }
+                    FormTextFieldRow {
+                        label: qsTr("Label")
+                        accessibleName: qsTr("Button label")
+                        placeholder: qsTr("e.g. Suspend")
+                        value: root.customLabel
+                        onValueEdited: v => root.customLabel = v
                     }
 
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: Tokens.spacing.medium
-
-                        StyledText {
-                            Layout.preferredWidth: 88
-                            text: qsTr("Icon")
-                            font: Tokens.font.body.small
-                        }
-
-                        MaterialIcon {
-                            text: root.customIcon.trim().length > 0 ? root.customIcon.trim() : "help"
-                            color: Colours.palette.m3primary
-                            fontStyle: Tokens.font.icon.medium
-                        }
-
-                        StyledTextField {
-                            type: StyledTextField.Boxed
-                            Layout.fillWidth: true
-                            horizontalAlignment: TextInput.AlignLeft
-                            Accessible.name: qsTr("Material icon name")
-                            placeholderText: text.length === 0 ? qsTr("Material icon name") : ""
-                            text: root.customIcon
-                            onTextChanged: root.customIcon = text
-                        }
+                    FormTextFieldRow {
+                        label: qsTr("Icon")
+                        accessibleName: qsTr("Material icon name")
+                        placeholder: qsTr("Material icon name")
+                        previewIcon: root.customIcon.trim().length > 0 ? root.customIcon.trim() : "help"
+                        previewIconColor: Colours.palette.m3primary
+                        value: root.customIcon
+                        onValueEdited: v => root.customIcon = v
                     }
 
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: Tokens.spacing.medium
-
-                        StyledText {
-                            Layout.preferredWidth: 88
-                            text: qsTr("Command")
-                            font: Tokens.font.body.small
-                        }
-
-                        StyledTextField {
-                            type: StyledTextField.Boxed
-                            Layout.fillWidth: true
-                            horizontalAlignment: TextInput.AlignLeft
-                            Accessible.name: qsTr("Command")
-                            placeholderText: text.length === 0 ? qsTr("e.g. systemctl suspend") : ""
-                            text: root.customCommand
-                            onTextChanged: root.customCommand = text
-                        }
+                    FormTextFieldRow {
+                        label: qsTr("Command")
+                        accessibleName: qsTr("Command")
+                        placeholder: qsTr("e.g. systemctl suspend")
+                        value: root.customCommand
+                        onValueEdited: v => root.customCommand = v
                     }
 
                     Item {
@@ -312,10 +269,18 @@ DialogRowButton {
 
                     StyledText {
                         Layout.fillWidth: true
-                        text: qsTr("Add an image, SVG, GIF, WebP, or video slot to the session menu.")
+                        text: qsTr("Add an animated image or video shown between the session buttons.")
                         color: Colours.palette.m3onSurfaceVariant
                         font: NexusStyle.secondaryFont
                         wrapMode: Text.WordWrap
+                    }
+
+                    FormTextFieldRow {
+                        label: qsTr("Label")
+                        accessibleName: qsTr("Media label")
+                        placeholder: qsTr("Optional caption")
+                        value: root.customMediaLabel
+                        onValueEdited: v => root.customMediaLabel = v
                     }
 
                     RowLayout {
@@ -352,7 +317,7 @@ DialogRowButton {
                             IconTextButton {
                                 type: TextButton.Tonal
                                 icon: "folder_open"
-                                text: qsTr("Choose media")
+                                text: qsTr("Media")
                                 onClicked: addMediaDialog.open()
                             }
                         }
@@ -361,7 +326,7 @@ DialogRowButton {
                     FileDialog {
                         id: addMediaDialog
 
-                        title: qsTr("Select session media")
+                        title: qsTr("Session animation")
                         filterLabel: qsTr("Multimedia files (Images, GIFs, Videos)")
                         filters: Images.validImageExtensions.concat(Images.validVideoExtensions)
                         onAccepted: path => root.customMediaPath = path

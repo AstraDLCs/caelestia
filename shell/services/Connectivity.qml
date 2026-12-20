@@ -6,9 +6,6 @@ import Quickshell.Io
 import qs.services
 import qs.utils
 
-/// Whether the network actually lets traffic through, and where to send someone who has
-/// to sign in first.
-///
 /// NetworkManager already answers the first half: its own connectivity probe reports
 /// `portal` when it lands on a login page, so the shell asks it rather than probing by
 /// itself. The sign-in URL is the part NetworkManager does not hand out, so it is found
@@ -50,8 +47,6 @@ Singleton {
         target: Nmcli
     }
 
-    // NetworkManager re-checks on its own schedule, so this only has to notice that the
-    // answer changed while the session sat on one network.
     Timer {
         interval: 120000
         running: true
@@ -63,6 +58,12 @@ Singleton {
         id: checkProcess
 
         command: ["nmcli", "-t", "-f", "CONNECTIVITY", "general"]
+
+        environment: ({
+                LANG: "C.UTF-8",
+                LC_ALL: "C.UTF-8",
+                LANGUAGE: "C.UTF-8"
+            })
 
         stdout: StdioCollector {
             onStreamFinished: root.state = text.trim()
@@ -89,10 +90,6 @@ Singleton {
                 return;
             }
 
-            // A portal intercepts the check and redirects to itself, so a URL that is
-            // still the check URL means the network answered normally. Whatever did
-            // answer chose the URL, so only a web page is opened: a `file://` or
-            // custom-scheme redirect would hand a hostile network a local launch.
             const url = probeOutput.text.trim();
             root.portalUrl = Launch.isWebUrl(url) && !url.startsWith(root.checkUrl) ? url : "";
             if (root.portalUrl !== "")

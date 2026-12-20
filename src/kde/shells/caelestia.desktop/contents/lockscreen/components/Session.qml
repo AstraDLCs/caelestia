@@ -21,7 +21,7 @@ Item {
     property color clSurfaceFg: clPrimary
 
     property SessionManagement sessionManagement: null
-    property int confirmationMode: 0 // SessionManagement.ConfirmationMode.Skip
+    property int confirmationMode: 0
     property var customIcons: ({})
 
     property bool showSleep: true

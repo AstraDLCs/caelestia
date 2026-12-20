@@ -32,7 +32,6 @@ StyledRect {
     // only offered when it would actually reveal something.
     readonly property bool disclosable: (root.modelData?.actions?.length ?? 0) > 0 || bodyPreview.truncated
 
-    // A keyboard user gets the same hold the pointer gets, from the moment a control takes focus.
     function holdOpen(hold: bool): void {
         if (hold)
             root.modelData?.timer.stop();
@@ -40,7 +39,6 @@ StyledRect {
             root.modelData?.timer.start();
     }
 
-    // Muting removes every trace of the toast, so it has to say what it did somewhere else.
     function muteSender(): void {
         if (!root.modelData?.appName)
             return;
@@ -49,9 +47,6 @@ StyledRect {
         Toaster.toast(qsTr("Notifications off"), qsTr("%1 will stay quiet until you turn it back on").arg(root.modelData.appName), "notifications_off");
     }
 
-    // Opaque rather than the translucent palette variant: a see-through card lets the backdrop
-    // bleed into its rounded corners, which reads as a blurred edge no amount of antialiasing
-    // fixes. A toast sits over whatever happens to be behind it, so it should not be porous.
     color: root.isCritical ? Colours.palette.m3secondaryContainer : Colours.palette.m3surfaceContainer
     radius: Tokens.rounding.large
     implicitHeight: inner.implicitHeight
@@ -60,7 +55,6 @@ StyledRect {
     // rasterised into its own texture, which softens every edge instead of smoothing the arc.
     antialiasing: true
 
-    // Assistive technology reads the toast as a message, not as an unlabelled panel.
     Accessible.role: Accessible.AlertMessage
     Accessible.name: root.modelData?.summaryPlain ?? ""
     Accessible.description: root.modelData?.bodyPlain ?? ""
@@ -94,7 +88,7 @@ StyledRect {
 
         anchors.fill: parent
         hoverEnabled: true
-        cursorShape: root.expanded && body.hoveredLink ? Qt.PointingHandCursor : pressed ? Qt.ClosedHandCursor : undefined
+        cursorShape: root.expanded && body.hoveredLink ? Qt.PointingHandCursor : pressed ? Qt.ClosedHandCursor : GlobalConfig.notifs.actionOnClick ? Qt.PointingHandCursor : undefined
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton
         preventStealing: true
 
@@ -195,8 +189,6 @@ StyledRect {
                 anchors.bottom: root.hasImage ? image.bottom : undefined
 
                 sourceComponent: StyledRect {
-                    // Same silhouette as an attached image so the icon column does not change
-                    // shape depending on which hint the sender happened to set.
                     radius: root.hasImage ? Tokens.rounding.extraSmall : Tokens.rounding.small
                     color: root.isCritical ? Colours.palette.m3error : root.isLow ? Colours.layer(Colours.palette.m3surfaceContainerHighest, 2) : Colours.palette.m3secondaryContainer
                     implicitWidth: root.hasImage ? Tokens.sizes.notifs.badge : TokenConfig.sizes.notifs.image
@@ -368,10 +360,6 @@ StyledRect {
                 font: Tokens.font.label.small
             }
 
-            // Everything the toast can do besides open sits on the header line and only shows
-            // under the pointer, the way an OS toast keeps its body for the message. Real
-            // buttons rather than bare state layers, so each is a labelled control a screen
-            // reader can find and a keyboard can reach, not a shape only a pointer can hit.
             IconButton {
                 id: muteBtn
 
@@ -463,9 +451,6 @@ StyledRect {
                 }
             }
 
-            // The chevron lives at the end of the line it reveals instead of opposite the
-            // header it does not touch, so the direction of the expansion matches the control.
-            // Same IconButton as the corner controls, so both share the right edge.
             IconButton {
                 id: expandBtn
 
@@ -541,8 +526,6 @@ StyledRect {
                 Repeater {
                     model: root.modelData?.actions ?? []
 
-                    // An OS stacks actions as rows under a hairline. Chips read as in-app
-                    // buttons, which is the one thing a toast's own actions are not.
                     Column {
                         required property var modelData
 
@@ -561,7 +544,7 @@ StyledRect {
                             inactiveColour: "transparent"
                             inactiveOnColour: root.isCritical ? Colours.palette.m3onSecondary : Colours.palette.m3onSurface
                             text: modelData.text
-                            onClicked: modelData.invoke()
+                            onClicked: root.modelData?.invokeAction(modelData)
 
                             label.horizontalAlignment: Text.AlignLeft
                             label.anchors.left: left

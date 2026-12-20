@@ -22,8 +22,6 @@ import json
 import subprocess
 
 FIELDS = "NAME,PATH,TYPE,FSTYPE,LABEL,MOUNTPOINTS,RM,HOTPLUG,RO,MODEL,SIZE,FSUSE%"
-# Devices that can hold a filesystem. Optical media reports `rom` rather than `part`, both
-# as a drive and as the disc in it.
 DISK_TYPES = {"disk", "rom"}
 MOUNTABLE_TYPES = {"part", "disk", "rom", "crypt"}
 IGNORED_FSTYPES = {"swap"}
@@ -91,9 +89,6 @@ def disks(devices: list) -> list:
         if node.get("type") not in DISK_TYPES:
             continue
         entry = disk(node)
-        # A disk is a row if it has something to mount or something to eject. An unformatted
-        # stick is exactly the thing someone wants to power off before pulling it out; zram,
-        # and an optical drive with no disc in it, are not storage anyone can act on.
         if node.get("type") == "rom" and not entry["entries"]:
             continue
         if not entry["entries"] and not entry["removable"]:

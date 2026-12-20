@@ -7,9 +7,6 @@ import Caelestia.Config
 import qs.components
 import qs.services
 
-// A desktop item bigger than one cell: a large folder or a widget. Draws the
-// card, takes selection, dragging, the context menu and resizing, and loads
-// the actual content on top.
 Item {
     id: root
 
@@ -19,9 +16,6 @@ Item {
     readonly property bool isGroup: controller.isGroupKey(key)
     readonly property string itemId: controller.nameOf(key)
     readonly property var widget: isGroup ? null : (DesktopLayout.widgets[itemId] ?? null)
-    // A widget's own settings, with its type's defaults already filled in, so every
-    // `config.x` below and inside the content is a plain lookup. The store keeps only
-    // what was changed, which is how a reset can just empty it.
     readonly property var config: controller.widgetCatalog.configFor(isGroup ? "group" : (widget?.type ?? ""), widget?.config)
     readonly property var info: {
         const base = controller.widgetCatalog.infoForGrid(isGroup ? "group" : (widget?.type ?? ""), controller.cols, controller.rows);
@@ -36,24 +30,17 @@ Item {
             h: Math.max(1, Math.min(raw.h, controller.rows))
         };
     }
-    // Turning a card's background off removes the card, so it takes the border with it.
-    // The theme's own frameless widgets (the clock, the lyrics) keep theirs: they have no
-    // fill to read against, and the edge is all that says where they end.
     readonly property bool backgroundOff: !isGroup && (config.background === false || config.frameless === true)
     readonly property bool frameless: !isGroup && (info.frameless === true || root.backgroundOff)
-    // The card's look, which any widget can override. An unset key already reads the
-    // theme's value through `config`, so these only keep it in range.
     readonly property real backgroundOpacity: Math.max(0, Math.min(1, config.backgroundOpacity))
     readonly property real backgroundRadius: Math.max(0, config.backgroundRadius)
     // A widget may step out of the way when it has nothing to show (no track playing).
-    // Editing still shows it, or it could never be brought back.
     readonly property bool hiddenByContent: !widgetEditMode && content?.wantsHidden === true
     // Locked widgets cannot be dragged or resized from the desktop.
     readonly property bool locked: !isGroup && widget?.locked === true
     // Keeps the outline on every widget while the option is on, so that one that
     // is empty (or hidden by its own condition) can still be located. It does not
     // follow the desktop icons toggle: widgets stay on the desktop without them.
-    // Edit mode outlines every card for the same reason.
     readonly property bool outlined: !isGroup && (DesktopLayout.widgetOutlines || widgetEditMode)
 
     // The card's edge, and the editor's frame around it, are drawn by DesktopOverlay on
@@ -69,11 +56,7 @@ Item {
     // the editor or the outlines option asks for something.
     readonly property int edgeWidth: root.emphasized ? (root.widgetEditMode ? 3 : 2) : (root.frameless ? 0 : 1)
     readonly property color edgeColor: root.emphasized ? Colours.palette.m3primary : Qt.alpha(Colours.palette.m3onSurface, 0.22)
-    // Only a card that is really on the desktop draws chrome: the overlay is above the
-    // desktop rather than inside it, so it has to be told when the card is not there.
     readonly property bool edgeShown: root.visible && root.opacity > 0.01 && card.width > 0 && card.height > 0
-    // The editor's frame, on every widget while the outlines option is on: it locates
-    // widgets that are empty or hidden by their own condition.
     readonly property bool frameShown: root.outlined && !root.emphasized
 
     property bool selected: false
@@ -81,19 +64,14 @@ Item {
     property bool dimmed: false
     property bool mergeTarget: false
     property real appear: 0
-    // Set while the desktop is in widget edit mode: the content stops taking
-    // input and this card's own area is raised over it, so the whole card drags.
     property bool widgetEditMode: false
     readonly property bool hovered: hover.hovered
-    // True while any border of the card is dragged.
     readonly property bool resizing: resizeGrips.some(grip => grip.pressed)
     readonly property var resizeGrips: [gripLeft, gripRight, gripTop, gripBottom, gripTopLeft, gripTopRight, gripBottomLeft, gripBottomRight]
-    // Thickness of the draggable borders and the size of their corners.
     readonly property int gripEdge: Tokens.padding.small
     readonly property int gripCorner: Tokens.padding.large
     readonly property int gripHandle: Tokens.padding.large * 2
     readonly property alias content: loader.item
-    // Every large item carries its name under the card, like an icon label.
     // The label sits in the gap to the next row, so that gap is kept only a little
     // wider than the one between columns; otherwise rows look much further apart.
     readonly property real sideGap: Tokens.padding.extraLarge / 2
@@ -118,7 +96,6 @@ Item {
             DesktopLayout.setWidgetConfig(itemId, patch);
     }
 
-    // Renaming only applies to large folders, through their label.
     function startRename(text: string, selectUntil: int): void {
         if (isGroup)
             title.startRename(text);
@@ -163,8 +140,6 @@ Item {
         id: hover
     }
 
-    // Frosted glass: the part of the controller's blurred wallpaper behind
-    // the card, clipped to it.
     Loader {
         anchors.fill: card
         active: !root.frameless && !!root.controller.glass
@@ -205,7 +180,6 @@ Item {
         radius: root.frameless ? Tokens.rounding.medium : root.backgroundRadius
         color: root.frameless ? "transparent" : Qt.alpha(GlobalConfig.appearance.pitchBlack ? "#000000" : Colours.palette.m3surfaceContainer, root.backgroundOpacity)
 
-        // Background of the card: selects, opens, drags and resizes the item.
         // Controls inside the content take their own clicks first. In edit mode the
         // content above is disabled and this area is raised over it, so a press
         // anywhere on the card starts a move.
@@ -271,6 +245,7 @@ Item {
             anchors.fill: parent
             anchors.margins: root.frameless ? 0 : (root.isGroup ? Tokens.padding.small : Tokens.padding.large)
             asynchronous: true
+            active: root.controller.widgetsActive
             // Edit mode owns the card: the widget's controls must not keep hover,
             // focus or a text cursor while it is being moved.
             enabled: !root.widgetEditMode
@@ -279,8 +254,6 @@ Item {
             Component.onCompleted: load()
         }
 
-        // Edit mode: names the widget and its size, so a card whose content is
-        // empty (or hidden by its own condition) can still be told apart.
         StyledRect {
             id: badge
 
@@ -359,9 +332,6 @@ Item {
         }
     }
 
-    // Centred in the gap down to the next row's card (its top gap included), so
-    // names in different scripts line up.
-    // Only groups carry a name; widgets show none.
     StyledRect {
         visible: root.isGroup && !root.frameless
         anchors.horizontalCenter: card.horizontalCenter
@@ -388,9 +358,6 @@ Item {
         }
     }
 
-    // Every border resizes in whole cells: the four edges grow one axis, the
-    // corners both. Dragging the left or top edge keeps the opposite edge in
-    // place, so the item's origin cell moves with the drag.
     Grip {
         id: gripLeft
 
@@ -472,7 +439,6 @@ Item {
         height: root.gripCorner
     }
 
-    // The one corner that shows a handle, so the cards keep their grip.
     Grip {
         id: gripBottomRight
 
@@ -494,8 +460,6 @@ Item {
     component Grip: MouseArea {
         id: grip
 
-        // Which way the grip grows the item: -1 towards the left/top edge, 1
-        // towards the right/bottom edge, 0 for the axis it leaves alone.
         required property int horizontal
         required property int vertical
 
@@ -503,15 +467,12 @@ Item {
         property var startSpan
         property var startPos
 
-        // The span and origin cell the pointer at p, in controller coordinates,
-        // would give the item.
         function resized(p: point): var {
             const ctrl = root.controller;
             const maxW = Math.max(1, Math.min(Math.max(root.info.max.w, startSpan.w), ctrl.cols));
             const maxH = Math.max(1, Math.min(Math.max(root.info.max.h, startSpan.h), ctrl.rows));
             const minW = Math.max(1, Math.min(root.info.min.w, maxW));
             const minH = Math.max(1, Math.min(root.info.min.h, maxH));
-            // Edges that stay put while the drag moves the opposite one.
             const rightEdge = startPos.col + startSpan.w;
             const bottomEdge = startPos.row + startSpan.h;
             let w = startSpan.w;
@@ -549,7 +510,6 @@ Item {
         preventStealing: true
         enabled: !root.locked
         visible: !root.locked && opacity > 0
-        // Edit mode keeps every border grabbable without hovering the card first.
         opacity: root.locked ? 0 : (root.hovered || root.selected || root.widgetEditMode || pressed ? 1 : 0)
         cursorShape: {
             if (root.locked)

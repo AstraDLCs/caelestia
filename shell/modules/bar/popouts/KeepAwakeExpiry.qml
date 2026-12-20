@@ -20,8 +20,6 @@ ColumnLayout {
     property bool _isSidebarOpen: false
 
     property date viewDate: new Date()
-    /// An hour ahead, to the quarter hour: confirming without touching anything should
-    /// still do something useful.
     property date pickedDate: {
         const when = new Date(Date.now() + 60 * 60 * 1000);
         when.setMinutes(Math.ceil(when.getMinutes() / 15) * 15, 0, 0);
@@ -35,13 +33,11 @@ ColumnLayout {
         const next = new Date(root.pickedDate.getTime());
         next.setFullYear(date.getFullYear(), date.getMonth(), date.getDate());
         root.pickedDate = next;
-        // A trailing day belongs to the month it is shown in, so follow it there.
         if (date.getMonth() !== root.viewDate.getMonth() || date.getFullYear() !== root.viewDate.getFullYear())
             root.viewDate = new Date(date.getFullYear(), date.getMonth(), 1);
     }
 
     function setMinuteOfDay(minutes: real): void {
-        // Quarters are what a hold is ever picked to: half an hour, an hour, a night.
         const snapped = Math.min(24 * 60 - 15, Math.max(0, Math.round(minutes / 15) * 15));
         const next = new Date(root.pickedDate.getTime());
         next.setHours(Math.floor(snapped / 60), snapped % 60, 0, 0);

@@ -58,8 +58,6 @@ Singleton {
         root._awaiting = a;
     }
 
-    // Record a freshly extracted icon. Reassigning a copy is what notifies the
-    // bindings that read paths[...] — mutating in place would not.
     function register(key: string, path: string): void {
         if (!path || path === "" || root.paths[key] === path)
             return;
@@ -103,8 +101,6 @@ Singleton {
                                : (client.class ? Icons.getAppIcon(client.class, "application-x-executable") : "");
     }
 
-    // extract() returns the path directly; the signal carries the same result
-    // for any caller that did not go through request().
     Connections {
         function onExtracted(key: string, path: string): void {
             root.register(key, path);

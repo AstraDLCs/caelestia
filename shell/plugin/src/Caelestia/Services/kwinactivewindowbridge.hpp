@@ -19,7 +19,6 @@ class KWinActiveWindowBridge : public QObject {
     Q_PROPERTY(QVariantMap lastActiveWindow READ lastActiveWindow NOTIFY lastActiveWindowChanged)
     Q_PROPERTY(QString activeOutputName READ activeOutputName WRITE setActiveOutputName NOTIFY activeOutputNameChanged)
     Q_PROPERTY(QVariantList windowList READ windowList NOTIFY windowListChanged)
-    // Outputs whose topmost visible window is fullscreen.
     Q_PROPERTY(QStringList fullscreenOutputs READ fullscreenOutputs NOTIFY fullscreenOutputsChanged)
     Q_PROPERTY(QString pendingFocusAddress READ pendingFocusAddress NOTIFY pendingFocusAddressChanged)
     Q_PROPERTY(QString highlightedAddress READ highlightedAddress NOTIFY highlightedAddressChanged)
@@ -82,20 +81,16 @@ private:
     explicit KWinActiveWindowBridge(QObject* parent = nullptr);
 
     QVariantMap windowToVariant(PlasmaWindowHandle* w) const;
-    // The desktop ids a window is on, with numeric ids resolved to uuids, so
-    // callers compare one representation.
     QStringList desktopUuids(const PlasmaWindowHandle* window) const;
     QString getOutputNameForGeometry(int x, int y, int w, int h) const;
     void onStateChanged(PlasmaWindowHandle* handle);
-    // Rebuilds m_windowIndex from the current m_windowList. Call after any
-    // operation that inserts, removes, or reorders entries.
     void rebuildIndex();
 
     QVariantMap m_activeWindow;
     QVariantMap m_lastActiveWindow;
     QVariantList m_windowList;
     QHash<QString, QVariantMap> m_windowCache;
-    QHash<QString, int> m_windowIndex; // uuid → index in m_windowList, O(1) lookup
+    QHash<QString, int> m_windowIndex;
     QString m_activeOutputName;
     QString m_pendingFocusAddress;
     QString m_highlightedAddress;

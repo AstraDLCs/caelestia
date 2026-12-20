@@ -1,5 +1,7 @@
 #!/bin/bash
-# Outputs JSON array: [{"id":"..","path":"..","source":"bundled"|"user"}, ...]
+# Outputs JSON array: [{"id":"..","path":"..","source":"bundled"|"user","manifest":".."}, ...]
+# The manifest travels with its record so the shell reads every plugin folder in one pass: a
+# second read per plugin, triggered later, is a read the shell can be left waiting on.
 BUNDLED="${1:-${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/caelestia/modules/plugins}"
 USER="${2:-${XDG_CONFIG_HOME:-$HOME/.config}/caelestia/plugins}"
 
@@ -33,12 +35,14 @@ for source_type in bundled user; do
     [ "$source_type" = "bundled" ] && dir="$BUNDLED" || dir="$USER"
     [ -d "$dir" ] || continue
     for p in "$dir"/*/; do
-        [ -f "${p}metadata.json" ] || continue
+        [ -d "$p" ] || continue
         name=$(basename "$p")
         path="${p%/}"
+        manifest=""
+        [ -f "${p}metadata.json" ] && manifest="$(<"${p}metadata.json")"
         [ $first -eq 1 ] && first=0 || printf ","
-        printf '\n  {"id":"%s","path":"%s","source":"%s"}' \
-            "$(json_string "$name")" "$(json_string "$path")" "$source_type"
+        printf '\n  {"id":"%s","path":"%s","source":"%s","manifest":"%s"}' \
+            "$(json_string "$name")" "$(json_string "$path")" "$(json_string "$source_type")" "$(json_string "$manifest")"
     done
 done
 echo ""

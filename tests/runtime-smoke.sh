@@ -113,7 +113,7 @@ if [[ -n "$baseline" ]]; then
     max_idle_cpu=${max_idle_cpu:-$(baseline_value max_idle_cpu_percent)}
 fi
 
-for command_name in dbus-run-session python3 quickshell weston; do
+for command_name in dbus-run-session python3 quickshell timeout weston; do
     command -v "$command_name" >/dev/null || {
         echo "required runtime command not found: $command_name" >&2
         exit 2
@@ -137,6 +137,7 @@ fi
 runtime_dir=$(mktemp -d)
 chmod 700 "$runtime_dir"
 weston_pid=
+quickshell_pid=
 results_tsv="$runtime_dir/results.tsv"
 : >"$results_tsv"
 results_emitted=0
@@ -169,13 +170,31 @@ print(json.dumps({"runs": int(runs), "results": records, "log_dir": log_dir}, in
 PY
 }
 
+stop_quickshell() {
+    if [[ -n "$quickshell_pid" ]]; then
+        kill "$quickshell_pid" 2>/dev/null || true
+        wait "$quickshell_pid" 2>/dev/null || true
+        # timeout stops supervising when the bus wrapper exits, even if a
+        # child ignored TERM. Give the rest of this private group time to exit.
+        for _ in {1..20}; do
+            kill -0 -- "-$quickshell_pid" 2>/dev/null || break
+            sleep 0.1
+        done
+        kill -KILL -- "-$quickshell_pid" 2>/dev/null || true
+        quickshell_pid=
+    fi
+}
+
 cleanup() {
     local status=$?
-    emit_results
+    # A second cancellation must not interrupt group shutdown or reporting.
+    trap '' INT TERM
+    stop_quickshell
     if [[ -n "$weston_pid" ]] && kill -0 "$weston_pid" 2>/dev/null; then
         kill "$weston_pid" 2>/dev/null || true
         wait "$weston_pid" 2>/dev/null || true
     fi
+    emit_results
     rm -rf "$runtime_dir"
     if ((remove_log_dir)); then
         rm -rf "$log_dir"
@@ -200,11 +219,6 @@ export LD_LIBRARY_PATH="$install_root/usr/lib/caelestia${LD_LIBRARY_PATH:+:$LD_L
 mkdir -p "$XDG_STATE_HOME/caelestia"
 printf '{invalid scheme state' >"$XDG_STATE_HOME/caelestia/scheme.json"
 
-# The install is a fresh tree, but a bar saved by a version from before the unified tray
-# is not: it holds rows for everything but the tray, which is the state every existing
-# user starts from. Seeding one here is what makes the run end to end rather than a launch
-# of the defaults, and `check_migrated_bar` reads the answer back out of the file the
-# shell rewrote.
 legacy_config="$XDG_CONFIG_HOME/caelestia/shell.json"
 if [[ ! -f "$legacy_config" ]]; then
     mkdir -p "$(dirname "$legacy_config")"
@@ -230,8 +244,6 @@ json.dump(
 PY
 fi
 
-# Reads the bar back out of the config the shell wrote: the tray's row has to be there, or
-# the icons it holds have nowhere to be drawn.
 check_migrated_bar() {
     local run="$1"
     python3 - "$legacy_config" "$run" <<'PY'
@@ -325,8 +337,10 @@ for ((run = 1; run <= runs; run++)); do
     log_file="$log_dir/quickshell-$run.log"
     max_ipc_ms=0
     start_ms=$(now_ms)
-    dbus-run-session -- env WAYLAND_DISPLAY=wayland-runtime \
-        timeout "$timeout_seconds" quickshell --no-color --log-times \
+    # timeout forwards TERM to its process group. dbus-run-session alone
+    # would leave the shell behind when an assertion ends the cycle early.
+    timeout --kill-after=2 "$timeout_seconds" dbus-run-session -- \
+        env WAYLAND_DISPLAY=wayland-runtime quickshell --no-color --log-times \
         --path "$config_path" >"$log_file" 2>&1 &
     quickshell_pid=$!
     ready=0
@@ -347,8 +361,6 @@ for ((run = 1; run <= runs; run++)); do
         echo >&2
         echo "runtime smoke run $run did not reach Configuration Loaded" >&2
         cat "$log_file" >&2
-        kill "$quickshell_pid" 2>/dev/null || true
-        wait "$quickshell_pid" 2>/dev/null || true
         exit 1
     fi
 
@@ -397,8 +409,7 @@ for ((run = 1; run <= runs; run++)); do
         exit 1
     fi
 
-    kill "$quickshell_pid" 2>/dev/null || true
-    wait "$quickshell_pid" 2>/dev/null || true
+    stop_quickshell
     if [[ -n "$max_startup_ms" && "$startup_ms" -gt "$max_startup_ms" ]]; then
         echo "runtime smoke run $run exceeded startup limit: ${startup_ms}ms > ${max_startup_ms}ms" >&2
         exit 1

@@ -6,9 +6,8 @@ import Caelestia.Config
 import qs.components
 import qs.components.controls
 import qs.services
-import qs.modules.nexus.common
 
-StyledRect {
+ConnectedRect {
     id: root
 
     property alias icon: icon.text
@@ -17,12 +16,8 @@ StyledRect {
     property string subtext
     property real value
     property var reset
-    property bool first
-    property bool last
-    property bool isSelected: false
     property bool iconClickable: false
-    property bool spacious: false
-    property bool roomyHeader: false
+    property bool compact: false
 
     signal moved(value: real)
     signal interaction(value: real)
@@ -47,48 +42,22 @@ StyledRect {
 
     Layout.fillWidth: true
     implicitHeight: rowLayout.implicitHeight + rowLayout.anchors.margins + rowLayout.anchors.topMargin
-    color: isSelected ? Colours.layer(Colours.palette.m3surfaceContainerHigh, 4) : Colours.tPalette.m3surfaceContainer
-    border.width: isSelected ? 2 : 0
-    border.color: Colours.palette.m3primary
-    topLeftRadius: isSelected ? Tokens.rounding.extraLargeIncreased : first ? (spacious ? Tokens.rounding.extraLarge : Tokens.rounding.large) : Tokens.rounding.extraSmall
-    topRightRadius: isSelected ? Tokens.rounding.extraLargeIncreased : first ? (spacious ? Tokens.rounding.extraLarge : Tokens.rounding.large) : Tokens.rounding.extraSmall
-    bottomLeftRadius: isSelected ? Tokens.rounding.extraLargeIncreased : last ? (spacious ? Tokens.rounding.extraLarge : Tokens.rounding.large) : Tokens.rounding.extraSmall
-    bottomRightRadius: isSelected ? Tokens.rounding.extraLargeIncreased : last ? (spacious ? Tokens.rounding.extraLarge : Tokens.rounding.large) : Tokens.rounding.extraSmall
-
-    Behavior on topLeftRadius {
-        Anim {}
-    }
-    Behavior on topRightRadius {
-        Anim {}
-    }
-    Behavior on bottomLeftRadius {
-        Anim {}
-    }
-    Behavior on bottomRightRadius {
-        Anim {}
-    }
-
-    Behavior on color {
-        CAnim {}
-    }
 
     RowLayout {
         id: rowLayout
 
         anchors.fill: parent
-        anchors.margins: spacious ? Tokens.padding.largeIncreased : Tokens.padding.medium
-        anchors.topMargin: spacious ? Tokens.padding.large : Tokens.padding.small
-        // Keep the same right inset as ToggleRow/StepperRow (12px) even when
-        // spacious, so reset icons line up in one column across every row type.
+        anchors.margins: root.compact ? Tokens.padding.medium : Tokens.padding.largeIncreased
+        anchors.topMargin: root.compact ? Tokens.padding.small : Tokens.padding.large
         anchors.rightMargin: Tokens.padding.medium
-        spacing: spacious ? Tokens.spacing.medium : Tokens.spacing.small
+        spacing: root.compact ? Tokens.spacing.small : Tokens.spacing.medium
 
         MaterialIcon {
             id: icon
 
             visible: text !== ""
             color: root.enabled ? Colours.palette.m3onSurfaceVariant : Colours.disabledContent
-            fontStyle: spacious ? Tokens.font.icon.medium : Tokens.font.icon.small
+            fontStyle: root.compact ? Tokens.font.icon.small : Tokens.font.icon.medium
 
             MouseArea {
                 anchors.fill: parent
@@ -101,11 +70,10 @@ StyledRect {
 
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: spacious ? Tokens.spacing.medium : Tokens.spacing.extraSmall
+            spacing: root.compact ? Tokens.spacing.extraSmall : Tokens.spacing.medium
 
             RowLayout {
                 Layout.fillWidth: true
-                Layout.minimumHeight: root.roomyHeader ? 40 : 0
                 spacing: Tokens.spacing.small
 
                 ColumnLayout {
@@ -126,7 +94,7 @@ StyledRect {
                         visible: root.subtext !== ""
                         text: root.subtext
                         color: root.enabled ? Colours.palette.m3onSurfaceVariant : Colours.disabledContent
-                        font: NexusStyle.secondaryFont
+                        font: Tokens.font.label.small
                         wrapMode: Text.Wrap
                     }
                 }
@@ -154,7 +122,7 @@ StyledRect {
                 }
 
                 Layout.fillWidth: true
-                implicitHeight: spacious ? Tokens.padding.medium * 2 : Tokens.padding.large
+                implicitHeight: root.compact ? Tokens.padding.large : Tokens.padding.medium * 2
 
                 StyledSlider {
                     anchors.left: parent.left

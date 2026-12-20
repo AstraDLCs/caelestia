@@ -21,6 +21,7 @@ Switch {
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
             root.toggle();
+            root.toggled();
             event.accepted = true;
         }
     }

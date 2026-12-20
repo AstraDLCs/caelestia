@@ -5,9 +5,6 @@ import Quickshell
 import Caelestia.Config
 import qs.services
 
-/// Focus sessions: Do Not Disturb that turns itself on for the windows configured in
-/// Nexus, while a short list of apps is still allowed through.
-///
 /// The session holds quiet on Notifs by name rather than flipping the user's switch, so
 /// it cannot announce itself with a toast and cannot switch off a do-not-disturb the
 /// user set by hand — or one another feature is holding.
@@ -19,7 +16,6 @@ Singleton {
     readonly property var schedules: GlobalConfig.notifs.focusSchedules.values ?? []
     readonly property var allowlist: GlobalConfig.notifs.focusAllowlist ?? []
 
-    /// Recomputed on a timer so a session starts on the minute it is due.
     property date now: new Date()
 
     readonly property var activeSchedule: {
@@ -29,10 +25,8 @@ Singleton {
         return null;
     }
 
-    /// A meeting that is running right now. All-day entries are not meetings: they would
-    /// hold a session open from midnight to midnight.
     readonly property var activeMeeting: {
-        if (!root.followCalendar || !CalendarEvents.configured)
+        if (!root.enabled || !root.followCalendar || !CalendarEvents.configured)
             return null;
 
         return CalendarEvents.eventsOn(root.now).find(event => !event.allDay && event.start <= root.now && root.now < event.end) ?? null;
@@ -76,7 +70,6 @@ Singleton {
         if (end > start)
             return allowedOn(root.dayToken(at)) && minutes >= start && minutes < end;
 
-        // Overnight: the part after midnight still belongs to the day it started on.
         if (minutes >= start)
             return allowedOn(root.dayToken(at));
 
@@ -84,9 +77,6 @@ Singleton {
         return minutes < end && allowedOn(root.dayToken(yesterday));
     }
 
-    /// The time a running session ends, for the "until" line in Nexus. A configured window
-    /// only carries "HH:MM", so it is put on today's clock and formatted the same way the
-    /// meeting's end is: one time format, whichever source opened the session.
     function activeEnd(): string {
         if (root.activeMeeting)
             return Time.clockTime(root.activeMeeting.end);
@@ -131,14 +121,14 @@ Singleton {
 
     Timer {
         interval: 60 * 1000
-        running: root.followCalendar && CalendarEvents.configured
+        running: root.enabled && root.followCalendar && CalendarEvents.configured
         repeat: true
         onTriggered: CalendarEvents.refresh()
     }
 
     Timer {
         interval: 30 * 1000
-        running: true
+        running: root.enabled
         repeat: true
         onTriggered: root.sync()
     }

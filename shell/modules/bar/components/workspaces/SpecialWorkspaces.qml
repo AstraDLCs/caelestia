@@ -22,7 +22,7 @@ Item {
     readonly property bool isHorizontal: Config.bar.position === "top" || Config.bar.position === "bottom"
 
 
-    layer.enabled: true
+    layer.enabled: root.visible
     layer.effect: Mask {
         maskSource: mask
     }
@@ -31,12 +31,12 @@ Item {
         id: mask
 
         anchors.fill: parent
-        layer.enabled: true
+        layer.enabled: root.visible
         visible: false
 
         Rectangle {
             anchors.fill: parent
-            radius: Tokens.rounding.full
+            radius: Config.bar.roundedWidgets ? Tokens.rounding.small : Tokens.rounding.full
 
             gradient: Gradient {
                 orientation: isHorizontal ? Gradient.Horizontal : Gradient.Vertical
@@ -66,7 +66,7 @@ Item {
             anchors.left: parent.left
             anchors.right: isHorizontal ? undefined : parent.right
 
-            radius: Tokens.rounding.full
+            radius: Config.bar.roundedWidgets ? Tokens.rounding.small : Tokens.rounding.full
             implicitWidth: isHorizontal ? parent.width / 2 : 0
             implicitHeight: isHorizontal ? 0 : parent.height / 2
             opacity: isHorizontal ? (view.contentX > 0 ? 0 : 1) : (view.contentY > 0 ? 0 : 1)
@@ -84,7 +84,7 @@ Item {
             anchors.right: parent.right
             anchors.left: isHorizontal ? undefined : parent.left
 
-            radius: Tokens.rounding.full
+            radius: Config.bar.roundedWidgets ? Tokens.rounding.small : Tokens.rounding.full
             implicitWidth: isHorizontal ? parent.width / 2 : 0
             implicitHeight: isHorizontal ? 0 : parent.height / 2
             opacity: isHorizontal ? (view.contentX < view.contentWidth - parent.width + Tokens.padding.extraSmall ? 0 : 1) : (view.contentY < view.contentHeight - parent.height + Tokens.padding.extraSmall ? 0 : 1)
@@ -207,7 +207,7 @@ Item {
                 implicitHeight: isHorizontal ? view.height : ((view.currentItem as SpecialWsDelegate)?.size ?? 0)
 
                 color: Colours.palette.m3tertiary
-                radius: Tokens.rounding.full
+                radius: Config.bar.roundedWidgets ? Tokens.rounding.small : Tokens.rounding.full
 
                 Colouriser {
                     source: view
@@ -289,7 +289,6 @@ Item {
     component SpecialWsDelegate: GridLayout {
         id: ws
 
-        // A workspace map, not a HyprlandWorkspace: the backend hands out plain objects.
         required property var modelData
         readonly property int size: isHorizontal ? (label.Layout.preferredWidth + (hasWindows ? windows.implicitWidth + Tokens.padding.extraSmall : 0)) : (label.Layout.preferredHeight + (hasWindows ? windows.implicitHeight + Tokens.padding.extraSmall : 0))
         property string wsId
@@ -400,7 +399,6 @@ Item {
             }
         }
 
-        // MOVED COMPONENTS INSIDE DELEGATE: This fixes the "ws is not defined" error
         Component {
             id: columnComponent
 

@@ -12,8 +12,6 @@ import qs.services
 import qs.utils
 import qs.modules.bar
 
-// One status icon: the same glyph icon the rest of the tray uses, so it lifts, names
-// itself and opens its menu the way every other icon on the bar does.
 BarIcon {
     id: root
 
@@ -40,18 +38,17 @@ BarIcon {
 
     onActivated: {
         if (root.iconId === "notifications") {
-            // Hovering the bell may have opened the small notification popout already;
-            // leaving it open on top of the sidebar makes both panels jitter.
             if (root.popouts)
                 root.popouts.hasCurrent = false;
 
             const vis = root.bar?.visibilities ?? Visibilities.getForActive();
             vis.sidebar = !vis.sidebar;
+            // The click is what opened it, so the pointer must not take it away on its
+            // way over: it stays until it is clicked off, the way the pin holds it.
+            vis.sidebarHeld = vis.sidebar;
             return;
         }
 
-        // Hover popouts are a convenience, not the only way in: a click opens the same
-        // popout when they are disabled.
         if (root.popouts && root.popouts.hasCurrent && root.popouts.currentName === root.popoutName) {
             root.popouts.hasCurrent = false;
             return;
@@ -230,7 +227,8 @@ BarIcon {
             animate: true
             text: Privacy.microphoneApps.length > 0 ? "mic" : "videocam"
             fontScale: root.iconScale
-            color: root.colour
+            color: Colours.palette.m3primary
+            fill: 1
         }
     }
 
@@ -270,66 +268,11 @@ BarIcon {
     Component {
         id: bluetoothComp
 
-        GridLayout {
-            columns: root.isHorizontal ? -1 : 1
-            rows: root.isHorizontal ? 1 : -1
-            flow: root.isHorizontal ? GridLayout.LeftToRight : GridLayout.TopToBottom
-            columnSpacing: Tokens.spacing.medium / 2
-            rowSpacing: Tokens.spacing.medium / 2
-
-            MaterialIcon {
-                visible: !Bluetooth.defaultAdapter?.enabled || !Bluetooth.devices.values.some(d => d.state !== BluetoothDeviceState.Disconnected) // qmllint disable unresolved-type
-                animate: true
-                text: {
-                    if (!Bluetooth.defaultAdapter?.enabled) // qmllint disable unresolved-type
-                        return "bluetooth_disabled";
-                    return "bluetooth";
-                }
-                fontScale: root.iconScale
-                color: root.colour
-            }
-
-            Repeater {
-                model: ScriptModel {
-                    values: Bluetooth.devices.values.filter(d => d.state !== BluetoothDeviceState.Disconnected) // qmllint disable unresolved-type
-                }
-
-                MaterialIcon {
-                    id: device
-
-                    required property BluetoothDevice modelData
-
-                    // Neither connected nor gone: connecting or disconnecting. The dimmed
-                    // icon carries that state on its own, so the pulse below is
-                    // reinforcement rather than the only thing saying it.
-                    readonly property bool pending: modelData?.state !== BluetoothDeviceState.Connected // qmllint disable unresolved-type
-
-                    animate: true
-                    text: Icons.getBluetoothIcon(modelData?.icon)
-                    color: device.pending ? Qt.alpha(root.colour, 0.5) : root.colour
-                    fill: 1
-                    fontScale: root.iconScale
-
-                    SequentialAnimation on opacity {
-                        running: device.pending && Tokens.anim.enabled
-                        alwaysRunToEnd: true
-                        loops: Animation.Infinite
-
-                        Anim {
-                            from: 1
-                            to: 0
-                            duration: Tokens.anim.durations.large
-                            easing: Tokens.anim.standardAccel
-                        }
-                        Anim {
-                            from: 0
-                            to: 1
-                            duration: Tokens.anim.durations.large
-                            easing: Tokens.anim.standardDecel
-                        }
-                    }
-                }
-            }
+        MaterialIcon {
+            animate: true
+            text: Icons.getBluetoothStatusIcon(Bluetooth.defaultAdapter?.enabled ?? false, Bluetooth.devices.values.some(d => d.state === BluetoothDeviceState.Connected)) // qmllint disable unresolved-type
+            fontScale: root.iconScale
+            color: root.colour
         }
     }
 
@@ -346,9 +289,9 @@ BarIcon {
                         return "rocket_launch";
                     return "balance";
                 }
-                return Icons.getBatteryIcon(UPower.displayDevice.percentage, [UPowerDeviceState.Charging, UPowerDeviceState.FullyCharged, UPowerDeviceState.PendingCharge].includes(UPower.displayDevice.state));
+                return Icons.getBatteryIcon(UPower.displayDevice.percentage, PowerState.charging);
             }
-            color: !UPower.onBattery || UPower.displayDevice.percentage > 0.2 ? root.colour : Colours.palette.m3error
+            color: PowerState.onBattery && UPower.displayDevice.percentage <= 0.2 ? Colours.palette.m3error : root.colour
             fill: 1
             fontScale: root.iconScale
         }
@@ -360,8 +303,6 @@ BarIcon {
         GridLayout {
             id: peripheralColumn
 
-            readonly property var excluded: Config.bar.status.peripheralBatteryExcluded
-
             columns: root.isHorizontal ? -1 : 1
             rows: root.isHorizontal ? 1 : -1
             flow: root.isHorizontal ? GridLayout.LeftToRight : GridLayout.TopToBottom
@@ -370,22 +311,16 @@ BarIcon {
 
             Repeater {
                 model: ScriptModel {
-                    values: UPower.devices.values.filter(d => !d.isLaptopBattery && d.type !== UPowerDeviceType.LinePower && d.isPresent && !peripheralColumn.excluded.some(e => e === d.model || e === d.nativePath)) // qmllint disable unresolved-type
+                    values: DeviceBatteries.batteries
                 }
 
                 MaterialIcon {
-                    required property UPowerDevice modelData
+                    required property var modelData
 
                     animate: true
-                    text: {
-                        if (modelData.state === UPowerDeviceState.Charging || modelData.state === UPowerDeviceState.PendingCharge)
-                            return "battery_charging_full";
-                        if (modelData.state === UPowerDeviceState.FullyCharged)
-                            return "battery_full";
-                        return Icons.getBatteryIcon(modelData.percentage, false);
-                    }
+                    text: DeviceBatteries.glyph(modelData.type)
                     color: modelData.percentage > 0.2 ? root.colour : Colours.palette.m3error
-                    fill: 1
+                    fill: modelData.state === UPowerDeviceState.Charging || modelData.state === UPowerDeviceState.FullyCharged ? 1 : 0
                     fontScale: root.iconScale
                 }
             }

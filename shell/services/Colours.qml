@@ -41,8 +41,6 @@ Singleton {
     readonly property color disabledContainer: Qt.alpha(palette.m3onSurface, 0.1)
     readonly property color disabledContent: Qt.alpha(palette.m3onSurface, 0.38)
 
-    /// True for a frame or so while a palette lands. CAnim lands every colour while it is
-    /// set; see holdColourTransitions.
     property bool switchingTheme: false
 
     signal schemeApplied
@@ -201,7 +199,6 @@ Singleton {
 
         root.showPreview = false;
 
-        // Absent, null, and a value the range does not take all mean the same thing here:
         // what is in effect is the palette the engine produced. 0 is a real setting (a grey
         // palette), so this cannot lean on falsiness either.
         const intensity = Number(scheme.intensity ?? NaN);
@@ -256,8 +253,6 @@ Singleton {
             schemeRetryTimer.start();
     }
 
-    /// Fold a scheme's `colours` into a palette. A file leaves the leading `#` off and names a
-    /// terminal role plainly, so the role a palette holds is not the key the file uses.
     function applyColours(palette: M3Palette, colours: var): void {
         holdColourTransitions();
         for (const [role, colour] of Object.entries(colours)) {
@@ -267,9 +262,6 @@ Singleton {
         }
     }
 
-    /// Hold every colour transition still while a palette replaces the old one, so the
-    /// shell switches rather than cross-fading a few hundred colours at once. CAnim reads
-    /// `switchingTheme`; the release is queued once the writes have landed.
     function holdColourTransitions(): void {
         root.switchingTheme = true;
         Qt.callLater(() => (root.switchingTheme = false));
@@ -297,7 +289,6 @@ Singleton {
     }
 
     function reloadHyprRules(): void {
-        // Layer rules are Hyprland-only; KWin handles blur via effects.
                     return;
 
         let rule, trEnabled;

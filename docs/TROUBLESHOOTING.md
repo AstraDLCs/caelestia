@@ -6,8 +6,12 @@ Known failure modes, how to confirm the cause, and the command that repairs it.
 
 1. [Build & Compilation Issues](#1-build--compilation-issues)
 2. [Dependency & Package Issues](#2-dependency--package-issues)
-3. [Runtime Issues — Shell](#3-runtime-issues--shell)
-4. [Runtime Issues — Lock Screen](#4-runtime-issues--lock-screen)
+3. [Runtime Issues: Shell](#3-runtime-issues-shell)
+   1. [The Desktop Wallpaper Goes Black](#323-the-desktop-wallpaper-goes-black)
+   2. [The NVIDIA GPU Stays Awake on a Hybrid Laptop](#324-the-nvidia-gpu-stays-awake-on-a-hybrid-laptop)
+   3. [app2unit Warns About an Invalid Slice Choice](#325-app2unit-warns-about-an-invalid-slice-choice)
+   4. [Rounded Window Corners Stop After a KDE Update](#326-rounded-window-corners-stop-after-a-kde-update)
+4. [Runtime Issues: Lock Screen](#4-runtime-issues-lock-screen)
 5. [Configuration Issues](#5-configuration-issues)
 6. [Network & Proxy Issues](#6-network--proxy-issues)
 7. [KDE & Plasma Specific Issues](#7-kde--plasma-specific-issues)
@@ -28,16 +32,16 @@ Known failure modes, how to confirm the cause, and the command that repairs it.
 
 | Symptom | Likely Cause | Fix |
 |---|---|---|
-| `g++: command not found` | Build tools not installed | Arch: `sudo pacman -S base-devel` — Fedora: `sudo dnf install gcc-c++` |
+| `g++: command not found` | Build tools not installed | Arch: `sudo pacman -S base-devel`; Fedora: `sudo dnf install gcc-c++` |
 | `cmake: command not found` | CMake missing | Auto-installer handles this if `BASE_DISTRO` is detected; otherwise install manually |
-| `[FATAL] Failed to build the Caelestia installer` | General CMake/make error | Read build log: `cat /tmp/caelestia_build.log` |
+| `[FATAL] Failed to build the Caelestia installer` | General CMake/make error | `setup.sh` prints the last 60 lines of the build log and the path it saved it to, under `${TMPDIR:-/tmp}` |
 | Compiler error about modern C++ features | GCC older than 10 | Ensure GCC 10+ is installed: `g++ --version` |
-| Exit 139 (SIGSEGV) at runtime | C++ bug in the TUI | Check stderr log at `/tmp/caelestia_installer_err.log` |
+| Exit 139 (SIGSEGV) at runtime | C++ bug in the TUI | The captured stderr is printed when the installer exits non-zero |
 | Exit 127 at runtime | Missing shared library | Run `ldd` on the binary to find missing `.so` files |
 
 ### 1.2 Shell / Plugin Compilation Fails
 
-The shell build (`08-build-shell.sh`) requires **Qt 6.9+** and several system libraries. The CMake project in `shell/CMakeLists.txt` uses `qt_standard_project_setup(REQUIRES 6.9)`.
+The shell build (`08-build-shell.sh`) requires **Qt 6.9+** and several system libraries. The CMake project in `shell/plugin/CMakeLists.txt` uses `qt_standard_project_setup(REQUIRES 6.9)`.
 
 #### Qt / QML Dependencies
 
@@ -64,7 +68,7 @@ The shell build (`08-build-shell.sh`) requires **Qt 6.9+** and several system li
 | `libpam` | `pam` | `pam-devel` |
 | `lm_sensors` (Fedora) | not needed | `lm_sensors-devel` |
 
-**Fedora note:** The custom `cmake/sensorslib.cmake` module loads `lm_sensors`. If it's missing, the build may silently skip sensor support.
+**Fedora note:** The plugin's `cmake/sensorslib.cmake` loads `lm_sensors` with a required `find_library`, so a missing development package fails the configure step instead of dropping sensor support.
 
 ### 1.3 "Missing QML Module Metadata" After Build
 
@@ -81,10 +85,10 @@ This means the CMake install step didn't copy required `qmldir` or `.so` files p
 
 ### 1.4 ccache Not Speeding Up Rebuilds
 
-The project enables ccache in both `installer/CMakeLists.txt` and `shell/CMakeLists.txt`. If rebuilds are still slow:
+The project enables ccache in both `installer/tui/CMakeLists.txt` and `shell/CMakeLists.txt`. If rebuilds are still slow:
 
 - Check ccache stats: `ccache -s`
-- The cache directory (`~/.cache/ccache`) may be too small — increase it: `ccache -M 5G`
+- The cache directory (`~/.cache/ccache`) may be too small. Increase it: `ccache -M 5G`
 - Debug builds (`-DCMAKE_BUILD_TYPE=Debug`) are much slower; the installer uses `Release`
 
 ## 2. Dependency & Package Issues
@@ -121,7 +125,7 @@ The project enables ccache in both `installer/CMakeLists.txt` and `shell/CMakeLi
 
 ### 2.3 CRLF / dos2unix Failure
 
-If CRLF line endings are detected and `dos2unix` auto-install fails, the installer **aborts** with:
+If CRLF line endings are detected and `dos2unix` auto-install fails, the installer aborts with:
 
 ```text
 [FATAL] Line ending normalization step failed. Aborting installer.
@@ -134,12 +138,13 @@ If CRLF line endings are detected and `dos2unix` auto-install fails, the install
 Failed packages are logged to:
 
 ```text
-$XDG_CACHE_HOME/caelestia-kde/failed_packages.txt
+${XDG_CACHE_HOME:-$HOME/.cache}/caelestia-kde/failed_packages.txt
 ```
 
-The installer does **not** abort on package failure — it logs and continues. Check this file after installation if something doesn't work.
+The installer does not abort on package failure; it logs and continues. Check this file
+after installation if something doesn't work.
 
-## 3. Runtime Issues — Shell
+## 3. Runtime Issues: Shell
 
 ### 3.1 Shell Doesn't Start After Login
 
@@ -152,19 +157,55 @@ The shell starts from the systemd user unit `caelestia-shell.service`, which `ca
 | Shell appears briefly then disappears | Quickshell crashed. Run manually from a terminal. |
 | `quickshell: command not found` | Quickshell not in PATH at login. The wrapper the unit runs resolves the binary path. |
 
-**Troubleshoot a plugin-related crash:** To restart Caelestia temporarily without loading plugins, run:
+**What the shell does on its own, in order.** A start that never becomes healthy is retried, then
+stepped down; the ledger that decides this is `${XDG_STATE_HOME:-$HOME/.local/state}/caelestia`
+(written by `scripts/shell-health.sh`, run by the launcher and the unit):
+
+1. A crash in a shell that had been running for a minute or more is restarted as it was, with
+   backoff, and nothing is taken away. You get a toast and a record on the Shell health page.
+2. **Three failed starts in a row** (each one dying before it had run for a minute) switch on
+   safe mode: the next start loads no plugins, and a recovery notice says so once. If a plugin
+   was switched on recently it is named as the first one to look at, and the notice can switch
+   it off for you.
+3. **Six failed starts**, the last three of them in safe mode, restore the build the updater
+   saved before its last install, once. A notice says which build came back.
+4. If nothing helps, the unit stops retrying (`StartLimitBurst=12` in five minutes) and
+   `caelestia-shell-failed.service` reports it once.
+
+Native crashes (SIGSEGV and friends) happen inside Quickshell's crash handler, which writes
+`${XDG_CACHE_HOME:-$HOME/.cache}/quickshell/crashes/<id>/report.txt` and relaunches the shell
+itself. Because it relaunches in place, neither the unit nor the launcher sees those deaths;
+two crash folders in a quarter of an hour are read as a crash loop, and the shell turns plugins
+off for itself.
+
+**Where to look.** Open **Nexus → System → Shell health** (or run `caelestia crash show`). The
+dashboard leads with the overall health state and a ring showing how many checks passed, then
+lists issues as cards with one primary action each. The shell fixes what it owns (including
+removing invalid config options, with a timestamped `shell.json.bak-*` backup first) and the
+rest open the relevant config file, folder, shell log or Nexus page instead of making you copy a
+command; technical evidence and raw commands stay under **Details**. **Fix all** runs only the
+safe, non-disruptive fixes. **Run checks** runs the same diagnostics `caelestia doctor` prints in
+a terminal across startup, install, environment, config, plugins, KDE integration, dependencies
+and services. **Copy crash report** builds a markdown report (build, distro, kernel, crash
+signal, stack trace, end of the shell log) that you can paste into the crash issue template;
+**Open an issue** opens it. Nothing is sent anywhere unless you paste it yourself.
+
+**By hand.** To restart Caelestia without loading plugins, or to go back to loading them:
 
 ```bash
 caelestia safe-mode on
-```
-
-The installed plugins remain visible in Settings → Services → Plugins, where you can disable the suspected plugin. Safe mode does not uninstall plugins or change their saved settings by itself. To return to normal loading:
-
-```bash
 caelestia safe-mode off
 ```
 
-The flag lasts for the current systemd user session. Safe mode does not identify the plugin responsible or disable KWin effects independently enabled in Plasma.
+The installed plugins remain visible in Plugins → Installed, where you can switch one off, and
+the Plugins page shows a switch to turn plugins back on instead of telling you to run a command.
+Safe mode does not uninstall plugins or change their saved settings, and it does not disable KWin
+effects enabled separately in Plasma. It stays on until you turn it off, or until a start becomes
+healthy.
+
+**Crashing a second time.** The shell keeps Quickshell's crash handler enabled (`QS_CRASHREPORT_URL`
+points its dialog at this repo's crash template); a real crash shows the report dialog on its own,
+and the crash folder it writes is linked from the Shell health page.
 
 **Missing libraries after a system update:** The login launcher checks Caelestia's installed QML modules, records unresolved library names in the shell journal, and attempts to show a notification:
 
@@ -199,6 +240,8 @@ in. `systemctl --user show-environment` lists what the systemd user manager has.
 
 ### 3.3 Window Thumbnails / Screencast Not Working
 
+Run `caelestia doctor` and look at the `kde.wayland-desktop` check.
+
 KWin only grants `zkde_screencast_unstable_v1` to clients whose `.desktop` file lists the protocol.
 
 **Fix:**
@@ -223,7 +266,7 @@ audio, or camera) using the same KWin subsystem via xdg-desktop-portal-kde,
 causing that app to freeze or crash.
 
 **Fix:** Disable live window previews:
-- Nexus -> Taskbar -> "Live window previews" toggle, or
+- Nexus → Panels → Taskbar → "Live window previews" toggle, or
 - Set `"bar": { "livePreviews": false }` in `shell.json` and reload
 
 This falls back to static app icons for thumbnails instead of live video and
@@ -236,7 +279,7 @@ On systems where `xwaylandvideobridge` autostarts (such as Fedora KDE), an opaqu
 **Cause:**
 `xwaylandvideobridge` creates an idle dummy X11 helper window (`ContentsWindow`, painted `Qt::black` with `setOpacity(0)`). On some builds (e.g., Fedora), this window is flagged as a dialog (`types 32`). Because Caelestia's `caelestia-dialogs` rule centers all dialogs (`placement 5`) and `caelestia-opacity` forces inactive opacity to 95% on `types 33` (`Normal | Dialog`), KWin centered the bridge helper window and rendered it at 95% opacity above Quickshell's bottom layer. When focused, the window reverted to its native 0% active opacity (disappearing), but returned to 95% opacity as soon as focus shifted back to the desktop.
 
-Because KWin evaluates rules top-to-bottom and resolves attribute conflicts by **first match wins**, specific application rules must precede general catch-all rules in `[General] rules=` to prevent general rules from overriding them.
+Because KWin evaluates rules top-to-bottom and resolves attribute conflicts by first match wins, specific application rules must precede general catch-all rules in `[General] rules=` to prevent general rules from overriding them.
 
 **Fix:**
 Re-apply the Caelestia window rules to write the `caelestia-xwaylandvideobridge` rule ahead of general rules in `~/.config/kwinrulesrc`:
@@ -249,9 +292,11 @@ The rule uses substring matching (`wmclassmatch 2`), omits `types` (matching bot
 
 ### 3.3.3 Shell Crash-Loops When MangoHud Is Enabled Session-Wide ([#940](https://github.com/caelestia-kde/caelestia/issues/940))
 
+Run `caelestia doctor` and look at the `env.mangohud` check.
+
 With `MANGOHUD=1` set for the whole session (common on gaming distributions, e.g. in
 `~/.config/environment.d/`), the shell dies seconds after it starts and
-`caelestia-shell.service` restarts it in a loop — the "What's new" window reappears each
+`caelestia-shell.service` restarts it in a loop; the "What's new" window reappears each
 time and shortcuts stop working.
 
 **Cause:**
@@ -261,6 +306,7 @@ soon as a `MediaPlayer` exists, and MangoHud crashes inside `vkCreateDevice`. Th
 backtrace ends in `libMangoHud.so` ← `vkCreateDevice` ← `libavutil` ←
 `libffmpegmediaplugin.so`, and the same crash happens outside the shell with
 `MANGOHUD=1 qml6 player.qml`.
+The shell no longer probes hardware decoders, so it does not create this Vulkan device. See [3.24](#324-the-nvidia-gpu-stays-awake-on-a-hybrid-laptop).
 
 **Fix:**
 The shell's unit opts out of MangoHud with `Environment=DISABLE_MANGOHUD=1`, so the layer
@@ -293,7 +339,7 @@ journalctl --user -u caelestia-shell.service | grep -c core-dump     # no new en
 | Two Material You entries in System Settings | Expected: `Matugen` and `Matugen Alt`. `plasma-apply-colorscheme` does nothing when handed the scheme already in effect, so the palette is applied under whichever of the two is not current. |
 | A leftover accent color wins over the palette | Plasma rewrites the focus, link and selection colors from `kdeglobals`' accent, so the palette is applied with that key removed. If it is set again - System Settings, or a theme tool of your own - the colors it drives will follow it. |
 | Colors come back as the built-in default (Mocha) | The CLI derives dynamic colors from the wallpaper it was last told about. When it has none it writes nothing, and the shell keeps its own default palette. The shell re-derives from the wallpaper it is showing at every start. |
-| Konsole keeps its own colors | The command writes `~/.local/share/konsole/Matugen.colorscheme` and points the profiles that exist at it. Konsole's built-in default profile is not a file, so a fresh account has nothing to point: create a profile once and the next change themes it. |
+| Konsole keeps its own colors | The command writes `~/.local/share/konsole/Matugen.colorscheme` and points the profiles that exist at it. The installer creates a profile for the chosen login shell, so a fresh install has one to point. On an account with no profile file, create one once and the next change themes it. |
 | The desktop flickers between two palettes | A `kde-material-you-colors` unit from an older install is still applying a scheme of its own. See 3.7. |
 
 There is no service to restart. A palette is generated and applied by the command the shell calls, so
@@ -312,7 +358,7 @@ caelestia wallpaper -f ~/Pictures/Wallpapers/one.png
 | Portal dialog doesn't appear | The `caelestia-record` wrapper restarts `plasma-xdg-desktop-portal-kde` and `xdg-desktop-portal` before launching `gpu-screen-recorder`. If the portal still doesn't appear, restart them manually: `systemctl --user restart plasma-xdg-desktop-portal-kde xdg-desktop-portal`. |
 | Recording doesn't start | `caelestia-record` wraps `gpu-screen-recorder` directly with KDE-specific monitor detection (via `kscreen-doctor`) and portal management. No Python/OpenCV dependency. |
 
-The recorder now verifies both `pidof gpu-screen-recorder` AND that `recording.mp4` exists, preventing false positives from stale PID matches.
+The recorder now verifies both `pidof gpu-screen-recorder` and that `recording.mp4` exists, preventing false positives from stale PID matches.
 
 ### 3.6 Screenshot Issues
 
@@ -350,6 +396,8 @@ trigger any of this.
 
 ### 3.8 Workspace Tracker Effect Stops Loading After a KDE Update
 
+Run `caelestia doctor` and look at the `kde.workspace-tracker` check.
+
 The workspace pills show the focused screen's desktop on every screen, swiping
 does not track the gesture, and the shell reports that the workspace tracker
 effect is not running.
@@ -361,7 +409,7 @@ refuses the stale binary, so per-output desktops and the swipe offset stop
 arriving. A routine `pacman -Syu` is enough to cause it; nothing in Caelestia is
 corrupted.
 
-Rebuild it by re-running the installer or `update.sh`, then log out and back in -
+Rebuild it by re-running the installer or `update.sh`, then log out and back in.
 KWin only loads effects at startup:
 
 ```bash
@@ -382,6 +430,8 @@ the record, so a later breakage is announced again.
 
 ### 3.9 Copy/Paste Crashes Krita or Inkscape (cliphist.service)
 
+Run `caelestia doctor` and look at the `services.cliphist` check.
+
 Krita crashes when a selection is copied and pasted inside the document, while
 pasting an image copied from another application works. Inkscape crashes on
 copy/paste of anything. Stopping the clipboard service stops the crashes:
@@ -394,7 +444,7 @@ pgrep -a wl-clip-persist                 # confirms the helper below is running
 
 The unit runs three helpers: two `wl-paste --watch cliphist store` watchers and
 `wl-clip-persist`. The watchers only read the clipboard, so they cannot disturb
-it. `wl-clip-persist` does: it reads **every** MIME type of a new selection into
+it. `wl-clip-persist` does: it reads every MIME type of a new selection into
 memory and then re-offers the clipboard itself, so the application that copied no
 longer owns the selection.
 
@@ -408,7 +458,7 @@ pointers are stale and the paste dies in `__dynamic_cast`.
 
 The unit therefore passes `--all-mime-type-regex` to `wl-clip-persist`, which
 makes it leave alone any selection event that offers one of those private
-formats. `wl-clip-persist` handles an event only when **every** MIME type it
+formats. `wl-clip-persist` handles an event only when every MIME type it
 offers matches the filter, so a selection carrying both a private format and,
 say, `text/plain` is skipped whole: the watchers still add it to the clipboard
 history, but it no longer survives the application it was copied from.
@@ -455,7 +505,7 @@ ldd ~/.local/lib/qt6/qml/Caelestia/lib/libcaelestia-services.so | grep -i runner
 No `libKF6Runner` line means the plugin predates KRunner or was built on a
 machine without the headers; reinstall the shell after installing the package.
 A build with KRunner gets `search` in the launcher's action list, and
-`KRunnerBridge.available` is `false` without it, so the mode simply has no
+`KRunnerBridge.available` is `false` without it, so the mode has no
 results rather than erroring.
 
 Empty results with the bridge in place usually mean the runner itself is not
@@ -490,17 +540,17 @@ like a bug rather than a fallback.
 ### 3.11 The Calendar Agenda Stays Empty
 
 The agenda reads iCalendar (`.ics`) sources; the shell has no PIM stack of its own.
-It lives in the clock popout — hover the clock or click it. The month grid marks the
+It lives in the clock popout: hover the clock or click it. The month grid marks the
 days that have events, and the list under it shows the day you have selected: click
 any day to see its events, with times and locations. If the popout says
 *No calendars yet*, nothing is configured: click that row, or go to
-*Nexus → Services → Calendars & agenda*. For Google Calendar the address is
+*Nexus → Services → Calendar*. For Google Calendar the address is
 **Settings → the calendar → "Secret address in iCal format"**; Nextcloud, Fastmail
 and KOrganizer all hand out an equivalent export link, and a local `.ics` path works
 too.
 
 If the popout does not appear at all, the *Calendar popout* switch is off in
-*Nexus → Panels → Clock* — it is on by default, but a `shell.json` written before
+*Nexus → Panels → Clock*. It is on by default, but a `shell.json` written before
 that default may still carry `bar.popouts.clock: false`.
 
 If sources are configured but no events appear:
@@ -511,7 +561,7 @@ python3 ~/.config/quickshell/caelestia/scripts/calendar_events.py \
   --days 14 --source 'Work=https://calendar.google.com/…/basic.ics'
 ```
 
-* `No time zone found with key …` means the system tz database is missing — install
+* `No time zone found with key …` means the system tz database is missing; install
   `tzdata`.
 * A `[[errors]]` entry names the source that failed; the others still load, so one
   bad link cannot empty the agenda.
@@ -522,17 +572,17 @@ python3 ~/.config/quickshell/caelestia/scripts/calendar_events.py \
   cache is revalidated with the calendar's `ETag` rather than downloaded again. The
   agenda re-reads on its own every five minutes and whenever the popout is opened, so
   an edit in Google shows up within a few minutes; *Refresh* in Nexus forces a re-fetch.
-* The address Google hands out is **read only**: the shell can show the calendar, not
+* The address Google hands out is read only: the shell can show the calendar, not
   write to it. Editing stays in Google Calendar or whatever client you already use.
 
 ### 3.12 Focus Sessions Turn Notifications Off at the Wrong Time
 
 A focus session is a window (days plus start and end) during which the shell turns
 Do Not Disturb on itself. A window whose end is before its start runs overnight and
-belongs to the day it started on — `22:00–07:00` on a Monday covers Tuesday morning.
+belongs to the day it started on: `22:00–07:00` on a Monday covers Tuesday morning.
 
 * If DND will not clear, check whether a session is still running:
-  *Nexus → Notifications → Focus sessions* names the window and the time it ends.
+  *Nexus → Services → Notifications → Focus sessions* names the window and the time it ends.
 * Turning DND off by hand during a session keeps it off until the window ends; the
   shell only clears a DND it turned on itself.
 * An app that should still reach you goes in *Allowed through*; the name has to match
@@ -542,13 +592,13 @@ belongs to the day it started on — `22:00–07:00` on a Monday covers Tuesday 
 ### 3.12.1 An Application's Notifications Stopped Arriving
 
 Two per-app lists can silence an application, and they answer different questions.
-*Nexus → Audio → Muted notification apps* shows both:
+*Nexus → Connections & Devices → Audio → Muted notification apps* shows both:
 
-* **Notifications turned off** — nothing arrives: no banner, no sound, nothing added to
+* **Notifications turned off** means nothing arrives: no banner, no sound, nothing added to
   the notification list, and nothing counted as unread. This is what the bell-with-a-slash
   button on a notification does, so an application can be turned off from the notification
   itself without opening settings.
-* **Notifications without sound** — the notification still arrives and is still listed;
+* **Notifications without sound**: the notification still arrives and is still listed;
   only the chime is skipped.
 
 The first list is `mutedApps` in the notifications config, the second is
@@ -564,13 +614,13 @@ caelestia shell notifs search invoice              # what the search box would s
 ```
 
 The list in the sidebar can be searched: the magnifier beside "Notifications" narrows the
-history (kept across restarts, up to *Nexus → Notifications → Max stored notifications*) by
+history (kept across restarts, up to *Nexus → Services → Notifications → Max stored notifications*) by
 application name, summary and body text.
 
 ### 3.13 Shell Text Does Not Follow the System Text Size
 
 The shell draws with its own type tokens, so KDE's font size does not reach it
-unless *Nexus → Accessibility → Follow system text size* is on (it is by default).
+unless *Nexus → System → Accessibility → KDE text size* is on (it is by default).
 With it on, the shell reads `[General] font` from `~/.config/kdeglobals` and uses its
 point size as the scale, against a 10 pt base:
 
@@ -585,7 +635,7 @@ and use *Font scale* instead.
 ### 3.14 Magnifier, Colour Filters or Screen Reader Do Nothing
 
 Those are not shell features: the magnifier, colour inversion and colour-blindness
-correction are **KWin effects**, so the shell can only load or unload them, and the
+correction are KWin effects, so the shell can only load or unload them, and the
 shortcuts and filter choice live in *System Settings → Accessibility*. Check what
 KWin reports:
 
@@ -611,7 +661,7 @@ kscreen-doctor output.eDP-1.scale.1.5   # what the page runs for a change
 
 If the page shows the "no kscreen-doctor" note, the package is missing (`kscreen` on
 Arch, `kscreen5`/`libkscreen` elsewhere). A change that reverts after a moment means KScreen
-rejected it — for example disabling the only enabled output, which the enabled switch
+rejected it, for example disabling the only enabled output, which the enabled switch
 refuses to do on purpose. Rotation is reported by KScreen as a bit flag (1 none, 2 left,
 4 upside down, 8 right), so the page names it before showing it.
 
@@ -621,30 +671,29 @@ would drift.
 
 ### 3.16 A Startup Program Does Not Run
 
-Log-in programs are XDG autostart desktop files. The shell lists `~/.config/autostart` and
-every `XDG_CONFIG_DIRS` directory (usually `/etc/xdg/autostart`), and switches a *system*
-entry off by keeping a copy of its own in `~/.config/autostart` with `Hidden=true` — the same
-mechanism System Settings uses, so the two never disagree about what starts:
+Log-in programs are XDG autostart desktop files, which Plasma owns: **System Settings →
+Autostart** lists and edits them, and the shell deliberately does not keep a second editor
+for the same files. Nexus → Services → System services links straight to that page.
+
+To look at them from a terminal instead:
 
 ```bash
-python3 ~/.config/quickshell/caelestia/scripts/autostart.py --list
 grep -H Hidden ~/.config/autostart/*.desktop
 ```
 
 A program that shows as enabled but never starts usually has an `Exec` line that needs a full
 path, or an entry restricted with `OnlyShowIn=` to a desktop the session does not advertise.
-Removing the user's copy (`--remove NAME`, or the bin icon in Nexus, which only appears for
-entries the user owns) restores whatever the package shipped.
+Removing the user's copy in `~/.config/autostart` restores whatever the package shipped.
 
 ### 3.17 The Privacy Indicator Does Not Appear
 
 The privacy icon in the status area is only drawn while an application is capturing, which is
 why it is missing most of the time. It reports two things:
 
-- **Microphone** — every PipeWire capture stream (`media.class` of `Stream/Input/Audio`). These
+- **Microphone**: every PipeWire capture stream (`media.class` of `Stream/Input/Audio`). These
   nodes exist only while an application is recording, so the list is the answer; the shell's own
   capture is excluded so the icon means "somebody else is listening".
-- **Video capture** — the client video streams `PipewireStreamWatcher` reports: screen sharing and
+- **Video capture**: the client video streams `PipewireStreamWatcher` reports: screen sharing and
   apps that open a camera. Camera *devices* are excluded on purpose, because a `Video/Source` node
   exists even when nothing is looking through it.
 
@@ -653,12 +702,12 @@ pw-dump | grep -B4 'Stream/Input/Audio'      # what the microphone row is built 
 pactl -f json list source-outputs            # the same capture streams as PulseAudio sees them
 ```
 
-An application that opens the camera or microphone **through V4L2/ALSA directly** rather than
+An application that opens the camera or microphone through V4L2/ALSA directly rather than
 through PipeWire is invisible to this: the shell can only see what the sound and video servers
-know about. Applications routed through `xdg-desktop-portal` — Firefox, Chromium, Zoom, OBS — are
+know about. Applications routed through `xdg-desktop-portal` (Firefox, Chromium, Zoom, OBS) are
 reported for as long as they hold a stream open. If the icon is enabled in *Nexus → Panels → Status
 icons* but never appears, check `pw-dump` for a `Stream/Input/Audio` node while the application
-claims to be recording — a node that is not there is a capture the shell was not told about.
+claims to be recording. A node that is not there is a capture the shell was not told about.
 
 ### 3.18 Storage Page Is Empty or a Mount Does Nothing
 
@@ -678,7 +727,7 @@ shown with the switch disabled: unmounting those is not a settings-page action.
 
 The list is one row per disk with its filesystems under it, because every action the page
 offers is a disk action: **Eject** runs `udisksctl power-off -b` on the disk, and a removable
-disk with no filesystem at all — a stick that was never formatted — is still listed and
+disk with no filesystem at all (a stick that was never formatted) is still listed and
 ejectable. An optical drive with no disc in it is not, since there is nothing to act on.
 
 A page that says *No disks were reported by lsblk* and a page that shows an error are
@@ -688,14 +737,14 @@ itself is missing, and that failure is shown rather than reported as an empty ma
 ### 3.19 A Captive Portal Is Not Detected or Its Page Does Not Open
 
 Detection is NetworkManager's own verdict, and the sign-in address is found the way plasma-nm
-finds it — ask a known URL and read where the redirect went:
+finds it: ask a known URL and read where the redirect went:
 
 ```bash
 nmcli -t -f CONNECTIVITY general                            # full | portal | limited | none
 curl -sS -m 6 -o /dev/null -w '%{url_effective}' http://networkcheck.kde.org/
 ```
 
-The **Open sign-in page** row in *Nexus → Network* only appears while NetworkManager reports
+The **Open sign-in page** row in *Nexus → Connections & Devices → Network* only appears while NetworkManager reports
 `portal`. If it appears and nothing opens, the second command above tells you why: a URL that
 is still the check URL means nothing intercepted the request (so there is no page to open), and
 the row's own status line then shows curl's message. A hotspot that gates traffic on a DNS
@@ -722,50 +771,36 @@ that application made rather than dropping the file because something else opene
 
 ### 3.21 A Timer Did Not Fire, or Disappeared
 
-Timers are countdowns, and they live in the utilities drawer (*the card titled Timers*),
-in `~/.local/state/caelestia/timers.json` between shell restarts, and on the CLI:
+Timers are countdowns, and they live in the clock popout (click the clock on the bar), in
+`~/.local/state/caelestia/chrono.json` between shell restarts, and on the CLI:
 
 ```bash
 caelestia shell timers startFor 25m "take the bread out"   # a duration as typed
 caelestia shell timers list                                # what is running, seconds left
-caelestia shell timers toggleActive                        # pause or resume the timer on the card
-caelestia shell timers cancel <id>                         # the id from list
-caelestia shell timers clear                               # all of them
+caelestia shell timers toggleActive                        # pause or resume it
+caelestia shell timers cancel                              # stop and clear it
 ```
 
-The card's field is a keypad, not a duration box: it counts digits rather than units. Two
-digits or fewer are seconds, up to four are minutes and seconds, and past that the field
-grows an hour column, so `30` is half a minute, `300` is 3:00 and `10300` is 1:03:00. The
-CLI keeps the other grammar, because a command line has room to say `25m`: a bare number
-there is minutes, `90s` is ninety seconds, and `1h30` is an hour and a half.
-
-The card shows one countdown in large type — the pinned timer, or the one ending soonest —
-with a bar for how much of it has run, and Start/Pause and Reset under it. The rest are
-listed below, each with its own pause, pin and cancel. Start/Pause acts on the countdown
-in large type: it starts what is typed when nothing is running, and stops or restarts that
-one otherwise.
+The popout's Timer page runs one countdown at a time: pick a preset, or scroll on the dial
+(the left side changes minutes, the right side seconds). While it runs, the bar clock turns
+into the countdown and drains as time runs out; middle-click the clock to pause or resume,
+or to dismiss it once it has finished. The same page holds Focus (Pomodoro), whose phases
+drive that same countdown, and which switches on Do Not Disturb while you focus.
 
 What is stored is the moment a timer *ends*, not the time it has left, so restarting the
 shell does not restart the countdown. A paused timer is the exception, because its clock
 has stopped on purpose: it stores the seconds it had left and comes back paused. A timer
-whose end passed while the shell was not running is reported once on the next start
-("2 timers finished while the shell was not running") instead of replaying every one of
-them. Timers that end while the shell is running are each announced with their own
-message, since that message is still news.
+whose end passed while the shell was not running comes back finished rather than firing
+late.
 
-A timer that finishes raises a notification as *Timers*, which means it follows the same
-rules as any other: a banner and a chime, unless Do Not Disturb is on. It also repeats an
-alarm until it is answered, so a timer set in another room is noticed. *Nexus → System
-Services → Timers* sets which of the system's own sounds it plays, how many seconds it
-repeats for (0 silencing it), or switches it to keep going until the timer is reset. The
-sounds are KDE's, read from `/usr/share/sounds`, so the list is whatever that machine has
-installed; a sound that is no longer there falls back to the shell's notification chime.
-*Reset* on the card, or `timers clear`, stops it either way.
+A timer that finishes raises a shell notification as *Timers*, so it follows the same rules
+as any other: a banner and a chime, unless Do Not Disturb is on. *Nexus → Services → System services →
+Timers* sets which of the system's own sounds it plays. The sounds are KDE's, read from
+`/usr/share/sounds`, so the list is whatever that machine has installed; a sound that is no
+longer there falls back to the shell's notification chime.
 
-Typing a duration and pressing Enter starts the timer; leaving the field alone does not,
-so a click elsewhere cannot start a timer nobody asked for.
-The card can be hidden entirely with *Nexus → Utilities panel → Timers*; the timers keep
-running, they are simply not in the drawer.
+The CLI keeps a duration grammar, because a command line has room to say `25m`: a bare
+number there is minutes, `90s` is ninety seconds, and `1h30` is an hour and a half.
 
 ### 3.22 Where Unit and Currency Conversion Lives
 
@@ -782,7 +817,121 @@ shell itself does. Currency rates come from the sources `qalc` knows about and g
 when it cannot reach them; `qalc -e "20 usd in eur"` prints the rate it used when asked to
 show its work.
 
-## 4. Runtime Issues — Lock Screen
+### 3.23 The Desktop Wallpaper Goes Black
+
+The desktop is black while the bar, dock and widgets are still drawn, typically after a long
+uptime or after plasmashell was restarted. Nothing in the shell's own log looks wrong.
+
+**Cause:** with the default wallpaper engine there are two layers. If `skwd-walld` is running
+(or the engine is set to skwd/Plasma), the shell switches its own wallpaper layer off
+(`wallpaperEnabled: false`) and Plasma's skwd wallpaper plugin paints the desktop from frames
+streamed by a renderer process that plasmashell owns. Nothing restarts that renderer when it
+exits, and nothing reports it: the plugin keeps the last frame it got, and after a plasmashell
+restart it has none at all, which is the black desktop. See [7.10](#710-skwd-wall).
+
+**The shell repairs this itself.** While the external engine owns the desktop it checks for the
+renderer every ten seconds; when it has been missing for two checks it asks the daemon to apply
+the wallpaper again, which starts a fresh renderer (about half a minute, and it backs off if the
+daemon keeps failing). With *Nexus → About → Advanced → Debug Mode* on,
+`[wallpapers] the external wallpaper renderer is gone, re-applying` in `caelestia shell -l` is
+that repair.
+
+**If it stays black,** repair by hand and check which layer is meant to be drawing:
+
+```bash
+skwd-helm apply "$(caelestia shell wallpaper get)"   # start a renderer for the current wallpaper
+systemctl --user restart skwd-walld                  # if the daemon itself is not running
+caelestia shell -l | grep '\[wallpapers\]'           # whether the shell tried
+```
+
+If `wallpaperEnabled` is `true` in `~/.config/caelestia/shell.json`, the shell draws the
+wallpaper itself and this section does not apply. To hand the desktop back to Plasma instead,
+turn on *Nexus → Desktop → Desktop Settings → Disable Quickshell desktop*.
+
+### 3.24 The NVIDIA GPU Stays Awake on a Hybrid Laptop
+
+The discrete NVIDIA GPU stays in D0 instead of runtime-suspending. The fan runs or
+idle power sits around 3 to 8 W, and `fuser -v /dev/nvidia*` lists `quickshell`.
+
+**Cause:** when the shell creates its first media object, Qt's FFmpeg backend probes
+every GPU decoder type: CUDA, VA-API, VDPAU, and Vulkan. Each probe loads that stack's
+driver, `libcuda` included. The open handles on `/dev/nvidia*` keep the GPU out of
+runtime suspend until the shell exits. Any multimedia object triggers the probe, so
+the lazy wallpaper video player only delays it.
+
+**Fix:** `shell/shell.qml` sets `QT_FFMPEG_DECODING_HW_DEVICE_TYPES` and
+`QT_FFMPEG_ENCODING_HW_DEVICE_TYPES` to empty for the shell process, so the FFmpeg
+backend probes no hardware and the shell's own videos decode on the CPU. The variables
+apply to the shell only, not to apps it starts.
+
+**Check:**
+
+```bash
+cat /sys/bus/pci/devices/<dGPU>/power/runtime_status   # reads suspended, not active
+fuser -v /dev/nvidia*                                  # quickshell not listed
+```
+
+Find the GPU's address with `lspci -d 10de:`.
+
+**To opt back into GPU decoding,** set a device list in the shell unit's environment
+and restart it:
+
+```bash
+systemctl --user edit caelestia-shell    # Environment=QT_FFMPEG_DECODING_HW_DEVICE_TYPES=cuda
+systemctl --user restart caelestia-shell
+```
+
+`cuda` or `vaapi` both work, but on a hybrid machine `vaapi` can still load the
+NVIDIA VA-API driver and wake the GPU again.
+
+### 3.25 app2unit Warns About an Invalid Slice Choice
+
+Launching anything from the shell shows an **app2unit** error notification:
+
+```text
+Invalid slice choice 'none a=app.slice b=background.slice s=session.slice', ignoring.
+```
+
+app2unit 1.5.2 quotes the fallback value of `APP2UNIT_SLICES` inside its parameter
+expansion, so when the variable is unset the whole default reaches the choice parser as a
+single invalid entry ([Vladimir-csp/app2unit#20](https://github.com/Vladimir-csp/app2unit/issues/20)).
+The application still starts. app2unit 1.5.3 fixes the parser, and Caelestia's launcher
+also passes an explicit slice list to every app2unit call so 1.5.2 stays quiet.
+
+Check the installed version with `pacman -Qi app2unit` on Arch, and update app2unit to
+1.5.3 or later to clear the warning at the source:
+
+```bash
+yay -S app2unit        # or your AUR helper
+```
+
+If `APP2UNIT_SLICES` is set in the session (for example to UWSM's graphical slices), keep
+it: the shell passes a configured list through unchanged.
+
+### 3.26 Rounded Window Corners Stop After a KDE Update
+
+Run `caelestia doctor` and look at the `kde.rounded-corners` check.
+
+Application windows lose their rounded corners and accent outline after a KDE update, or
+Nexus → Theme & Effects shows the Rounded window corners toggle as unavailable. Caelestia's
+window corners are drawn by the compiled KDE-Rounded-Corners KWin effect
+(`kwin4_effect_shapecorners`), which is linked against KWin's internals and is only valid for
+the KWin version it was built against. After a KDE update KWin refuses the stale plugin; the
+shell leaves the effect off and restores Darkly's own corner rounding as a fallback.
+
+Rebuild the effect by re-running the installer or `update.sh`, then log out and back in:
+
+```bash
+bash update.sh                     # rebuilds and reinstalls the effect
+qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.isEffectLoaded kwin4_effect_shapecorners
+```
+
+The check prints `true` once the rebuilt binary loads. The shell owns the effect's settings:
+Nexus → Theme & Effects → Rounded window corners turns it off and on, Corner radius scale
+sets the window radius, and changing the color scheme updates the active outline
+(`m3primary`) and inactive outline (`m3outlineVariant`) live.
+
+## 4. Runtime Issues: Lock Screen
 
 ### 4.1 Lock Screen Greeter Diagnostic
 
@@ -807,6 +956,7 @@ ls -la ~/.local/share/plasma/shells/caelestia.desktop/contents/lockscreen/LockSc
 | Lock screen fails or crashes | Greeter files missing or corrupted in `~/.local/share/plasma/shells/`. | Re-deploy via `BUNDLE_DIR=. ./scripts/08-build-shell.sh` or `cp -r src/kde/shells/caelestia.desktop ~/.local/share/plasma/shells/`. |
 | Lock screen shows wallpaper error | Legacy `PlasmaApplicationWallpaper` left in `kscreenlockerrc`. | Reset WallpaperPlugin: `kwriteconfig6 --file kscreenlockerrc --group Greeter --key WallpaperPlugin "org.kde.image"`. |
 | Profile picture missing | `~/.face` does not exist and no system user avatar set. | Place your avatar image at `~/.face` or configure an avatar in KDE System Settings → Users. |
+| Face unlock missing or not starting | Plasma is older than 6.8, the selected provider is not installed, `/etc/pam.d/kde-face` is missing or does not match, or `[Authenticators] Face=true` is not set. | Install `howdy` or `visage`, open Nexus → Appearance → Lock Screen and run *Face authentication setup*. Verify with `bash /usr/lib/caelestia/scripts/face_auth_setup.sh --status` and `kreadconfig6 --file kscreenlockerrc --group Authenticators --key Face`. |
 
 ## 5. Configuration Issues
 
@@ -837,7 +987,7 @@ Some KDE versions (6.1 vs 6.2) may use slightly different config keys.
 
 ### 5.3 Wrong Number of Virtual Desktops
 
-The installer configures **5 desktops** when it runs, and only then: a system update never touches the count. A count you chose yourself — anything other than KWin's default of `1` — is left alone even on an install.
+The installer configures 5 desktops when it runs, and only then: a system update never touches the count. A count you chose yourself (anything other than KWin's default of `1`) is left alone even on an install.
 
 - To apply the 5 desktops again, set the count back to `1` (or remove `Number` from the `[Desktops]` group) and run the installer: `bash scripts/setup.sh`, or `caelestia install` on a packaged install
 - The uninstaller resets the desktop count to `1`
@@ -860,13 +1010,13 @@ A file an older version left at `~/.config/caelestia/` because it ignored `XDG_C
 
 If `keyd` is active and manages Meta+1..5, the tweak script skips KWin bindings for those combos to avoid conflicts.
 
-### 5.5 Keep Awake Comes Back After a Restart — How to Turn It Off for Good
+### 5.5 Keep Awake Comes Back After a Restart: How to Turn It Off for Good
 
 "Keep awake" is stored outside the config, in
-`${XDG_RUNTIME_DIR:-/tmp/caelestia-$USER}/caelestia-keepawake.json`, because it is runtime state rather
+`${XDG_RUNTIME_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/run}/caelestia-keepawake.json`, because it is runtime state rather
 than a setting: the shell writes it on every toggle and reads it back on start, so restarting (or crashing
 and restarting) the shell does not quietly hand the machine back to the idle timers while a long build is
-running. The runtime directory is per boot, so a reboot or a new login starts with it off — an inhibitor
+running. The runtime directory is per boot, so a reboot or a new login starts with it off. An inhibitor
 that outlived a reboot would stop the machine from ever sleeping.
 
 ```bash
@@ -878,16 +1028,16 @@ rm -f "${XDG_RUNTIME_DIR:-/tmp/caelestia-$USER}/caelestia-keepawake.json"   # or
 ```
 
 The file stores the mode and the moment the hold ends, not the time left, so a hold set for an hour still
-has whatever was left of it after the shell restarts — it does not start over, and one whose moment passed
+has whatever was left of it after the shell restarts; it does not start over, and one whose moment passed
 while the shell was down comes back off.
 
 The inhibitor is a Wayland idle inhibitor, so it shows up in neither `systemd-inhibit --list` nor the power
 settings; only the shell knows about it.
 
 ### 5.6 The Proxy Page Changes Nothing for a Program
-*Nexus → Network → Proxy* writes `[Proxy Settings]` in `${XDG_CONFIG_HOME:-~/.config}/kioslaverc`,
-because that is the file KIO applications read — Plasma, Dolphin, Konsole and everything else
-built on KIO:
+*Nexus → Connections & Devices → Network → Proxy* writes `[Proxy Settings]` in `${XDG_CONFIG_HOME:-~/.config}/kioslaverc`,
+because that is the file KIO applications read (Plasma, Dolphin, Konsole and everything else
+built on KIO):
 
 ```bash
 python3 ~/.config/quickshell/caelestia/scripts/proxy.py --get
@@ -902,10 +1052,10 @@ leaves the old `kioslaverc` intact and says so on the page instead of emptying i
 
 ### 5.7 Toasts Appear in the Wrong Corner
 
-Toasts stack in one corner of the focused screen. *Nexus → Notifications → Toasts →
+Toasts stack in one corner of the focused screen. *Nexus → Services → Notifications → Toasts →
 Corner* offers **automatic**, top-left, top-right, bottom-left and bottom-right;
-**automatic** is the corner the shell has always used — the bottom, on the left when the
-bar runs along the bottom, and away from the bar when it runs along a side — so nothing
+**automatic** is the corner the shell has always used (the bottom, on the left when the
+bar runs along the bottom, and away from the bar when it runs along a side), so nothing
 moves until the row is changed. The reset button on the row deletes the key and hands the
 choice back to automatic.
 
@@ -926,8 +1076,13 @@ There are two classes of corner, and each has one owner:
 * **Cards and rows inside a surface** use `Tokens.rounding.*` (16 for a card, 28 for a
   grouped list, `full` for a pill). These follow the appearance rounding scale, so they
   move together when the scale changes.
+* **Application window corners** are drawn by the KDE-Rounded-Corners KWin effect in the same
+  rounding scale, using its `largeIncreased` token (20 by default). The effect's outline is
+  `m3primary` on the active window and `m3outlineVariant` on inactive windows. While the
+  effect is loaded, Darkly's own `RoundedCorners` is turned off so the two do not stack; it
+  returns when the effect is disabled, unavailable, or uninstalled.
 
-Anything that is its own surface — the bar island when *islands* is on — keeps a token
+Anything that is its own surface (the bar island when *islands* is on) keeps a token
 radius, because there is no frame around it to line up with.
 
 ## 6. Network & Proxy Issues
@@ -946,7 +1101,7 @@ The submodule `src/dots` is critical. If it cannot be fetched:
 
 Step 02a checks the submodule has content and fetches it again by other means before reporting this: a normal update, then a sync of the recorded URL followed by another update, then a forced update, and finally a plain clone of the URL `.gitmodules` records. So this message means all four were attempted and every one failed, which is usually a network that cannot reach GitHub or a checkout that cannot be written to.
 
-This is a **hard failure** - the installer cannot proceed past config deployment. Fetch it by hand and re-run the step:
+This is a hard failure: the installer cannot proceed past config deployment. Fetch it by hand and re-run the step:
 
 ```bash
 git -C ~/caelestia-kde submodule update --init --recursive src/dots
@@ -973,33 +1128,27 @@ export ALL_PROXY=http://proxy:port
 
 ### 6.4 The Wi-Fi Icon Never Shows Full Strength
 
-The bar reads the link's signal from the driver (`iw dev <interface> link`), not from
+The bar reads the link's signal from the kernel's `/proc/net/wireless` table, not from
 NetworkManager, because the two disagree:
 
 ```bash
 nmcli -t -f IN-USE,SIGNAL,SSID device wifi list | grep '^\*'   # NetworkManager's view
-iw dev wlan0 link | grep signal                                 # the driver's view
+cat /proc/net/wireless                                          # the driver's view
 ```
 
 NetworkManager publishes the strength of the *associated* access point as a snapshot
 taken when that BSS was last scanned. On a 6 GHz link that snapshot can read far lower
-than the link really is — a station 40 cm from the router at -45 dBm was published as
+than the link really is: a station 40 cm from the router at -45 dBm was published as
 73 %, and 73 % is a three-bar icon. The same SSID's 2.4 GHz radio usually reads 100 %,
 which is what makes the icon look wrong: that is a different BSSID on a different band.
 
 So the icon now follows the driver: -50 dBm and better is full, -100 dBm and worse is
 empty, linear in between. If the driver cannot answer, the shell falls back to
-NetworkManager's percentage — that is also what the first second after the shell starts
+NetworkManager's percentage; that is also what the first second after the shell starts
 shows, before the first reading lands.
 
-The installer ships `iw` with the other utility packages, so a fresh install needs
-nothing. An install made before it did keeps working, on the old percentage:
-
-```bash
-sudo pacman -S iw      # Arch
-sudo dnf install iw    # Fedora
-sudo apt install iw    # Debian / Ubuntu
-```
+The shell reads the proc table directly, so no extra tool is needed for a fresh or
+existing install.
 
 A connection whose link quality is genuinely poor still shows fewer bars, and so does a
 roaming client sitting on a weak radio of a strong network.
@@ -1008,7 +1157,9 @@ roaming client sitting on a weak radio of a strong network.
 
 ### 7.1 Legacy qs-kwin-bridge Service
 
-The old `qs-kwin-bridge` Python daemon is now **disabled** in favor of native C++ plugins. If you see it running:
+Run `caelestia doctor` and look at the `kde.legacy-services` check.
+
+The old `qs-kwin-bridge` Python daemon is now disabled in favor of native C++ plugins. If you see it running:
 ```bash
 systemctl --user disable --now qs-kwin-bridge.service
 ```
@@ -1020,6 +1171,8 @@ The recording patch restarts `plasma-xdg-desktop-portal-kde` before each recordi
 - The user's systemd session is in a bad state
 
 ### 7.3 ydotoold (On-Screen Keyboard)
+
+Run `caelestia doctor` and look at the `services.ydotoold` check.
 
 `ydotoold` needs access to `/dev/uinput`. The installer writes
 `/etc/udev/rules.d/70-uinput.rules`, which tags the device for the active session
@@ -1037,7 +1190,7 @@ takes effect on your next login.
 
 ### 7.4 Krohnkite Tiling Disabled on Uninstall
 
-The uninstaller disables `krohnkiteEnabled` in `kwinrc`. If you don't have the Krohnkite KWin script installed, this setting is simply ignored.
+The uninstaller disables `krohnkiteEnabled` in `kwinrc`. If you don't have the Krohnkite KWin script installed, this setting is ignored.
 
 ### 7.5 KWin Script Injection Fails
 
@@ -1108,8 +1261,8 @@ there, so an install made with `SDDM_THEME_VARIANT=mini` stays on mini.
 **The login screen hangs, or the greeter crash-loops:**
 
 SDDM 0.21 and newer run the greeter binary the theme asks for: `QtVersion=6` in the
-theme's `metadata.desktop` runs `sddm-greeter-qt6`, and any other value - the key
-being absent included - runs the Qt 5 greeter. Arch and CachyOS build that greeter
+theme's `metadata.desktop` runs `sddm-greeter-qt6`, and any other value (the key
+being absent included) runs the Qt 5 greeter. Arch and CachyOS build that greeter
 into the `sddm` package with `qt5-declarative` only an optional dependency, so it
 dies on `libQt5Quick.so.5: cannot open shared object file` with exit code 127, and
 SDDM respawns it instead of drawing a login screen. Caelestia's theme is Qt 6, and
@@ -1221,13 +1374,13 @@ connects to the address it resolves, so a phone on mobile data, on another Wi-Fi
 network, or on the same SSID behind AP/client isolation never reaches it, and a VPN on
 this machine resolves the name to an address the other device cannot route. Nothing
 here can see the other device's network, so the shell cannot tell those apart from
-something broken on this machine — and discovery over Bluetooth survives the wrong
+something broken on this machine. Discovery over Bluetooth survives the wrong
 network, which is why a device that cannot be reached still appears in the list.
 
 Sending works and receiving does not: the other device is visible and asks to send,
 but no incoming-file notification appears and the transfer times out. Two things
 outside the shell have to be true for an incoming connection to arrive, and both fail
-silently from the shell's side — a connection that is never allowed looks exactly like
+silently from the shell's side. A connection that is never allowed looks exactly like
 a device that never tried.
 
 The first is the Avahi daemon. It carries the mDNS advertisement a nearby device
@@ -1245,7 +1398,7 @@ behind the user's back. There, the first time Quick Share is switched on the she
 checks the system through
 `/usr/lib/caelestia/scripts/quickshare_setup.sh --status`, and if something is missing
 asks through `pkexec` to put it right. The same helper is behind **Quick Share setup**
-on the Quick Share settings page (Nexus → Services → Quick Share), which is the way
+on the Quick Share settings page (Nexus → Connections & Devices → Quick Share), which is the way
 back if the check was declined, if the firewall changed later, or if the report reads
 `SETUP=unknown` because the rule set cannot be read without root. The row says what it
 knows: where the report cannot see the port, it reports that the port could not be
@@ -1256,7 +1409,7 @@ in the user's home, and `pkexec` given a file the user can rewrite would run the
 rewrite as root, so `scripts/08-build-shell.sh` installs the two helpers it elevates
 (`quickshare_setup.sh` and `ollama_setup.sh`) into `/usr/lib/caelestia/scripts/` as
 root's own. The shell only ever elevates a copy root owns and nobody else can write,
-and says the helper is missing — with a reinstall as the remedy — when there is none.
+and says the helper is missing (with a reinstall as the remedy) when there is none.
 An existing checkout that has not been reinstalled since this changed reads the same
 way: run `update.sh`, or the installer, once.
 
@@ -1281,7 +1434,7 @@ sudo /usr/lib/caelestia/scripts/quickshare_setup.sh --port 65000
 It is idempotent: it enables and starts `avahi-daemon.service` (falling back to
 `avahi-daemon.socket`, which is what Debian uses) and adds the transfer port plus mDNS
 to whichever of firewalld or ufw is running. What it does not touch is a hand-rolled
-`nftables` or `iptables` rule set, which is invisible without root — those have to
+`nftables` or `iptables` rule set, which is invisible without root. Those have to
 allow inbound TCP 65000 and UDP 5353 themselves. Equivalently, by manager:
 
 ```bash
@@ -1304,7 +1457,7 @@ Sending: both devices now show a four-digit code, and the sending side will not 
 until you confirm that the two match. The code is derived from the handshake itself, so
 a device that relayed the connection between two others ends up with a different code
 on each end, which is the point of comparing them. Decline the prompt if the code on
-the receiving device is not the one shown here — that is a device in the middle, not the
+the receiving device is not the one shown here; that is a device in the middle, not the
 one you picked. Nothing leaves the machine before you confirm, and a request left
 unanswered is dropped after two minutes.
 
@@ -1325,7 +1478,7 @@ Widgets**, then right-click the visualizer and choose **Configure**.
 
 ### 7.10 skwd-wall
 
-`skwd-wall-v2` renders animated and video wallpapers. Without it, the shell falls back to its own wallpaper engine and the skwd-specific settings (tags, filters, effect pipelines) are unavailable. Installation is automatic; if that fails, see [liixini/skwd-wall](https://github.com/liixini/skwd-wall).
+`skwd-wall-v2` renders animated and video wallpapers. Without it, the shell falls back to its own wallpaper engine and the skwd-specific settings (tags, filters, effect pipelines) are unavailable. Installation is automatic on Arch and Fedora; Debian has no upstream package and keeps the built-in wallpaper engine. If automatic installation fails, see [liixini/skwd-wall](https://github.com/liixini/skwd-wall).
 
 The shell treats the engine as present when the `skwd-walld` user service is active:
 
@@ -1339,31 +1492,88 @@ The service can take more than one restart to register after the first install. 
 skwd-wall-v2
 ```
 
+Each wallpaper is painted from a renderer process (`skwd-wall-still` for an image,
+`skwd-wall-vk` for a video) that the daemon starts and plasmashell reads frames from. Nothing
+restarts one that exits, so the shell watches for it while this engine owns the desktop and
+re-applies the wallpaper when it is gone; see [3.23](#323-the-desktop-wallpaper-goes-black).
+
+Drawing transitions are installed and enabled for the bundled `caelestia-digital`
+wallpaper pack by default: the installer adds `skwd-drawing-model` and the exported
+config enables automatic preparation for those files only (`drawing.autoPrepare` with
+per-wallpaper `drawing.wallpapers` entries). Preparation runs once per wallpaper in the
+background after the pack and daemon are ready; unprepared wallpapers use the ordinary
+transition. The exported defaults use a 1.2 s Drawing transition at 30 fps
+(`drawing.durationMs` and `transition.fps`) so the CPU-rendered prelude finishes on time.
+
+The exported config also installs `skwd-paper-v2-compat.sh` under
+`${XDG_CONFIG_HOME:-$HOME/.config}/caelestia/`, points `paths.paperBin` at it, and builds a
+small Vulkan layer under `caelestia/skwd-gpu-stream/` when a C compiler is available.
+`skwd-paper-plasma` 1.0.0-beta.29 exports its transition frames as OPAQUE_FD Vulkan images
+and imports them into OpenGL through `GL_EXT_memory_object_fd`. On Intel Gen20+ GPUs (Arc
+B-series and newer, `xe` driver) Mesa's Vulkan and OpenGL drivers choose different memory
+tilings for that image, which renders a block mosaic during the Drawing transition. The
+wrapper loads the layer for static wallpapers on those GPUs so the tilings match and keeps
+the GPU frame stream at full resolution. Everywhere else, or when the layer was not built,
+static wallpapers use the CPU frame stream: empty GPU UUID variables are stripped and shared
+multi-output transitions are capped at a 1280 px long edge (`SKWD_COMPAT_STREAM_MAX_EDGE`
+overrides it) so CPU frame uploads stay smooth at 30 fps, while single-output transitions
+and the settled still use full resolution. Video wallpapers keep the GPU stream.
+`SKWD_COMPAT_GPU_STREAM=0` forces the CPU fallback. If Drawing looks boxy or skips entirely,
+check that `paths.paperBin` still points at that wrapper and that
+`caelestia/skwd-gpu-stream/libskwd_gpu_stream.so` exists.
+
+To change the style or disable it, open **skwd-wall Settings → Transitions → Drawing
+transitions**.
+
 ## 8. Post-Install Issues
 
 ### 8.1 Shell Not Visible After Install
 
-The shell only runs at **next login**. After the summary screen, the installer asks: *"Would you like to log out now? (y/N)"*
+The shell only runs at next login. The installer's result screen offers **O** to log out now, or you can log out yourself (`Super+Ctrl+Q` or the KDE menu).
 
 If you chose not to log out:
 1. Log out manually (`Super+Ctrl+Q` or KDE menu → Leave → Log Out)
 2. Log back in
 3. If the shell still doesn't appear, run: `caelestia shell -d`
 
-### 8.2 Installer Exited Prematurely (Marker Check)
+### 8.2 Installer Exit Codes and Logs
 
-The outer `setup.sh` wrapper checks if `[installer] done (success)` appears in stderr:
+`scripts/setup.sh` maps the installer's exit code to a diagnostic. It no longer greps stderr for a success marker.
 
-| Condition | Warning |
+| Exit code | Meaning |
 |---|---|
-| Exit 0 but elapsed < 3 seconds without marker | **"INSTALLER EXITED PREMATURELY"** |
-| Exit 0 but elapsed > 3 seconds without marker | **"INSTALLER EXITED UNEXPECTEDLY"** |
+| `0` | Success |
+| `2` | Usage, config, or corrupt bundle data |
+| `3` | A prerequisite check was not met |
+| `4` | Administrator authorization failed or was cancelled |
+| `5` | Cancelled by the user |
+| `6` | Completed with skipped or ignored steps |
+| `7` | A step failed |
+| `128+N` | Terminated by signal `N` (for example `130` for SIGINT) |
 
-### 8.3 CONFIRM_ARG Behavior
+Every run writes a log under `${XDG_CACHE_HOME:-$HOME/.cache}/caelestia-kde/logs/` and updates `latest.log` beside it. The previous log is not overwritten. On failure the run keeps `progress.json` (unless the run completed) so the next launch offers **Resume**; answers are kept in `~/.config/caelestia-kde/answers.json` and `install.env`.
 
-The configuration menu sets `CONFIRM_ARG` as `true`/`false`. The installer converts it per-script context:
-- Some scripts use `-n "$CONFIRM_ARG"` (non-empty = auto-confirm)
-- The installer writes an `[installer] done (success)` marker line to its stderr log, and `setup.sh` greps that log for it to decide whether the install succeeded (see `scripts/setup.sh`).
+### 8.3 Installer TUI Controls, Modes, and Automation
+
+**Global keys:** `↑/↓` or `j/k` move, `Enter`/`Space` select or toggle, `←/→` change a select, `Tab`/`Shift+Tab` move between questions, `Esc` goes back, `1–9` jump to an item, `D` shows or hides details on the system check and review screens, `?`/`F1` opens help, `L` opens the full log, `Ctrl+L` redraws, `Ctrl+T` toggles Rich/Basic rendering, `Ctrl+Z` suspends, and `Ctrl+C` cancels (with a choice to stop after the current step or stop now).
+
+**Terminal modes:** Rich uses Unicode and color with graceful fallback from truecolor to 256-color to 16-color to none. Basic uses ASCII and monochrome. Plain (`--plain`) is a line-oriented text mode for screen readers and serial/remote sessions. `NO_COLOR`, `TERM=dumb`, `--no-color`, `--ascii`, and `--unicode` are respected. The minimum interactive size is 80×24.
+
+**Privilege routes:** cached sudo is used without prompting. Otherwise the installer offers password entry, a fingerprint reader when sudo's PAM stack includes `pam_fprintd.so`, an askpass helper when available, or `sudo -v` in the terminal. Passwords are never written to disk or passed as flags; failed attempts do not end the run, and the screen warns using faillock's remaining-attempt count.
+
+**Non-interactive examples:**
+
+```bash
+caelestia-install --dry-run                 # validate and print the plan
+caelestia-install --preset minimal --yes    # run with a preset (needs sudo/askpass)
+caelestia-install --config answers.json --json --yes
+caelestia-install --action uninstall --dry-run
+caelestia-install --demo                    # full interactive flow, simulated steps, no changes
+```
+
+Options include `--preset recommended|minimal|custom`, `--config`, `--save-config`, `--set ID=value`, `--yes`, `--no-input`, `--dry-run`, `--demo`, `--json`, `--plain`, `--no-color`, `--ascii`, `--unicode`, `--basic`, `--rich`, `--debug`, `--log-file`, `--resume`, `--no-resume`, and `--force`. See `caelestia-install --help`.
+
+`--demo` runs the complete interactive install, update, or uninstall flow (plan, confirmation, progress, result) against simulated steps in an isolated temporary state directory. No packages, files, services, or configuration are changed, and logout is disabled. Set `CAELESTIA_DEMO_FAIL_STEP=<step-id>` or `CAELESTIA_DEMO_WARN_STEP=<step-id>` to preview the failure or warning paths.
 
 ### 8.4 Stale Lock Files
 
@@ -1374,7 +1584,7 @@ If the script is killed with **SIGKILL** (not SIGTERM), lock files may persist:
 | `${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/caelestia-$UID/setup.lock` | `setup.sh` |
 | `${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/caelestia-$UID/update.lock` | `update.sh` |
 
-**Always use Ctrl+C (SIGINT)** which is handled gracefully. Remove stale locks:
+Always use Ctrl+C (SIGINT), which is handled gracefully. Remove stale locks:
 ```bash
 rm -f "${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/caelestia-$UID/setup.lock"
 rm -f "${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/caelestia-$UID/update.lock"
@@ -1391,7 +1601,7 @@ rm -f "${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/caelestia-$UID/update.lock"
 ### 8.6 Installer Stops After a System Upgrade
 
 `00a-system-update.sh` upgrades the system first, and later steps compile and load the Caelestia
-KWin plugin into the session that is **already running**. If the upgrade replaced `kwin`,
+KWin plugin into the session that is already running. If the upgrade replaced `kwin`,
 `plasma-workspace`, `libplasma`, `qt6-base` or `qt6-declarative`, the live session still holds the
 old libraries in memory while the on-disk headers are new, so the installer stops and names the
 packages that moved:
@@ -1456,17 +1666,18 @@ asks for confirmation of its own. The button finds the script by looking where a
 checkout is expected, in this order:
 
 1. `$CAELESTIA_DIR/uninstall.sh`
-2. `~/caelestia-kde/uninstall.sh`
-3. `$(cat ~/.config/quickshell/caelestia/.checkout)/uninstall.sh`
+2. `$(cat ~/.config/quickshell/caelestia/.checkout)/uninstall.sh`
+3. `~/caelestia-kde/uninstall.sh`
 4. `~/.config/caelestia-update/repo/uninstall.sh`
 5. `~/.cache/caelestia-update-repo/uninstall.sh`
 
-The third is the checkout the running shell was installed from, recorded by the
-installer. It is what makes a clone that is not named `~/caelestia-kde` - a manual
-`git clone` anywhere else - still uninstallable from here; reinstall or update once
-for an install that predates that recording. It is tried after `~/caelestia-kde`
-because that is where an install's backups live, and the uninstaller restores from
-its own checkout's `backups/`.
+The second is the checkout the running shell was installed from, recorded by the
+installer, so the current script is used even after an update moved the install to the
+updater's clone. The uninstaller looks for backups in this checkout, `~/caelestia-kde`
+and the recorded checkout, so the pre-install snapshot is still found when the script
+runs from another checkout. Every candidate except `$CAELESTIA_DIR` must be a
+clone of this project; a package that owns the install takes precedence over any
+checkout, so a leftover clone cannot replace the package-manager command.
 
 A packaged install has no script, so the row names the command that removes it instead
 (`sudo pacman -Rns caelestia-kde`, or the `dnf`/`apt-get` equivalent).
@@ -1490,61 +1701,69 @@ The uninstaller uses state files (`shellrc/bashrc.state`, etc.) to determine whe
 
 ### 9.5 The Login Shell Is Not Changed Back
 
-The installer only changes the login shell to `fish` when it can record the previous one in `backups/YYYYMMDD_HHMMSS/previous_shell.txt`. The uninstaller only reverses that with the same file. With no backup there is no record that the shell was ever changed, so it is left exactly as it is and the run reports:
+The installer records the previous login shell in `backups/YYYYMMDD_HHMMSS/previous_shell.txt`
+and in `~/.config/caelestia/previous_shell.txt`. The uninstaller reverts the login shell
+even when you choose not to restore a backup, using the selected backup, the durable
+record, or a pre-install snapshot found in `~/caelestia-kde/backups`. Only when none of
+those holds a recorded shell is it left as it is, and the run reports:
 
-> *"No shell backup was recorded, so the login shell (/usr/bin/fish) is left as it is."*
+> *"No previous login shell was recorded, so the login shell (/usr/bin/zsh) is left as it is."*
+
+Konsole profiles the installer created or changed are undone the same way; a backup that
+was taken from an already themed desktop is marked `[caelestia state]` and is never chosen
+as the default restore point.
 
 ### 9.6 Package Removal Leaves Dependencies
 
-Package removal is optional. It uses `yay -Rns` / `dnf remove` which does NOT remove:
-- Dependencies pulled in automatically (unless `-s` handles them)
+Package removal is optional. It uses `yay -Rns` / `dnf remove`, which leave behind:
+- Dependencies another installed package still needs
 - Packages installed outside the defined lists
 - `base-devel` or build tools that existed before install
 
-### 9.6 Legacy Input Group Membership
+### 9.7 Legacy Input Group Membership
 
 Installs from before the `/dev/uinput` rule moved to `TAG+="uaccess"` added the
 user to the `input` group. The installer removes that membership when it finds the
 old `/etc/udev/rules.d/80-uinput.rules`, and the uninstaller runs
 `sudo gpasswd -d $USER input`. Either way it takes effect on next login.
 
-### 9.7 What the Uninstaller Keeps
+### 9.8 What the Uninstaller Keeps
 
 The uninstaller removes the install and its last traces, but keeps what is the
 user's own:
 
-- `~/.config/caelestia/shell.json`, `keybinds.json` and `cli.json` - the shell's
+- `~/.config/caelestia/shell.json`, `keybinds.json` and `cli.json`: the shell's
   settings, so a reinstall keeps them. `stolen-shortcuts.json` and
   `stolen-screen-edges.json` are removed: they are crash recovery that only the
   running shell can act on, and with the shell gone they would strand the KDE
   shortcuts it took.
-- `~/.config/caelestia-update/` and `~/.cache/caelestia-update-repo` - the updater's
+- `~/.config/caelestia-update/` and `~/.cache/caelestia-update-repo`: the updater's
   checkout and cache. Remove them yourself with the command in [10.1](#101-fixing-caelestia-updater-recommended).
 
 ## 10. Update Issues
 
 ### 10.1 Fixing caelestia updater (Recommended)
 
-By deleting the build cache and the update checker cache:
+Delete the build cache and the update checker cache:
 
 ```bash
 rm -rf ~/.config/caelestia-update/repo ~/.cache/caelestia-update-repo
 ```
 
-**Note:** This will have the updater clone the repo again which takes time according to your internet speed. Hence, the logs might seem stuck or tell you to restart the process, but just wait for it to finish.
+**Note:** The updater clones the repo again, which takes time depending on your internet speed. The logs may seem stuck or ask you to restart the process; wait for it to finish.
 
 ### 10.2 Using update.sh
 
-You can simply run `bash update.sh` in the cloned repo folder (~/caelestia-kde) to update to latest version.
+Run `bash update.sh` in the cloned repo folder (~/caelestia-kde) to update to the latest version.
 
 ### 10.3 Install latest version from repo
 
-Run the following command to simply install the latest shell using installer.
+Install the latest shell with the installer:
 ```bash
 curl -fsSL https://raw.githubusercontent.com/caelestia-kde/caelestia/main/install.sh | sh
 ```
 
-- If it gives an error due to already present `~/caelestia-kde` directory in your pc, then remove that directory first and then run the above command. **Make sure to copy the `backups/` folder somewhere and then put it back here after installation completes.**
+- If it gives an error because `~/caelestia-kde` already exists on your machine, remove that directory first and then run the above command. Make sure to copy the `backups/` folder somewhere and put it back after installation completes.
 
 ### 10.4 The Updates page says it could not check
 
@@ -1562,16 +1781,109 @@ git -C ~/.cache/caelestia-update-repo log --oneline -1 main
 
 A stale or broken clone is repaired by deleting it, as in
 [10.1](#101-fixing-caelestia-updater-recommended). The check runs again the next
-time the page is opened, or immediately with **Try again**.
+time the page is opened, or immediately with **Check again**.
 
 ### 10.5 Update checking is off
 
 With periodic checking off, the taskbar indicator stays hidden and the page
-answers a manual **Check** only. **Turn on** in the Updates page restores both,
-and the same switch lives under Panels → Taskbar → Update indicator, which opens
-the page for you when checking is off.
+answers a manual **Check again** only. **Turn on** in the Updates page restores
+both, and the same switch lives under Panels → Taskbar → Update indicator, which
+opens the page for you when checking is off. The **Automatic Updates** toggle
+under Details is the same switch.
+
+### 10.6 A release is out but the page says it is offered later
+
+The stable channel waits before offering a new release, so a freshly published
+tag has time to settle. The card names the date it becomes eligible; **Install
+now** installs it immediately. **Wait before offering a release** under Details
+sets the window (0, 2, 7 or 14 days). Security releases skip it.
+
+**Later** on an available update postpones it for a day; the deferral is
+remembered across restarts and only applies to the target it named.
+
+### 10.7 An update failed or was rolled back
+
+Every run records what happened in:
+
+```bash
+ls ~/.local/state/caelestia/
+cat ~/.local/state/caelestia/last-update      # status|label|code|needs_logout
+cat ~/.local/state/caelestia/update-log       # append-only history
+cat ~/.local/state/caelestia/verify           # status|check|timestamp
+```
+
+`caelestia-verify-install` checks the installed revision against
+`build-provenance.json`, the QML module and the plugin library after a build.
+When that check fails the updater restores the previous revision from
+`rollback-point`, records `rolled-back`, and restarts the shell. The card then
+reads **Previous version restored**; **Details** shows the check that failed. If
+the update never starts at all, the card offers **Run in terminal** and
+**Copy command** instead, and the backup under `~/.config/caelestia-update/backups`
+still holds the settings.
+
+### 10.8 Which build am I on
+
+The card below the status names the revision this shell is running: the channel, the
+short commit, what that commit changed, and when it was committed. **Copy hash** puts
+the full revision on the clipboard; **Compare** opens the whole diff on GitHub.
+
+```bash
+# What the shell believes it is running
+cat ~/.config/quickshell/caelestia/.current_commit
+
+# What was actually built into the installed files
+cat ~/.config/quickshell/caelestia/build-provenance.json | head -20
+```
+
+When those two disagree, the updater rolls back and the page says
+`Stopped at verification (provenance)`. **What changed** then lists the commits
+between your build and the newest one, with your build marked in the middle. Open a
+row for **Install this commit** and **View on GitHub**.
+
+If the card says **Newest known**, the last check could not reach GitHub. The revision
+it names is only as fresh as the last successful check beside it.
+
+**What changed** groups the list by day, marks the row where a release was cut, and folds
+each pull request into one row:
+
+```
+Reduce comment churn                      PR #1555 · 5 commits · 2 h ago
+restore dock context font metrics         fe848782cf · 2 h ago · Solanaceae   Fixed
+```
+
+Opening a merged row lists the commits that PR landed, the files it touched
+(`7 files · the bar, the dashboard`) and offers **View PR** and **View merge commit**.
+The line above the list counts what is in it: `62 changes since your build · 3 new,
+20 fixed, 39 other`. **Copy digest** puts that line and the visible rows on the
+clipboard.
+
+The list shows file names, not added and removed counts. The clone is
+`--filter=blob:none`, so counting lines would fetch file contents from GitHub for every
+row. File names come from the trees the clone already has.
 
 ## 11. Diagnostic Commands Reference
+
+### Shell Doctor
+
+```bash
+caelestia doctor                   # diagnose the shell and list findings
+caelestia doctor --verbose         # include evidence for every check
+caelestia doctor --category KDE    # run one category
+caelestia doctor --list            # list every check id
+caelestia doctor --json            # schema-1 report on stdout for scripts
+caelestia doctor --fix ID          # apply a shell-owned fix and re-check it
+caelestia doctor --auto-fix        # apply the safe automatic fixes
+caelestia doctor --auto-fix --dry-run  # show what auto-fix would change
+```
+
+Scans are read-only and never use the network. Exit codes: `0` healthy (or every requested fix
+resolved), `1` errors remain (or warnings with `--strict`), `2` usage or engine failure. Fixes
+are limited to shell-owned state: restart the shell, read or clear its flags, toggle a plugin,
+reset or reload a shell service, and remove invalid options from `shell.json` after writing a
+timestamped backup beside it. Packages, sudo-required operations and other external fixes are
+reported with a UI destination (config, folder, log or Nexus page) and a copyable command under
+the issue details. The shell runs the safe auto-fixes once after a start becomes healthy; set
+`CAELESTIA_DOCTOR_AUTOFIX=0` to opt out, and auto-fix is skipped in safe mode.
 
 ### System State Checks
 
@@ -1602,13 +1914,12 @@ kpackagetool6 --list -t Plasma/Wallpaper
 kreadconfig6 --file kscreenlockerrc --group Greeter --key WallpaperPlugin
 
 # View failed packages log
-cat $XDG_CACHE_HOME/caelestia-kde/failed_packages.txt 2>/dev/null
+cat ${XDG_CACHE_HOME:-$HOME/.cache}/caelestia-kde/failed_packages.txt 2>/dev/null
 
-# View installer build log
-cat /tmp/caelestia_build.log 2>/dev/null | tail -60
+# View the build log a failed build left behind
+cat ${TMPDIR:-/tmp}/caelestia-build.*.log 2>/dev/null | tail -60
 
-# View installer stderr log
-cat /tmp/caelestia_installer_err.log 2>/dev/null
+# The installer's stderr is printed when it exits non-zero, then deleted
 ```
 
 ### Network Diagnostics
@@ -1645,7 +1956,7 @@ systemctl --user restart plasma-plasmashell
 | No window thumbnails | `kbuildsycoca6 --noincremental && qdbus6 org.kde.KWin /KWin reconfigure` |
 | Git submodule error | `git submodule update --init --recursive src/dots` |
 | Colors not updating | Run `caelestia scheme set -n dynamic`, and check that `plasma-apply-colorscheme --list-schemes` names Matugen |
-| Installer compiles but flashes/exits | Check `/tmp/caelestia_installer_err.log` |
+| Installer compiles but flashes/exits | Re-run `setup.sh`; it prints the installer's stderr when it exits non-zero |
 | Recording not working | Verify `gpu-screen-recorder` is installed |
 | Screenshot not working | Verify `spectacle` is installed |
 | Krita/Inkscape crashes on copy/paste | `systemctl --user stop cliphist.service` stops the crash; update Caelestia so `wl-clip-persist` runs with the `--all-mime-type-regex` filter (see 3.9) |

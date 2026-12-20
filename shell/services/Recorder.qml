@@ -13,6 +13,9 @@ Singleton {
     readonly property alias running: props.running
     readonly property alias paused: props.paused
     readonly property alias elapsed: props.elapsed
+    // A gpu-screen-recorder this shell did not start (an instant replay buffer, or one
+    // launched from elsewhere) holds the capture session, so a recording cannot start.
+    property bool blocked: false
     readonly property bool probing: running || needsStart || needsStop || needsPause || _starting
     // Claimed by UI that is showing the recorder state, so the probe can poll
     // quickly while someone is watching it and slowly when nobody is.
@@ -26,6 +29,10 @@ Singleton {
     property bool _starting: false
 
     function start(extraArgs = []): void {
+        if (root.blocked) {
+            root.notifyBlocked();
+            return;
+        }
         needsStart = true;
         startArgs = extraArgs;
         _starting = true;
@@ -34,11 +41,19 @@ Singleton {
     }
 
     function startGif(): void {
+        if (root.blocked) {
+            root.notifyBlocked();
+            return;
+        }
         needsStart = true;
         startArgs = ["--gif"];
         _starting = true;
         startGrace.restart();
         checkProc.running = true;
+    }
+
+    function notifyBlocked(): void {
+        Quickshell.execDetached(["notify-send", "-a", "Caelestia Recorder", "-u", "normal", qsTr("Recording unavailable"), qsTr("gpu-screen-recorder is already running")]);
     }
 
     function stop(): void {
@@ -75,9 +90,28 @@ Singleton {
     Process {
         id: checkProc
 
-        command: ["pidof", "gpu-screen-recorder"]
+        // Exit code 0: a recording this shell started is live; 2: a gpu-screen-recorder
+        // this shell did not start is holding the capture session; 1: nothing is running.
+        // Only caelestia-record's own recording carries its IPC socket argument.
+        command: ["bash", "-c", `
+pids=$(pidof gpu-screen-recorder 2>/dev/null) || exit 1
+own=0
+foreign=0
+for pid in $pids; do
+    mapfile -d '' -t argv < "/proc/$pid/cmdline" 2>/dev/null || continue
+    if [[ "\${argv[*]}" == *caelestia-gsr.sock* ]]; then
+        own=1
+    else
+        foreign=1
+    fi
+done
+[ "$own" = 1 ] && exit 0
+[ "$foreign" = 1 ] && exit 2
+exit 1
+`]
         onExited: code => { // qmllint disable signal-handler-parameters
             let isRunning = (code === 0);
+            root.blocked = (code === 2);
 
             if (isRunning && !root._wasRunning) {
                 props.elapsed = 0;
@@ -104,7 +138,7 @@ Singleton {
                     Launch.exec([root.recordBin, "--pause"]);
                     props.paused = !props.paused;
                 }
-            } else if (root.needsStart) {
+            } else if (root.needsStart && !root.blocked) {
                 Launch.exec([root.recordBin, ...root.startArgs]);
             }
 
@@ -115,9 +149,6 @@ Singleton {
     }
 
     Timer {
-        // Half a second while something is waiting on the answer: the state
-        // changing under the pointer. Ten seconds is enough to notice a recording
-        // started or stopped outside the shell, and costs one `pidof` per tick.
         interval: root.probing || root.refCount > 0 ? 500 : 10000
         repeat: true
         running: true
@@ -129,8 +160,6 @@ Singleton {
         }
     }
 
-    // After a stop there is nothing left to poll quickly for; check once the
-    // recorder has had time to finalise instead of waiting for the slow tick.
     Timer {
         id: probeSoon
 

@@ -2,7 +2,7 @@ name: Test Dependencies
 
 on:
   schedule:
-    - cron: '0 0 * * 0'
+    - cron: '37 2 * * 0'
   workflow_dispatch:
     inputs:
       distro:
@@ -23,6 +23,7 @@ env:
   CAELESTIA_FORCE_BUILD_SHELL: "true"
   CONFIRM_ARG: "--noconfirm"
   INSTALL_FISH: "false"
+  INSTALL_ZSH: "true"
   INSTALL_PAPIRUS: "false"
   INSTALL_DARKLY: "true"
   INSTALL_VSCODE: "false"
@@ -32,15 +33,21 @@ env:
   INSTALL_TODOIST: "false"
   INSTALL_FIREFOX_THEME: "false"
 
-permissions:
-  contents: read
+permissions: {}
+
+concurrency:
+  group: test-dependencies-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   test-arch:
     name: Test Arch Linux
-    if: ${{ !inputs.distro || inputs.distro == 'all' || inputs.distro == 'arch' }}
-    runs-on: ubuntu-latest
-    container: archlinux:latest
+    if: ${{ github.repository == 'caelestia-kde/caelestia' && (!inputs.distro || inputs.distro == 'all' || inputs.distro == 'arch') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    container: archlinux:latest@sha256:41533ff3bb032b592d715e3b9cb77853bb2135778af096eb618cec6e80eac08c # archlinux:latest
     steps:
       - name: Prepare Arch Environment
         run: |
@@ -51,6 +58,7 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          persist-credentials: false
           submodules: recursive
       - name: Build Installer Binary
         run: |
@@ -70,21 +78,25 @@ jobs:
 
   test-fedora:
     name: Test Fedora
-    if: ${{ !inputs.distro || inputs.distro == 'all' || inputs.distro == 'fedora' }}
-    runs-on: ubuntu-latest
-    container: fedora:latest
+    if: ${{ github.repository == 'caelestia-kde/caelestia' && (!inputs.distro || inputs.distro == 'all' || inputs.distro == 'fedora') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    container: fedora:latest@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c # fedora:latest
     steps:
       - name: Prepare Fedora Environment
         run: dnf install -y git sudo python3 gcc-c++ cmake make nodejs
       - name: Checkout Code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          persist-credentials: false
           submodules: recursive
       - name: Build Installer Binary
         run: |
           mkdir -p installer/build && cd installer/build
           cmake -DCMAKE_BUILD_TYPE=Release ../tui
-          make -j$(nproc)
+          make -j"$(nproc)"
       - name: Run Installer Steps
         run: python3 .github/scripts/run_installer_steps.py
       - name: Verify Package Installation
@@ -97,9 +109,12 @@ jobs:
 
   test-ubuntu:
     name: Test Ubuntu
-    if: ${{ !inputs.distro || inputs.distro == 'all' || inputs.distro == 'ubuntu' }}
-    runs-on: ubuntu-latest
-    container: ubuntu:rolling
+    if: ${{ github.repository == 'caelestia-kde/caelestia' && (!inputs.distro || inputs.distro == 'all' || inputs.distro == 'ubuntu') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    container: ubuntu:rolling@sha256:29ac5e68db830ab61b7d77c1ffdb78c73f0631de88a5d77bf4399868f64f38dd # ubuntu:rolling
     steps:
       - name: Prepare Ubuntu Environment
         run: |
@@ -108,12 +123,13 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          persist-credentials: false
           submodules: recursive
       - name: Build Installer Binary
         run: |
           mkdir -p installer/build && cd installer/build
           cmake -DCMAKE_BUILD_TYPE=Release ../tui
-          make -j$(nproc)
+          make -j"$(nproc)"
       - name: Run Installer Steps
         run: python3 .github/scripts/run_installer_steps.py
       - name: Verify Package Installation

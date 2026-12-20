@@ -15,8 +15,6 @@ DOCK_LIST="$REPO_ROOT/shell/modules/sidebar/NotifDockList.qml"
 GROUP="$REPO_ROOT/shell/modules/sidebar/NotifGroup.qml"
 PAGE="$REPO_ROOT/shell/modules/nexus/pages/audio/NotificationSilencingPage.qml"
 
-# What a search looks at is pure, so it is executed rather than grepped: the script
-# below runs against notifquery.js with node's assert.
 check_notif_query() { check_js "$1" "$QUERY_JS" Query "$2"; }
 
 
@@ -38,15 +36,10 @@ test_muting_an_app_drops_what_it_already_sent() {
     assert_file_contains "$NOTIFS" 'root.list = root.list.filter(n => n.appName !== appName);' \
         "and drops what it already sent, or the next banner looks like the mute did not stick"
     assert_file_contains "$NOTIFS" 'for (const notif of dropped)' "closing them is what tells the sender"
-    # Closing is what uncounts a notification. Touching the counter here as well counted
-    # the same notification twice, and muting one app hid every other app's notifications.
     assert_not_contains "$mute_block" 'openCount' \
         "the unread count is moved by filing and closing, never by a caller patching it"
 }
 
-# A muted notification is answered, not filed: the sender gets its close, and the list,
-# the unread count and the sound never see it. Building a NotifData to dismiss it counted
-# a notification that was never filed, so each muted message ate someone else's unread.
 test_a_muted_notification_is_answered_and_never_filed() {
     local block muted_branch order
     block="$(sed -n '/onNotification: notif => {/,/^        }$/p' "$NOTIFS")"
@@ -72,9 +65,6 @@ test_the_popup_offers_the_mute() {
         "and mutes the application that sent it, not the shell"
 }
 
-# The filter has to reach every layer that decides what is drawn, or the search box
-# narrows nothing: the app list, the notifications inside each app, and the dock that
-# owns the query.
 test_the_search_reaches_the_list_it_narrows() {
     assert_file_contains "$NOTIFS" 'function matchesQuery(notif: NotifData, query: string): bool' \
         "one definition of what a search matches, over the type it matches"

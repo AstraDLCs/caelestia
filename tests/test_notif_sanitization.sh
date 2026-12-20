@@ -12,8 +12,6 @@ NOTIF_POPUP="$REPO_ROOT/shell/modules/notifications/Notification.qml"
 NOTIF_SIDEBAR="$REPO_ROOT/shell/modules/sidebar/Notif.qml"
 NOTIF_ACTIONS="$REPO_ROOT/shell/modules/sidebar/NotifActionList.qml"
 
-# Origin stripping is pure, so it is executed rather than grepped: the script
-# below runs against notifquery.js with node's assert.
 check_notif_query() { check_js "$1" "$NOTIF_QUERY" Query "$2"; }
 
 test_notif_data_defines_sanitization_invariants() {

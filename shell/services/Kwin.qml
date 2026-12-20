@@ -40,54 +40,82 @@ Singleton {
     readonly property alias devices: extras.devices
     property var monitorState: []
     property var _monitorCache: ({})
+    property string _cursorOutputName: ""
+    readonly property string screenNames: Quickshell.screens.map(s => s.name).join(",")
     property bool hadKeyboard: false
     property string lastSpecialWorkspace: ""
     readonly property var monitors: {
         const screens = [...Quickshell.screens];
-        const screenNames = screens.map(s => s.name);
+        const names = screens.map(s => s.name);
         const cachedNames = Object.keys(root._monitorCache);
-        const topologyChanged = cachedNames.length !== screenNames.length
-            || cachedNames.some(name => !screenNames.includes(name));
+        const topologyChanged = cachedNames.length !== names.length
+            || cachedNames.some(name => !names.includes(name));
 
         if (topologyChanged) {
             for (const name of cachedNames) {
-                if (!screenNames.includes(name))
+                if (!names.includes(name))
                     delete root._monitorCache[name];
             }
             for (let i = 0; i < screens.length; i++) {
                 if (!root._monitorCache[screens[i].name])
                     root._monitorCache[screens[i].name] = root.createMonitorMock(screens[i].name, i);
             }
+            if (!names.includes(root._cursorOutputName))
+                root._cursorOutputName = "";
         }
 
+        const focusedName = root.focusedOutputName();
         for (let i = 0; i < screens.length; i++) {
-            root._monitorCache[screens[i].name].id = i;
-            root._monitorCache[screens[i].name].focused = i === 0;
+            const m = root._monitorCache[screens[i].name];
+            m.id = i;
+            m.focused = screens[i].name === focusedName;
+            root.syncMonitorWorkspaces(m, screens[i].name);
         }
 
         return Object.values(root._monitorCache);
     }
     readonly property var focusedMonitor: {
         let _ = root.monitors;
-        const targetName = root.activeOutputName;
-
-        if (targetName) {
-            for (const key in root._monitorCache) {
-                if (root._monitorCache[key].name === targetName)
-                    return root._monitorCache[key];
-            }
-        }
-
-        for (const key in root._monitorCache) {
-            if (root._monitorCache[key].focused)
-                return root._monitorCache[key];
-        }
-
-        const keys = Object.keys(root._monitorCache);
-        return keys.length > 0 ? root._monitorCache[keys[0]] : null;
+        return root.monitorFor(root.screenForName(root.focusedOutputName()));
     }
 
     signal configReloaded
+
+    function focusedOutputName(): string {
+        if (root.hasScreen(root.activeOutputName))
+            return root.activeOutputName;
+        if (root.hasScreen(root._cursorOutputName))
+            return root._cursorOutputName;
+        return root.fallbackOutputName();
+    }
+
+    function hasScreen(name: string): bool {
+        return !!name && Quickshell.screens.some(s => s.name === name);
+    }
+
+    function screenForName(name: string): ShellScreen {
+        if (!name)
+            return null;
+        return Quickshell.screens.find(s => s.name === name) ?? null;
+    }
+
+    function fallbackOutputName(): string {
+        const sorted = Screens.screens;
+        return sorted.length > 0 ? sorted[0].name : (Quickshell.screens.length > 0 ? Quickshell.screens[0].name : "");
+    }
+
+    function refreshCursorOutputName(): void {
+        const name = root.cursorOutputName();
+        if (name && root.hasScreen(name))
+            root._cursorOutputName = name;
+    }
+
+    function syncMonitorWorkspaces(monitor: var, screenName: string): void {
+        const wsId = root.activeWorkspaceFor(screenName);
+        const ws = root.workspaces[wsId - 1] ?? null;
+        if (ws)
+            monitor.activeWorkspace = ws;
+    }
 
     function focusWindow(address: string): void {
         KWinActiveWindowBridge.focusWindow(address);
@@ -191,6 +219,16 @@ Singleton {
             : "";
     }
 
+    function workspaceOnOtherScreen(wsId: int, screenName: string): bool {
+        if (!screenName || wsId <= 0 || !root.activeByOutput)
+            return false;
+        for (const name in root.activeByOutput) {
+            if (name !== screenName && root.activeByOutput[name] === wsId)
+                return true;
+        }
+        return false;
+    }
+
     function isWindowOnWorkspace(win: var, wsTarget: var, includeAll: bool): bool {
         if (!win)
             return false;
@@ -290,7 +328,6 @@ Singleton {
         return false;
     }
 
-    /// Whether a window belongs to the application known by any of `names`.
     function windowMatchesApp(w: var, names: var): bool {
         return root.classNamesApp(w?.class ?? "", names);
     }
@@ -511,7 +548,6 @@ Singleton {
     }
 
     function monitorFor(screen: ShellScreen): var {
-        // the screen is null while its window is being torn down
         if (!screen)
             return null;
 
@@ -568,6 +604,9 @@ Singleton {
         hadKeyboard = kbLayoutFull.length > 0;
     }
     onWorkspacesChanged: root.refreshWindows()
+    onActiveOutputNameChanged: root.refreshCursorOutputName()
+    onScreenNamesChanged: root.refreshCursorOutputName()
+    Component.onCompleted: root.refreshCursorOutputName()
 
     IpcHandler {
         function refreshDevices(): void {

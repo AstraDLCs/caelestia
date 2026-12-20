@@ -12,12 +12,9 @@ import qs.services
 import qs.modules.launcher.services
 import qs.modules.nexus.common
 
-/// Picks the name a notification carries out of the installed applications, since that
-/// name is not something anyone should have to remember.
 PopupRow {
     id: root
 
-    /// The popup opens upwards, so it may only be as tall as the space the row leaves above itself.
     readonly property int bodyHeight: Math.min(Tokens.sizes.nexus.maxPopupHeight, Math.max(Math.round(y) - Tokens.padding.large, Tokens.sizes.nexus.minPopupHeight))
     readonly property string typed: root.filter.trim()
     readonly property var matches: {
@@ -66,6 +63,7 @@ PopupRow {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     model: root.matches
+                    reuseItems: true
 
                     delegate: StateLayer {
                         id: appRow

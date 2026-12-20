@@ -1,11 +1,6 @@
 #!/usr/bin/env bash
 # suite: fast
 #
-# The installer decides what may be installed with `sha256sum`, `cut`, `stat`, `tar`, `curl`
-# and `jq`. A source install puts the user's own bin directory first on PATH, so a lookup that
-# respects PATH lets a directory this user can write supply the answer: a digest that matches
-# whatever was downloaded, a release URL naming different content, or a file called root's
-# when it is not. These tests pin the lookup to the system directories.
 
 set -uo pipefail
 

@@ -196,8 +196,6 @@ Item {
                 else if (!file.isDir)
                     source = Quickshell.iconPath(file.mimeType.replace("/", "-"), "application-x-zerosize");
                 else if (root.dialog.cwd.length === 1) {
-                    // Match both the default English names and the localised XDG
-                    // user dir names (e.g. Descargas) to freedesktop folder icons.
                     const folderIcons = {
                         Desktop: "desktop",
                         Documents: "documents",

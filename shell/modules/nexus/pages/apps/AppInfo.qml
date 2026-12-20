@@ -6,6 +6,7 @@ import Quickshell
 import Quickshell.Widgets
 import Caelestia.Config
 import qs.components
+import qs.components.controls
 import qs.services
 import qs.utils
 import qs.modules.nexus.common
@@ -16,7 +17,7 @@ PageBase {
     readonly property DesktopEntry app: nState.selectedApp
     readonly property bool favouriteByRegex: app && Strings.testRegexPatterns(GlobalConfig.launcher.favouriteApps, app.id)
     readonly property bool hiddenByRegex: app && Strings.testRegexPatterns(GlobalConfig.launcher.hiddenApps, app.id)
-    readonly property bool pinnedToDockByRegex: app && DockManager.pinnedByPattern(app.id)
+    readonly property bool pinnedToDockByRegex: app && DockManager.pinnedByPattern(app.id, DockManager.configuredDock)
 
     onAppChanged: {
         if (!app)
@@ -30,7 +31,7 @@ PageBase {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.extraSmall / 2
+        spacing: Tokens.spacing.large
 
         RowLayout {
             Layout.fillWidth: true
@@ -66,117 +67,62 @@ PageBase {
             }
         }
 
-        SectionHeader {
-            first: true
-            text: qsTr("Taskbar & Dock")
-        }
+        SettingsSection {
+            title: qsTr("Taskbar & Dock")
 
-        ToggleRow {
-            first: true
-            last: true
-            text: qsTr("Pin to dock")
-            subtext: root.pinnedToDockByRegex ? qsTr("Matched by a regex in pinnedApps - edit the config file to change") : qsTr("Show on the dock even when not running")
-            enabled: !root.pinnedToDockByRegex
-            checked: root.app && DockManager.isPinned(root.app.id)
-            onToggled: {
-                if (!root.app?.id)
-                    return;
-                if (checked)
-                    DockManager.pinApp(root.app.id);
-                else
-                    DockManager.unpinApp(root.app.id);
+            ToggleRow {
+                text: qsTr("Pin to dock")
+                subtext: root.pinnedToDockByRegex ? qsTr("Pinned by a pattern instead of this switch") : qsTr("Show on the dock even when not running")
+                enabled: !root.pinnedToDockByRegex
+                checked: root.app && DockManager.isPinned(root.app.id, DockManager.configuredDock)
+                onToggled: {
+                    if (!root.app?.id)
+                        return;
+                    if (checked)
+                        DockManager.pinApp(root.app.id, DockManager.configuredDock);
+                    else
+                        DockManager.unpinApp(root.app.id, DockManager.configuredDock);
+                }
             }
         }
 
-        SectionHeader {
-            text: qsTr("Launcher")
-        }
+        SettingsSection {
+            title: qsTr("Launcher")
 
-        ToggleRow {
-            first: true
-            text: qsTr("Favorite")
-            subtext: root.favouriteByRegex ? qsTr("Matched by a regex in favouriteApps - edit the config file to change") : qsTr("Pin to the top of the launcher")
-            enabled: !root.favouriteByRegex
-            checked: root.app && Strings.testRegexList(GlobalConfig.launcher.favouriteApps, root.app.id)
-            onToggled: {
-                const apps = GlobalConfig.launcher.favouriteApps;
-                GlobalConfig.launcher.favouriteApps = checked ? [...apps, root.app.id] : apps.filter(a => a !== root.app.id);
+            ToggleRow {
+                text: qsTr("Favorite")
+                subtext: root.favouriteByRegex ? qsTr("Pinned by a pattern instead of this switch") : qsTr("Pin to the top of the launcher")
+                enabled: !root.favouriteByRegex
+                checked: root.app && Strings.testRegexList(GlobalConfig.launcher.favouriteApps, root.app.id)
+                onToggled: {
+                    const apps = GlobalConfig.launcher.favouriteApps;
+                    GlobalConfig.launcher.favouriteApps = checked ? [...apps, root.app.id] : apps.filter(a => a !== root.app.id);
+                }
+            }
+
+            ToggleRow {
+                text: qsTr("Hidden")
+                subtext: root.hiddenByRegex ? qsTr("Hidden by a pattern instead of this switch") : qsTr("Hide from the launcher")
+                enabled: !root.hiddenByRegex
+                checked: root.app && Strings.testRegexList(GlobalConfig.launcher.hiddenApps, root.app.id)
+                onToggled: {
+                    const apps = GlobalConfig.launcher.hiddenApps;
+                    GlobalConfig.launcher.hiddenApps = checked ? [...apps, root.app.id] : apps.filter(a => a !== root.app.id);
+                }
             }
         }
 
-        ToggleRow {
-            last: true
-            text: qsTr("Hidden")
-            subtext: root.hiddenByRegex ? qsTr("Matched by a regex in hiddenApps - edit the config file to change") : qsTr("Hide from the launcher")
-            enabled: !root.hiddenByRegex
-            checked: root.app && Strings.testRegexList(GlobalConfig.launcher.hiddenApps, root.app.id)
-            onToggled: {
-                const apps = GlobalConfig.launcher.hiddenApps;
-                GlobalConfig.launcher.hiddenApps = checked ? [...apps, root.app.id] : apps.filter(a => a !== root.app.id);
-            }
-        }
+        SettingsSection {
+            title: qsTr("Details")
 
-        SectionHeader {
-            text: qsTr("Details")
-        }
-
-        WrapInfoRow {
-            id: appId
-
-            first: true
-            label: qsTr("App ID")
-            value: root.app?.id ?? ""
-            labelComp.Layout.preferredWidth: Math.max(labelComp.implicitWidth, command.labelComp.implicitWidth)
-        }
-
-        WrapInfoRow {
-            id: command
-
-            last: true
-            label: qsTr("Command")
-            value: (root.app?.command ?? []).join(" ")
-            labelComp.Layout.preferredWidth: Math.max(labelComp.implicitWidth, appId.labelComp.implicitWidth)
-        }
-    }
-
-    component WrapInfoRow: ConnectedRect {
-        id: row
-
-        property alias label: label.text
-        property alias value: value.text
-        readonly property alias labelComp: label
-
-        Layout.fillWidth: true
-        implicitHeight: rowLayout.implicitHeight + rowLayout.anchors.margins * 2
-
-        RowLayout {
-            id: rowLayout
-
-            anchors.fill: parent
-            anchors.margins: Tokens.padding.medium
-            anchors.leftMargin: Tokens.padding.largeIncreased
-            anchors.rightMargin: Tokens.padding.largeIncreased
-            spacing: Tokens.spacing.medium
-
-            StyledText {
-                id: label
-
-                Layout.alignment: Qt.AlignTop
-                font: Tokens.font.body.small
+            SettingsRow {
+                label: qsTr("App ID")
+                subtext: root.app?.id ?? ""
             }
 
-            Item {
-                Layout.fillWidth: true
-            }
-
-            StyledText {
-                id: value
-
-                Layout.fillWidth: true
-                Layout.maximumWidth: implicitWidth + 1
-                color: Colours.palette.m3onSurfaceVariant
-                font: Tokens.font.body.small
-                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+            SettingsRow {
+                label: qsTr("Command")
+                subtext: (root.app?.command ?? []).join(" ")
             }
         }
     }

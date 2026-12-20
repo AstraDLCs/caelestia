@@ -4,13 +4,20 @@
       "id": "menu_packages",
       "type": "submenu",
       "title": "Packages",
-      "help": "Packages installed from your distribution's repositories and the AUR.",
+      "help": "Install packages from your distribution's repositories and the AUR.",
       "items": [
         {
           "id": "INSTALL_FISH",
           "type": "boolean",
           "title": "Fish shell",
-          "help": "Fish, with the Caelestia configuration.",
+          "help": "Fish with the Caelestia configuration.",
+          "default": false
+        },
+        {
+          "id": "INSTALL_ZSH",
+          "type": "boolean",
+          "title": "Zsh shell",
+          "help": "Zsh with the Caelestia configuration.",
           "default": true
         },
         {
@@ -31,7 +38,7 @@
           "id": "INSTALL_KVANTUM",
           "type": "boolean",
           "title": "Kvantum theme engine",
-          "help": "Kvantum, the Qt style engine the Caelestia look is built on.",
+          "help": "Caelestia uses the Kvantum Qt style engine.",
           "default": true
         },
         {
@@ -52,7 +59,7 @@
       "id": "menu_appearance",
       "type": "submenu",
       "title": "Appearance",
-      "help": "Desktop look and feel, applied during configuration.",
+      "help": "Choose the desktop theme. The installer applies it during setup.",
       "items": [
         {
           "id": "APPLY_DARKLY",
@@ -79,14 +86,14 @@
           "id": "INSTALL_SDDM",
           "type": "boolean",
           "title": "SDDM greeter theme",
-          "help": "Material You themed login screen with wallpaper and color sync.",
+          "help": "Install a Material You login screen with wallpaper and color sync.",
           "default": true
         },
         {
           "id": "SDDM_THEME_VARIANT",
           "type": "select",
           "title": "SDDM theme variant",
-          "help": "Full: clock, system info, quotes, avatar, blur effects. Mini: centered login card, clean and minimal.",
+          "help": "Full adds the clock, system info, quotes, avatar, and blur effects. Mini shows a centered login card.",
           "default": "full",
           "options": [
             "full",
@@ -104,14 +111,14 @@
       "id": "menu_shell",
       "type": "submenu",
       "title": "Shell",
-      "help": "The login shell, set during finalization.",
+      "help": "Choose the login shell for your user.",
       "items": [
         {
           "id": "DEFAULT_SHELL",
           "type": "select",
           "title": "Default shell",
-          "help": "The login shell Caelestia sets up.",
-          "default": "fish",
+          "help": "The installer sets this as your login shell.",
+          "default": "zsh",
           "options": [
             "bash",
             "zsh",
@@ -129,7 +136,7 @@
       "id": "menu_apps",
       "type": "submenu",
       "title": "Applications",
-      "help": "Theming for third-party apps. Only applies to the ones you turn on.",
+      "help": "Theme third-party apps. The installer themes the apps you turn on here.",
       "items": [
         {
           "id": "INSTALL_VSCODE",
@@ -149,28 +156,28 @@
           "id": "INSTALL_SPICETIFY",
           "type": "boolean",
           "title": "Spicetify",
-          "help": "Spotify theming through Spicetify.",
+          "help": "Theme Spotify with Spicetify.",
           "default": false
         },
         {
           "id": "INSTALL_DISCORD",
           "type": "boolean",
           "title": "Discord / Equibop",
-          "help": "The Caelestia look for Discord or Equibop.",
+          "help": "Apply the Caelestia theme to Discord or Equibop.",
           "default": false
         },
         {
           "id": "INSTALL_TODOIST",
           "type": "boolean",
           "title": "Todoist",
-          "help": "The Todoist AppImage.",
+          "help": "Install the Todoist AppImage.",
           "default": false
         },
         {
           "id": "INSTALL_FIREFOX_THEME",
           "type": "boolean",
           "title": "Firefox theming",
-          "help": "userChrome.css and user.js theming for Firefox.",
+          "help": "Install userChrome.css and user.js for Firefox.",
           "default": false
         },
         {
@@ -184,7 +191,7 @@
       "id": "menu_behavior",
       "type": "submenu",
       "title": "Installer options",
-      "help": "How the installer runs.",
+      "help": "Choose how the installer runs.",
       "items": [
         {
           "id": "REMOVE_CACHE",
@@ -211,7 +218,7 @@
       "id": "action_review",
       "type": "action",
       "title": "Review installation",
-      "help": "See every step, grouped by phase, before anything runs."
+      "help": "Review all steps before anything runs."
     }
   ]
 }

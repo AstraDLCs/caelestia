@@ -30,7 +30,6 @@ Singleton {
         root.evaluate();
     }
 
-    /// Quiet while sharing, held as its own reason so the user's switch stays theirs.
     function engageAutoDnd(): void {
         Notifs.setDndHold("stream", true);
     }

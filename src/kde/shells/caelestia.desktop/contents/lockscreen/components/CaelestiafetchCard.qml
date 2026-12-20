@@ -32,6 +32,12 @@ Rectangle {
         return "";
     }
 
+    function formatUptime(seconds) {
+        var h = Math.floor(seconds / 3600);
+        var m = Math.floor((seconds % 3600) / 60);
+        return h > 0 ? qsTr("%1 hours, %2 mins").arg(h).arg(m) : qsTr("%1 mins").arg(m);
+    }
+
     readonly property bool showLargeLogo: root.width >= (280 * root.centerScale)
 
     readonly property var fetchLines: {
@@ -45,7 +51,10 @@ Rectangle {
                 if (fetchInfo.os)     osStr   = fetchInfo.os;
                 if (fetchInfo.wm)     wmStr   = fetchInfo.wm;
                 if (fetchInfo.user)   userStr = fetchInfo.user;
-                if (fetchInfo.uptime) upStr   = fetchInfo.uptime;
+                if (typeof fetchInfo.uptimeSeconds === "number")
+                    upStr = root.formatUptime(fetchInfo.uptimeSeconds);
+                else if (fetchInfo.uptime)
+                    upStr = fetchInfo.uptime;
             } else if (Array.isArray(fetchInfo)) {
                 for (var i = 0; i < fetchInfo.length; i++) {
                     var item = fetchInfo[i];
@@ -54,9 +63,7 @@ Rectangle {
                     else if (item.type === "USER") userStr = item.result.name || userStr;
                     else if (item.type === "Uptime") {
                         var s = item.result.uptime > 1000000 ? Math.floor(item.result.uptime / 1000) : item.result.uptime;
-                        var h = Math.floor(s / 3600);
-                        var m = Math.floor((s % 3600) / 60);
-                        upStr = (h > 0 ? (h + " hours, ") : "") + m + " mins";
+                        upStr = root.formatUptime(s);
                     }
                 }
             }

@@ -2,25 +2,34 @@ Thanks for contributing! A few quick things help reviewers give you faster feedb
 
 ## What does this change?
 
-<!-- A sentence or two about what this PR does. -->
+Describe the change and why it is needed.
 
-## Screenshots (if UI change)
+## Related issue
 
-<!-- Drag and drop images here. -->
+Link the issue this addresses with a `Refs` reference. Closing keywords such as `Fixes` only take effect on the default branch, so `dev` PRs should link with `Refs` and the issue will be closed separately.
+
+For a pull request that depends on another PR, add a line such as `Depends on: #123` or `Blocked by: #123`. The `blocked: dependency` label is applied while #123 is open and removed automatically when it closes or merges.
+
+- [ ] No issue applies (small fix or maintenance)
 
 ## How did you test it?
 
-<!-- e.g. "Ran setup.sh on a fresh CachyOS install", "Tested the launcher with 50+ apps", etc. -->
+Describe how you verified the change. Include commands, environments or manual steps.
+
+## Screenshots (if UI change)
 
 ## Type
 
-- [ ] Bug fix
-- [ ] New feature
-- [ ] Config / theme
-- [ ] Docs
-- [ ] Refactor
+- [ ] Bug fix (`fix`)
+- [ ] New feature (`feat`)
+- [ ] Performance (`perf`)
+- [ ] Docs (`docs`)
+- [ ] Refactor (`refactor`)
+- [ ] Build / CI (`build`, `ci`, `test`, `chore`)
 - [ ] Other
 
-## Notes for reviewers
+## Breaking change
 
-<!-- Anything tricky, trade-offs you made, or context that helps review. Delete if empty. -->
+- [ ] This change breaks existing behavior
+
+## Notes for reviewers

@@ -12,8 +12,6 @@ import qs.services
 Singleton {
     id: root
 
-    // One name per application, never the shell's own capture: the indicator answers
-    // "is somebody else listening".
     readonly property var microphoneApps: {
         const names = [];
         for (const stream of Audio.captureStreams) {

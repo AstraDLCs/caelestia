@@ -9,20 +9,15 @@ import qs.components
 import qs.components.controls
 import qs.services
 
-// Now playing from the active MPRIS player, with transport controls.
 DesktopWidget {
     id: root
 
     readonly property var player: Players.active
     readonly property real progress: player?.length > 0 ? Math.min(1, (player.position % player.length) / player.length) : 0
     readonly property string artUrl: Players.getArtUrl(player)
-    // Artwork above the text when the card is taller than it is wide, or when that is
-    // what the widget was set to. A wide card always keeps the two side by side.
     readonly property bool vertical: root.height > root.width * 1.1 || (root.width <= root.height * 1.6 && cfg.layout === "vertical")
     readonly property bool artworkBackground: cfg.albumArtBackground && !!root.artUrl
 
-    // The card leaves the desktop to itself while nothing is playing, but only when
-    // asked: a widget that vanishes on its own is hard to find again.
     wantsHidden: cfg.hideWhenNoMedia && !root.player
 
     Timer {
@@ -40,8 +35,6 @@ DesktopWidget {
         font: Tokens.font.body.medium
     }
 
-    // The artwork behind everything else, blurred and dimmed so the title stays
-    // readable on any cover.
     StyledClippingRect {
         anchors.fill: parent
         visible: root.artworkBackground
@@ -152,7 +145,6 @@ DesktopWidget {
                     }
                 }
 
-                // Click or drag along the bar to seek.
                 MouseArea {
                     function seek(x: real): void {
                         if (root.player?.length > 0)

@@ -5,13 +5,8 @@ import QtQuick
 QtObject {
     id: root
 
-    // Background widgets declared by plugins through their metadata.json `backgroundWidgets`
-    // field. Each entry is normalised to:
-    // { id, name, z, componentUrl, pluginId }
     property var widgets: []
 
-    // Bumped on every change of `widgets`. Desktops follow it to reload their
-    // widget loaders, since a Repeater bound to a plain array keeps its delegates.
     property int revision: 0
 
     // Copy of `widgets` whose identity changes with `revision`, so a Repeater
@@ -47,7 +42,12 @@ QtObject {
     }
 
     function unregister(pluginId: string): void {
-        root.widgets = root.widgets.filter(widget => widget.pluginId !== pluginId);
+        const next = root.widgets.filter(widget => widget.pluginId !== pluginId);
+        // A plugin that registered nothing has nothing to take away, and the desktop's widgets
+        // are not built again for a change that did not happen to them.
+        if (next.length === root.widgets.length)
+            return;
+        root.widgets = next;
         root.revision++;
     }
 

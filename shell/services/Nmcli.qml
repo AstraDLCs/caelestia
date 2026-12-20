@@ -6,10 +6,8 @@ import Quickshell
 import Caelestia
 import Caelestia.Config
 import Caelestia.Services
+import qs.services
 
-/// Adapter over the C++ NmQt (NetworkManagerQt/D-Bus) singleton.
-/// Forwards the QML-facing network API to the D-Bus backend and keeps the
-/// AccessPoint/SavedProfile/EthernetDevice object models rebuilt in sync.
 Singleton {
     id: root
 
@@ -46,6 +44,9 @@ Singleton {
 
     readonly property list<AccessPoint> networks: __networks
     property list<AccessPoint> __networks: []
+
+    readonly property int networkGrace: 120000
+    property var missingSince: ({})
 
     property AccessPoint active: null
 
@@ -88,18 +89,19 @@ Singleton {
         const rawList = NmQt.networks;
         const newList = [];
         const oldMap = new Map();
+        const now = Date.now();
+        const missingSince = {};
 
         for (let i = 0; i < __networks.length; i++) {
             const ap = __networks[i];
             if (ap && ap.ssid) {
-                const key = ap.bssid || ap.ssid;
-                oldMap.set(key, ap);
+                oldMap.set(ap.ssid, ap);
             }
         }
 
         for (let i = 0; i < rawList.length; i++) {
             const raw = rawList[i];
-            const key = raw.bssid || raw.ssid;
+            const key = raw.ssid;
             const existing = oldMap.get(key);
             if (existing) {
                 existing.lastIpcObject = raw;
@@ -110,10 +112,17 @@ Singleton {
             }
         }
 
-        oldMap.forEach(ap => {
-            ap.destroy();
+        oldMap.forEach((ap, key) => {
+            const since = root.missingSince[key] ?? now;
+            if (root.wifiEnabled && now - since < root.networkGrace) {
+                missingSince[key] = since;
+                newList.push(ap);
+            } else {
+                ap.destroy();
+            }
         });
 
+        root.missingSince = missingSince;
         root.__networks = newList;
     }
 
@@ -190,7 +199,7 @@ Singleton {
     function disconnectFromNetwork(): void { NmQt.disconnectFromNetwork(); }
 
     function rescanWifi(): void { NmQt.rescanWifi(); }
-    function enableWifi(enabled: bool, callback: var): void { NmQt.enableWifi(enabled, callback); }
+    function enableWifi(enabled: bool, callback: var): void { Radios.setWifiEnabled(enabled, callback); }
     function toggleWifi(callback: var): void { NmQt.toggleWifi(callback); }
 
     function getWirelessDeviceDetails(interfaceName: string, callback: var): void {

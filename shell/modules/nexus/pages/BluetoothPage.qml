@@ -15,7 +15,7 @@ PageBase {
     id: root
 
     readonly property BluetoothAdapter adapter: Bluetooth.defaultAdapter // qmllint disable unresolved-type
-    readonly property bool btEnabled: adapter?.enabled ?? false
+    readonly property bool btEnabled: Radios.bluetoothEnabled
 
     title: qsTr("Bluetooth")
 
@@ -23,227 +23,230 @@ PageBase {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.extraSmall / 2
+        spacing: Tokens.spacing.large
 
-        SectionHeader {
-            first: true
-            text: qsTr("Connected Devices")
-        }
+        SettingsSection {
+            title: qsTr("Connected Devices")
 
-        ToggleRow {
-            first: true
-            text: qsTr("Bluetooth")
-            font: Tokens.font.body.medium
-            horizontalPadding: Tokens.padding.largeIncreased
-            checked: root.btEnabled
-            onToggled: {
-                if (root.adapter)
-                    root.adapter.enabled = checked;
-            }
-        }
-
-        ItemList {
-            id: savedList
-
-            showList: root.btEnabled
-            placeholderIcon: root.btEnabled ? "devices_other" : "bluetooth_disabled"
-            placeholderText: root.btEnabled ? qsTr("No saved devices") : qsTr("Bluetooth disabled")
-
-            model: ScriptModel {
-                values: Bluetooth.devices.values.filter(d => d.paired || (d.connected && !d.pairing)).sort((a, b) => (b.connected - a.connected) || (Number(!a.deviceName) - Number(!b.deviceName)) || a.name.localeCompare(b.name)) // qmllint disable unresolved-type
+            ToggleRow {
+                text: qsTr("Bluetooth")
+                font: Tokens.font.body.medium
+                horizontalPadding: Tokens.padding.largeIncreased
+                checked: root.btEnabled
+                onToggled: Radios.setBluetoothEnabled(checked)
             }
 
-            delegate: StyledRect {
-                id: device
+            ItemList {
+                id: savedList
 
-                required property BluetoothDevice modelData
-                readonly property bool connected: modelData && modelData.state === BluetoothDeviceState.Connected // qmllint disable unresolved-type
-                readonly property bool loading: modelData && (modelData.state === BluetoothDeviceState.Connecting || modelData.state === BluetoothDeviceState.Disconnecting) // qmllint disable unresolved-type
-                property real textOpacity: loading ? 0.5 : 1
+                showList: root.btEnabled
+                placeholderIcon: root.btEnabled ? "devices_other" : "bluetooth_disabled"
+                placeholderText: root.btEnabled ? qsTr("No saved devices") : qsTr("Bluetooth disabled")
 
-                anchors.left: savedList.list.contentItem.left
-                anchors.right: savedList.list.contentItem.right
-                implicitHeight: deviceLayout.implicitHeight + deviceLayout.anchors.margins * 2
-                radius: Tokens.rounding.extraSmall
-                color: "transparent"
-
-                Behavior on textOpacity {
-                    Anim {
-                        type: Anim.DefaultEffects
-                    }
+                model: ScriptModel {
+                    values: Bluetooth.devices.values.filter(d => d.paired || (d.connected && !d.pairing)).sort((a, b) => (b.connected - a.connected) || (Number(!a.deviceName) - Number(!b.deviceName)) || a.name.localeCompare(b.name) || a.address.localeCompare(b.address)) // qmllint disable unresolved-type
                 }
 
-                StateLayer {
-                    disabled: device.loading
-                    onClicked: {
-                        if (!device.modelData || device.loading)
-                            return;
-                        device.modelData.connected = !device.connected;
+                delegate: StyledRect {
+                    id: device
+
+                    required property BluetoothDevice modelData
+                    readonly property bool connected: modelData && modelData.state === BluetoothDeviceState.Connected // qmllint disable unresolved-type
+                    readonly property bool loading: modelData && (modelData.state === BluetoothDeviceState.Connecting || modelData.state === BluetoothDeviceState.Disconnecting) // qmllint disable unresolved-type
+                    property real textOpacity: loading ? 0.5 : 1
+
+                    anchors.left: savedList.list.contentItem.left
+                    anchors.right: savedList.list.contentItem.right
+                    implicitHeight: deviceLayout.implicitHeight + deviceLayout.anchors.margins * 2
+                    radius: Tokens.rounding.extraSmall
+                    color: "transparent"
+
+                    Behavior on textOpacity {
+                        Anim {
+                            type: Anim.DefaultEffects
+                        }
                     }
+
+                    StateLayer {
+                        disabled: device.loading
+                        onClicked: {
+                            if (!device.modelData || device.loading)
+                                return;
+                            device.modelData.connected = !device.connected;
+                        }
+                    }
+
+                    RowLayout {
+                        id: deviceLayout
+
+                        anchors.fill: parent
+                        anchors.margins: Tokens.padding.medium
+                        anchors.leftMargin: Tokens.padding.largeIncreased
+                        anchors.rightMargin: Tokens.padding.largeIncreased
+                        spacing: Tokens.spacing.medium
+
+                        StyledRect {
+                            implicitWidth: implicitHeight
+                            implicitHeight: deviceIcon.implicitHeight + Tokens.padding.small * 2
+                            radius: Tokens.rounding.full
+                            color: device.connected ? Colours.palette.m3primary : Colours.palette.m3secondaryContainer
+
+                            MaterialIcon {
+                                id: deviceIcon
+
+                                anchors.centerIn: parent
+                                text: Icons.getBluetoothIcon(device.modelData?.icon ?? "")
+                                color: device.connected ? Colours.palette.m3onPrimary : Colours.palette.m3onSecondaryContainer
+                                fontStyle: Tokens.font.icon.medium
+                                fill: device.connected ? 1 : 0
+                                opacity: device.textOpacity
+
+                                Behavior on fill {
+                                    Anim {}
+                                }
+                            }
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 0
+                            opacity: device.textOpacity
+
+                            StyledText {
+                                Layout.fillWidth: true
+                                text: device.modelData?.name ?? qsTr("Unknown")
+                                font: Tokens.font.body.small
+                                elide: Text.ElideRight
+                            }
+
+                            StyledText {
+                                Layout.fillWidth: true
+                                text: {
+                                    const m = device.modelData;
+                                    if (!m)
+                                        return "";
+                                    if (m.state === BluetoothDeviceState.Connecting)
+                                        return qsTr("Connecting...");
+                                    if (m.state === BluetoothDeviceState.Disconnecting)
+                                        return qsTr("Disconnecting...");
+                                    if (!device.connected)
+                                        return qsTr("Saved");
+                                    return qsTr("Connected%1").arg(m.batteryAvailable ? " • " + Math.round(m.battery * 100) + "%" : "");
+                                }
+                                color: device.connected ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+                                font: NexusStyle.secondaryFont
+                                elide: Text.ElideRight
+                                animate: true
+                            }
+                        }
+
+                        Item {
+                            Layout.fillHeight: true
+                            implicitWidth: height
+
+                            AnimLoader {
+                                anchors.centerIn: parent
+                                sourceComp: device.loading ? loadingComp : btnComp
+
+                                Component {
+                                    id: btnComp
+
+                                    IconButton {
+                                        icon: "settings"
+                                        type: IconButton.Text
+                                        padding: Tokens.padding.small
+                                        inactiveOnColour: device.connected ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+                                        label.fill: 0
+
+                                        onClicked: {
+                                            root.nState.selectedBtDevice = device.modelData;
+                                            root.nState.openSubPage("btDeviceInfo");
+                                        }
+                                    }
+                                }
+
+                                Component {
+                                    id: loadingComp
+
+                                    LoadingIndicator {
+                                        implicitSize: Math.round(Tokens.font.icon.medium.pointSize * 1.3)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            ConnectedRect {
+                Layout.fillWidth: true
+                implicitHeight: pairLayout.implicitHeight + pairLayout.anchors.margins * 2
+
+                StateLayer {
+                    disabled: !root.btEnabled
+                    onClicked: root.nState.openSubPage("bluetoothPairing")
                 }
 
                 RowLayout {
-                    id: deviceLayout
+                    id: pairLayout
 
                     anchors.fill: parent
                     anchors.margins: Tokens.padding.medium
                     anchors.leftMargin: Tokens.padding.largeIncreased
                     anchors.rightMargin: Tokens.padding.largeIncreased
                     spacing: Tokens.spacing.medium
+                    opacity: root.btEnabled ? 1 : 0.5
 
-                    StyledRect {
-                        implicitWidth: implicitHeight
-                        implicitHeight: deviceIcon.implicitHeight + Tokens.padding.small * 2
-                        radius: Tokens.rounding.full
-                        color: device.connected ? Colours.palette.m3primary : Colours.palette.m3secondaryContainer
-
-                        MaterialIcon {
-                            id: deviceIcon
-
-                            anchors.centerIn: parent
-                            text: Icons.getBluetoothIcon(device.modelData?.icon ?? "")
-                            color: device.connected ? Colours.palette.m3onPrimary : Colours.palette.m3onSecondaryContainer
-                            fontStyle: Tokens.font.icon.medium
-                            fill: device.connected ? 1 : 0
-                            opacity: device.textOpacity
-
-                            Behavior on fill {
-                                Anim {}
-                            }
-                        }
+                    Behavior on opacity {
+                        Anim {}
                     }
 
-                    ColumnLayout {
+                    MaterialIcon {
+                        text: "add"
+                        fontStyle: Tokens.font.icon.medium
+                    }
+
+                    StyledText {
                         Layout.fillWidth: true
-                        spacing: 0
-                        opacity: device.textOpacity
-
-                        StyledText {
-                            Layout.fillWidth: true
-                            text: device.modelData?.name ?? qsTr("Unknown")
-                            font: Tokens.font.body.small
-                            elide: Text.ElideRight
-                        }
-
-                        StyledText {
-                            Layout.fillWidth: true
-                            text: device.connected ? qsTr("Connected%1").arg(device.modelData?.batteryAvailable ? " • " + Math.round(device.modelData.battery * 100) + "%" : "") : qsTr("Saved")
-                            color: device.connected ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
-                            font: NexusStyle.secondaryFont
-                            elide: Text.ElideRight
-                            animate: true
-                        }
-                    }
-
-                    Item {
-                        Layout.fillHeight: true
-                        implicitWidth: height
-
-                        AnimLoader {
-                            anchors.centerIn: parent
-                            sourceComp: device.loading ? loadingComp : btnComp
-
-                            Component {
-                                id: btnComp
-
-                                IconButton {
-                                    icon: "settings"
-                                    type: IconButton.Text
-                                    padding: Tokens.padding.small
-                                    inactiveOnColour: device.connected ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
-                                    label.fill: 0
-
-                                    onClicked: {
-                                        root.nState.selectedBtDevice = device.modelData;
-                                        root.nState.openSubPage("btDeviceInfo");
-                                    }
-                                }
-                            }
-
-                            Component {
-                                id: loadingComp
-
-                                LoadingIndicator {
-                                    implicitSize: Math.round(Tokens.font.icon.medium.pointSize * 1.3)
-                                }
-                            }
-                        }
+                        text: qsTr("Pair new device")
+                        font: Tokens.font.body.small
+                        elide: Text.ElideRight
                     }
                 }
             }
-        }
 
-        ConnectedRect {
-            Layout.fillWidth: true
-            implicitHeight: pairLayout.implicitHeight + pairLayout.anchors.margins * 2
-            last: true
+            ToggleRow {
+                Layout.topMargin: Tokens.spacing.large - parent.spacing
 
-            StateLayer {
-                disabled: !root.btEnabled
-                onClicked: root.nState.openSubPage("bluetoothPairing")
-            }
-
-            RowLayout {
-                id: pairLayout
-
-                anchors.fill: parent
-                anchors.margins: Tokens.padding.medium
-                anchors.leftMargin: Tokens.padding.largeIncreased
-                anchors.rightMargin: Tokens.padding.largeIncreased
-                spacing: Tokens.spacing.medium
+                text: qsTr("Discoverable")
+                subtext: qsTr("Allow nearby devices to find this one")
+                enabled: root.btEnabled
                 opacity: root.btEnabled ? 1 : 0.5
+                checked: root.adapter?.discoverable ?? false
+                onToggled: {
+                    if (root.adapter)
+                        root.adapter.discoverable = checked;
+                }
 
                 Behavior on opacity {
                     Anim {}
                 }
+            }
 
-                MaterialIcon {
-                    text: "add"
-                    fontStyle: Tokens.font.icon.medium
+            ToggleRow {
+                text: qsTr("Pairable")
+                subtext: qsTr("Allow nearby devices to pair with this one")
+                enabled: root.btEnabled
+                opacity: root.btEnabled ? 1 : 0.5
+                checked: root.adapter?.pairable ?? false
+                onToggled: {
+                    if (root.adapter)
+                        root.adapter.pairable = checked;
                 }
 
-                StyledText {
-                    Layout.fillWidth: true
-                    text: qsTr("Pair new device")
-                    font: Tokens.font.body.small
-                    elide: Text.ElideRight
+                Behavior on opacity {
+                    Anim {}
                 }
-            }
-        }
-
-        ToggleRow {
-            Layout.topMargin: Tokens.spacing.large - parent.spacing
-
-            first: true
-            text: qsTr("Discoverable")
-            subtext: qsTr("Allow nearby devices to find this one")
-            enabled: root.btEnabled
-            opacity: root.btEnabled ? 1 : 0.5
-            checked: root.adapter?.discoverable ?? false
-            onToggled: {
-                if (root.adapter)
-                    root.adapter.discoverable = checked;
-            }
-
-            Behavior on opacity {
-                Anim {}
-            }
-        }
-
-        ToggleRow {
-            last: true
-            text: qsTr("Pairable")
-            subtext: qsTr("Allow nearby devices to pair with this one")
-            enabled: root.btEnabled
-            opacity: root.btEnabled ? 1 : 0.5
-            checked: root.adapter?.pairable ?? false
-            onToggled: {
-                if (root.adapter)
-                    root.adapter.pairable = checked;
-            }
-
-            Behavior on opacity {
-                Anim {}
             }
         }
     }

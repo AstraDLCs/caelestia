@@ -23,6 +23,7 @@ Item {
     property real sourceVolume
     property bool sourceMuted
     property real brightness
+    property bool readingsSettled: false
 
     function show(): void {
         if (GlobalConfig.osd.style === "default") {
@@ -35,6 +36,19 @@ Item {
 
     function refreshBrightness(): void {
         root.brightness = root.monitor?.effectiveBrightness ?? 0;
+    }
+
+    function reportChange(): void {
+        root.volume = Audio.volume;
+        root.muted = Audio.muted;
+        root.sourceVolume = Audio.sourceVolume;
+        root.sourceMuted = Audio.sourceMuted;
+        root.refreshBrightness();
+
+        if (root.readingsSettled)
+            root.show();
+        else
+            settleTimer.restart();
     }
 
     Component.onCompleted: {
@@ -56,28 +70,23 @@ Item {
     }
     Connections {
         function onMutedChanged(): void {
-            root.show();
-            root.muted = Audio.muted;
+            root.reportChange();
         }
         function onVolumeChanged(): void {
-            root.show();
-            root.volume = Audio.volume;
+            root.reportChange();
         }
         function onSourceMutedChanged(): void {
-            root.show();
-            root.sourceMuted = Audio.sourceMuted;
+            root.reportChange();
         }
         function onSourceVolumeChanged(): void {
-            root.show();
-            root.sourceVolume = Audio.sourceVolume;
+            root.reportChange();
         }
 
         target: Audio
     }
     Connections {
         function onBrightnessChanged(): void {
-            root.show();
-            root.refreshBrightness();
+            root.reportChange();
         }
 
         function onDimmingChanged(): void {
@@ -85,6 +94,12 @@ Item {
         }
 
         target: root.monitor
+    }
+    Timer {
+        id: settleTimer
+
+        interval: 1000
+        onTriggered: root.readingsSettled = true
     }
     Timer {
         id: timer

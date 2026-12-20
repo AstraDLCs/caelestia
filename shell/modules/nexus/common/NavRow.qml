@@ -1,73 +1,35 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Layouts
 import Caelestia.Config
 import qs.components
+import qs.components.controls
 import qs.services
 import qs.modules.nexus.common
 
-ConnectedRect {
+SettingsRow {
     id: root
 
-    property alias icon: icon.text
-    property alias label: label.text
-    property alias status: status.text
+    // Written by call sites as the supporting line rather than a trailing
+    // readout, because a destination's second line explains it.
+    property alias status: root.subtext
 
-    signal clicked
+    property string pageKey: ""
+    property int pageIdx: -1
+    property bool isCurrent: false
 
-    Layout.fillWidth: true
-    implicitHeight: navLayout.implicitHeight + navLayout.anchors.margins * 2
-
-    StateLayer {
-        manualHoverOverride: root.isSelected
-        onClicked: root.clicked()
+    function activate(): void {
+        root.clicked(null);
     }
 
-    RowLayout {
-        id: navLayout
+    rowClickable: true
+    rowActivatable: true
+    color: root.isSelected ? Colours.layer(Colours.palette.m3surfaceContainerHigh, 4) : root.isCurrent ? Colours.palette.m3secondaryContainer : Colours.tPalette.m3surfaceContainer
+    iconColour: root.isCurrent ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurfaceVariant
 
-        anchors.fill: parent
-        anchors.margins: Tokens.padding.medium
-        anchors.leftMargin: Tokens.padding.largeIncreased
-        anchors.rightMargin: Tokens.padding.largeIncreased
-        spacing: Tokens.spacing.medium
-
-        MaterialIcon {
-            id: icon
-
-            color: Colours.palette.m3onSurfaceVariant
-            fontStyle: Tokens.font.icon.medium
-        }
-
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 0
-
-            StyledText {
-                id: label
-
-                Layout.fillWidth: true
-                font: Tokens.font.body.small
-                elide: Text.ElideRight
-            }
-
-            StyledText {
-                id: status
-
-                Layout.fillWidth: true
-                visible: text
-                color: Colours.palette.m3onSurfaceVariant
-                font: NexusStyle.secondaryFont
-                elide: Text.ElideRight
-                animate: true
-            }
-        }
-
-        MaterialIcon {
-            text: "chevron_right"
-            color: Colours.palette.m3onSurfaceVariant
-            fontStyle: Tokens.font.icon.medium
-        }
+    MaterialIcon {
+        text: "chevron_right"
+        color: root.isCurrent ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurfaceVariant
+        fontStyle: Tokens.font.icon.medium
     }
 }

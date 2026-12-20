@@ -243,6 +243,14 @@ case "$ACTION" in
             exit 0
         fi
 
+        # A gpu-screen-recorder this helper did not start (an instant replay buffer, or one
+        # launched from another tool) already holds the capture session.
+        recorder_name=$(basename -- "$RECORDER")
+        if pgrep -u "$(id -u)" -f "$recorder_name" >/dev/null 2>&1; then
+            _notify critical "Recording unavailable" "gpu-screen-recorder is already running"
+            exit 1
+        fi
+
         # Prevent duplicate starts, but recover from a stale lock after a crash.
         if [[ -f "$LOCK_FILE" ]]; then
             if _is_recording; then

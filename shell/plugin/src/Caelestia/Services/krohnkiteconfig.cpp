@@ -9,7 +9,6 @@
 
 namespace caelestia::services {
 
-/// kwinrc group the Krohnkite KWin script keeps its settings in.
 static const QString KROHNKITE_GROUP = QStringLiteral("Script-krohnkite");
 
 static const QString DEFAULT_IGNORE_CLASS =
@@ -44,8 +43,6 @@ void KrohnkiteConfig::setKWinConfig(const QMap<QString, QString>& values) {
     apply();
 }
 
-// Table of all layout keys paired with their default order position.
-// -1 = disabled by default; 1..N = enabled at that position (no duplicates).
 struct LayoutDefault {
     const char* key;
     int defaultOrder;

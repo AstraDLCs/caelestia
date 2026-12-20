@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
 import Caelestia.Config
 import qs.components
 import qs.components.controls
@@ -71,9 +72,60 @@ PageBase {
         }
     ]
 
-    /// The density worth scaling to, which depends on how far the screen sits: a 13.5" laptop
-    /// is read from about 40 cm, a 27" monitor from about 70 cm, and a desktop is drawn for
-    /// 96 dpi at 63 cm, so the same pixels-per-inch wants a different scale on each.
+    readonly property list<MenuItem> vrrItems: [
+        MenuItem {
+            text: qsTr("Never")
+            value: 0
+        },
+        MenuItem {
+            text: qsTr("Always")
+            value: 1
+        },
+        MenuItem {
+            text: qsTr("Automatic")
+            value: 2
+        }
+    ]
+
+    readonly property list<MenuItem> rgbRangeItems: [
+        MenuItem {
+            text: qsTr("Automatic")
+            value: 0
+        },
+        MenuItem {
+            text: qsTr("Full")
+            value: 1
+        },
+        MenuItem {
+            text: qsTr("Limited")
+            value: 2
+        }
+    ]
+
+    readonly property list<MenuItem> projectionItems: [
+        MenuItem {
+            text: qsTr("Extend")
+            value: "extend"
+        },
+        MenuItem {
+            text: qsTr("Duplicate")
+            value: "duplicate"
+        },
+        MenuItem {
+            text: qsTr("Single screen")
+            value: "single"
+        }
+    ]
+
+    property var primaryItems: []
+    property var mirrorItemsByOutput: ({})
+    property var lockScreenDisplayItems: []
+
+    function projectionItem(): MenuItem {
+        const value = Displays.projectionMode();
+        return root.projectionItems.find(item => item.value === value) ?? null;
+    }
+
     function targetDpi(diagonalInches: real): real {
         const distance = Math.max(30, 40 + 2.2 * (diagonalInches - 13.5));
         return 96 * 63 / distance;
@@ -121,31 +173,153 @@ PageBase {
         return best;
     }
 
-    title: qsTr("Displays")
+    function createLayoutItems(specs: var): var {
+        const items = [];
+        for (const spec of specs) {
+            const item = layoutMenuItem.createObject(root, spec);
+            if (item)
+                items.push(item);
+        }
+        return items;
+    }
 
-    // The layout can be changed from System Settings while Nexus is closed, so the page
-    // asks KScreen again when it is shown instead of trusting what it read last time.
-    Component.onCompleted: Displays.refresh()
+    function destroyLayoutItems(items: var): void {
+        for (const item of items)
+            item?.destroy();
+    }
+
+    function rebuildLayoutMenuItems(): void {
+        const oldPrimary = root.primaryItems;
+        const oldMirror = root.mirrorItemsByOutput;
+        const oldLockScreenDisplay = root.lockScreenDisplayItems;
+
+        const primarySpecs = [];
+        for (const output of Displays.ordered)
+            primarySpecs.push({ text: output.name, value: output.name });
+        const nextPrimary = root.createLayoutItems(primarySpecs);
+
+        const nextMirror = {};
+        for (const output of Displays.enabled) {
+            const specs = [{ text: qsTr("None"), value: "none" }];
+            for (const target of Displays.enabled) {
+                if (target.name !== output.name)
+                    specs.push({ text: target.name, value: target.name });
+            }
+            nextMirror[output.name] = root.createLayoutItems(specs);
+        }
+
+        const lockScreenDisplaySpecs = [
+            { text: qsTr("Primary display"), value: "primary" },
+            { text: qsTr("All displays"), value: "all" }
+        ];
+        for (const output of Displays.ordered)
+            lockScreenDisplaySpecs.push({ text: output.name, value: output.name });
+        const nextLockScreenDisplay = root.createLayoutItems(lockScreenDisplaySpecs);
+
+        root.primaryItems = nextPrimary;
+        root.mirrorItemsByOutput = nextMirror;
+        root.lockScreenDisplayItems = nextLockScreenDisplay;
+
+        root.destroyLayoutItems(oldPrimary);
+        for (const items of Object.values(oldMirror))
+            root.destroyLayoutItems(items);
+        root.destroyLayoutItems(oldLockScreenDisplay);
+    }
+
+    function primaryItem(output: var): MenuItem {
+        return root.primaryItems.find(item => item?.value === output?.name) ?? null;
+    }
+
+    function mirrorItemsFor(output: var): var {
+        return root.mirrorItemsByOutput[output?.name] ?? [];
+    }
+
+    function mirrorItem(output: var): MenuItem {
+        const value = Displays.mirrorOf(output);
+        return root.mirrorItemsFor(output).find(item => item?.value === value) ?? null;
+    }
+
+    function lockScreenDisplayItem(): MenuItem {
+        return root.lockScreenDisplayItems.find(item => item?.value === Displays.lockScreenDisplay) ?? null;
+    }
+
+    Component.onCompleted: {
+        Displays.refresh();
+        root.rebuildLayoutMenuItems();
+    }
+
+    title: qsTr("Displays")
 
     ColumnLayout {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.extraSmall / 2
+        spacing: Tokens.spacing.large
+
+        Connections {
+            function onOutputsChanged(): void {
+                root.rebuildLayoutMenuItems();
+            }
+
+            target: Displays
+        }
+
+        Component {
+            id: layoutMenuItem
+
+            MenuItem {}
+        }
 
         StyledText {
             Layout.fillWidth: true
             visible: !Displays.available
-            text: qsTr("This machine has no kscreen-doctor, so the shell can neither read nor change the screen setup. Install Plasma's kscreen package to manage displays here.")
+            text: qsTr("Screen settings need Plasma's kscreen package. Install it to manage displays here.")
             color: Colours.palette.m3onSurfaceVariant
             font: NexusStyle.secondaryFont
             wrapMode: Text.Wrap
         }
 
+        SettingsSection {
+            visible: Displays.enabled.length > 1
+            title: qsTr("Layout")
+
+            SelectRow {
+                label: qsTr("Projection")
+                subtext: qsTr("Extend the desktop, show the same picture on every screen, or use one screen")
+                menuItems: root.projectionItems
+                active: root.projectionItem()
+                fallbackText: qsTr("Extend")
+                onSelected: item => Displays.setProjection(item.value)
+            }
+
+            SelectRow {
+                label: qsTr("Lock screen display")
+                subtext: qsTr("Show the lock screen on one screen and leave the others frosted")
+                menuItems: root.lockScreenDisplayItems
+                active: root.lockScreenDisplayItem()
+                fallbackText: Displays.lockScreenDisplayLabel(Displays.lockScreenDisplay)
+                onSelected: item => Displays.setLockScreenDisplay(item.value)
+            }
+
+            ToggleRow {
+                text: qsTr("Remember window locations")
+                subtext: qsTr("Put windows back where they were when the same screens reconnect")
+                checked: GlobalConfig.general.rememberWindowLocations
+                onToggled: GlobalConfig.general.rememberWindowLocations = checked
+            }
+
+            ToggleRow {
+                text: qsTr("Minimize windows on disconnect")
+                subtext: qsTr("Hide windows that were on a screen when that screen goes away")
+                checked: GlobalConfig.general.minimizeOnMonitorDisconnect
+                onToggled: GlobalConfig.general.minimizeOnMonitorDisconnect = checked
+            }
+        }
+
         Repeater {
             model: Displays.connected
 
-            delegate: ColumnLayout {
+            delegate: SettingsSection {
                 id: outputSection
 
                 required property var modelData
@@ -154,15 +328,15 @@ PageBase {
                 readonly property var output: outputSection.modelData
 
                 Layout.fillWidth: true
-                spacing: Tokens.spacing.extraSmall / 2
+                firstGroup: index === 0
+                title: outputSection.output.enabled ? outputSection.output.name : qsTr("%1 (off)").arg(outputSection.output.name)
 
-                SectionHeader {
-                    first: index === 0
-                    text: outputSection.output.enabled ? outputSection.output.name : qsTr("%1 (off)").arg(outputSection.output.name)
+                action: SectionAction {
+                    text: qsTr("Identify")
+                    onClicked: Displays.identifyOutput(outputSection.output.name)
                 }
 
                 ToggleRow {
-                    first: true
                     text: qsTr("Enabled")
                     subtext: Displays.enabled.length > 1 || !outputSection.output.enabled ? qsTr("Drives a picture for this screen") : qsTr("The last enabled screen has to stay on")
                     checked: outputSection.output.enabled
@@ -201,34 +375,79 @@ PageBase {
                 }
 
                 ToggleRow {
-                    last: true
                     visible: Displays.supportsHdr(outputSection.output)
                     text: qsTr("HDR")
-                    subtext: qsTr("High dynamic range, and the wide colour gamut that goes with it")
+                    subtext: qsTr("High dynamic range, and the wide color gamut that goes with it")
                     checked: outputSection.output.hdr
                     onToggled: Displays.setHdr(outputSection.output.name, checked)
+                }
+
+                SelectRow {
+                    visible: Displays.enabled.length > 1
+                    label: qsTr("Primary display")
+                    subtext: qsTr("Where new windows and the shell open by default")
+                    menuItems: root.primaryItems
+                    active: root.primaryItem(outputSection.output)
+                    fallbackText: outputSection.output.name
+                    onSelected: item => Displays.setPrimary(item.value)
+                }
+
+                SelectRow {
+                    visible: Displays.enabled.length > 1
+                    label: qsTr("Mirror")
+                    subtext: qsTr("Show the same picture as another screen")
+                    menuItems: root.mirrorItemsFor(outputSection.output)
+                    active: root.mirrorItem(outputSection.output)
+                    fallbackText: qsTr("None")
+                    onSelected: item => Displays.setMirror(outputSection.output.name, item.value)
+                }
+
+                SelectRow {
+                    visible: Displays.supportsVrr(outputSection.output)
+                    label: qsTr("Variable refresh rate")
+                    subtext: qsTr("Follow the game's frame rate instead of a fixed refresh")
+                    menuItems: root.vrrItems
+                    active: root.vrrItems.find(item => item.value === outputSection.output.vrrPolicy) ?? null
+                    fallbackText: Displays.vrrName(outputSection.output)
+                    onSelected: item => Displays.setVrr(outputSection.output.name, item.value)
+                }
+
+                SelectRow {
+                    visible: Displays.supportsRgbRange(outputSection.output)
+                    label: qsTr("RGB range")
+                    subtext: qsTr("Automatic, full or limited color levels")
+                    menuItems: root.rgbRangeItems
+                    active: root.rgbRangeItems.find(item => item.value === outputSection.output.rgbRange) ?? null
+                    fallbackText: Displays.rgbRangeName(outputSection.output)
+                    onSelected: item => Displays.setRgbRange(outputSection.output.name, item.value)
+                }
+
+                TextFieldRow {
+                    label: qsTr("Color profile")
+                    subtext: qsTr("Path to an ICC profile, or empty to use the display default")
+                    placeholderText: qsTr("None")
+                    value: Displays.iccProfileFor(outputSection.output)
+                    onEditingFinished: text => Displays.setIccProfile(outputSection.output.name, text)
                 }
             }
         }
 
-        SectionHeader {
-            text: qsTr("Input")
-        }
+        SettingsSection {
+            title: qsTr("Input")
 
-        NavRow {
-            first: true
-            icon: "mouse"
-            label: qsTr("Mouse & touchpad")
-            status: qsTr("Speed, tap to click, natural scrolling")
-            onClicked: Launch.kcm("kcm_touchpad")
-        }
+            NavRow {
+                icon: "mouse"
+                label: qsTr("Mouse & touchpad")
+                status: qsTr("Speed, tap to click, natural scrolling")
+                onClicked: Launch.kcm("kcm_touchpad")
+            }
 
-        NavRow {
-            last: true
-            icon: "keyboard"
-            label: qsTr("Keyboard")
-            status: qsTr("Repeat rate, layouts, advanced settings")
-            onClicked: Launch.kcm("kcm_keyboard")
+            NavRow {
+                icon: "keyboard"
+                label: qsTr("Keyboard")
+                status: qsTr("Repeat rate, layouts, advanced settings")
+                onClicked: Launch.kcm("kcm_keyboard")
+            }
         }
     }
 }

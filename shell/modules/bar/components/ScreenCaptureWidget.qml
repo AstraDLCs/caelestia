@@ -23,7 +23,7 @@ StyledRect {
     color: (root.popouts.hasCurrent && (root.popouts.currentName === "screencapture" || root.popouts.currentName === "screencapturecontext"))
         ? Colours.palette.m3secondaryContainer
         : (clickArea.containsMouse ? Colours.tPalette.m3surfaceContainerHigh : "transparent")
-    radius: Tokens.rounding.full
+    radius: Config.bar.roundedWidgets ? Tokens.rounding.small : Tokens.rounding.full
 
     visible: enabled
 

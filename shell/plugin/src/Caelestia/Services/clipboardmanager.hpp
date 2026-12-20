@@ -41,7 +41,6 @@ public:
 
 signals:
     void itemsChanged();
-    /// Emitted after the image file for `id` has been fully written to `path`.
     void imageReady(int id, const QString& path);
     void clearHistoryFinished(bool success);
     void availableChanged();

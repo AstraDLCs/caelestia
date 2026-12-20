@@ -115,7 +115,6 @@ PageBase {
             id: passwordField
 
             Layout.fillWidth: true
-            Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
             placeholderText: qsTr("Password")
             supportingText: qsTr("At least %1 characters. Leave empty to share an open network.").arg(Nmcli.hotspot.minPasswordLength)
             errorText: qsTr("A password is either empty or at least %1 characters").arg(Nmcli.hotspot.minPasswordLength)

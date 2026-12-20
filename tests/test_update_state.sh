@@ -47,8 +47,6 @@ test_record_installed_revision_records_the_channel_the_updater_installed() {
     local tmp status
     tmp="$(new_tmpdir)"
     make_repo "$tmp/repo" "v9.9.9"
-    # The updater's own checkout is created by git init, so HEAD can still name
-    # the init default while the tree holds the channel it just reset to (#1327).
     git -C "$tmp/repo" checkout -q -b installed-dev-default
     git -C "$tmp/repo" branch -q -m installed-dev-default master
 
@@ -181,6 +179,115 @@ test_record_installed_revision_keeps_the_channel_on_a_feature_branch() {
     assert_status 0 "$status" "recording on a feature branch still records the revision"
     assert_eq "dev" "$(cat "$tmp/config/.update_branch")" \
         "a feature checkout must not re-point the tracked update channel"
+}
+
+test_update_state_records_deferral_seen_and_highest() {
+    local tmp dir
+    tmp="$(new_tmpdir)"
+    dir="$tmp/state"
+
+    update_state_set_deferral "$dir" "v2.9.0" "1700000000" "later"
+    assert_eq "v2.9.0|1700000000|later" "$(update_state_read_deferral "$dir")" \
+        "the deferral names the target it is about"
+    update_state_remove "$dir" deferral
+    assert_eq "" "$(update_state_read_deferral "$dir")" "a cleared deferral is gone"
+
+    update_state_mark_seen "$dir" "v2.9.0" "1700000001"
+    update_state_mark_seen "$dir" "v2.9.0" "1800000000"
+    assert_eq "v2.9.0|1700000001" "$(update_state_read_seen "$dir")" \
+        "the first sighting is what staleness counts from"
+
+    update_state_mark_highest "$dir" "v2.9.0" "1700000000" "1700000001"
+    update_state_mark_highest "$dir" "v2.8.0" "1600000000" "1700000002"
+    assert_eq "v2.9.0|1700000000|1700000001" "$(update_state_read_highest "$dir")" \
+        "an older release must not lower what has been seen"
+    update_state_mark_highest "$dir" "v3.0.0" "1800000000" "1700000003"
+    assert_eq "v3.0.0|1800000000|1700000003" "$(update_state_read_highest "$dir")" \
+        "a newer release raises it"
+}
+
+test_update_state_keeps_a_rollback_point_and_verify_result() {
+    local tmp dir
+    tmp="$(new_tmpdir)"
+    dir="$tmp/state"
+
+    update_state_set_rollback_point "$dir" "abc1234" "2.8.0" "1700000000"
+    assert_eq "abc1234|2.8.0|1700000000" "$(update_state_read_rollback_point "$dir")" \
+        "the rollback point names what to return to"
+    update_state_clear_rollback_point "$dir"
+    assert_eq "" "$(update_state_read_rollback_point "$dir")" "a used rollback point is cleared"
+
+    update_state_write_verify "$dir" "failed" "provenance" "1700000001"
+    assert_eq "failed|provenance|1700000001" "$(update_state_read_verify "$dir")" \
+        "the self-check records which check failed"
+}
+
+test_update_state_appends_the_update_log() {
+    local tmp dir
+    tmp="$(new_tmpdir)"
+    dir="$tmp/state"
+
+    update_state_append_log "$dir" "one"
+    update_state_append_log "$dir" "two"
+    update_state_append_log "$dir" "three"
+    assert_eq "three" "$(update_state_read_log "$dir" 1)" "the newest entry comes last"
+    assert_eq "one
+two
+three" "$(update_state_read_log "$dir" 10)" "the log is append only"
+}
+
+test_update_state_names_a_run_the_way_the_page_reads_it() {
+    local tmp dir line
+    tmp="$(new_tmpdir)"
+    dir="$tmp/state"
+
+    update_state_write_record "$dir" last-update ok "abc1234" 0 1
+    line="$(update_state_read_line "$dir" last-update)"
+    assert_eq "ok|abc1234|0|1" "$(printf '%s' "$line" | cut -d'|' -f1-4)" \
+        "the outcome record is the one line the shell splits"
+    [[ "$(printf '%s' "$line" | cut -d'|' -f5)" =~ ^[0-9]+$ ]] \
+        || fail "the outcome record carries the time it was written"
+
+    update_state_log_run "$dir" "aaa1111" "bbb2222" "dev" "ok" "12"
+    line="$(update_state_read_log "$dir" 1)"
+    assert_eq "6" "$(printf '%s' "$line" | awk -F'|' '{ print NF }')" \
+        "the logged run has the six fields the page reads, no more"
+    assert_eq "aaa1111|bbb2222|dev|ok|12" "$(printf '%s' "$line" | cut -d'|' -f2-)" \
+        "from, to, channel, result and duration in that order"
+
+    update_state_write_progress "$dir" "3" "6" "Deploying configuration files"
+    assert_eq "3|6|Deploying configuration files" "$(cut -d'|' -f1-3 "$dir/progress")" \
+        "the stage record is the one the page reads back"
+
+    assert_eq "abc1234" "$(update_state_build_label dev abc1234def5678 main)" \
+        "a channel run names the build it landed on"
+    assert_eq "main" "$(update_state_build_label main abc1234def5678 main)" \
+        "a release run keeps talking in versions"
+    assert_eq "main" "$(update_state_build_label dev "" main)" \
+        "and a run that knows no revision keeps the channel"
+}
+
+test_update_state_dir_follows_the_state_home() {    local tmp previous
+    tmp="$(new_tmpdir)"
+    previous="${XDG_STATE_HOME:-}"
+    XDG_STATE_HOME="$tmp/xdg"
+    assert_eq "$tmp/xdg/caelestia" "$(update_state_dir)" "the state directory follows XDG_STATE_HOME"
+    XDG_STATE_HOME="$previous"
+}
+
+test_record_installed_revision_works_from_a_worktree() {
+    require_git || return 0
+    local tmp status
+    tmp="$(new_tmpdir)"
+    make_repo "$tmp/repo" "v9.9.9"
+    git -C "$tmp/repo" worktree add -q "$tmp/worktree" -b side
+
+    record_installed_revision "$tmp/worktree" "$tmp/config" dev
+    status=$?
+
+    assert_status 0 "$status" "a worktree has a .git file, which is still a checkout"
+    assert_eq "$(git -C "$tmp/worktree" rev-parse HEAD)" "$(cat "$tmp/config/.current_commit")" \
+        "a worktree install records the revision it built"
 }
 
 run_tests

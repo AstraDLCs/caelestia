@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import Caelestia
 import Caelestia.Config
 import qs.components
 import qs.services
@@ -26,6 +27,8 @@ Singleton {
                     : props.initialPageIdx;
                 const subPage = props.initialSubPage || (isKey ? PageRegistry.defaultSubPageForKey(props.initialPageIdx) : "");
                 win.nexus.nState.goToSubPage(pageIdx, String(subPage));
+            } else if (!win.visible) {
+                win.nexus.nState.goToPage(0);
             }
             win.visible = true;
             Qt.callLater(win.raise);
@@ -60,7 +63,7 @@ Singleton {
         if (!root.openWindow)
             return;
         const state = root.openWindow.nexus.nState;
-        if (state.subPageKeyStack.length > 0)
+        if (state.hasOpenPages)
             state.closeSubPage();
     }
 
@@ -68,7 +71,6 @@ Singleton {
         id: dummy
     }
 
-    // building the window costs seconds of CPU, so it is built once while idle and then only hidden/shown
     Timer {
         running: true
         interval: 8000
@@ -101,6 +103,9 @@ Singleton {
 
             visible: true
 
+            Config.screen: screen ? screen.name : (Screens.screens[0]?.name ?? Quickshell.screens[0]?.name ?? "")
+            Tokens.screen: screen ? screen.name : (Screens.screens[0]?.name ?? Quickshell.screens[0]?.name ?? "")
+
             onClosed: {
                 if (root.openWindow === win)
                     root.openWindow = null;
@@ -111,6 +116,7 @@ Singleton {
                 Logger.mark("nexus=destroyed");
                 if (root.openWindow === win)
                     root.openWindow = null;
+                Qt.callLater(() => CUtils.trimComponentCache());
             }
 
             color: Colours.tPalette.m3surface
@@ -127,11 +133,11 @@ Singleton {
             implicitWidth: nexus.implicitWidth
             implicitHeight: nexus.implicitHeight
 
-            minimumSize.width: Math.max(1050, Tokens.sizes.nexus.minWidth)
-            minimumSize.height: Tokens.sizes.nexus.minHeight
+            minimumSize.width: Math.max(1050, nexus.minWindowWidth)
+            minimumSize.height: nexus.minWindowHeight
 
-            contentItem.Config.screen: screen ? screen.name : (Screens.activeScreen?.name ?? "")
-            contentItem.Tokens.screen: screen ? screen.name : (Screens.activeScreen?.name ?? "")
+            contentItem.Config.screen: screen ? screen.name : (Screens.screens[0]?.name ?? Quickshell.screens[0]?.name ?? "")
+            contentItem.Tokens.screen: screen ? screen.name : (Screens.screens[0]?.name ?? Quickshell.screens[0]?.name ?? "")
 
             title: PageRegistry.pages[nexus.nState.currentPageIdx] ? PageRegistry.pages[nexus.nState.currentPageIdx].label : "Nexus"
 

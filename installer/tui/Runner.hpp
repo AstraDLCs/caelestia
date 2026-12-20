@@ -1,26 +1,26 @@
 #pragma once
+
+#include "Model.hpp"
+
+#include <map>
 #include <string>
-#include <vector>
+
+struct AppContext;
 
 namespace Runner {
-    struct Phase {
-        std::string id;
-        std::string name;
-    };
+struct RunOptions {
+    bool interactive = true;
+    bool demo = false;
+    bool json = false;
+    bool plain = false;
+    bool resume = false;
+    bool no_resume = false;
+    std::string run_id;
+    std::string log_path;
+    std::string plan_hash;
+    std::map<std::string, std::string> answers;
+    std::string bundle_dir;
+};
 
-    struct Step {
-        std::string name;
-        std::string script_path;
-        std::string status; // "PENDING", "RUNNING", "OK", "WARN", "FAILED", "SKIPPED", "IGNORED"
-        std::string phase;  // phase id
-    };
-
-    extern const std::vector<Phase> phases;
-    extern std::vector<Step> steps;
-
-    bool step_is_skipped(const Step& step);
-
-    std::string show_error_dialog(const std::string& step_name, const std::string& script_path, const std::string& error_detail, int term_w, int term_h);
-    void draw_progress_ui(size_t current_index);
-    void execute();
-}
+Model::RunResult execute(AppContext& app, const Model::Plan& plan, const RunOptions& options);
+} // namespace Runner

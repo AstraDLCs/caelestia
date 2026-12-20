@@ -1,13 +1,13 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Effects
 import Quickshell.Services.Mpris
 import Caelestia.Components
 import Caelestia.Config
 import Caelestia.Services
 import qs.components
 import qs.components.controls
+import qs.components.images
 import qs.components.widgets
 import qs.services
 import qs.utils
@@ -15,9 +15,6 @@ import qs.utils
 Item {
     id: root
 
-    // The player to control. Defaults to the active player, so the
-    // dashboard renders exactly as before; embedders (e.g. the bar
-    // popout) pass their filtered player instead.
     property MprisPlayer player: Players.active
 
     property real playerProgress: {
@@ -27,18 +24,16 @@ Item {
 
     readonly property real arcCoverGap: Tokens.spacing.extraSmall
 
-    // Lets embedders (e.g. the bar popout) show extra controls in the
-    // built-in row. Defaults to false, so the dashboard renders exactly
-    // as before.
     property bool extraButtons: false
 
-    // Lets embedders hide the gif block to compact the player.
-    // Defaults to true, so the dashboard renders exactly as before.
     property bool showGif: true
 
+    readonly property int mediaVisual: Config.dashboard.mediaVisual
+    readonly property bool showVisual: root.showGif && root.mediaVisual !== DashboardMediaVisual.None
+
     anchors.top: parent ? parent.top : undefined
-    anchors.bottom: (root.showGif && parent) ? parent.bottom : undefined
-    height: root.showGif ? undefined : implicitHeight
+    anchors.bottom: (root.showVisual && parent) ? parent.bottom : undefined
+    height: root.showVisual ? undefined : implicitHeight
     implicitWidth: Tokens.sizes.dashboard.mediaWidth
     implicitHeight: Math.max(355, controls.y + controls.implicitHeight + Tokens.padding.large)
 
@@ -221,7 +216,7 @@ Item {
     Item {
         id: bongocat
 
-        visible: root.showGif
+        visible: root.showVisual
         anchors.top: controls.bottom
         anchors.bottom: parent.bottom
         anchors.left: parent.left
@@ -230,32 +225,32 @@ Item {
         anchors.bottomMargin: Tokens.padding.large
         anchors.margins: Tokens.padding.extraLargeIncreased
 
-        AnimatedImage {
-            id: gif
-
+        Loader {
             anchors.fill: parent
-
-            playing: root.player?.isPlaying ?? false
-            speed: Audio.beatTracker.bpm / Config.general.mediaGifSpeedAdjustment // qmllint disable unresolved-type
-            source: Paths.absolutePath(Config.paths.mediaGif)
-            asynchronous: true
-            fillMode: AnimatedImage.PreserveAspectFit
-            visible: !Config.dashboard.useMediaShapes
+            active: root.showVisual && root.mediaVisual === DashboardMediaVisual.Media
+            sourceComponent: MediaView {
+                path: Config.paths.mediaGif
+                playing: visible && (root.player?.isPlaying ?? false)
+                speed: Audio.beatTracker.bpm / Config.general.mediaGifSpeedAdjustment // qmllint disable unresolved-type
+                colourise: Config.dashboard.colorizeMediaGif
+                colouriseColor: Colours.palette.m3primary
+            }
         }
 
-        MultiEffect {
-            anchors.fill: gif
-            source: gif
-
-            visible: Config.dashboard.colorizeMediaGif && !Config.dashboard.useMediaShapes
-            colorization: 1
-            colorizationColor: Colours.palette.m3primary
+        Loader {
+            anchors.fill: parent
+            active: root.showVisual && root.mediaVisual === DashboardMediaVisual.Shapes
+            sourceComponent: MediaShapes {
+                active: visible
+            }
         }
 
-        MediaShapes {
+        Loader {
             anchors.fill: parent
-            visible: Config.dashboard.useMediaShapes
-            active: Config.dashboard.useMediaShapes
+            active: root.showVisual && root.mediaVisual === DashboardMediaVisual.Vinyl
+            sourceComponent: MediaVinyl {
+                player: root.player
+            }
         }
     }
 }

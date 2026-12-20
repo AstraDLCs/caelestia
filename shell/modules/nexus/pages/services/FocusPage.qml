@@ -98,245 +98,244 @@ PageBase {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.extraSmall / 2
+        spacing: Tokens.spacing.large
 
-        SectionHeader {
-            first: true
-            text: qsTr("Focus")
-        }
+        SettingsSection {
+            title: qsTr("Focus")
 
-        ToggleRow {
-            first: true
-            text: qsTr("Focus sessions")
-            subtext: qsTr("Turn notifications off by themselves on a schedule")
-            checked: GlobalConfig.notifs.focusEnabled
-            onToggled: {
-                GlobalConfig.notifs.focusEnabled = checked;
-                GlobalConfig.save();
+            ToggleRow {
+                text: qsTr("Focus sessions")
+                subtext: qsTr("Turn notifications off by themselves on a schedule")
+                checked: GlobalConfig.notifs.focusEnabled
+                onToggled: {
+                    GlobalConfig.notifs.focusEnabled = checked;
+                    GlobalConfig.save();
+                }
+            }
+
+            ToggleRow {
+                text: qsTr("Follow the calendar")
+                enabled: GlobalConfig.notifs.focusEnabled
+                subtext: qsTr("Start a session while a calendar event is running")
+                checked: GlobalConfig.notifs.focusCalendar
+                onToggled: {
+                    GlobalConfig.notifs.focusCalendar = checked;
+                    GlobalConfig.save();
+                }
+            }
+
+            SettingsRow {
+                subtext: root.statusText()
+                subtextColour: Focus.active ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+                icon: Focus.active ? "do_not_disturb_on" : "do_not_disturb"
+                iconColour: Focus.active ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+                wrapSubtext: true
             }
         }
 
-        ToggleRow {
-            text: qsTr("Follow the calendar")
-            subtext: qsTr("Start a session while a calendar event is running")
-            checked: GlobalConfig.notifs.focusCalendar
-            onToggled: {
-                GlobalConfig.notifs.focusCalendar = checked;
-                GlobalConfig.save();
+        SettingsSection {
+            title: qsTr("Schedules")
+            enabled: GlobalConfig.notifs.focusEnabled
+            disabledReason: qsTr("Turn on Focus sessions above to change these.")
+
+            Repeater {
+                model: root.schedules
+
+                delegate: ConnectedRect {
+                    id: scheduleRow
+
+                    required property var modelData
+                    required property int index
+
+                    Layout.fillWidth: true
+                    first: index === 0 && root.schedules.length > 0
+                    implicitHeight: scheduleLayout.implicitHeight + Tokens.padding.medium * 2
+
+                    RowLayout {
+                        id: scheduleLayout
+
+                        anchors.fill: parent
+                        anchors.margins: Tokens.padding.medium
+                        anchors.leftMargin: Tokens.padding.largeIncreased
+                        anchors.rightMargin: Tokens.padding.medium
+                        spacing: Tokens.spacing.medium
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 0
+
+                            StyledText {
+                                Layout.fillWidth: true
+                                text: scheduleRow.modelData.name || qsTr("Focus")
+                                elide: Text.ElideRight
+                            }
+
+                            StyledText {
+                                Layout.fillWidth: true
+                                text: `${root.daySummary(scheduleRow.modelData)} · ${scheduleRow.modelData.start}–${scheduleRow.modelData.end}`
+                                color: Colours.palette.m3onSurfaceVariant
+                                font: NexusStyle.secondaryFont
+                                elide: Text.ElideRight
+                            }
+                        }
+
+                        IconButton {
+                            icon: "delete"
+                            type: IconButton.Text
+                            font: Tokens.font.icon.small
+                            onClicked: root.removeSchedule(scheduleRow.index)
+                        }
+                    }
+                }
             }
-        }
 
-        InfoRow {
-            last: true
-            subtext: root.statusText()
-            subtextColour: Focus.active ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
-            icon: Focus.active ? "do_not_disturb_on" : "do_not_disturb"
-            iconColour: Focus.active ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
-            wrapSubtext: true
-        }
+            TextFieldRow {
+                id: nameField
 
-        SectionHeader {
-            text: qsTr("Schedules")
-        }
+                first: root.schedules.length === 0
+                label: qsTr("Name")
+                placeholderText: qsTr("Deep work")
+            }
 
-        Repeater {
-            model: root.schedules
-
-            delegate: ConnectedRect {
-                id: scheduleRow
-
-                required property var modelData
-                required property int index
-
+            ConnectedRect {
                 Layout.fillWidth: true
-                first: index === 0 && root.schedules.length > 0
-                implicitHeight: scheduleLayout.implicitHeight + Tokens.padding.medium * 2
+                implicitHeight: dayPicker.implicitHeight + Tokens.padding.medium * 2
 
                 RowLayout {
-                    id: scheduleLayout
+                    id: dayPicker
 
                     anchors.fill: parent
                     anchors.margins: Tokens.padding.medium
                     anchors.leftMargin: Tokens.padding.largeIncreased
-                    anchors.rightMargin: Tokens.padding.medium
-                    spacing: Tokens.spacing.medium
+                    anchors.rightMargin: Tokens.padding.largeIncreased
+                    spacing: Tokens.spacing.extraSmall
 
-                    ColumnLayout {
+                    StyledText {
                         Layout.fillWidth: true
-                        spacing: 0
-
-                        StyledText {
-                            Layout.fillWidth: true
-                            text: scheduleRow.modelData.name || qsTr("Focus")
-                            elide: Text.ElideRight
-                        }
-
-                        StyledText {
-                            Layout.fillWidth: true
-                            text: `${root.daySummary(scheduleRow.modelData)} · ${scheduleRow.modelData.start}–${scheduleRow.modelData.end}`
-                            color: Colours.palette.m3onSurfaceVariant
-                            font: NexusStyle.secondaryFont
-                            elide: Text.ElideRight
-                        }
+                        text: qsTr("Days")
+                        color: Colours.palette.m3onSurfaceVariant
+                        font: NexusStyle.secondaryFont
                     }
 
-                    IconButton {
-                        icon: "delete"
-                        type: IconButton.Text
-                        font: Tokens.font.icon.small
-                        onClicked: root.removeSchedule(scheduleRow.index)
+                    Repeater {
+                        model: root.weekDays
+
+                        delegate: StyledRect {
+                            id: dayChip
+
+                            required property string modelData
+
+                            implicitWidth: dayLabel.implicitWidth + Tokens.padding.medium * 2
+                            implicitHeight: dayLabel.implicitHeight + Tokens.padding.extraSmall * 2
+                            radius: Tokens.rounding.large
+                            color: root.draftDays.includes(dayChip.modelData) ? Colours.palette.m3primary : Colours.layer(Colours.palette.m3surfaceContainer, 2)
+
+                            StyledText {
+                                id: dayLabel
+
+                                anchors.centerIn: parent
+                                text: dayChip.modelData.slice(0, 3)
+                                color: root.draftDays.includes(dayChip.modelData) ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
+                                font: NexusStyle.secondaryFont
+                            }
+
+                            StateLayer {
+                                onClicked: root.toggleDraftDay(dayChip.modelData)
+                            }
+                        }
+                    }
+                }
+            }
+
+            ConnectedRect {
+                Layout.fillWidth: true
+                implicitHeight: addRow.implicitHeight + Tokens.padding.medium * 2
+
+                RowLayout {
+                    id: addRow
+
+                    anchors.fill: parent
+                    anchors.margins: Tokens.padding.medium
+                    anchors.leftMargin: Tokens.padding.largeIncreased
+                    anchors.rightMargin: Tokens.padding.largeIncreased
+                    spacing: Tokens.spacing.small
+
+                    StyledText {
+                        text: qsTr("From")
+                        color: Colours.palette.m3onSurfaceVariant
+                        font: NexusStyle.secondaryFont
+                    }
+
+                    StyledTextField {
+                        id: startField
+
+                        type: StyledTextField.Boxed
+
+                        implicitWidth: 96
+                        text: root.defaultStart
+                    }
+
+                    StyledText {
+                        text: qsTr("to")
+                        color: Colours.palette.m3onSurfaceVariant
+                        font: NexusStyle.secondaryFont
+                    }
+
+                    StyledTextField {
+                        id: endField
+
+                        type: StyledTextField.Boxed
+
+                        implicitWidth: 96
+                        text: root.defaultEnd
+                    }
+
+                    Item {
+                        Layout.fillWidth: true
+                    }
+
+                    TextButton {
+                        text: qsTr("Add")
+                        type: root.canAdd ? TextButton.Filled : TextButton.Tonal
+                        enabled: root.canAdd
+                        onClicked: root.addSchedule()
                     }
                 }
             }
         }
 
-        TextFieldRow {
-            id: nameField
+        SettingsSection {
+            title: qsTr("Allowed through")
+            enabled: GlobalConfig.notifs.focusEnabled
+            disabledReason: qsTr("Turn on Focus sessions above to change these.")
 
-            first: root.schedules.length === 0
-            label: qsTr("Name")
-            placeholderText: qsTr("Deep work")
-        }
-
-        ConnectedRect {
-            Layout.fillWidth: true
-            implicitHeight: dayPicker.implicitHeight + Tokens.padding.medium * 2
-
-            RowLayout {
-                id: dayPicker
-
-                anchors.fill: parent
-                anchors.margins: Tokens.padding.medium
-                anchors.leftMargin: Tokens.padding.largeIncreased
-                anchors.rightMargin: Tokens.padding.largeIncreased
-                spacing: Tokens.spacing.extraSmall
-
-                StyledText {
-                    Layout.fillWidth: true
-                    text: qsTr("Days")
-                    color: Colours.palette.m3onSurfaceVariant
-                    font: NexusStyle.secondaryFont
-                }
-
-                Repeater {
-                    model: root.weekDays
-
-                    delegate: StyledRect {
-                        id: dayChip
-
-                        required property string modelData
-
-                        implicitWidth: dayLabel.implicitWidth + Tokens.padding.medium * 2
-                        implicitHeight: dayLabel.implicitHeight + Tokens.padding.extraSmall * 2
-                        radius: Tokens.rounding.large
-                        color: root.draftDays.includes(dayChip.modelData) ? Colours.palette.m3primary : Colours.layer(Colours.palette.m3surfaceContainer, 2)
-
-                        StyledText {
-                            id: dayLabel
-
-                            anchors.centerIn: parent
-                            text: dayChip.modelData.slice(0, 3)
-                            color: root.draftDays.includes(dayChip.modelData) ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
-                            font: NexusStyle.secondaryFont
-                        }
-
-                        StateLayer {
-                            onClicked: root.toggleDraftDay(dayChip.modelData)
-                        }
-                    }
-                }
+            SettingsRow {
+                icon: "info"
+                subtext: qsTr("Notifications from these apps still pop up during a focus session.")
+                wrapSubtext: true
             }
-        }
 
-        ConnectedRect {
-            last: true
-            Layout.fillWidth: true
-            implicitHeight: addRow.implicitHeight + Tokens.padding.medium * 2
+            AppPickerRow {
+                icon: "add"
+                label: qsTr("Allow an application")
+                status: qsTr("Pick it from the applications installed here")
+                exclude: root.allowlist
+                onSelected: name => root.addAllowedApp(name)
+            }
 
-            RowLayout {
-                id: addRow
-
-                anchors.fill: parent
-                anchors.margins: Tokens.padding.medium
-                anchors.leftMargin: Tokens.padding.largeIncreased
-                anchors.rightMargin: Tokens.padding.largeIncreased
+            Flow {
+                Layout.fillWidth: true
                 spacing: Tokens.spacing.small
 
-                StyledText {
-                    text: qsTr("From")
-                    color: Colours.palette.m3onSurfaceVariant
-                    font: NexusStyle.secondaryFont
-                }
+                Repeater {
+                    model: root.allowlist
 
-                StyledTextField {
-                    id: startField
+                    delegate: RemovableChip {
+                        required property string modelData
 
-                    type: StyledTextField.Boxed
-
-                    implicitWidth: 96
-                    text: root.defaultStart
-                }
-
-                StyledText {
-                    text: qsTr("to")
-                    color: Colours.palette.m3onSurfaceVariant
-                    font: NexusStyle.secondaryFont
-                }
-
-                StyledTextField {
-                    id: endField
-
-                    type: StyledTextField.Boxed
-
-                    implicitWidth: 96
-                    text: root.defaultEnd
-                }
-
-                Item {
-                    Layout.fillWidth: true
-                }
-
-                TextButton {
-                    text: qsTr("Add")
-                    type: root.canAdd ? TextButton.Filled : TextButton.Tonal
-                    enabled: root.canAdd
-                    onClicked: root.addSchedule()
-                }
-            }
-        }
-
-        SectionHeader {
-            text: qsTr("Allowed through")
-        }
-
-        InfoRow {
-            first: true
-            icon: "info"
-            subtext: qsTr("Notifications from these apps still pop up during a focus session.")
-            wrapSubtext: true
-        }
-
-        AppPickerRow {
-            last: true
-            icon: "add"
-            label: qsTr("Allow an application")
-            status: qsTr("Pick it from the applications installed here")
-            exclude: root.allowlist
-            onSelected: name => root.addAllowedApp(name)
-        }
-
-        Flow {
-            Layout.fillWidth: true
-            spacing: Tokens.spacing.small
-
-            Repeater {
-                model: root.allowlist
-
-                delegate: RemovableChip {
-                    required property string modelData
-
-                    label: modelData
-                    onRemoved: root.removeAllowedApp(modelData)
+                        label: modelData
+                        onRemoved: root.removeAllowedApp(modelData)
+                    }
                 }
             }
         }

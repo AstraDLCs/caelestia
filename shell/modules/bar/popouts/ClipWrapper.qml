@@ -28,15 +28,10 @@ Item {
             return root.dockPanel;
         return root.bar;
     }
-    // Set while the popout is open over the notification stack. Panel backgrounds
-    // are shared blobs drawn below every panel's content, so the popout gets an
-    // opaque fill of its own to keep the notifications' text from showing through.
     property bool backed: false
     readonly property bool isHorizontal: activePanel.isHorizontal
     readonly property bool hovered: popoutsHover.hovered
     property real offsetScale: content.isDetached || content.hasCurrent ? 0 : 1
-    // Keep the floating tray box beyond blobGroup's smoothing radius when open so it
-    // detaches into its own island, then let it slide in and morph on close.
     readonly property real floatingGap: content.currentName === "trayOverflow" ? Math.max(0, Config.border.smoothing - Tokens.padding.small) * (1 - offsetScale) : 0
 
     readonly property real panelLeft: activePanel ? Math.round(activePanel.x - parent.leftMargin) : 0
@@ -64,7 +59,6 @@ Item {
     readonly property real lampScaleX: (isLampActive && isHorizontal && content.nonAnimWidth > 0) ? (width / content.nonAnimWidth) : 1
     readonly property real lampScaleY: (isLampActive && !isHorizontal && content.nonAnimHeight > 0) ? (height / content.nonAnimHeight) : 1
 
-    // Where x is heading; x itself animates towards it.
     readonly property real targetX: {
         if (content.isDetached)
             return (parent.width - content.nonAnimWidth) / 2;
@@ -72,8 +66,6 @@ Item {
             if (activePanel === bar && content.sidebarOpen && !content.isDockPopout)
                 return parent.width - content.nonAnimWidth;
 
-            // An item left of the open sidebar gets its popout kept clear of it, so
-            // the sidebar doesn't have to be pushed out of the way.
             const idealX = content.currentCenter - parent.leftMargin - content.nonAnimWidth / 2;
             if (effectivePanelWidth >= content.nonAnimWidth) {
                 const minX = Math.max(0, panelLeft);
@@ -158,8 +150,6 @@ Item {
     }
 
     Behavior on y {
-        // Vertical popouts also slide while open: they used to jump when the pointer moved
-        // to another item, which only the horizontal axis animated.
         enabled: (content.isDetached || !isHorizontal) && !root.isLampActive && content.hasCurrent && root.offsetScale < 0.99
 
         Anim {
@@ -173,7 +163,6 @@ Item {
         z: -1
         visible: root.backed
         radius: Surface.panelRounding
-        // The opaque palette: the transparent one would let the text through.
         color: GlobalConfig.appearance.pitchBlack ? "#000000" : Colours.palette.m3surface
 
         // Clicks and hovers on the popout's padding must not reach the notification below.

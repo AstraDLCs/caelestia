@@ -29,6 +29,8 @@ class MockAuthenticator(QObject):
     busyChanged = Signal()
     stateChanged = Signal()
     inPasswordDelayChanged = Signal()
+    authenticatorChanged = Signal()
+    authenticatorTypesChanged = Signal()
     succeeded = Signal()
     failed = Signal(int, object)
     noninteractiveError = Signal(int, object)
@@ -36,6 +38,8 @@ class MockAuthenticator(QObject):
 
     Idle = 0
     Authenticating = 1
+    Regular = 0
+    Face = 3
 
     def __init__(
         self,
@@ -43,6 +47,9 @@ class MockAuthenticator(QObject):
         prompt_delay_ms=10,
         verify_delay_ms=10,
         prompt_kind="secret",
+        prompt_text="Password: ",
+        face_outcomes=None,
+        face_delay_ms=20,
         parent=None,
     ):
         super().__init__(parent)
@@ -50,9 +57,10 @@ class MockAuthenticator(QObject):
         self.fail_when_stopped = False
         self.prompt_delay_ms = prompt_delay_ms
         self.verify_delay_ms = verify_delay_ms
-        # "secret" is PAM_PROMPT_ECHO_OFF (the password), "echo" is PAM_PROMPT_ECHO_ON,
-        # which reaches the greeter through `prompt` instead of `promptForSecret`.
         self.prompt_kind = prompt_kind
+        self.prompt_text = prompt_text
+        self.face_outcomes = list(face_outcomes) if face_outcomes is not None else ["fail"]
+        self.face_delay_ms = face_delay_ms
 
         self._busy = False
         self._prompt = ""
@@ -62,23 +70,28 @@ class MockAuthenticator(QObject):
         self._unlocked = False
         self._state = self.Idle
         self._had_prompt = False
+        self._authenticator = self.Regular
 
         self._pending = False
         self._in_authenticate = False
         self._unavailable = False
         self._failed_count = 0
         self._last_failed_ms = None
+        self._face_in_authenticate = False
+        self._face_generation = 0
+        self._emitting_face_failure = False
+        self.authenticator_changed_during_face_failure = False
 
         self.events = []
         self._t0 = QDateTime.currentMSecsSinceEpoch()
         self.start_calls = 0
         self.real_conversations = 0
+        self.face_conversations = 0
         self.bogus_failures = 0
         self.dropped_passwords = []
         self.delivered_passwords = []
         self.prompt_count = 0
 
-    # ---- properties kscreenlocker exposes -------------------------------
 
     def _set_busy(self, value):
         if self._busy != value:
@@ -101,13 +114,42 @@ class MockAuthenticator(QObject):
     state = Property(int, lambda self: self._state, notify=stateChanged)
     hadPrompt = Property(bool, lambda self: self._had_prompt)
     inPasswordDelay = Property(bool, lambda self: False, notify=inPasswordDelayChanged)
-    authenticatorTypes = Property(int, lambda self: 0)
+    authenticatorTypes = Property(int, lambda self: 0, notify=authenticatorTypesChanged)
+
+    def _get_authenticator(self):
+        return self._authenticator
+
+    def _set_authenticator(self, value):
+        if self._authenticator == value:
+            return
+        if self._emitting_face_failure:
+            self.authenticator_changed_during_face_failure = True
+        self._authenticator = value
+        self._face_generation += 1
+        self._face_in_authenticate = False
+        self._pending = False
+        self._in_authenticate = False
+        self._prompt = ""
+        self._prompt_for_secret = ""
+        self._info_message = ""
+        self._error_message = ""
+        self._set_busy(False)
+        self._set_state(self.Idle)
+        self._event(f"authenticator -> {value}")
+        self.promptChanged.emit()
+        self.promptForSecretChanged.emit()
+        self.infoMessageChanged.emit()
+        self.errorMessageChanged.emit()
+        self.authenticatorChanged.emit()
+        self.startAuthenticating()
+
+    authenticator = Property(
+        int, _get_authenticator, _set_authenticator, notify=authenticatorChanged
+    )
 
     @property
     def unavailable(self):
         return self._unavailable
-
-    # ---- invokables -----------------------------------------------------
 
     @Slot()
     def startAuthenticating(self):
@@ -117,13 +159,18 @@ class MockAuthenticator(QObject):
             f"(conversation in flight: {self._in_authenticate}, "
             f"prompt pending: {self._pending})"
         )
-        self._try_unlock()
+        if self._authenticator == self.Face:
+            self._try_face_unlock()
+        else:
+            self._try_unlock()
         self._set_state(self.Authenticating)
 
     @Slot()
     def stopAuthenticating(self):
         if self.fail_when_stopped:
             self.failed.emit(0, self)
+        self._face_generation += 1
+        self._face_in_authenticate = False
         self._pending = False
         self._prompt = ""
         self._prompt_for_secret = ""
@@ -150,13 +197,15 @@ class MockAuthenticator(QObject):
         self._pending = False
         QTimer.singleShot(self.verify_delay_ms, lambda: self._verify(response))
 
-    # ---- internals ------------------------------------------------------
-
     def fingerprint_failure(self):
         """A scan that did not match: failed(Fingerprint, auth), and the interactive
         conversation it runs beside is left alone."""
         self._event("failed(Fingerprint): password prompt stays open")
         self.failed.emit(1, self)
+
+    def set_info_message(self, message):
+        self._info_message = message
+        self.infoMessageChanged.emit()
 
     def reset_prompt(self):
         """What PamAuthenticators::onAuthenticatorChanged() does before it starts
@@ -214,16 +263,13 @@ class MockAuthenticator(QObject):
         self.prompt_count += 1
         self._had_prompt = True
         if self.prompt_kind == "echo":
-            self._prompt = "Password: "
-            self._event("prompt('Password: '): echo-on")
+            self._prompt = self.prompt_text
+            self._event(f"prompt('{self.prompt_text}'): echo-on")
             self.promptChanged.emit()
         else:
-            self._prompt_for_secret = "Password: "
-            self._event("promptForSecret('Password: ')")
+            self._prompt_for_secret = self.prompt_text
+            self._event(f"promptForSecret('{self.prompt_text}')")
             self.promptForSecretChanged.emit()
-        # Real PamAuthenticator::promptInternal() stores m_pendingPrompt = message()
-        # only after Q_EMIT promptForSecret/prompt returns; responding synchronously
-        # inside the signal handler hits "no pending prompt was found!" and drops it.
         self._pending = True
 
     def _verify(self, password):
@@ -237,3 +283,37 @@ class MockAuthenticator(QObject):
         self._event("verify -> failure")
         self._record_failure()
         self.failed.emit(0, self)
+
+    def _try_face_unlock(self):
+        if self._busy or self._unavailable or self._face_in_authenticate:
+            return
+        self._set_busy(True)
+        self._face_in_authenticate = True
+        self.face_conversations += 1
+        outcome = self.face_outcomes.pop(0) if self.face_outcomes else "fail"
+        generation = self._face_generation
+        self._event(f"face attempt #{self.face_conversations} -> {outcome}")
+        QTimer.singleShot(
+            self.face_delay_ms, lambda: self._finish_face(generation, outcome)
+        )
+
+    def _finish_face(self, generation, outcome):
+        if generation != self._face_generation or not self._face_in_authenticate:
+            return
+        self._face_in_authenticate = False
+        self._set_busy(False)
+        self._set_state(self.Idle)
+        if outcome == "success":
+            self._unlocked = True
+            self._event("face verify -> SUCCESS")
+            self.succeeded.emit()
+        elif outcome in ("timeout", "unavailable"):
+            self._event("face verify -> no result")
+        else:
+            self._event("face verify -> failure")
+            self._record_failure()
+            self._emitting_face_failure = True
+            try:
+                self.failed.emit(0, self)
+            finally:
+                self._emitting_face_failure = False

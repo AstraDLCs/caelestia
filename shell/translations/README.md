@@ -16,8 +16,14 @@ tools/update-translations.sh          # update every catalogue here
 tools/update-translations.sh es       # add Spanish
 ```
 
-Translations are also synchronized with Crowdin, so a language can be worked on
-in the browser instead; it arrives here as a pull request.
+Translations are also synchronized with Crowdin via
+[`.github/workflows/crowdin.yml`](../../.github/workflows/crowdin.yml) (on pushes
+to `dev` and daily at `03:00 UTC`), arriving here as a pull request.
 
-See [../../docs/translations.md](../../docs/translations.md) for
-the full guide.
+Crowdin notes:
+
+- `import_eq_suggestions: true` and `auto_approve_imported: true` are enabled so
+  translations identical to the source text (e.g., `"Ollama"`) are uploaded and
+  approved instead of being skipped.
+- Wait more than 30 minutes between manual download runs; otherwise Crowdin
+  returns the previous cached build if no source file has changed.

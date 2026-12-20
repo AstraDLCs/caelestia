@@ -16,10 +16,7 @@ The compilation database comes from a configured build directory. Precompiled
 headers are disabled there: the database then names the sources alone, and
 clang-tidy does not try to read a PCH the configure step never built.
 
-    cmake -G Ninja -B build-tidy -S shell -DCMAKE_BUILD_TYPE=Debug \\
-        -DCAELESTIA_CACHE_DEPS=ON -DCAELESTIA_OFFLINE=ON \\
-        -DCAELESTIA_PACKAGE=OFF -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \\
-        -DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON
+    cmake --preset tidy    # run from shell/
 
 Usage:
     python3 .github/scripts/check_cpp_tidy.py --build-dir build-tidy
@@ -52,17 +49,14 @@ def clang_tidy() -> str | None:
 
 
 def diff_args() -> list[str] | None:
-    """How to diff the change under review, or None when there is nothing to diff.
+    """How to diff the change under review, or None when there is nothing to diff."""
+    from ci_diff_base import base_spec
 
-    Three dots for a pull request so the base branch's own progress is not
-    counted as this change's lines.
-    """
-    base_ref = os.environ.get("GITHUB_BASE_REF")
-    if base_ref:
-        return [f"origin/{base_ref}...HEAD"]
-    if os.environ.get("GITHUB_EVENT_NAME") == "push":
-        return ["HEAD^..HEAD"]
-    return None
+    spec = base_spec()
+    if not spec:
+        return None
+    target, separator = spec
+    return [f"{target}{separator}HEAD"]
 
 
 def changed_files() -> list[str]:
@@ -143,8 +137,6 @@ def compilation_database(build_dir: Path) -> set[str]:
 def has_entry(known: set[str], absolute: Path, rel: str) -> bool:
     if str(absolute) in known:
         return True
-    # The build may have been configured from a different mount point, so fall
-    # back to the part of the path that lives inside the repository.
     suffix = "/" + rel.replace("\\", "/")
     return any(candidate.replace("\\", "/").endswith(suffix) for candidate in known)
 
@@ -182,6 +174,13 @@ def main() -> int:
     if not files:
         print("No C++ sources to lint")
         return 0
+
+    # Qt generates the Services Wayland headers at build time. Configuring
+    # the compilation database alone leaves clang-tidy unable to parse them.
+    if any(name.startswith("shell/plugin/src/Caelestia/Services/") for name in files):
+        result = subprocess.run(["cmake", "--build", str(build_dir), "--target", "caelestia-services_autogen"])
+        if result.returncode:
+            return result.returncode
 
     print(f"Linting {len(files)} file(s) with {exe}")
     failed: list[str] = []

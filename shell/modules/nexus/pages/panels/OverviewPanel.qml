@@ -100,198 +100,210 @@ PageBase {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.extraSmall / 2
+        spacing: Tokens.spacing.large
 
-        SectionHeader {
-            first: true
-            text: qsTr("Activation")
+        SettingsSection {
+            title: qsTr("Activation")
+
+            ToggleRow {
+                text: qsTr("Enable overview")
+                reset: ({ node: GlobalConfig.overview, setting: "enabled" })
+                checked: GlobalConfig.overview.enabled
+                onToggled: GlobalConfig.overview.enabled = checked
+            }
+            ToggleRow {
+                text: qsTr("Show on hover")
+                enabled: GlobalConfig.overview.enabled
+                subtext: qsTr("Open overview by hovering a corner instead of dragging")
+                reset: ({ node: GlobalConfig.overview, setting: "showOnHover" })
+                checked: GlobalConfig.overview.showOnHover
+                onToggled: GlobalConfig.overview.showOnHover = checked
+            }
+            StepperRow {
+                label: qsTr("Trigger area size")
+                subtext: qsTr("Size of the corner activation areas in pixels")
+                enabled: GlobalConfig.overview.enabled && GlobalConfig.overview.showOnHover
+                opacity: enabled ? 1 : 0.5
+                reset: ({ node: GlobalConfig.overview, setting: "hoverThickness" })
+                value: GlobalConfig.overview.hoverThickness
+                from: 1
+                to: 100
+                stepSize: 1
+                onMoved: v => GlobalConfig.overview.hoverThickness = v
+            }
+            StepperRow {
+                label: qsTr("Drag threshold")
+                subtext: qsTr("Distance to drag from corner to open overview")
+                enabled: GlobalConfig.overview.enabled && !GlobalConfig.overview.showOnHover
+                opacity: enabled ? 1 : 0.5
+                reset: ({ node: GlobalConfig.overview, setting: "dragThreshold" })
+                value: GlobalConfig.overview.dragThreshold
+                from: 10
+                to: 200
+                stepSize: 5
+                onMoved: v => GlobalConfig.overview.dragThreshold = v
+            }
         }
-        ToggleRow {
-            first: true
-            text: qsTr("Enable overview")
-            reset: ({ node: GlobalConfig.overview, setting: "enabled" })
-            checked: GlobalConfig.overview.enabled
-            onToggled: GlobalConfig.overview.enabled = checked
+
+        SettingsSection {
+            title: qsTr("Corners")
+            enabled: GlobalConfig.overview.enabled
+            disabledReason: qsTr("Turn on Enable overview above to change these.")
+
+            ToggleRow {
+                text: qsTr("Top-Left corner")
+                reset: ({ node: GlobalConfig.overview, setting: "hoverTopLeft" })
+                checked: GlobalConfig.overview.hoverTopLeft
+                onToggled: GlobalConfig.overview.hoverTopLeft = checked
+            }
+            ToggleRow {
+                text: qsTr("Top-Right corner")
+                reset: ({ node: GlobalConfig.overview, setting: "hoverTopRight" })
+                checked: GlobalConfig.overview.hoverTopRight
+                onToggled: GlobalConfig.overview.hoverTopRight = checked
+            }
+            ToggleRow {
+                text: qsTr("Bottom-Left corner")
+                reset: ({ node: GlobalConfig.overview, setting: "hoverBottomLeft" })
+                checked: GlobalConfig.overview.hoverBottomLeft
+                onToggled: GlobalConfig.overview.hoverBottomLeft = checked
+            }
+            ToggleRow {
+                text: qsTr("Bottom-Right corner")
+                reset: ({ node: GlobalConfig.overview, setting: "hoverBottomRight" })
+                checked: GlobalConfig.overview.hoverBottomRight
+                onToggled: GlobalConfig.overview.hoverBottomRight = checked
+            }
         }
-        ToggleRow {
-            text: qsTr("Show on hover")
-            subtext: qsTr("Open overview by hovering a corner instead of dragging")
-            reset: ({ node: GlobalConfig.overview, setting: "showOnHover" })
-            checked: GlobalConfig.overview.showOnHover
-            onToggled: GlobalConfig.overview.showOnHover = checked
-        }
-        StepperRow {
-            label: qsTr("Trigger area size")
-            last: GlobalConfig.overview.showOnHover
-            subtext: qsTr("Size of the corner activation areas in pixels")
-            reset: ({ node: GlobalConfig.overview, setting: "hoverThickness" })
-            value: GlobalConfig.overview.hoverThickness
-            from: 1
-            to: 100
-            stepSize: 1
-            onMoved: v => GlobalConfig.overview.hoverThickness = v
-            visible: GlobalConfig.overview.showOnHover
-        }
-        StepperRow {
-            last: !GlobalConfig.overview.showOnHover
-            label: qsTr("Drag threshold")
-            subtext: qsTr("Distance to drag from corner to open overview")
-            reset: ({ node: GlobalConfig.overview, setting: "dragThreshold" })
-            value: GlobalConfig.overview.dragThreshold
-            from: 10
-            to: 200
-            stepSize: 5
-            onMoved: v => GlobalConfig.overview.dragThreshold = v
-            visible: !GlobalConfig.overview.showOnHover
-        }
-        SectionHeader {
-            text: qsTr("Corners")
-        }
-        // Enabling a corner takes it off KWin for as long as it stays enabled;
-        // whatever KDE had bound there comes back untouched when it's turned
-        // off, on shell exit, or on the next start after a crash.
-        ToggleRow {
-            first: true
-            text: qsTr("Top-Left corner")
-            reset: ({ node: GlobalConfig.overview, setting: "hoverTopLeft" })
-            checked: GlobalConfig.overview.hoverTopLeft
-            onToggled: GlobalConfig.overview.hoverTopLeft = checked
-        }
-        ToggleRow {
-            text: qsTr("Top-Right corner")
-            reset: ({ node: GlobalConfig.overview, setting: "hoverTopRight" })
-            checked: GlobalConfig.overview.hoverTopRight
-            onToggled: GlobalConfig.overview.hoverTopRight = checked
-        }
-        ToggleRow {
-            text: qsTr("Bottom-Left corner")
-            reset: ({ node: GlobalConfig.overview, setting: "hoverBottomLeft" })
-            checked: GlobalConfig.overview.hoverBottomLeft
-            onToggled: GlobalConfig.overview.hoverBottomLeft = checked
-        }
-        ToggleRow {
-            last: true
-            text: qsTr("Bottom-Right corner")
-            reset: ({ node: GlobalConfig.overview, setting: "hoverBottomRight" })
-            checked: GlobalConfig.overview.hoverBottomRight
-            onToggled: GlobalConfig.overview.hoverBottomRight = checked
-        }
-        SectionHeader {
-            text: qsTr("Behavior")
-        }
-        SelectRow {
-            first: true
-            label: qsTr("Window layout style")
-            subtext: qsTr("Choose the layout algorithm used in the overview")
-            fallbackIcon: "grid_view"
-            fallbackText: qsTr("GNOME Grid")
-            active: {
-                for (let i = 0; i < layoutTypeItems.length; i++) {
-                    if (layoutTypeItems[i].value === GlobalConfig.overview.layoutType)
-                        return layoutTypeItems[i];
+
+        SettingsSection {
+            title: qsTr("Behavior")
+            enabled: GlobalConfig.overview.enabled
+            disabledReason: qsTr("Turn on Enable overview above to change these.")
+
+            SelectRow {
+                label: qsTr("Window layout style")
+                subtext: qsTr("How window previews are arranged")
+                fallbackIcon: "grid_view"
+                fallbackText: qsTr("GNOME Grid")
+                active: {
+                    for (let i = 0; i < layoutTypeItems.length; i++) {
+                        if (layoutTypeItems[i].value === GlobalConfig.overview.layoutType)
+                            return layoutTypeItems[i];
+                    }
+                    return layoutTypeItems[1];
                 }
-                return layoutTypeItems[1];
-            }
-            menuItems: layoutTypeItems
-            onSelected: item => {
-                GlobalConfig.overview.layoutType = item.value
-            }
-        }
-        ToggleRow {
-            text: qsTr("Disable wallpaper blur")
-            subtext: qsTr("Do not blur the background wallpaper when opening overview")
-            reset: ({ node: GlobalConfig.overview, setting: "disableWallpaperBlur" })
-            checked: GlobalConfig.overview.disableWallpaperBlur
-            onToggled: GlobalConfig.overview.disableWallpaperBlur = checked
-        }
-        ToggleRow {
-            text: qsTr("Enable overview blur")
-            subtext: qsTr("Enable QuickShell-based blur effect on overview wallpaper")
-            reset: ({ node: GlobalConfig.overview, setting: "enableOverviewBlur" })
-            checked: GlobalConfig.overview.enableOverviewBlur
-            onToggled: GlobalConfig.overview.enableOverviewBlur = checked
-        }
-        ToggleRow {
-            text: qsTr("Ambient color mode")
-            subtext: Colours.light ? qsTr("Ambient glow is unavailable in light mode") : qsTr("Ambient light glow in window info panel")
-            reset: ({ node: GlobalConfig.overview, setting: "ambientColor" })
-            checked: GlobalConfig.overview.ambientColor
-            enabled: !Colours.light
-            onToggled: GlobalConfig.overview.ambientColor = checked
-        }
-        StepperRow {
-            last: true
-            label: qsTr("Ambient glow opacity")
-            reset: ({ node: GlobalConfig.overview, setting: "ambientOpacity" })
-            value: GlobalConfig.overview.ambientOpacity
-            from: 0
-            to: 1
-            stepSize: 0.05
-            enabled: GlobalConfig.overview.ambientColor && !Colours.light
-            opacity: enabled ? 1 : 0.5
-            onMoved: v => GlobalConfig.overview.ambientOpacity = v
-        }
-        SectionHeader {
-            text: qsTr("Animations")
-        }
-        SelectRow {
-            first: true
-            label: qsTr("Animation easing type")
-            subtext: qsTr("Choose the easing curve for overview animations")
-            fallbackIcon: "animation"
-            fallbackText: qsTr("Back In")
-            active: {
-                for (let i = 0; i < easingTypeItems.length; i++) {
-                    if (easingTypeItems[i].value === GlobalConfig.overview.easingType)
-                        return easingTypeItems[i];
+                menuItems: layoutTypeItems
+                onSelected: item => {
+                    GlobalConfig.overview.layoutType = item.value
                 }
-                return easingTypeItems[10];
             }
-            menuItems: easingTypeItems
-            onSelected: item => {
-                GlobalConfig.overview.easingType = item.value
+            ToggleRow {
+                text: qsTr("Disable wallpaper blur")
+                subtext: qsTr("Do not blur the background wallpaper when opening overview")
+                reset: ({ node: GlobalConfig.overview, setting: "disableWallpaperBlur" })
+                checked: GlobalConfig.overview.disableWallpaperBlur
+                onToggled: GlobalConfig.overview.disableWallpaperBlur = checked
+            }
+            ToggleRow {
+                text: qsTr("Enable overview blur")
+                subtext: qsTr("Blur the overview wallpaper")
+                reset: ({ node: GlobalConfig.overview, setting: "enableOverviewBlur" })
+                checked: GlobalConfig.overview.enableOverviewBlur
+                onToggled: GlobalConfig.overview.enableOverviewBlur = checked
+            }
+            StepperRow {
+                label: qsTr("Overview blur intensity")
+                reset: ({ node: GlobalConfig.overview, setting: "blurMax" })
+                value: GlobalConfig.overview.blurMax
+                from: 8
+                to: 64
+                stepSize: 4
+                enabled: GlobalConfig.appearance.blur && (GlobalConfig.overview.enableOverviewBlur || !GlobalConfig.overview.disableWallpaperBlur)
+                opacity: enabled ? 1 : 0.5
+                onMoved: v => GlobalConfig.overview.blurMax = Math.round(v)
+            }
+            ToggleRow {
+                text: qsTr("Ambient color mode")
+                subtext: Colours.light ? qsTr("Ambient glow is unavailable in light mode") : qsTr("Ambient light glow in window info panel")
+                reset: ({ node: GlobalConfig.overview, setting: "ambientColor" })
+                checked: GlobalConfig.overview.ambientColor
+                enabled: !Colours.light
+                onToggled: GlobalConfig.overview.ambientColor = checked
+            }
+            StepperRow {
+                label: qsTr("Ambient glow opacity")
+                reset: ({ node: GlobalConfig.overview, setting: "ambientOpacity" })
+                value: GlobalConfig.overview.ambientOpacity
+                from: 0
+                to: 1
+                stepSize: 0.05
+                enabled: GlobalConfig.overview.ambientColor && !Colours.light
+                opacity: enabled ? 1 : 0.5
+                onMoved: v => GlobalConfig.overview.ambientOpacity = v
             }
         }
-        StepperRow {
-            label: qsTr("Base duration")
-            subtext: qsTr("Base duration for overview opening/closing in milliseconds")
-            reset: ({ node: GlobalConfig.overview, setting: "baseDuration" })
-            value: GlobalConfig.overview.baseDuration
-            from: 100
-            to: 1000
-            stepSize: 50
-            onMoved: v => GlobalConfig.overview.baseDuration = v
-        }
-        StepperRow {
-            label: qsTr("Blob scale speed")
-            subtext: qsTr("Scaling speed modifier for background blobs")
-            reset: ({ node: GlobalConfig.overview, setting: "blobScaleSpeed" })
-            value: GlobalConfig.overview.blobScaleSpeed
-            from: 0.1
-            to: 5.0
-            stepSize: 0.1
-            onMoved: v => GlobalConfig.overview.blobScaleSpeed = v
-        }
-        StepperRow {
-            label: qsTr("Wallpaper fade speed")
-            subtext: qsTr("Fade speed modifier for the wallpaper")
-            reset: ({ node: GlobalConfig.overview, setting: "wallpaperFadeSpeed" })
-            value: GlobalConfig.overview.wallpaperFadeSpeed
-            from: 0.1
-            to: 5.0
-            stepSize: 0.1
-            onMoved: v => GlobalConfig.overview.wallpaperFadeSpeed = v
-        }
-        StepperRow {
-            last: true
-            label: qsTr("Grid fade speed")
-            subtext: qsTr("Fade speed modifier for the window grid")
-            reset: ({ node: GlobalConfig.overview, setting: "gridFadeSpeed" })
-            value: GlobalConfig.overview.gridFadeSpeed
-            from: 0.1
-            to: 5.0
-            stepSize: 0.1
-            onMoved: v => GlobalConfig.overview.gridFadeSpeed = v
+
+        SettingsSection {
+            title: qsTr("Animations")
+
+            SelectRow {
+                label: qsTr("Animation easing type")
+                subtext: qsTr("Choose the easing curve for overview animations")
+                fallbackIcon: "animation"
+                fallbackText: qsTr("Back In")
+                active: {
+                    for (let i = 0; i < easingTypeItems.length; i++) {
+                        if (easingTypeItems[i].value === GlobalConfig.overview.easingType)
+                            return easingTypeItems[i];
+                    }
+                    return easingTypeItems[10];
+                }
+                menuItems: easingTypeItems
+                onSelected: item => {
+                    GlobalConfig.overview.easingType = item.value
+                }
+            }
+            StepperRow {
+                label: qsTr("Base duration")
+                subtext: qsTr("Base duration for overview opening/closing in milliseconds")
+                reset: ({ node: GlobalConfig.overview, setting: "baseDuration" })
+                value: GlobalConfig.overview.baseDuration
+                from: 100
+                to: 1000
+                stepSize: 50
+                onMoved: v => GlobalConfig.overview.baseDuration = v
+            }
+            StepperRow {
+                label: qsTr("Blob scale speed")
+                subtext: qsTr("Scaling speed modifier for background blobs")
+                reset: ({ node: GlobalConfig.overview, setting: "blobScaleSpeed" })
+                value: GlobalConfig.overview.blobScaleSpeed
+                from: 0.1
+                to: 5.0
+                stepSize: 0.1
+                onMoved: v => GlobalConfig.overview.blobScaleSpeed = v
+            }
+            StepperRow {
+                label: qsTr("Wallpaper fade speed")
+                subtext: qsTr("Fade speed modifier for the wallpaper")
+                reset: ({ node: GlobalConfig.overview, setting: "wallpaperFadeSpeed" })
+                value: GlobalConfig.overview.wallpaperFadeSpeed
+                from: 0.1
+                to: 5.0
+                stepSize: 0.1
+                onMoved: v => GlobalConfig.overview.wallpaperFadeSpeed = v
+            }
+            StepperRow {
+                label: qsTr("Grid fade speed")
+                subtext: qsTr("How fast the window grid fades")
+                reset: ({ node: GlobalConfig.overview, setting: "gridFadeSpeed" })
+                value: GlobalConfig.overview.gridFadeSpeed
+                from: 0.1
+                to: 5.0
+                stepSize: 0.1
+                onMoved: v => GlobalConfig.overview.gridFadeSpeed = v
+            }
         }
     }
 }

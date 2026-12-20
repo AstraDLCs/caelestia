@@ -15,9 +15,6 @@ TextFieldBase {
         Boxed
     }
 
-    /// Outlined is the M3 field with a floating label; Filled is the same with a tone;
-    /// Boxed is the compact field that draws its own box and keeps the placeholder in
-    /// place, for rows that hold one value next to a button.
     property int type: StyledTextField.Outlined
 
     property int smallFontSize: Tokens.font.label.small.pointSize
@@ -76,8 +73,6 @@ TextFieldBase {
             topRightRadius: root.clampedRadius
             radius: root.type === StyledTextField.Outlined ? root.clampedRadius : 0
 
-            // Boxed draws the box itself and tints it on hover, so an inset tint as well
-            // would read as a second rectangle inside the first.
             showHoverBackground: root.type !== StyledTextField.Boxed
 
             cursorShape: Qt.IBeamCursor

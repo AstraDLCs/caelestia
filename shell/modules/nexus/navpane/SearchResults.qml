@@ -33,6 +33,8 @@ VerticalFadeListView {
     function executeSelected(): void {
         if (count > 0 && currentIndex >= 0 && currentIndex < count) {
             const entry = model[currentIndex];
+            if (entry.pluginId !== undefined && entry.pluginId !== "")
+                root.nState.selectedPluginId = entry.pluginId;
             root.nState.goToSubPage(entry.pageIdx, entry.subPage);
             root.entrySelected(entry);
             root.nState.searchQuery = "";
@@ -46,6 +48,7 @@ VerticalFadeListView {
     bottomMargin: Tokens.padding.large
     spacing: Tokens.spacing.extraSmall
     clip: true
+    reuseItems: true
 
     focus: true
 
@@ -54,6 +57,25 @@ VerticalFadeListView {
     Keys.onUpPressed: moveUp()
     Keys.onDownPressed: moveDown()
     Keys.onReturnPressed: executeSelected()
+
+    footer: Item {
+        width: root.width
+        height: root.count === 0 && root.normalizedQuery.length > 0 ? emptyLabel.implicitHeight + Tokens.padding.medium : 0
+        visible: height > 0
+
+        StyledText {
+            id: emptyLabel
+
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            text: qsTr("No setting matches \"%1\"").arg(root.nState.searchQuery.trim())
+            color: Colours.palette.m3onSurfaceVariant
+            font: NexusStyle.secondaryFont
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
+        }
+    }
 
     delegate: StyledRect {
         id: item
@@ -84,22 +106,7 @@ VerticalFadeListView {
         border.color: Colours.palette.m3primary
 
         radius: isSelected ? Tokens.rounding.extraLargeIncreased : Tokens.rounding.large
-        opacity: 0
-
-        transform: Translate {
-            id: slideTrans
-
-            x: -24
-        }
-
-        Component.onCompleted: {
-            if (Tokens.anim.enabled && !root.moving && !root.dragging) {
-                slideAnim.start();
-            } else {
-                slideTrans.x = 0;
-                item.opacity = 1;
-            }
-        }
+        opacity: 1
 
         Behavior on radius {
             Anim {
@@ -127,6 +134,8 @@ VerticalFadeListView {
             onClicked: {
                 root.currentIndex = item.index;
                 const entry = item.modelData;
+                if (entry.pluginId !== undefined && entry.pluginId !== "")
+                    root.nState.selectedPluginId = entry.pluginId;
                 root.nState.goToSubPage(item.pageIdx, item.subPage);
                 root.entrySelected(entry);
                 root.nState.searchQuery = "";
@@ -197,32 +206,6 @@ VerticalFadeListView {
 
                 Behavior on color {
                     CAnim {}
-                }
-            }
-        }
-
-        SequentialAnimation {
-            id: slideAnim
-
-            PauseAnimation {
-                duration: Math.min(item.index * 24, 200)
-            }
-
-            ParallelAnimation {
-                Anim {
-                    target: slideTrans
-                    property: "x"
-                    from: -24
-                    to: 0
-                    type: Anim.FastSpatial
-                }
-
-                Anim {
-                    target: item
-                    property: "opacity"
-                    from: 0
-                    to: 1
-                    type: Anim.DefaultEffects
                 }
             }
         }

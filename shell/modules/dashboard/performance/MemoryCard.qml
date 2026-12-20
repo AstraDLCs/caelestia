@@ -19,6 +19,9 @@ StyledRect {
     implicitWidth: layout.implicitWidth + Tokens.padding.extraLargeIncreased * 2
     implicitHeight: layout.implicitHeight + Tokens.padding.large * 2
 
+    Component.onCompleted: SwapUsage.refCount++
+    Component.onDestruction: SwapUsage.refCount--
+
     ServiceRef {
         service: Memory
     }
@@ -98,6 +101,14 @@ StyledRect {
             horizontalAlignment: Text.AlignHCenter
             text: Units.formatKibUsage(Memory.used, Memory.total)
             font: Tokens.font.body.medium
+        }
+
+        StyledText {
+            Layout.alignment: Qt.AlignHCenter
+            visible: SwapUsage.total > 0
+            text: qsTr("Swap %1").arg(Units.formatKibUsage(SwapUsage.used, SwapUsage.total))
+            font: Tokens.font.body.small
+            color: Colours.palette.m3onSurfaceVariant
         }
     }
 }

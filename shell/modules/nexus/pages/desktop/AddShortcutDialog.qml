@@ -56,7 +56,7 @@ Popup {
         spacing: 8
 
         Text {
-            text: qsTr("Add Custom Shortcut")
+            text: qsTr("Add custom shortcut")
             font: Tokens.font.body.large
             color: Colours.palette.m3onSurface
             Layout.fillWidth: true

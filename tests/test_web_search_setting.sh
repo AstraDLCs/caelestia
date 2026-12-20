@@ -50,8 +50,6 @@ test_startup_read_does_not_undo_a_choice() {
     local service
     service="$(cat "$WEB_SEARCH")"
 
-    # The singleton is created the first time the launcher asks for a url, which can
-    # be seconds after the shell started; an unguarded read raced that first write.
     assert_contains "$service" 'if (!root._userPicked)' \
         "the read must not overwrite an engine the user already picked"
     assert_contains "$service" 'root._userPicked = true' "picking must be recorded before writing"

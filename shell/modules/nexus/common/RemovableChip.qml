@@ -6,8 +6,6 @@ import Caelestia.Config
 import qs.components
 import qs.services
 
-/// A value with a close button, for lists the user types into. The focus allow-list and
-/// the muted notification apps are the same control, so they share it.
 StyledRect {
     id: root
 

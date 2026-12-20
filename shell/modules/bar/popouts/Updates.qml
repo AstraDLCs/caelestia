@@ -25,6 +25,20 @@ ColumnLayout {
 
     readonly property string statusDetail: root.status.detail
 
+    readonly property string identityText: {
+        const pair = UpdateStatus.identityPair();
+        if (pair.from === "")
+            return "";
+        if (pair.versionMode) {
+            if (pair.to !== "" && UpdateChecker.hasUpdate)
+                return qsTr("%1 → %2").arg(pair.from).arg(pair.to);
+            return qsTr("%1 installed").arg(pair.from);
+        }
+        if (pair.to === "" || pair.to === pair.from)
+            return qsTr("%1 on %2").arg(pair.from).arg(pair.channel);
+        return qsTr("%1 → %2 on %3").arg(pair.from).arg(pair.to).arg(pair.channel);
+    }
+
     readonly property string statusIcon: root.status.icon
 
     readonly property string checkActionText: {
@@ -88,6 +102,17 @@ ColumnLayout {
                 color: Colours.palette.m3onSurfaceVariant
                 wrapMode: Text.Wrap
                 font.pointSize: Tokens.font.body.small.pointSize * root.fontScale
+            }
+
+            StyledText {
+                Layout.fillWidth: true
+                Layout.leftMargin: Tokens.spacing.small * root.scaleOffset + Tokens.font.icon.medium.pointSize * root.fontScale
+                visible: text !== ""
+                text: root.identityText
+                color: Colours.palette.m3outline
+                elide: Text.ElideRight
+                font.pointSize: Tokens.font.label.small.pointSize * root.fontScale
+                font.family: Tokens.font.mono.small.family
             }
         }
     }
@@ -180,6 +205,44 @@ ColumnLayout {
                     StyledText {
                         Layout.fillWidth: true
                         text: qsTr("Open Updates")
+                        color: Colours.palette.m3onSurface
+                        font.pointSize: Tokens.font.body.medium.pointSize * root.fontScale
+                    }
+                }
+            }
+
+            StyledRect {
+                Layout.fillWidth: true
+                implicitHeight: laterRow.implicitHeight
+                visible: root.status.canDefer === true
+                radius: Tokens.rounding.full
+                color: "transparent"
+
+                StateLayer {
+                    anchors.margins: -Tokens.padding.medium / 2 * root.scaleOffset
+                    anchors.leftMargin: -Tokens.padding.medium * root.scaleOffset
+                    anchors.rightMargin: -Tokens.padding.medium * root.scaleOffset
+
+                    radius: parent.radius
+                    onClicked: UpdateChecker.deferLater()
+                }
+
+                RowLayout {
+                    id: laterRow
+
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    spacing: Tokens.spacing.small * root.scaleOffset
+
+                    MaterialIcon {
+                        text: "schedule"
+                        color: Colours.palette.m3onSurfaceVariant
+                        fontStyle.pointSize: Tokens.font.icon.medium.pointSize * root.fontScale
+                    }
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: qsTr("Later")
                         color: Colours.palette.m3onSurface
                         font.pointSize: Tokens.font.body.medium.pointSize * root.fontScale
                     }

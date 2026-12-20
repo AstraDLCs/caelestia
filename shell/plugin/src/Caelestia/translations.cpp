@@ -9,6 +9,8 @@
 #include <algorithm>
 #include <utility>
 
+#include "caelestia_build.h"
+
 namespace caelestia {
 
 using Qt::StringLiterals::operator""_s;
@@ -28,7 +30,6 @@ QString toLocalPath(const QString& path) {
     return path;
 }
 
-// English is the source language, so it never needs a catalogue.
 bool isSourceLanguage(const QString& code) {
     return code == u"en"_s || code.startsWith(u"en_"_s);
 }
@@ -114,9 +115,7 @@ QStringList Translations::searchPaths() const {
         paths << toLocalPath(path);
     }
 
-#ifdef CAELESTIA_TRANSLATIONS_DIR
     paths << QString::fromUtf8(CAELESTIA_TRANSLATIONS_DIR);
-#endif
 
     paths.removeDuplicates();
     return paths;

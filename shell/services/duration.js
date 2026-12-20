@@ -1,7 +1,5 @@
 .pragma library
 
-// Reads a duration the way someone types one: `25` and `25m` are minutes, `90s` is
-// seconds, and `1h30` is an hour and a half. Returns 0 when there is no number in it.
 function parse(text) {
     var value = String(text ?? "").trim().toLowerCase();
     if (value === "")

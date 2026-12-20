@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick.Layouts
 import Caelestia.Config
+import qs.components.controls
 import qs.modules.nexus.common
 
 PageBase {
@@ -14,27 +15,20 @@ PageBase {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.extraSmall / 2
+        spacing: Tokens.spacing.large
 
-        SectionHeader {
-            first: true
-            text: qsTr("Configuration")
-        }
+        SettingsSection {
+            title: qsTr("Widget")
 
-        SectionHeader {
-            text: qsTr("Widget")
-        }
-
-        ToggleRow {
-            first: true
-            last: true
-            text: qsTr("Auto-hide when inactive")
-            subtext: qsTr("Hide the widget when Keep Awake is off")
-            reset: ({ node: GlobalConfig.bar.keepawake, setting: "autoHide" })
-            checked: Config.bar.keepawake.autoHide
-            onToggled: {
-                GlobalConfig.bar.keepawake.autoHide = checked;
-                GlobalConfig.save();
+            ToggleRow {
+                text: qsTr("Auto-hide when inactive")
+                subtext: qsTr("Hide the widget when Keep Awake is off")
+                reset: ({ node: GlobalConfig.bar.keepawake, setting: "autoHide" })
+                checked: Config.bar.keepawake.autoHide
+                onToggled: {
+                    GlobalConfig.bar.keepawake.autoHide = checked;
+                    GlobalConfig.save();
+                }
             }
         }
     }

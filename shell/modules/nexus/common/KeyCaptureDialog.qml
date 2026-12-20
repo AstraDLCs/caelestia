@@ -119,7 +119,6 @@ Popup {
     onWidthChanged: updatePosition()
 
     onConflictChanged: {
-        // The error text below is what names the conflict; the shake only drives it home.
         if (root.conflict !== "" && Tokens.anim.enabled)
             shakeAnim.start();
     }
@@ -393,7 +392,7 @@ Popup {
 
                 StyledText {
                     Layout.fillWidth: true
-                    text: qsTr("Hold Escape to cancel (%1s)").arg((1.5 * (1 - root.escHoldProgress)).toFixed(1))
+                    text: qsTr("Hold Escape to cancel").arg((1.5 * (1 - root.escHoldProgress)).toFixed(1))
                     color: Colours.palette.m3error
                     font: NexusStyle.secondaryFont
                 }
@@ -432,7 +431,7 @@ Popup {
 
                 StyledText {
                     Layout.fillWidth: true
-                    text: qsTr("Hold Enter to accept shortcut (%1s)").arg((1.5 * (1 - root.enterHoldProgress)).toFixed(1))
+                    text: qsTr("Hold Enter to accept").arg((1.5 * (1 - root.enterHoldProgress)).toFixed(1))
                     color: Colours.palette.m3primary
                     font: NexusStyle.secondaryFont
                 }

@@ -23,9 +23,6 @@ const AppearanceConfig* resolveAppearance(ConfigRoot* config, bool complete, con
     return ConfigSingleton::instance()->appearance();
 }
 
-// Every item that reads Tokens gets its own attached object, so the font and
-// animation tokens are shared: building them per item (fonts, easing curves and
-// their connections) made creating delegates slow.
 AnimTokens* sharedAnimTokens() {
     static AnimTokens* const s_anim = [] {
         auto* const tokens = new AnimTokens;
@@ -43,7 +40,6 @@ FontTokens* sharedFontTokens(AppearanceFont* font, AppearanceTokens* appearanceT
     static QHash<std::pair<AppearanceFont*, AppearanceTokens*>, QPointer<FontTokens>> s_fonts;
     auto& tokens = s_fonts[{ font, appearanceTokens }];
     if (!tokens) {
-        // Owned by the config node it reads, so it goes away with that screen's config.
         tokens = new FontTokens(font);
         tokens->bindFont(font);
         tokens->bindTokens(appearanceTokens);

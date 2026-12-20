@@ -49,6 +49,128 @@ test_a_result_shows_where_in_the_page_it_lands() {
         "a row result should name its page and section"
 }
 
+test_a_row_does_not_borrow_its_neighbours_subtext() {
+    if ! command -v python3 >/dev/null 2>&1; then
+        skip_test "python3 is not installed"
+        return 0
+    fi
+
+    local fixture output
+    fixture="$(mktemp --suffix=.qml)"
+    cat >"$fixture" <<'QML'
+PageBase {
+    ToggleRow {
+        text: qsTr("Row without subtext")
+    }
+
+    ToggleRow {
+        text: qsTr("Row after it")
+        subtext: qsTr("Belongs to the second row")
+    }
+}
+QML
+    if ! output="$(cd "$REPO_ROOT" && python3 - "$fixture" <<'PY' 2>&1
+import importlib.util
+import pathlib
+import sys
+
+spec = importlib.util.spec_from_file_location("generate_settings_index", "tools/generate_settings_index.py")
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+print(repr(module.rows_in(pathlib.Path(sys.argv[1]))))
+PY
+    )"; then
+        rm -f "$fixture"
+        fail_with_output "the generator could not read the fixture" "$output"
+        return 0
+    fi
+    rm -f "$fixture"
+    assert_eq "[('Row without subtext', ''), ('Row after it', 'Belongs to the second row')]" "$output" \
+        "a row without a subtext must not take the next row's"
+}
+
+test_a_nested_handler_does_not_run_into_the_next_row() {
+    if ! command -v python3 >/dev/null 2>&1; then
+        skip_test "python3 is not installed"
+        return 0
+    fi
+
+    local fixture output
+    fixture="$(mktemp --suffix=.qml)"
+    cat >"$fixture" <<'QML'
+PageBase {
+    ToggleRow {
+        text: qsTr("Row with a handler")
+        onToggled: {
+            console.log("changed")
+        }
+    }
+
+    ToggleRow {
+        text: qsTr("Row without subtext")
+    }
+}
+QML
+    if ! output="$(cd "$REPO_ROOT" && python3 - "$fixture" <<'PY' 2>&1
+import importlib.util
+import pathlib
+import sys
+
+spec = importlib.util.spec_from_file_location("generate_settings_index", "tools/generate_settings_index.py")
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+print(repr(module.rows_in(pathlib.Path(sys.argv[1]))))
+PY
+    )"; then
+        rm -f "$fixture"
+        fail_with_output "the generator could not read the fixture" "$output"
+        return 0
+    fi
+    rm -f "$fixture"
+    assert_eq "[('Row with a handler', ''), ('Row without subtext', '')]" "$output" \
+        "a nested brace must not make a row read the next row's properties"
+}
+
+test_a_menu_row_describes_itself_with_status() {
+    if ! command -v python3 >/dev/null 2>&1; then
+        skip_test "python3 is not installed"
+        return 0
+    fi
+
+    local fixture output
+    fixture="$(mktemp --suffix=.qml)"
+    cat >"$fixture" <<'QML'
+PageBase {
+    NavRow {
+        text: qsTr("Discord Rich Presence")
+        status: qsTr("Connect your Discord account")
+    }
+
+    NavRow {
+        text: qsTr("Row without status")
+    }
+}
+QML
+    if ! output="$(cd "$REPO_ROOT" && python3 - "$fixture" <<'PY' 2>&1
+import importlib.util
+import pathlib
+import sys
+
+spec = importlib.util.spec_from_file_location("generate_settings_index", "tools/generate_settings_index.py")
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+print(repr(module.rows_in(pathlib.Path(sys.argv[1]))))
+PY
+    )"; then
+        rm -f "$fixture"
+        fail_with_output "the generator could not read the fixture" "$output"
+        return 0
+    fi
+    rm -f "$fixture"
+    assert_eq "[('Discord Rich Presence', 'Connect your Discord account'), ('Row without status', '')]" "$output" \
+        "a menu row keeps the description it states in status"
+}
+
 test_a_row_that_needs_a_picked_object_is_not_a_destination() {
     assert_file_not_contains "$INDEX" "Reconnect on startup" \
         "a page that only describes the chosen device cannot be opened from a query"

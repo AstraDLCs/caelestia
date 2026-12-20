@@ -14,6 +14,7 @@ SliderRow {
     property bool muteOnIconClick: false
 
     iconClickable: root.muteOnIconClick
+    compact: true
     icon: Icons.getVolumeIcon(Audio.getAppVolume(root.node), Audio.getAppMuted(root.node))
     label: Audio.getStreamName(root.node)
     valueLabel: Audio.getAppMuted(root.node) ? qsTr("Muted") : Math.round(value * 100) + "%"

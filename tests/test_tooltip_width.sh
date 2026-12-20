@@ -21,6 +21,13 @@ test_tooltip_measures_unwrapped_width_with_styled_text() {
         "Tooltip should not reference tooltipMetrics"
 }
 
+test_max_content_width_is_calculated_not_bound() {
+    assert_file_contains "$TOOLTIP_QML" 'function _updateMaxContentWidth(' \
+        "Tooltip should work out its content cap in a function"
+    assert_file_not_contains "$TOOLTIP_QML" 'readonly property real _maxContentWidth: {' \
+        "The cap must not be a binding: reading the parent and the attached tokens inside one reports a change to what it just read, which Qt flags as a binding loop on _maxContentWidth"
+}
+
 test_short_cjk_labels_stay_single_line_and_long_hints_wrap() {
     if ! command -v qml-qt6 >/dev/null 2>&1; then
         skip_test "qml-qt6 not installed"

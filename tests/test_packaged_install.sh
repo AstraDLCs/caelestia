@@ -55,7 +55,6 @@ test_a_checkout_install_is_still_the_installer() {
 
 test_a_checkout_that_is_not_named_is_refused_with_its_installer() {
     stub_steps ""
-    # An empty home, or the CLI finds the developer's ~/caelestia-kde and runs its installer.
     HOME="$DIR/home" CAELESTIA_DATA_DIR="$REPO_ROOT" "$CLI" install > "$DIR/out.txt" 2>&1
     local status=$?
 
@@ -100,21 +99,17 @@ test_the_greeter_step_selects_without_installing_the_theme() {
     assert_contains "$script" "skip \"The display manager's dependencies belong to the package.\"" "the distro dependencies should be skipped"
     assert_contains "$script" 'register_greeter_sync "SDDM theme installed."' "while the posthook is still registered for both kinds"
 
-    local cmake pkgbuild
+    local cmake
     cmake="$(cat "$REPO_ROOT/shell/CMakeLists.txt")"
-    pkgbuild="$(cat "$REPO_ROOT/packaging/aur/caelestia-kde/PKGBUILD")"
     assert_contains "$cmake" 'usr/share/sddm/themes/caelestia' "CMake should install the theme the posthook re-syncs"
     assert_contains "$cmake" 'src/sddm/sync.sh' "and the helper the posthook runs"
-    assert_contains "$pkgbuild" 'etc/sddm.conf.d/zz-caelestia.conf' "and the drop-in that selects it"
-    assert_contains "$pkgbuild" 'usr/lib/udev/rules.d/70-uinput.rules' "and the udev rule the system block writes for a checkout"
 }
 
 test_shared_runtime_files_have_one_cmake_owner() {
-    local cmake pkgbuild build_script workflow
+    local cmake build_script workflow
     cmake="$(cat "$REPO_ROOT/shell/CMakeLists.txt")"
-    pkgbuild="$(cat "$REPO_ROOT/packaging/aur/caelestia-kde/PKGBUILD")"
     build_script="$(cat "$REPO_ROOT/scripts/08-build-shell.sh")"
-    workflow="$(cat "$REPO_ROOT/.github/workflows/version-release.yml")"
+    workflow="$(cat "$REPO_ROOT/.github/workflows/version-release.yml" "$REPO_ROOT/.github/workflows/release-build.yml")"
 
     assert_contains "$cmake" 'set(INSTALL_BINDIR "usr/bin"' \
         "CMake should define the executable install root"
@@ -140,34 +135,6 @@ test_shared_runtime_files_have_one_cmake_owner() {
         "CMake should refuse a configure where the CLI glob matched nothing"
     assert_contains "$cmake" 'if(NOT CAELESTIA_STEP_SCRIPTS)' \
         "CMake should refuse a configure where the step-script glob matched nothing"
-    assert_contains "$pkgbuild" '-DCAELESTIA_PACKAGE=ON' \
-        "the package should enable package-only CMake assets"
-    assert_contains "$pkgbuild" 'install_manifest.txt' \
-        "the package should validate CMake's install manifest"
-    assert_contains "$pkgbuild" 'validate_install_manifest' \
-        "the package should reuse the shared manifest validator"
-    assert_not_contains "$pkgbuild" 'caelestia-install-manifest' \
-        "the package must not ship a second, hand-maintained manifest"
-    assert_not_contains "$pkgbuild" 'usr/share/caelestia/src/dots' \
-        "the package must not re-declare CMake-owned data paths"
-    assert_not_contains "$pkgbuild" 'usr/share/caelestia/scripts/03-deploy-configs.sh' \
-        "the package must not re-declare CMake-owned installer scripts"
-    assert_not_contains "$pkgbuild" 'usr/share/sddm/themes/caelestia' \
-        "the package must not re-declare the CMake-owned SDDM theme"
-    assert_not_contains "$pkgbuild" 'etc/xdg/quickshell/caelestia/assets/icons' \
-        "the package must not re-declare the CMake-owned icon tree"
-    assert_not_contains "$pkgbuild" 'install -m755 src/bin/*' \
-        "the package must not copy CLI wrappers outside CMake"
-    assert_not_contains "$pkgbuild" 'cp -r src/matugen src/schemes' \
-        "the package must not copy color data outside CMake"
-    assert_not_contains "$pkgbuild" 'install -m755 scripts/[0-9]*.sh' \
-        "the package must not copy installer scripts outside CMake"
-    assert_not_contains "$pkgbuild" 'cp -r src/dots src/dots-extra' \
-        "the package must not copy deployed dotfiles outside CMake"
-    assert_not_contains "$pkgbuild" 'cp -r shell/assets/wallpaper.webp' \
-        "the package must not copy the wallpaper outside CMake"
-    assert_not_contains "$pkgbuild" 'cp -r assets/org.quickshell.desktop' \
-        "the package must not copy desktop integration outside CMake"
     assert_not_contains "$build_script" 'install -m 755 "$BUNDLE_DIR/src/bin/' \
         "the source installer must not copy CLI wrappers outside CMake"
     assert_not_contains "$build_script" 'cp -r "$BUNDLE_DIR/src/matugen"' \
@@ -232,63 +199,9 @@ test_missing_scripts_say_where_they_come_from() {
     assert_contains "$(cat "$DIR/out.txt")" "/usr/share/caelestia" "the error should say where a package keeps them"
 }
 
-test_the_package_sources_and_their_hashes_stay_in_step() {
-    local pkgbuild_dir="$REPO_ROOT/packaging/aur/caelestia-kde"
-    local out
-    out="$(
-        bash -c '
-            set -u
-            cd "$1" || exit 1
-            source ./PKGBUILD
-            printf "counts %s %s\n" "${#source[@]}" "${#sha256sums[@]}"
-            printf "source %s\n" "${source[@]}"
-            printf "sum %s\n" "${sha256sums[@]}"
-        ' bash "$pkgbuild_dir"
-    )"
-
-    local counts sources sums
-    counts="$(printf '%s\n' "$out" | awk '/^counts / { print $2, $3 }')"
-    sources="$(printf '%s\n' "$out" | awk '/^source / { $1 = ""; print substr($0, 2) }')"
-    sums="$(printf '%s\n' "$out" | awk '/^sum / { print $2 }')"
-
-    local source_count hash_count
-    source_count="$(printf '%s\n' "$counts" | cut -d' ' -f1)"
-    hash_count="$(printf '%s\n' "$counts" | cut -d' ' -f2)"
-    assert_ne "0" "$source_count" "the PKGBUILD should declare sources"
-    assert_eq "$source_count" "$hash_count" "every source needs exactly one hash entry"
-
-    local i path hash actual
-    for i in $(seq 1 "$source_count"); do
-        path="$(printf '%s\n' "$sources" | sed -n "${i}p" | sed 's/^[^:]*:://')"
-        hash="$(printf '%s\n' "$sums" | sed -n "${i}p")"
-        [[ "$hash" == "SKIP" ]] && continue
-        actual="$(sha256sum "$pkgbuild_dir/$path" | cut -d' ' -f1)"
-        assert_eq "$hash" "$actual" "the hash of $path should match the file beside the PKGBUILD"
-    done
-}
-test_the_release_tarball_is_the_thing_the_package_sources() {
-    local workflow pkgbuild
-    workflow="$(cat "$REPO_ROOT/.github/workflows/version-release.yml")"
-    pkgbuild="$(cat "$REPO_ROOT/packaging/aur/caelestia-kde/PKGBUILD")"
-
-    assert_contains "$workflow" 'ARTIFACT="caelestia-kde-v$PKGVER.tar.gz"' "the release job should build the versioned tarball"
-    assert_contains "$pkgbuild" '$pkgname-v$pkgver.tar.gz' "and the PKGBUILD should source that same name"
-    assert_contains "$pkgbuild" 'releases/download/v$pkgver' "from the release the tag publishes"
-
-    assert_contains "$workflow" 'echo "PKGVER=${VERSION#v}" >> "$GITHUB_ENV"' "the tag's v should be stripped once, where the version is read"
-    assert_not_contains "$workflow" 'caelestia-kde-v$VERSION' "the asset name must not double the tag's v"
-    assert_not_contains "$workflow" 'caelestia-kde-$VERSION' "and the directory must not carry it at all"
-
-    assert_contains "$workflow" 'tar -C dist -czf "$ARTIFACT" "caelestia-kde-$PKGVER"' "the archive should carry the directory makepkg extracts to"
-
-    assert_not_contains "$workflow" 'submodules: recursive' "the checkout must not recurse over every gitlink"
-    assert_contains "$workflow" 'git config -f .gitmodules --get-regexp' "the job should read the submodule paths from .gitmodules"
-    assert_contains "$workflow" 'git submodule update --init --recursive --depth 1 --force "$path"' "and inline each declared submodule"
-    assert_contains "$workflow" 'is declared in .gitmodules but is not a submodule' "while an entry with no gitlink is reported, not fatal"
-    assert_contains "$workflow" 'is empty; the PKGBUILD refuses a tarball without it' "failing instead of shipping a tarball prepare() rejects"
-
-    assert_contains "$workflow" "--exclude '/dist'" "the staging directory must stay out of itself"
-    assert_contains "$workflow" 'git rev-parse HEAD > "dist/$ROOT/REVISION"' "and write the revision"
+test_the_release_artifact_carries_all_cmake_owned_runtime_files() {
+    local workflow
+    workflow="$(cat "$REPO_ROOT/.github/workflows/version-release.yml" "$REPO_ROOT/.github/workflows/release-build.yml")"
 
     assert_contains "$workflow" 'bash scripts/fetch-dependencies.sh' "the release build should prepare pinned dependencies"
     assert_contains "$workflow" 'rm -rf "${XDG_CACHE_HOME:-$HOME/.cache}/caelestia-kde"' "the release build should start with a clean dependency cache"
@@ -297,9 +210,6 @@ test_the_release_tarball_is_the_thing_the_package_sources() {
     assert_contains "$workflow" '-DINSTALL_LIBDIR=usr/lib/caelestia' "the release build should stage the library tree under usr"
     assert_contains "$workflow" 'tar -C dist/root -czf "$ARTIFACT" bin lib quickshell' "the prebuilt artifact should carry all CMake-owned runtime files"
     assert_contains "$workflow" 'http_proxy: http://127.0.0.1:9' "the release build should exercise the offline path"
-
-    assert_contains "$workflow" 'sha256sum "$ARTIFACT" | tee "$ARTIFACT.sha256"' "the job should publish the hash the PKGBUILD needs"
-    assert_contains "$workflow" '>> "$GITHUB_STEP_SUMMARY"' "and put it where the release steps say to read it"
 }
 
 test_the_revision_survives_a_tree_without_git() {
@@ -308,35 +218,6 @@ test_the_revision_survives_a_tree_without_git() {
 
     assert_contains "$cmake" '${CMAKE_SOURCE_DIR}/../REVISION' "the build should read REVISION beside version.env"
     assert_contains "$cmake" 'file(STRINGS "${_REVISION_FILE}" GIT_REVISION' "and take the revision from it"
-}
-
-test_the_checkout_build_script_builds_the_same_tarball() {
-    local script
-    script="$(cat "$REPO_ROOT/packaging/aur/makepkg-from-checkout.sh")"
-
-    assert_contains "$script" 'git clone --quiet --depth 1 --recurse-submodules --shallow-submodules "file://$repo" "$tree"' "it should stage a fresh clone, so build output cannot leak in and the submodules are materialized"
-    assert_contains "$script" 'git -C "$tree" rev-parse HEAD > "$tree/REVISION"' "and write the revision"
-    assert_contains "$script" '_source_url=' "and point the staged PKGBUILD at the local tarball"
-    assert_contains "$script" '_source_sum=' "with its hash, rather than a SKIP"
-
-    assert_contains "$script" 'stage="${CAELESTIA_AUR_STAGE:-$HOME/.cache/caelestia-aur}"' 'it should stage under $HOME, not /tmp'
-
-    local pkgbuild
-    pkgbuild="$(cat "$REPO_ROOT/packaging/aur/caelestia-kde/PKGBUILD")"
-    assert_contains "$pkgbuild" '_source_url="${_source_url:-' "the PKGBUILD should default the source URL"
-    assert_contains "$pkgbuild" '_source_sum="${_source_sum:-' "and the sum, so the script can override both"
-}
-
-test_the_package_does_not_prune_cmake_owned_paths() {
-    local pkgbuild
-    pkgbuild="$(cat "$REPO_ROOT/packaging/aur/caelestia-kde/PKGBUILD")"
-
-    assert_not_contains "$pkgbuild" 'cp -r src/sddm/themes/full' \
-        "CMake should own the SDDM theme tree"
-    assert_not_contains "$pkgbuild" 'cp -r src/yet-another-monochrome-icon-set' \
-        "CMake should own the icon tree"
-    assert_not_contains "$pkgbuild" 'cp -r src/kde/shells/caelestia.desktop' \
-        "CMake should own the Plasma shell tree"
 }
 
 test_the_install_says_how_to_start_the_shell_now() {

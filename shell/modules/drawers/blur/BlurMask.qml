@@ -16,12 +16,27 @@ Region {
     property real blurOffsetBottom: 0
     property real blurOffsetLeft: 0
     property real blurOffsetRight: 0
+    property real tuckX: 0
+    property real tuckY: 0
     property matrix4x4 deformMatrix
     property real radius: (target && target["radius"] !== undefined) ? target["radius"] : Surface.panelRounding
     property real invertedRadius: 0
+    property real filletClipLeft: -1e9
+    property real filletClipRight: 1e9
+    property real filletClipTop: -1e9
+    property real filletClipBottom: 1e9
+    property bool live: true
+
+    readonly property bool masked: GlobalConfig.appearance.blurMask
+    readonly property bool active: root.offsets.isActive
+    readonly property real rTL: Math.min(root.offsets.rTop, root.offsets.rLeft)
+    readonly property real rTR: Math.min(root.offsets.rTop, root.offsets.rRight)
+    readonly property real rBL: Math.min(root.offsets.rBottom, root.offsets.rLeft)
+    readonly property real rBR: Math.min(root.offsets.rBottom, root.offsets.rRight)
 
     property BlurOffsets offsets: BlurOffsets {
         target: root.target
+        live: root.live
         contentItem: root.contentItem
         vAnchor: root.vAnchor
         hAnchor: root.hAnchor
@@ -30,52 +45,39 @@ Region {
         blurOffsetBottom: root.blurOffsetBottom
         blurOffsetLeft: root.blurOffsetLeft
         blurOffsetRight: root.blurOffsetRight
+        tuckX: root.tuckX
+        tuckY: root.tuckY
         deformMatrix: root.deformMatrix
         radius: root.radius
         invertedRadius: root.invertedRadius
     }
 
-    BlurBodies {
-        bX: root.offsets.bX
-        bY: root.offsets.bY
-        bW: root.offsets.bW
-        bH: root.offsets.bH
-        inLeft: root.offsets.inLeft
-        inRight: root.offsets.inRight
-        inTop: root.offsets.inTop
-        inBottom: root.offsets.inBottom
-    }
-
-    BlurCorners {
-        vAnchor: root.vAnchor
-        hAnchor: root.hAnchor
-        blurQuality: root.offsets.blurSettings.blurQuality
-        inLeft: root.offsets.inLeft
-        inRight: root.offsets.inRight
-        inTop: root.offsets.inTop
-        inBottom: root.offsets.inBottom
-        rTop: root.offsets.rTop
-        rBottom: root.offsets.rBottom
-        rLeft: root.offsets.rLeft
-        rRight: root.offsets.rRight
-    }
+    x: (root.masked && root.active) ? root.offsets.bX : 0
+    y: (root.masked && root.active) ? root.offsets.bY : 0
+    width: (root.masked && root.active) ? root.offsets.bW : 0
+    height: (root.masked && root.active) ? root.offsets.bH : 0
+    topLeftRadius: (root.masked && root.active && root.rTL >= 1) ? root.rTL : 0
+    topRightRadius: (root.masked && root.active && root.rTR >= 1) ? root.rTR : 0
+    bottomLeftRadius: (root.masked && root.active && root.rBL >= 1) ? root.rBL : 0
+    bottomRightRadius: (root.masked && root.active && root.rBR >= 1) ? root.rBR : 0
 
     BlurInvertedCorners {
         vAnchor: root.vAnchor
         hAnchor: root.hAnchor
-        blurQuality: root.offsets.blurSettings.blurQuality
         bX: root.offsets.bX
         bY: root.offsets.bY
         bW: root.offsets.bW
         bH: root.offsets.bH
         ir: root.offsets.ir
+        clipLeft: root.filletClipLeft
+        clipRight: root.filletClipRight
+        clipTop: root.filletClipTop
+        clipBottom: root.filletClipBottom
     }
 
-    // Pure native blur fallback: a static rectangle covering the widget's layout area,
-    // explicitly avoiding 'item: root.target' so we don't inherit its deformMatrix.
     Region {
-        x: (!GlobalConfig.appearance.blurMask && root.offsets.isActive) ? (root.offsets.tX + root.offsets.deformOffsetX) : 0
-        y: (!GlobalConfig.appearance.blurMask && root.offsets.isActive) ? (root.offsets.tY + root.offsets.deformOffsetY) : 0
+        x: (!GlobalConfig.appearance.blurMask && root.offsets.isActive) ? (root.offsets.tX + root.offsets.deformOffsetX + root.offsets.tuckX) : 0
+        y: (!GlobalConfig.appearance.blurMask && root.offsets.isActive) ? (root.offsets.tY + root.offsets.deformOffsetY + root.offsets.tuckY) : 0
         width: (!GlobalConfig.appearance.blurMask && root.offsets.isActive) ? (root.offsets.tW * root.offsets.tScale) : 0
         height: (!GlobalConfig.appearance.blurMask && root.offsets.isActive) ? (root.offsets.tH * root.offsets.tScale) : 0
     }

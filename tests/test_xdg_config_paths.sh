@@ -5,8 +5,6 @@ source "$(dirname "$0")/helpers.sh"
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SERVICES="$REPO_ROOT/shell/plugin/src/Caelestia/Services"
 
-# "<signature>|<source file>|<filename>" for each persisted Caelestia file. The
-# signature locates the function that builds the path; the filename must survive.
 persisted_paths=(
     "QString stolenShortcutsPath()|globalshortcut.cpp|stolen-shortcuts.json"
     "QString stolenEdgesPath()|screenedges.cpp|stolen-screen-edges.json"

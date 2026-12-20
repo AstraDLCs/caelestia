@@ -6,7 +6,6 @@ import "components/workspaces"
 import "components/performance"
 import "../../services/barscroll.js" as BarScroll
 import QtQuick
-import QtQuick.Layouts
 import QtQuick.Window
 import Quickshell
 import Quickshell.Services.UPower
@@ -26,11 +25,12 @@ Item {
     required property BarPopouts.Wrapper popouts
     required property bool fullscreen
     property Item currentHoveredItem: null
-    // The tray loader that owns the item under the pointer, when that item is
-    // nested inside the unified right-zone tray.
     property Item hoveredTray: null
+    property Item osIconItem: null
 
     readonly property int vPadding: Tokens.padding.large
+
+    readonly property real iconSpacing: Tokens.spacing.small
 
     readonly property real rawScale: !isNaN(Config.bar.scale) ? Config.bar.scale : 1.0
     readonly property real barScale: rawScale < 1.0 ? Math.sqrt(Math.max(0.1, rawScale)) : rawScale
@@ -38,34 +38,89 @@ Item {
 
     readonly property bool isHorizontal: Config.bar.position === "top" || Config.bar.position === "bottom"
 
-    readonly property real leftZoneSize: isHorizontal ? leftLayout.implicitWidth : leftLayout.implicitHeight
-    readonly property real middleZoneSize: isHorizontal ? middleLayout.implicitWidth : middleLayout.implicitHeight
-    readonly property real rightZoneSize: isHorizontal ? rightLayout.implicitWidth : rightLayout.implicitHeight
+    readonly property real leftZoneSize: isHorizontal ? leftZone.implicitWidth : leftZone.implicitHeight
+    readonly property real middleZoneSize: isHorizontal ? middleZone.implicitWidth : middleZone.implicitHeight
+    readonly property real rightZoneSize: isHorizontal ? rightZone.implicitWidth : rightZone.implicitHeight
 
-    property var leftEntries: BarWidgets.normalizedZoneEntries({ entries: Config.bar.entries }, "left")
-    property var middleEntries: BarWidgets.normalizedZoneEntries({ entries: Config.bar.entries }, "middle")
-    property var rightEntries: BarWidgets.normalizedZoneEntries({ entries: Config.bar.entries }, "right")
-    readonly property var leftTrayEntries: BarWidgets.trayBarItemsFor({ entries: Config.bar.entries }, "left")
-    readonly property var middleTrayEntries: BarWidgets.trayBarItemsFor({ entries: Config.bar.entries }, "middle")
-    readonly property var rightTrayEntries: BarWidgets.trayBarItemsFor({ entries: Config.bar.entries }, "right")
-    readonly property var leftStatusEntries: BarWidgets.statusPillEntries({ entries: Config.bar.entries }, "left")
-    readonly property var middleStatusEntries: BarWidgets.statusPillEntries({ entries: Config.bar.entries }, "middle")
-    readonly property var rightStatusEntries: BarWidgets.statusPillEntries({ entries: Config.bar.entries }, "right")
+    readonly property var zones: [leftZone, middleZone, rightZone]
 
-    function trayEntriesFor(zone: string): var {
-        if (zone === "left")
-            return leftTrayEntries;
-        if (zone === "middle")
-            return middleTrayEntries;
-        return rightTrayEntries;
+    readonly property var statusEntries: {
+        const entries = { entries: Config.bar.entries };
+        return {
+            left: BarWidgets.statusPillEntries(entries, "left"),
+            middle: BarWidgets.statusPillEntries(entries, "middle"),
+            right: BarWidgets.statusPillEntries(entries, "right")
+        };
     }
 
+    readonly property bool dropActive: TrayDrag.active && root.trayDropAt(TrayDrag.window, TrayDrag.pos.x, TrayDrag.pos.y)
+    readonly property var dropZone: root.dropActive ? root.zoneAt(TrayDrag.pos.x, TrayDrag.pos.y) : null
+    readonly property var dropSlot: root.dropZone ? root.dropZone.slotAt(TrayDrag.pos.x, TrayDrag.pos.y) : null
+
     function statusEntriesFor(zone: string): var {
-        if (zone === "left")
-            return leftStatusEntries;
-        if (zone === "middle")
-            return middleStatusEntries;
-        return rightStatusEntries;
+        return root.statusEntries[zone] ?? [];
+    }
+
+    function barPoint(x: real, y: real): point {
+        const scene = TrayDrag.toLocal(root.Window.window, x, y);
+        return root.mapFromItem(null, scene.x, scene.y);
+    }
+
+    function zoneAt(x: real, y: real): var {
+        const own = root.barPoint(x, y);
+        const along = root.isHorizontal ? own.x : own.y;
+        let best = null;
+        let bestDist = Infinity;
+        for (const zone of root.zones) {
+            const origin = zone.mapToItem(root, 0, 0);
+            const start = root.isHorizontal ? origin.x : origin.y;
+            const size = root.isHorizontal ? zone.width : zone.height;
+            if (along >= start && along <= start + size)
+                return zone;
+            const distance = Math.abs(along - (start + size / 2));
+            if (distance < bestDist) {
+                bestDist = distance;
+                best = zone;
+            }
+        }
+        return best;
+    }
+
+    function draggedRow(): string {
+        if (TrayDrag.kind === "icon")
+            return TrayRegistry.rowOf(TrayDrag.key);
+        return TrayDrag.widgetId;
+    }
+
+    function onDragScreen(window: var): bool {
+        const mine = root.Window.window;
+        if (!window || !mine)
+            return false;
+        return !window.screen || !mine.screen || window.screen === mine.screen;
+    }
+
+    function trayDropAt(window: var, x: real, y: real): bool {
+        if (!root.onDragScreen(window) || TrayDrag.claimedByAnother(root, x, y))
+            return false;
+        const p = root.barPoint(x, y);
+        return p.x >= -2 && p.y >= -2 && p.x <= root.width + 2 && p.y <= root.height + 2;
+    }
+
+
+    function trayDrop(source: var, x: real, y: real): void {
+        if (!source)
+            return;
+
+        const zone = root.zoneAt(x, y);
+        const slot = zone ? zone.slotAt(x, y) : null;
+        const id = source.kind === "icon" ? TrayRegistry.rowOf(source.key) : source.widgetId;
+        const beforeId = slot?.id ?? "";
+        BarPlacements.setPlacement(id, "bar", {
+            zone: zone ? zone.zone : "right",
+            beforeId: beforeId,
+            beforeKey: beforeId ? TrayRegistry.keyOfRow(beforeId) : "",
+            inStatusPill: false
+        });
     }
 
     function resetHover(): void {
@@ -76,26 +131,24 @@ Item {
     function getLoaderAt(x, y) {
         root.hoveredTray = null;
 
-        let items = [leftLayout, middleLayout, rightLayout];
-        for (let i = 0; i < items.length; i++) {
-            let layout = items[i];
-            let localPos = mapToItem(layout, x, y);
-            if (localPos.x >= 0 && localPos.x <= layout.width && localPos.y >= 0 && localPos.y <= layout.height) {
-                let ch = layout.childAt(localPos.x, localPos.y);
-                if (ch && ch.hasOwnProperty("id")) {
-                    if ((ch.id === "tray" || ch.id === "statusIcons" || ch.id === "pinnedTray") && ch.item && typeof ch.item.widgetAt === "function") {
-                        const inner = ch.item.widgetAt(root, x, y);
-                        if (inner) {
-                            if (ch.id === "tray")
-                                root.hoveredTray = ch;
-                            return inner;
-                        }
-                    }
+        for (const zone of root.zones) {
+            const localPos = mapToItem(zone, x, y);
+            if (localPos.x < 0 || localPos.x > zone.width || localPos.y < 0 || localPos.y > zone.height)
+                continue;
+            const ch = zone.childAt(localPos.x, localPos.y);
+            if (!ch || !ch.hasOwnProperty("id"))
+                continue;
+            if ((ch.id === "tray" || ch.id === "statusIcons" || ch.id === "pinnedTray") && ch.item && typeof ch.item.widgetAt === "function") {
+                const inner = ch.item.widgetAt(root, x, y);
+                if (inner) {
                     if (ch.id === "tray")
                         root.hoveredTray = ch;
-                    return ch;
+                    return inner;
                 }
             }
+            if (ch.id === "tray")
+                root.hoveredTray = ch;
+            return ch;
         }
         return null;
     }
@@ -103,21 +156,17 @@ Item {
     function closeTray(): void {
         if (popouts.currentName !== "trayOverflow")
             return;
-        // A box the user opened stays until they dismiss it.
         if (popouts.staysOpen)
             return;
         popouts.hasCurrent = false;
     }
 
-    // Icons tell you what they are on hover, and that is all: the panel behind one of
-    // them opens on a click, or on a right-click when it is a menu.
     function isInfoOnlyOnHover(id: string): bool {
         switch (id) {
         case "appmenu":
         case "github":
         case "keepawake":
         case "media":
-        case "notes":
         case "performance":
         case "shortcuts":
         case "screencapture":
@@ -130,8 +179,6 @@ Item {
     }
 
     function checkPopout(pos: real): void {
-        // The launcher owns hover while it is open. Nothing on the bar takes it
-        // over, and nothing here closes what the launcher's dismissal owns.
         if (popouts.hoverSuppressed)
             return;
 
@@ -175,14 +222,14 @@ Item {
         if (id === "tray" && !Config.bar.popouts.tray) {
             return;
         } else if (id === "tray" && Config.bar.popouts.tray && !visibilities.sidebar) {
-            // The arrow opens the overflow panel, and the bar's hover routing must not
-            // close that panel the moment the pointer reaches it. Reaching an icon
-            // only names it: the menu behind one is the right button's job.
-            if ((ch.item as Tray).arrowHit(root, pos) && popouts.currentName !== "trayOverflow")
+            const tray = ch.item as Tray;
+            if (tray.arrowHit(root, pos)) {
+                if (tray.canOpenOnHover())
+                    tray.openOverflow();
+            } else if (popouts.currentName !== "trayOverflow") {
                 popouts.hasCurrent = false;
+            }
         } else if (root.isInfoOnlyOnHover(id)) {
-            // Hovering an icon says what it is. Its panel opens on a click, or on a
-            // right-click for an icon with a menu, so nothing opens here.
             return;
         } else if (id === "greeter") {
             if (Config.bar.popouts.greeter && Config.bar.greeter.showOnHover) {
@@ -338,9 +385,10 @@ Item {
 
     Component.onCompleted: {
         Logger.mark("bar-ready");
+        TrayDrag.register(root);
     }
 
-    clip: true
+    Component.onDestruction: TrayDrag.unregister(root)
 
     Timer {
         id: closeTrayTimer
@@ -349,94 +397,63 @@ Item {
         onTriggered: root.closeTray()
     }
 
-    GridLayout {
-        id: leftLayout
+    BarZone {
+        id: leftZone
 
-        anchors.left: isHorizontal ? parent.left : undefined
-        anchors.top: !isHorizontal ? parent.top : undefined
-        anchors.verticalCenter: isHorizontal ? parent.verticalCenter : undefined
-        anchors.horizontalCenter: !isHorizontal ? parent.horizontalCenter : undefined
+        zone: "left"
+        bar: root
 
-        anchors.leftMargin: isHorizontal ? root.vPadding : 0
-        anchors.topMargin: !isHorizontal ? root.vPadding : 0
+        anchors.left: root.isHorizontal ? parent.left : undefined
+        anchors.top: !root.isHorizontal ? parent.top : undefined
+        anchors.verticalCenter: root.isHorizontal ? parent.verticalCenter : undefined
+        anchors.horizontalCenter: !root.isHorizontal ? parent.horizontalCenter : undefined
 
-        columns: isHorizontal ? -1 : 1
-        rows: isHorizontal ? 1 : -1
-        flow: isHorizontal ? GridLayout.LeftToRight : GridLayout.TopToBottom
-        columnSpacing: Tokens.spacing.medium
-        rowSpacing: Tokens.spacing.medium
-
-        Repeater {
-            id: leftRepeater
-
-            model: root.leftEntries
-            delegate: barDelegate
-        }
+        anchors.leftMargin: root.isHorizontal ? root.vPadding : 0
+        anchors.topMargin: !root.isHorizontal ? root.vPadding : 0
     }
 
-    GridLayout {
-        id: middleLayout
+    BarZone {
+        id: middleZone
 
-        property real idealX: (parent.width - width) / 2
-        property real minX: leftLayout.x + leftLayout.width + Tokens.spacing.medium
-        property real maxX: rightLayout.x - width - Tokens.spacing.medium
-        property real idealY: (parent.height - height) / 2
-        property real minY: leftLayout.y + leftLayout.height + Tokens.spacing.medium
-        property real maxY: rightLayout.y - height - Tokens.spacing.medium
+        readonly property real idealX: (parent.width - width) / 2
+        readonly property real minX: leftZone.x + leftZone.width + Tokens.spacing.medium
+        readonly property real maxX: rightZone.x - width - Tokens.spacing.medium
+        readonly property real idealY: (parent.height - height) / 2
+        readonly property real minY: leftZone.y + leftZone.height + Tokens.spacing.medium
+        readonly property real maxY: rightZone.y - height - Tokens.spacing.medium
 
-        anchors.verticalCenter: isHorizontal ? parent.verticalCenter : undefined
-        anchors.horizontalCenter: !isHorizontal ? parent.horizontalCenter : undefined
-        columns: isHorizontal ? -1 : 1
-        rows: isHorizontal ? 1 : -1
-        flow: isHorizontal ? GridLayout.LeftToRight : GridLayout.TopToBottom
-        columnSpacing: Tokens.spacing.medium
-        rowSpacing: Tokens.spacing.medium
+        zone: "middle"
+        bar: root
+
+        anchors.verticalCenter: root.isHorizontal ? parent.verticalCenter : undefined
+        anchors.horizontalCenter: !root.isHorizontal ? parent.horizontalCenter : undefined
 
         Binding on x {
-            when: isHorizontal
-            value: Math.max(middleLayout.minX, Math.min(middleLayout.idealX, middleLayout.maxX))
+            when: root.isHorizontal
+            value: Math.max(middleZone.minX, Math.min(middleZone.idealX, middleZone.maxX))
         }
 
         Binding on y {
-            when: !isHorizontal
-            value: Math.max(middleLayout.minY, Math.min(middleLayout.idealY, middleLayout.maxY))
-        }
-
-        Repeater {
-            id: middleRepeater
-
-            model: root.middleEntries
-            delegate: barDelegate
+            when: !root.isHorizontal
+            value: Math.max(middleZone.minY, Math.min(middleZone.idealY, middleZone.maxY))
         }
     }
 
-    GridLayout {
-        id: rightLayout
+    BarZone {
+        id: rightZone
 
-        anchors.right: isHorizontal ? parent.right : undefined
-        anchors.bottom: !isHorizontal ? parent.bottom : undefined
-        anchors.verticalCenter: isHorizontal ? parent.verticalCenter : undefined
-        anchors.horizontalCenter: !isHorizontal ? parent.horizontalCenter : undefined
+        zone: "right"
+        bar: root
 
-        anchors.rightMargin: isHorizontal ? root.vPadding + showDesktop.implicitWidth : 0
-        anchors.bottomMargin: !isHorizontal ? root.vPadding + showDesktop.implicitHeight : 0
+        anchors.right: root.isHorizontal ? parent.right : undefined
+        anchors.bottom: !root.isHorizontal ? parent.bottom : undefined
+        anchors.verticalCenter: root.isHorizontal ? parent.verticalCenter : undefined
+        anchors.horizontalCenter: !root.isHorizontal ? parent.horizontalCenter : undefined
 
-        columns: isHorizontal ? -1 : 1
-        rows: isHorizontal ? 1 : -1
-        flow: isHorizontal ? GridLayout.LeftToRight : GridLayout.TopToBottom
-        columnSpacing: Tokens.spacing.medium
-        rowSpacing: Tokens.spacing.medium
-
-        Repeater {
-            id: rightRepeater
-
-            model: root.rightEntries
-            delegate: barDelegate
-        }
+        anchors.rightMargin: root.isHorizontal ? root.vPadding + showDesktop.implicitWidth : 0
+        anchors.bottomMargin: !root.isHorizontal ? root.vPadding + showDesktop.implicitHeight : 0
     }
 
-    // Show desktop stays on the bar's edge instead of in the tray, where Windows puts
-    // it: one strip at the far right, anchored to the bar so no layout can move it in.
     ShowDesktop {
         id: showDesktop
 
@@ -449,11 +466,25 @@ Item {
         anchors.horizontalCenter: !root.isHorizontal ? parent.horizontalCenter : undefined
     }
 
-    // Every entry of the bar is drawn by one chooser, which the tray's box shares so
-    // the widgets it holds stay live rather than becoming a copy of an icon.
-    BarWidgetDelegate {
-        id: barDelegate
+    StyledRect {
+        id: dropMarker
 
-        bar: root
+        readonly property point lead: {
+            if (!root.dropZone)
+                return Qt.point(0, 0);
+            if (root.dropSlot) {
+                const at = root.dropSlot.mapToItem(root, 0, 0);
+                return root.isHorizontal ? Qt.point(at.x - root.iconSpacing / 2, at.y) : Qt.point(at.x, at.y - root.iconSpacing / 2);
+            }
+            return root.dropZone.mapToItem(root, root.dropZone.width, root.dropZone.height);
+        }
+
+        visible: root.dropActive
+        width: root.isHorizontal ? Tokens.padding.extraSmall : Math.round(root.thickness * 0.6)
+        height: root.isHorizontal ? Math.round(root.thickness * 0.6) : Tokens.padding.extraSmall
+        radius: Config.bar.roundedWidgets ? Tokens.rounding.small : Tokens.rounding.full
+        color: Colours.palette.m3primary
+        x: Math.round(root.isHorizontal ? dropMarker.lead.x - dropMarker.width / 2 : (root.width - dropMarker.width) / 2)
+        y: Math.round(root.isHorizontal ? (root.height - dropMarker.height) / 2 : dropMarker.lead.y - dropMarker.height / 2)
     }
 }

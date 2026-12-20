@@ -14,8 +14,6 @@ VISUALIZER_SH="$REPO_ROOT/shell/scripts/plasma-config/scripts/visualizer.sh"
 PLUGIN="luisbocanegra.audio.visualizer"
 EMPTY_MARKER="# No visualizer widgets configured"
 
-# Lays out a fake config home with a populated user.conf and a qdbus6 stub.
-# $1: tmp dir, $2: applets section kind ("Applets", "DisabledApplets" or "none")
 setup_env() {
     local tmp="$1" kind="$2"
     mkdir -p "$tmp/config/caelestia/plasma-audio-visualizer" "$tmp/bin"
@@ -37,7 +35,6 @@ setup_env() {
 esac"
 }
 
-# Runs a visualizer.sh function against the fake environment.
 run_visualizer() {
     local tmp="$1"
     shift

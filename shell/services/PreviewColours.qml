@@ -70,7 +70,6 @@ Item {
                 // Nothing wants a preview any more and no chosen scheme is waiting on one.
                 if (!root.active && !root.held)
                     return;
-                // The highlight moved while this ran, so the result belongs to an earlier one.
                 if (root.active && root.wanted !== root.running) {
                     Qt.callLater(root.start);
                     return;

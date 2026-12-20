@@ -72,7 +72,6 @@ Item {
         return filter.length === 0 ? wins : wins.filter(w => Kwin.windowMatchesApp(w, filter));
     }
 
-    /// The screen containing a point in global coordinates, or null.
     function screenAtGlobal(gx: real, gy: real): var {
         const all = Quickshell.screens;
         for (let i = 0; i < all.length; ++i) {
@@ -236,17 +235,12 @@ Item {
             id: page
 
             required property int index
-            // A workspace can be missing from the list for a moment while KWin adds or removes one.
             readonly property int wsId: Kwin.workspaces?.[index]?.index ?? index + 1
             readonly property string wsName: Kwin.workspaces?.[index]?.name ?? wsId.toString()
             property var wsWindows: []
             readonly property var _winTrigger: Kwin.windowList
-            // Read here so a filter change re-runs the page, the way window changes do.
             readonly property var _appFilter: Visibilities.overviewAppFilter
 
-            // A new array rebuilds every card on the page, and a title or geometry change is
-            // enough for one. While the overview is hidden that happens for nothing, so the
-            // page catches up when it is shown instead.
             readonly property bool _shown: root.opacity > 0
 
             function _updateWsWindows(): void {
@@ -278,10 +272,8 @@ Item {
             height: listView.height
             Component.onCompleted: {
                 _updateWsWindows();
-                //console.log("WindowGrid Page initialized. wsId:", wsId, "windows found:", wsWindows.length, "Total windows globally:", Kwin.windowList.length);
             }
             onWsWindowsChanged: {
-                //console.log("WindowGrid Page updated. wsId:", wsId, "windows found:", wsWindows.length);
             }
 
             TapHandler {
@@ -314,7 +306,12 @@ Item {
                 anchors.margins: (root.panels ? root.panels.overviewBorderThickness : Tokens.padding.extraLarge) + hoverHeadroom
 
                 Repeater {
-                    model: page.wsWindows
+                    model: ScriptModel {
+                        // Keep the live preview attached when a window's title or geometry changes.
+                        objectProp: "address"
+                        values: page.wsWindows
+                    }
+
                     delegate: StyledRect {
                         id: activeWin
 
@@ -332,7 +329,10 @@ Item {
                             readonly property bool showCaption: height > 96 && (hover.hovered || isSelected)
 
                             property bool closing: false
-                            property url infoScreenshot: ""
+                            // A grab URL is temporary. Keep the result while details are open,
+                            // even if closing Overview unloads the Image that displays it.
+                            property var infoScreenshot: null
+                            readonly property bool showingInfo: root.activeInfoClient?.address === clientAddress
                             property real dropTargetScale: 0
                             readonly property bool morphed: dragHandler.active && activeWin.dropTargetScale > 0
 
@@ -363,6 +363,10 @@ Item {
                             border.width: activeWin.isSelected && !activeWin.morphed ? 2 : 0
                             border.color: Colours.palette.m3primary
 
+                            onShowingInfoChanged: {
+                                if (!showingInfo)
+                                    infoScreenshot = null;
+                            }
                             onXChanged: activeWin.publishDrag()
                             onYChanged: activeWin.publishDrag()
 
@@ -502,42 +506,47 @@ Item {
                                     }
                                 }
 
-                                StyledClippingRect {
+                                Loader {
                                     id: thumb
 
                                     anchors.top: parent.top
                                     anchors.left: parent.left
                                     anchors.right: parent.right
                                     height: parent.height - (caption.opacity * (caption.implicitHeight + Tokens.padding.extraSmall * 2))
-                                    color: Colours.tPalette.m3surfaceContainerHighest
-                                    radius: Tokens.rounding.medium
+                                    // Keep card geometry warm without retaining the last frame
+                                    // or its clipping texture after the grid fades out.
+                                    active: root.opacity > 0
+                                    sourceComponent: StyledClippingRect {
+                                        color: Colours.tPalette.m3surfaceContainerHighest
+                                        radius: Tokens.rounding.medium
 
-                                    WindowPreview {
-                                        active: root.opacity > 0
-                                            && (dragHandler.active || Math.abs(page.index - listView.currentIndex) <= 1)
-                                            && !(root.activeInfoClient && root.activeInfoClient.address === activeWin.clientAddress)
-                                            && Visibilities.streamClaim !== activeWin.clientAddress
-                                        address: modelData.address ?? ""
-                                        width: {
-                                            const wAspect = activeWin.windowAspect;
-                                            const containerAspect = thumb.width / Math.max(1, thumb.height);
-                                            return (wAspect > containerAspect) ? thumb.height * wAspect : thumb.width;
+                                        WindowPreview {
+                                            active: root.opacity > 0
+                                                && (dragHandler.active || Math.abs(page.index - listView.currentIndex) <= 1)
+                                                && !activeWin.showingInfo
+                                                && Visibilities.streamClaim !== activeWin.clientAddress
+                                            address: modelData.address ?? ""
+                                            width: {
+                                                const wAspect = activeWin.windowAspect;
+                                                const containerAspect = thumb.width / Math.max(1, thumb.height);
+                                                return (wAspect > containerAspect) ? thumb.height * wAspect : thumb.width;
+                                            }
+                                            height: {
+                                                const wAspect = activeWin.windowAspect;
+                                                const containerAspect = thumb.width / Math.max(1, thumb.height);
+                                                return (wAspect > containerAspect) ? thumb.height : thumb.width / wAspect;
+                                            }
+                                            anchors.centerIn: parent
+                                            fallbackIcon: WinIcons.sourceForClient(modelData)
+                                            sourceAspect: activeWin.windowAspect
                                         }
-                                        height: {
-                                            const wAspect = activeWin.windowAspect;
-                                            const containerAspect = thumb.width / Math.max(1, thumb.height);
-                                            return (wAspect > containerAspect) ? thumb.height : thumb.width / wAspect;
-                                        }
-                                        anchors.centerIn: parent
-                                        fallbackIcon: WinIcons.sourceForClient(modelData)
-                                        sourceAspect: activeWin.windowAspect
-                                    }
 
-                                    Image {
-                                        anchors.fill: parent
-                                        source: activeWin.infoScreenshot
-                                        visible: root.activeInfoClient && root.activeInfoClient.address === modelData.address && activeWin.infoScreenshot !== ""
-                                        fillMode: Image.PreserveAspectCrop
+                                        Image {
+                                            anchors.fill: parent
+                                            source: activeWin.infoScreenshot?.url ?? ""
+                                            visible: activeWin.showingInfo && activeWin.infoScreenshot !== null
+                                            fillMode: Image.PreserveAspectCrop
+                                        }
                                     }
                                 }
                                 RowLayout {
@@ -609,7 +618,7 @@ Item {
                                             thumb.grabToImage(function(result) {
                                                 if (!result)
                                                     return;
-                                                activeWin.infoScreenshot = result.url;
+                                                activeWin.infoScreenshot = result;
                                                 root.requestWindowInfo(modelData);
                                             });
                                         }
@@ -808,6 +817,10 @@ Item {
         }
     }
     StyledRect {
+        id: prevBtn
+
+        property bool hovered: hoverPrev.hovered
+
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
         anchors.leftMargin: Tokens.padding.large
@@ -819,6 +832,10 @@ Item {
         visible: listView.currentIndex > 0
 
         HoverHandler { id: hoverPrev }
+        Tooltip {
+            target: prevBtn
+            text: qsTr("Previous workspace")
+        }
         StateLayer {
             anchors.fill: parent
             radius: parent.radius
@@ -834,6 +851,10 @@ Item {
         }
     }
     StyledRect {
+        id: nextBtn
+
+        property bool hovered: hoverNext.hovered
+
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
         anchors.rightMargin: Tokens.padding.large
@@ -845,6 +866,10 @@ Item {
         visible: listView.currentIndex < listView.count - 1
 
         HoverHandler { id: hoverNext }
+        Tooltip {
+            target: nextBtn
+            text: qsTr("Next workspace")
+        }
         StateLayer {
             anchors.fill: parent
             radius: parent.radius

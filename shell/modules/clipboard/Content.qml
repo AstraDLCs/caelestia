@@ -9,8 +9,6 @@ import qs.modules.launcher.items
 import qs.modules.launcher.services
 import "filter.js" as Filter
 
-/// The clipboard history bar popout. Shows a filter field and the recent entries,
-/// pinned ones first and then newest first.
 Item {
     id: root
 
@@ -26,8 +24,6 @@ Item {
     readonly property var filtered: Filter.filterEntries(root.entries, search.text)
     readonly property bool listEmpty: root.filtered.length === 0
     readonly property bool clipboardUnavailable: !Clipboard.available
-    /// The list grows with its content up to a point, so an empty clipboard is a small
-    /// card instead of a tall empty panel.
     readonly property real bodyHeight: Math.max(root.rowHeight, Math.min(root.listMaxHeight, list.contentHeight))
 
     property bool clearArmed: false
@@ -190,6 +186,7 @@ Item {
             model: root.filtered
             currentIndex: 0
             boundsBehavior: Flickable.StopAtBounds
+            reuseItems: true
             visible: !root.listEmpty
 
             onCountChanged: {
@@ -240,7 +237,6 @@ Item {
         }
     }
 
-    // ClipItem talks back to whatever list hosts it to close the surface on activation.
     QtObject {
         id: adapter
 

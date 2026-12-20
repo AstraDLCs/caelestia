@@ -6,8 +6,6 @@ Item {
 
     property bool expanded: false
     readonly property int count: sessionModel ? sessionModel.count : 0
-    // SDDM exposes session names through SessionModel::NameRole, which is not
-    // addressable by name outside a delegate.
     readonly property int sessionNameRole: Qt.UserRole + 4
     readonly property var items: {
         const names = [];

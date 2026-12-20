@@ -97,24 +97,19 @@ void NetworkUsage::tick() {
     m_prevRx = totalRx;
     m_prevTx = totalTx;
 
-    QMetaObject::invokeMethod(
-        this,
-        [this, rxDelta, txDelta, elapsed] {
-            m_downloadTotal += static_cast<qreal>(rxDelta);
-            m_uploadTotal += static_cast<qreal>(txDelta);
+    m_downloadTotal += static_cast<qreal>(rxDelta);
+    m_uploadTotal += static_cast<qreal>(txDelta);
 
-            if (elapsed > 0.0) {
-                m_downloadSpeed = static_cast<qreal>(rxDelta) / elapsed;
-                m_uploadSpeed = static_cast<qreal>(txDelta) / elapsed;
+    if (elapsed > 0.0) {
+        m_downloadSpeed = static_cast<qreal>(rxDelta) / elapsed;
+        m_uploadSpeed = static_cast<qreal>(txDelta) / elapsed;
 
-                m_downloadBuffer->push(m_downloadSpeed);
-                m_uploadBuffer->push(m_uploadSpeed);
-                emit samplesUpdated();
-            }
+        m_downloadBuffer->push(m_downloadSpeed);
+        m_uploadBuffer->push(m_uploadSpeed);
+        emit samplesUpdated();
+    }
 
-            emit changed();
-        },
-        Qt::QueuedConnection);
+    emit changed();
 }
 
 } // namespace caelestia::services

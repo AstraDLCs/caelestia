@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+CONFIG="$HOME/.config/quickshell/caelestia"
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/caelestia"
+EXPECT=""
+LIVENESS=1
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --expect)
+            EXPECT="${2:-}"
+            shift 2
+            ;;
+        --no-liveness)
+            LIVENESS=0
+            shift
+            ;;
+        *)
+            shift
+            ;;
+    esac
+done
+
+record() {
+    mkdir -p "$STATE_DIR" 2>/dev/null || return 0
+    printf '%s|%s|%s\n' "$1" "$2" "$(date +%s)" > "$STATE_DIR/verify" 2>/dev/null || true
+}
+
+fail() {
+    record failed "$1"
+    echo "verify: failed: $1" >&2
+    exit 1
+}
+
+INSTALLED="$(cat "$CONFIG/.current_commit" 2>/dev/null || true)"
+if [ -z "$INSTALLED" ]; then
+    record skipped "no-commit"
+    echo "verify: skipped: this install records no revision"
+    exit 0
+fi
+
+[ -n "$EXPECT" ] || EXPECT="$INSTALLED"
+if [ "$INSTALLED" != "$EXPECT" ] && [[ "$INSTALLED" != "$EXPECT"* ]] && [[ "$EXPECT" != "$INSTALLED"* ]]; then
+    fail commit
+fi
+
+VERSION="$(sed -nE 's/^VERSION[[:space:]]*=[[:space:]]*//p' "$CONFIG/.current_version" 2>/dev/null | head -n 1)"
+[ -n "$VERSION" ] || fail version
+
+PROVENANCE=""
+for candidate in \
+    "${CAELESTIA_DATA_DIR:-}/build-provenance.json" \
+    "$HOME/.local/lib/caelestia/build-provenance.json" \
+    "/usr/share/caelestia/build-provenance.json" \
+    "${CAELESTIA_LIB_DIR:-}/build-provenance.json"; do
+    if [ -n "$candidate" ] && [ -r "$candidate" ]; then
+        PROVENANCE="$candidate"
+        break
+    fi
+done
+[ -n "$PROVENANCE" ] || fail provenance
+
+SOURCE_REV="$(sed -nE 's/.*"source_revision"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' "$PROVENANCE" 2>/dev/null | head -n 1)"
+[ -n "$SOURCE_REV" ] || fail provenance
+if [ "$SOURCE_REV" != "unknown" ] && [ "$SOURCE_REV" != "rolling" ]; then
+    if [[ "$INSTALLED" != "$SOURCE_REV"* ]] && [[ "$SOURCE_REV" != "$INSTALLED"* ]]; then
+        fail provenance
+    fi
+fi
+
+QML_BASE=""
+for candidate in "$HOME/.local/lib/qt6/qml" "/usr/lib/qt6/qml"; do
+    if [ -f "$candidate/Caelestia/Config/qmldir" ]; then
+        QML_BASE="$candidate"
+        break
+    fi
+done
+[ -n "$QML_BASE" ] || fail qml
+
+shopt -s nullglob
+PLUGINS=("$QML_BASE/Caelestia/Config"/*.so)
+shopt -u nullglob
+[ "${#PLUGINS[@]}" -gt 0 ] || fail plugin
+
+if [ "$LIVENESS" -eq 1 ]; then
+    pgrep -f -- "caelestia/shell.qml" >/dev/null 2>&1 || fail shell
+fi
+
+record ok "all"
+echo "verify: ok"

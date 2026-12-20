@@ -96,8 +96,6 @@ Singleton {
         return firstKept;
     }
 
-    // A display name cut into comparable tokens: lowercased, ".desktop" and
-    // "-desktop" tails dropped, split on anything that is not a letter or digit.
     function nameTokens(name: var): var {
         const ignored = new Set(["org", "mpris", "mediaplayer2", "com", "github", "instance", "desktop", "application"]);
         return String(name ?? "").toLowerCase().replace(/\.desktop$/g, "").replace(/-desktop$/g, "").split(/[^a-z0-9]+/).filter(t => t.length > 0 && !ignored.has(t));
@@ -151,9 +149,6 @@ Singleton {
         return streamNames.some(sn => playerNames.some(pn => sn.includes(pn) || pn.includes(sn)));
     }
 
-    // The PipeWire stream belonging to a player, or null when none matches.
-    // Checks distinct appStreams first, then raw streams, falling back to the
-    // sole active appStream when only one app is outputting audio.
     function playerStream(player: var, audio: var): var {
         if (!player || !audio)
             return null;
@@ -198,8 +193,6 @@ Singleton {
         return null;
     }
 
-    // Effective volume for scroll control: matching PipeWire stream app volume first,
-    // then the global sink.
     function playerVolume(player: var, stream: var, audio: var): real {
         if (stream && audio)
             return stream?.audio?.volume ?? audio.getAppVolume(stream);
@@ -227,7 +220,6 @@ Singleton {
 
         const url = player.metadata["xesam:url"] ?? "";
         if (url.startsWith("https://www.youtube.com/watch")) {
-            // Fallback for youtube
             const id = url.match(/[?&]v=([\w-]{11})/)?.[1];
             return id ? `https://img.youtube.com/vi/${id}/hqdefault.jpg` : "";
         }
@@ -274,9 +266,6 @@ Singleton {
         return "";
     }
 
-    // Quickshell only emits postTrackChanged when trackid/url/title change, so late
-    // artist updates (common with mpv-mpris + yt-dlp player) never retrigger it. Watch
-    // title/artist too and toast once both are usable.
     function maybeToastNowPlaying(): void {
         if (!GlobalConfig.utilities.toasts.nowPlaying)
             return;

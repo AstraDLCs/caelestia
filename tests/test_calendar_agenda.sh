@@ -8,7 +8,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/helpers.sh"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SCRIPT="$REPO_ROOT/shell/scripts/calendar_events.py"
 SERVICE="$REPO_ROOT/shell/services/CalendarEvents.qml"
-POPOUT="$REPO_ROOT/shell/modules/bar/popouts/CalendarPopout.qml"
+POPOUT="$REPO_ROOT/shell/modules/bar/popouts/clock/CalendarPage.qml"
 CLOCK="$REPO_ROOT/shell/modules/bar/components/Clock.qml"
 MONTH="$REPO_ROOT/shell/components/CalendarMonth.qml"
 CONFIG="$REPO_ROOT/shell/plugin/src/Caelestia/Config/serviceconfig.hpp"
@@ -18,9 +18,6 @@ REGISTRY="$REPO_ROOT/shell/modules/nexus/PageCompRegistry.qml"
 
 PYTHON="$(command -v python3 || command -v python)"
 
-# An ICS fixture covering the cases a hand-written parser gets wrong: a named
-# timezone, an all-day date, a weekly rule with BYDAY and an EXDATE, and an
-# every-other-day rule that has to stop at COUNT.
 write_fixture() {
     cat >"$1" <<'ICS'
 BEGIN:VCALENDAR
@@ -72,8 +69,6 @@ test_parser_expands_recurrence_and_timezones() {
     assert_contains "$output" '"location": "Cafe, Main St"' "escaped commas must be unescaped"
     assert_contains "$output" '"allDay": true' "an all-day event must say so"
 
-    # 2099-11-02 is a Monday: MO,WE over six weeks is 02, 04, 09, 11, 16, 18 — and the
-    # EXDATE removes the 4th, so five Mondays/Wednesdays survive.
     assert_contains "$output" '"day": "2099-11-09"' "recurrence must be expanded"
     assert_contains "$output" '"day": "2099-11-11"' "BYDAY must include the second weekday"
     assert_not_contains "$output" '"day": "2099-11-04"' \
@@ -87,8 +82,6 @@ test_the_window_starts_at_todays_midnight() {
     local script
     script="$(cat "$SCRIPT")"
 
-    # Picking today shows today, including the meeting that already happened; starting
-    # the window at "now" would leave the day looking empty by the evening.
     assert_contains "$script" 'window_start = now.replace(hour=0, minute=0, second=0, microsecond=0)' \
         "the agenda window must start at the beginning of today"
 }
@@ -129,13 +122,12 @@ test_the_selected_day_drives_the_agenda() {
     popout="$(cat "$POPOUT")"
     month="$(cat "$MONTH")"
 
-    # The list under the grid is the selected day opened up, not a separate feed.
     assert_contains "$popout" 'readonly property var selectedEvents: CalendarEvents.eventsOn(root.selectedDate)' \
         "the agenda must follow the selected day"
     assert_contains "$popout" 'text: root.selectedLabel' "and be headed by which day it is"
-    assert_contains "$popout" 'onDayClicked: date => root.select(date)' \
+    assert_contains "$popout" 'root.select(root.cells[i].day)' \
         "picking a day in the grid must move the list"
-    assert_contains "$popout" 'if (date.getMonth() !== root.viewDate.getMonth()' \
+    assert_contains "$popout" 'if (d.getMonth() !== root.month || d.getFullYear() !== root.year)' \
         "clicking a day of the adjacent month must follow it there"
     assert_contains "$month" 'if (root.isMarked(dayItem.model.date))' \
         "the marked day must be highlighted in the grid"
@@ -148,8 +140,6 @@ test_the_selected_day_drives_the_agenda() {
 
 test_the_month_lives_in_one_place() {
     local grids dashboard
-    # The bar popout and the dashboard used to draw the same month twice. One MonthGrid in
-    # the tree is what keeps them from drifting apart again.
     grids="$(grep -rl 'MonthGrid {' "$REPO_ROOT/shell" --include='*.qml' | wc -l)"
     assert_eq "1" "$grids" "the month grid must exist once, in the shared view"
 
@@ -192,9 +182,6 @@ test_the_clock_reaches_the_calendar_by_click_and_not_by_hover() {
     local clock
     clock="$(cat "$CLOCK")"
 
-    # The popout is the only way to reach the agenda, so a click has to open it. Only a
-    # click, though: hover used to open it too, and the pointer crossing the clock on its
-    # way to the tray brought the whole calendar up.
     assert_contains "$clock" 'onClicked: mouse => {' \
         "clicking the clock is what opens the calendar"
     assert_contains "$clock" 'root.openPopout("clock");' "to the agenda popout"
@@ -213,15 +200,12 @@ test_the_calendar_updates_itself() {
     service="$(cat "$SERVICE")"
     popout="$(cat "$POPOUT")"
 
-    # A Google calendar changes when it changes; the shell has to come back for it
-    # rather than showing whatever it read at startup.
     assert_contains "$service" 'interval: 5 * 60 * 1000' "the agenda must re-read on a timer"
     assert_contains "$service" 'running: root.configured' "and only when there is something to read"
-    assert_contains "$popout" 'root.refreshOnOpen()' "opening the popout must refresh what is shown"
-    assert_contains "$popout" 'function onHasCurrentChanged(): void' "the refresh hangs off the popout opening"
+    # The popout's page is built when it opens, so that is where the re-read happens.
+    assert_contains "$popout" 'Component.onCompleted: {' "the page refreshes when it is built"
+    assert_contains "$popout" 'CalendarEvents.refresh();' "opening the popout must refresh what is shown"
 
-    # Revalidation is what makes the frequent poll cheap: an unchanged calendar answers
-    # 304 and no body is transferred.
     assert_contains "$script" 'headers["If-None-Match"] = etag' "fetches must revalidate with the ETag"
     assert_contains "$script" 'if error.code == 304 and cached.exists():' "a 304 must reuse the cached copy"
     assert_contains "$script" 'add_argument("--refresh", action="store_true"' "and a forced re-fetch must be possible"

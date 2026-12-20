@@ -11,18 +11,30 @@ Singleton {
 
     property bool hasSystemdCat: false
     property bool hasApp2Unit: false
+    property bool hasConfiguredTerminal: false
+    property bool hasKonsole: false
 
-    /// Wraps a command so it does not run on the shell's stdio.
-    /// Returns the command unchanged when nothing is available to wrap it.
+    readonly property list<string> terminalCommand: root.hasConfiguredTerminal ? GlobalConfig.general.apps.terminal : ["konsole"]
+    readonly property bool terminalAvailable: root.hasConfiguredTerminal || root.hasKonsole
+    // app2unit 1.5.2 fails to split its built-in APP2UNIT_SLICES default when the variable
+    // is unset, warning on every launch (fixed in 1.5.3). Supplying the choices ourselves
+    // skips that path; the list is also accepted by older app2unit releases.
+    readonly property string app2unitSlices: root.app2unitSlicesOrDefault(Quickshell.env("APP2UNIT_SLICES") || "")
+
+    function app2unitSlicesOrDefault(configured: string): string {
+        return configured || "a=app.slice b=background.slice s=session.slice";
+    }
+
     function wrap(command: list<string>): list<string> {
         if (command.length === 0)
             return command;
 
         if (root.hasApp2Unit) {
             const appName = command[0].split('/').pop();
+            const runner = ["env", `APP2UNIT_SLICES=${root.app2unitSlices}`, "app2unit", "-a", appName, "--"];
             if (root.hasSystemdCat)
-                return ["app2unit", "-a", appName, "--", "systemd-cat", "--", ...command];
-            return ["app2unit", "-a", appName, "--", ...command];
+                return [...runner, "systemd-cat", "--", ...command];
+            return [...runner, ...command];
         }
 
         if (root.hasSystemdCat)
@@ -36,16 +48,10 @@ Singleton {
             Quickshell.execDetached(root.wrap(command));
     }
 
-    /// Whether `url` names a web page. The two callers that need this — a link in a
-    /// notification body and a portal's redirect — both act on text someone else
-    /// chose, and only a page may be opened from either.
     function isWebUrl(url: string): bool {
         return /^https?:\/\//i.test(url || "");
     }
 
-    /// Opens a link clicked in a notification. The URL is sender-controlled text, so
-    /// only web and mail links go through: another scheme (`file://`, `smb://`, an
-    /// application's own handler) would turn one click into whatever the sender named.
     function openUrl(url: string): void {
         if (!root.isWebUrl(url) && !/^mailto:/i.test(url || ""))
             return;
@@ -57,17 +63,18 @@ Singleton {
     /// keyboard and the accessibility options stay KDE's to own: the shell gives them a
     /// front door, and says so when the module is missing rather than opening a dead page.
     function kcmAvailable(name: string): bool {
-        const dirs = ["/usr/lib/qt6/plugins/plasma/kcms/systemsettings", "/usr/lib64/qt6/plugins/plasma/kcms/systemsettings"];
-        return dirs.some(dir => IUtils.fileExists(`${dir}/${name}.so`));
+        // Plasma keeps some modules (proxy, for one) in the qwidgets directory.
+        const roots = ["/usr/lib/qt6/plugins/plasma/kcms", "/usr/lib64/qt6/plugins/plasma/kcms"];
+        const subdirs = ["systemsettings", "systemsettings_qwidgets"];
+        return roots.some(root => subdirs.some(sub => IUtils.fileExists(`${root}/${sub}/${name}.so`)));
     }
 
-    /// Opens one of those modules.
     function kcm(name: string): void {
         root.exec(["systemsettings", name]);
     }
 
     function terminalCommand(command: list<string>): list<string> {
-        return [...GlobalConfig.general.apps.terminal, `${Quickshell.shellDir}/assets/wrap_term_launch.sh`, ...command];
+        return root.terminalCommandFor([`${Quickshell.shellDir}/assets/wrap_term_launch.sh`, ...command]);
     }
 
     function launchInTerminal(command: list<string>, workingDirectory: string): void {
@@ -75,6 +82,19 @@ Singleton {
             command: root.wrap(root.terminalCommand(command)),
             workingDirectory: workingDirectory
         });
+    }
+
+    /// konsole only takes the command after -e; every other terminal takes it directly.
+    function terminalCommandFor(command: list<string>): list<string> {
+        const exe = root.terminalCommand.length > 0 ? root.terminalCommand[0].split("/").pop() : "";
+        return exe === "konsole" ? [...root.terminalCommand, "-e", ...command] : [...root.terminalCommand, ...command];
+    }
+
+    /// Runs a command in a terminal that stays open afterwards, so what it printed can be
+    /// read. The updater needs this: it may ask for a password, and it reports progress.
+    function runHeldInTerminal(command: list<string>): void {
+        const hold = '"$@"; s=$?; printf "\\n[exited with status %s] Press Enter to close..." "$s"; read -r _';
+        root.exec(root.terminalCommandFor(["sh", "-c", hold, "sh", ...command]));
     }
 
     function launchEntry(entry: DesktopEntry): void {
@@ -94,6 +114,17 @@ Singleton {
             onStreamFinished: {
                 root.hasSystemdCat = text.includes("cat");
                 root.hasApp2Unit = text.includes("unit");
+            }
+        }
+    }
+
+    Process {
+        running: true
+        command: ["bash", "-c", 'command -v "$1" >/dev/null 2>&1 && echo configured; command -v konsole >/dev/null 2>&1 && echo konsole', "--", GlobalConfig.general.apps.terminal[0] || ""]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root.hasConfiguredTerminal = text.includes("configured");
+                root.hasKonsole = text.includes("konsole");
             }
         }
     }

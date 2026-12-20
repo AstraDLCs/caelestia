@@ -15,7 +15,6 @@ Singleton {
     readonly property string scriptPath: Quickshell.shellPath("scripts/proxy.py")
     readonly property var settings: read.result ?? ({})
     readonly property bool loaded: read.loaded
-    /// One line for a page to show: what KDE applications will actually do.
     readonly property string summary: {
         if (root.mode === "manual")
             return root.settings.http || qsTr("Manual, no address set");
@@ -42,8 +41,6 @@ Singleton {
         root.run(["--set", key, value]);
     }
 
-    /// One write at a time: each one is a read-modify-write of the whole file, so two at
-    /// once would race and one of the two edits would be lost.
     function run(args: list<string>): void {
         if (editor.running)
             return;

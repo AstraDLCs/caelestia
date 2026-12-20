@@ -23,7 +23,7 @@ Singleton {
         MenuItem {
             property string value: "pulse"
 
-            text: qsTr("Breathing Glow / Aura")
+            text: qsTr("Breathing glow / aura")
         },
         MenuItem {
             property string value: "orbit"
@@ -33,7 +33,7 @@ Singleton {
         MenuItem {
             property string value: "dots"
 
-            text: qsTr("Pulsing Wave Dots")
+            text: qsTr("Pulsing wave dots")
         }
     ]
 
@@ -52,6 +52,47 @@ Singleton {
             property int value: DockWindowGrouping.Ungrouped
 
             text: qsTr("No grouping")
+        }
+    ]
+
+    readonly property list<MenuItem> labelModeItems: [
+        MenuItem {
+            property string value: "none"
+
+            text: qsTr("None")
+        },
+        MenuItem {
+            property string value: "name"
+
+            text: qsTr("Application name")
+        },
+        MenuItem {
+            property string value: "title"
+
+            text: qsTr("Window title")
+        }
+    ]
+
+    readonly property list<MenuItem> indicatorStyleItems: [
+        MenuItem {
+            property string value: "pill"
+
+            text: qsTr("Pill / Dash")
+        },
+        MenuItem {
+            property string value: "dot"
+
+            text: qsTr("Dot")
+        },
+        MenuItem {
+            property string value: "bar"
+
+            text: qsTr("Line / Bar")
+        },
+        MenuItem {
+            property string value: "none"
+
+            text: qsTr("None")
         }
     ]
 }

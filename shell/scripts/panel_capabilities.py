@@ -20,7 +20,6 @@ import sys
 CTA_EXTENSION = 0x02
 EXTENDED_TAG = 0x07
 HDR_STATIC_METADATA = 0x06
-# Bit 2 of the transfer-function byte is PQ, bit 3 is HLG.
 HDR_TRANSFER_FUNCTIONS = 0x0C
 
 EDID_HEADER = b"\x00\xff\xff\xff\xff\xff\xff\x00"

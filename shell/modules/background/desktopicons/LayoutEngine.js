@@ -1,9 +1,5 @@
 .pragma library
 
-// Grid layout helpers for the desktop icons. Positions are plain objects
-// mapping an item key to its top-left { col, row }; spans optionally map a key
-// to its { w, h } in cells (icons are 1x1). Nothing here touches QML state.
-
 function cellId(col, row) {
     return col + "," + row;
 }
@@ -44,7 +40,6 @@ function rectFree(occ, pos, span) {
     return true;
 }
 
-// Column-major index, the order icons fill the desktop in.
 function orderIndex(pos, rows) {
     return pos.col * rows + pos.row;
 }
@@ -53,8 +48,6 @@ function orderedKeys(positions, rows) {
     return Object.keys(positions).sort((a, b) => orderIndex(positions[a], rows) - orderIndex(positions[b], rows));
 }
 
-// First free place in column-major order. Past a full grid, keeps counting
-// into the columns beyond the right edge rather than stacking items.
 function firstFree(occ, cols, rows, span) {
     const s = span ?? { w: 1, h: 1 };
     const h = Math.min(s.h, rows);
@@ -68,7 +61,6 @@ function firstFree(occ, cols, rows, span) {
     return { col: cols, row: 0 };
 }
 
-// Free place closest to (col, row), ties broken towards the fill order.
 function nearestFree(occ, col, row, cols, rows, span) {
     const s = span ?? { w: 1, h: 1 };
     let best = null;
@@ -159,7 +151,6 @@ function planMove(positions, moving, anchor, target, cols, rows, spans, immovabl
     }
 
     // Everyone that is not moving keeps their place unless a mover covers it.
-    // Immovable items are never displaced; they stay locked in their cell.
     const displaced = [];
     for (const key of orderedKeys(positions, rows)) {
         if (moving.indexOf(key) !== -1)
@@ -184,7 +175,6 @@ function planMove(positions, moving, anchor, target, cols, rows, spans, immovabl
     return out;
 }
 
-// Packs the keys in column-major order, each into the first place it fits.
 function compact(keys, rows, spans, obstacles) {
     const out = {};
     const occ = {};
@@ -200,9 +190,6 @@ function compact(keys, rows, spans, obstacles) {
     return out;
 }
 
-// Auto-arrange drop: pulls the moving keys out of the order and inserts them
-// where `target` is, then packs everything again. `obstacles` are widget
-// positions that must stay put and are never included in the packing order.
 function planInsert(positions, moving, target, rows, spans, obstacles) {
     const order = orderedKeys(positions, rows);
     const targetIndex = orderIndex(target, rows);
@@ -232,9 +219,6 @@ function overflowCount(positions, cols, rows, spans) {
     return n;
 }
 
-// Pulls items that fell off a shrunken grid, or overlap, back onto it. When the
-// gaps left between the items that stayed are too scattered for the rest, packs
-// everything again in fill order instead, which keeps more of it on screen.
 function fitIntoGrid(positions, cols, rows, spans) {
     const kept = keepAndPlace(positions, cols, rows, spans);
     const keptOver = overflowCount(kept, cols, rows, spans);
@@ -268,8 +252,6 @@ function keepAndPlace(positions, cols, rows, spans) {
     return out;
 }
 
-// Stable sort for "Sort by". Items are { key, name, kind, type, modified, size };
-// widgets, then folders and groups come first, like Plasma's "folders first".
 function sortItems(items, sortKey) {
     const rank = it => it.kind === "widget" ? 0 : it.kind === "dir" || it.kind === "group" ? 1 : 2;
     const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
@@ -327,7 +309,6 @@ function navigate(positions, fromKey, dir, spans) {
     return best;
 }
 
-// Keys between a and b inclusive in fill order, for Shift selection.
 function rangeBetween(positions, a, b, rows) {
     const order = orderedKeys(positions, rows);
     const ia = order.indexOf(a);
@@ -337,7 +318,6 @@ function rangeBetween(positions, a, b, rows) {
     return order.slice(Math.min(ia, ib), Math.max(ia, ib) + 1);
 }
 
-// Keys whose rectangle intersects the given pixel rectangle.
 function keysInRect(positions, rect, cellWidth, cellHeight, inset, spans) {
     const out = [];
     for (const key of Object.keys(positions)) {
@@ -353,7 +333,6 @@ function keysInRect(positions, rect, cellWidth, cellHeight, inset, spans) {
     return out;
 }
 
-// Key covering the cell, if any.
 function occupantAt(positions, col, row, exclude, spans) {
     for (const key of Object.keys(positions)) {
         if (exclude && exclude.indexOf(key) !== -1)
@@ -366,9 +345,6 @@ function occupantAt(positions, col, row, exclude, spans) {
     return "";
 }
 
-// Cells for a run of new items of the given spans, each at the free place nearest
-// to `from`. One entry per spec, in order, clamped to the grid. `positions` is not
-// modified: the caller writes the cells it wants to keep.
 function placeSpecs(positions, from, specs, cols, rows, spans) {
     const occ = occupancy(positions, null, spans);
     const start = from ?? { col: 0, row: 0 };

@@ -90,6 +90,8 @@ Usage: caelestia <command> [args...]
 Commands
   shell [OPTS] [MESSAGE...]    start the shell, or message the running one
   safe-mode <on|off>           restart with plugins disabled, or restore them
+  doctor [OPTS] [CHECK...]     diagnose the shell and fix the problems it owns
+  crash <show|copy|clear>      show, copy, or clear the shell's crash record
   install                      set up this user's half of the shell
   update [REF]                 update the shell and re-apply the configuration
   login-screen                 configure the login screen for the display manager in use
@@ -398,18 +400,65 @@ cmd_safe_mode() {
         printf 'Usage: caelestia safe-mode <on|off>\n' >&2
         return 2
     fi
+    local helper
+    helper="$(dirname -- "$CAELESTIA_SHELL_CONFIG")/scripts/shell-health.sh"
     case "$1" in
-        on) systemctl --user set-environment CAELESTIA_SAFE_MODE=1 ;;
-        off) systemctl --user unset-environment CAELESTIA_SAFE_MODE ;;
+        on) bash "$helper" safe-mode on || return 2 ;;
+        off) bash "$helper" safe-mode off || return 2 ;;
         *) printf 'Usage: caelestia safe-mode <on|off>\n' >&2; return 2 ;;
     esac
+    # The flag file is the contract now; the old environment variable would otherwise keep
+    # a session in safe mode after the flag that says so was cleared.
+    systemctl --user unset-environment CAELESTIA_SAFE_MODE 2>/dev/null || true
     systemctl --user reset-failed caelestia-shell.service
     systemctl --user restart caelestia-shell.service
     if [[ "$1" == on ]]; then
-        printf 'Plugin safe mode enabled for this session. Run caelestia safe-mode off to restore normal loading.\n'
+        printf 'Plugin safe mode enabled. Plugins are not loaded until you turn it back on.\n'
     else
         printf 'Plugin safe mode disabled.\n'
     fi
+}
+
+cmd_doctor() {
+    local helper
+    helper="$(dirname -- "$CAELESTIA_SHELL_CONFIG")/scripts/shell-doctor.py"
+    if [[ ! -f "$helper" ]]; then
+        printf '[ERR] doctor helper is missing: %s\n' "$helper" >&2
+        printf '      Run caelestia install to deploy the shell scripts.\n' >&2
+        return 1
+    fi
+    if ! command -v python3 >/dev/null 2>&1; then
+        printf '[ERR] python3 is required for caelestia doctor\n' >&2
+        return 1
+    fi
+    exec python3 "$helper" "$@"
+}
+
+cmd_crash() {
+    local dir helper report
+    dir="$(dirname -- "$CAELESTIA_SHELL_CONFIG")"
+    helper="$dir/scripts/shell-health.sh"
+    case "${1:-show}" in
+        show) bash "$helper" status ;;
+        clear) bash "$helper" clear ;;
+        copy)
+            report="$(bash "$dir/scripts/crash-report.sh")"
+            if command -v wl-copy >/dev/null 2>&1; then
+                printf '%s\n' "$report" | wl-copy
+            elif command -v xclip >/dev/null 2>&1; then
+                printf '%s\n' "$report" | xclip -selection clipboard
+            else
+                printf '%s\n' "$report"
+                printf '[ERR] No clipboard tool found; the report is above.\n' >&2
+                return 1
+            fi
+            printf 'Crash report copied to the clipboard. Paste it into the crash issue template.\n'
+            ;;
+        *)
+            printf 'Usage: caelestia crash <show|copy|clear>\n' >&2
+            return 2
+            ;;
+    esac
 }
 
 main() {
@@ -426,6 +475,12 @@ main() {
             ;;
         safe-mode)
             cmd_safe_mode "$@"
+            ;;
+        doctor)
+            cmd_doctor "$@"
+            ;;
+        crash)
+            cmd_crash "$@"
             ;;
         install)
             cmd_install "$@"

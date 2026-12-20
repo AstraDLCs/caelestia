@@ -21,7 +21,6 @@ namespace {
 
 Q_LOGGING_CATEGORY(logWindowIcon, "caelestia.services.windowicon");
 
-/// RAII for the X display, so every early return still closes it.
 class XDisplay {
 public:
     XDisplay()
@@ -167,8 +166,6 @@ bool matchesClass(Display* dpy, Window win, const QString& wmClass) {
 }
 
 bool matchesTitle(Display* dpy, Window win, const QString& wmClass, const QString& title) {
-    // KWin often reports the title as the "class" for these windows (Minecraft
-    // shows up as "Minecraft* 1.21.11"), so fall back to matching on it.
     const auto actual = windowTitle(dpy, win);
     if (actual.isEmpty()) {
         return false;
@@ -294,9 +291,6 @@ QString WindowIcon::extract(const QString& wmClass, const QString& title, qint64
     const auto path = cacheRoot + QStringLiteral("/") + digest + QStringLiteral(".png");
 
     if (!QFile::exists(path)) {
-        // The name is a digest anyone can compute, so a file already sitting there may be
-        // a link to somewhere else. QSaveFile writes beside it and renames over the name,
-        // which replaces the link instead of following it.
         QDir().mkpath(cacheRoot);
         QSaveFile file(path);
         if (!file.open(QIODevice::WriteOnly) || file.write(png) != png.size() || !file.commit()) {

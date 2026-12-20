@@ -7,7 +7,6 @@ import qs.components
 import qs.services
 import qs.modules.dashboard as DashPerf
 
-// Performance popout: the full dashboard performance tab.
 ColumnLayout {
     id: root
 

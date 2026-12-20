@@ -3,9 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs.modules.nexus.common
 
-// Reverting is the one update action that moves the install backwards, so it asks
-// first and says what it will do: which version it leaves, which one it returns to,
-// that the settings are backed up, and that the shell restarts.
 NexusDialog {
     id: root
 

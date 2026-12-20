@@ -14,11 +14,11 @@ using settings::vmap;
 class GeneralApps : public settings::ObjectNode {
     CONFIG_NODE(GeneralApps, settings::ObjectNode)
 
-    CONFIG_GLOBAL_PROPERTY(QStringList, terminal, { u"foot"_s })
+    CONFIG_GLOBAL_PROPERTY(QStringList, terminal, { u"konsole"_s })
     CONFIG_GLOBAL_PROPERTY(QStringList, audio, { u"xdg-open"_s })
     CONFIG_GLOBAL_PROPERTY(QStringList, playback, { u"xdg-open"_s })
     CONFIG_GLOBAL_PROPERTY(QStringList, explorer, { u"xdg-open"_s })
-    CONFIG_GLOBAL_PROPERTY(QStringList, browser, QStringList({ u"xdg-open"_s, u"about:blank"_s }))
+    CONFIG_GLOBAL_PROPERTY(QStringList, browser, QStringList({ u"xdg-open"_s }))
     CONFIG_GLOBAL_PROPERTY(QStringList, editor, { u"kate"_s })
 };
 
@@ -60,11 +60,21 @@ class GeneralBattery : public settings::ObjectNode {
         }))
 };
 
+class GeneralUpdates : public settings::ObjectNode {
+    CONFIG_NODE(GeneralUpdates, settings::ObjectNode)
+
+    CONFIG_PROPERTY(int, holdDays, 2)
+    CONFIG_PROPERTY(bool, autoStage, true)
+    CONFIG_PROPERTY(QString, notifyPolicy, QStringLiteral("all"))
+};
+
 class GeneralConfig : public settings::ObjectNode {
     CONFIG_NODE(GeneralConfig, settings::ObjectNode)
 
     CONFIG_GLOBAL_PROPERTY(QString, logo, QString())
     CONFIG_PROPERTY(bool, showOverFullscreen, false)
+    CONFIG_PROPERTY(bool, rememberWindowLocations, true)
+    CONFIG_PROPERTY(bool, minimizeOnMonitorDisconnect, false)
     CONFIG_PROPERTY(qreal, mediaGifSpeedAdjustment, 300)
     CONFIG_PROPERTY(qreal, sessionGifSpeed, 0.7)
     CONFIG_PROPERTY(QString, language, QStringLiteral("system"))
@@ -77,6 +87,7 @@ class GeneralConfig : public settings::ObjectNode {
     CONFIG_PROPERTY(QString, krohnkiteLastLayout, QStringLiteral("BTree"))
     CONFIG_SUBOBJECT(GeneralApps, apps)
     CONFIG_SUBOBJECT(GeneralBattery, battery)
+    CONFIG_SUBOBJECT(GeneralUpdates, updates)
 };
 
 } // namespace caelestia::config

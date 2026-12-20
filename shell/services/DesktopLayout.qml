@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Caelestia.Config
+import "../modules/background/desktopicons/LayoutEngine.js" as Engine
 import qs.utils
 
 // Persistent state of the desktop icons: where each icon sits, the virtual
@@ -16,16 +17,11 @@ Singleton {
     readonly property var iconSizes: [48, 64, 80, 96]
 
     property bool loaded: false
-    // Item key ("f/<file name>" or "g/<group id>") -> { col, row }.
     property var positions: ({})
-    // Group id -> { name, members: [file name, ...], size: { w, h } }. A size
-    // above 1x1 shows the group as a large folder.
     property var groups: ({})
-    // Widget id -> { type, size: { w, h }, config: {}, locked?: bool }.
     property var widgets: ({})
     property int iconSize: 64
     property bool autoArrange: false
-    // Clip full-colour icons to a rounded square.
     property bool roundIcons: true
     property bool showPreviews: true
     // Draw an outline around every widget, so that one that is empty (or hidden
@@ -36,11 +32,8 @@ Singleton {
     property bool defaultsSeeded: false
     property bool defaultsNeeded: false
 
-    // Follows KDE's "single click to open files" setting.
     property bool singleClick: false
-    // Whether the clipboard holds files, checked when the desktop menu opens.
     property bool clipboardHasFiles: false
-    // Screen name -> DesktopIcons controller instance
     property var controllers: ({})
     property string pendingWallpaperSyncMode: ""
 
@@ -51,9 +44,6 @@ Singleton {
     signal arrangeRequested(string screenName, string sortKey)
     signal openIconContextMenu(string screenName, real x, real y, var keys, string inGroup)
     signal openDropMenu(string screenName, real x, real y, var urls, string target, var cell)
-    // An item entered, left or changed screen. Every monitor keeps its own
-    // model of the items it shows, and only this signal tells them to re-sync:
-    // a plain position change is a move inside the grid they already show.
     signal screenAssignmentsChanged()
 
     function registerController(screenName: string, controller: var): void {
@@ -98,8 +88,6 @@ Singleton {
         setWidgets(next);
     }
 
-    /// Back to what the type ships with. A merge would leave every key that was ever
-    /// written behind, which is the opposite of a reset.
     function resetWidgetConfig(id: string): void {
         const w = widgets[id];
         if (!w)
@@ -240,7 +228,6 @@ Singleton {
         const nextWidgets = {};
         const size = v => v && v.w >= 1 && v.h >= 1 ? { w: v.w | 0, h: v.h | 0 } : { w: 1, h: 1 };
         if (Array.isArray(data)) {
-            // Version 1: a bare list of { name, col, row }.
             for (const it of data)
                 if (it && typeof it.name === "string")
                     nextPositions[fileKey(it.name)] = { col: it.col | 0, row: it.row | 0 };
@@ -387,9 +374,39 @@ Singleton {
             row: Math.max(0, rows - 2)
         }, scr);
 
+        const extras = [
+            { type: "weather", wanted: { col: 0, row: 2 } },
+            { type: "system", wanted: { col: Math.max(0, cols - 3), row: 2 } }
+        ];
+        const size = { w: 3, h: 2 };
+        const occupied = cols >= size.w && rows >= size.h ? Engine.occupancy(nextPositions, null, spansFor(nextWidgets)) : {};
+        for (const item of extras) {
+            if (cols < size.w || rows < size.h)
+                continue;
+            const cell = Engine.nearestFree(occupied, item.wanted.col, item.wanted.row, cols, rows, size);
+            if (cell.col + size.w > cols || cell.row + size.h > rows)
+                continue;
+            const id = newGroupId();
+            const key = widgetKey(id);
+            nextWidgets[id] = {
+                type: item.type,
+                size,
+                config: {}
+            };
+            nextPositions[key] = Object.assign({ col: cell.col, row: cell.row }, scr);
+            Engine.markRect(occupied, cell, size, key);
+        }
+
         widgets = nextWidgets;
         positions = nextPositions;
         scheduleSave();
+    }
+
+    function spansFor(list: var): var {
+        const out = {};
+        for (const id in list)
+            out[widgetKey(id)] = list[id].size;
+        return out;
     }
 
     function serialise(): string {

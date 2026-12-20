@@ -15,9 +15,6 @@ PYTHON="$(command -v python3 || command -v python)"
 TMP="$("$PYTHON" -c 'import tempfile; print(tempfile.mkdtemp())')"
 trap 'rm -rf "$TMP"' EXIT
 
-# A laptop disk with a swap partition, a USB stick, a stick formatted without a partition
-# table, a stick that was never formatted, an optical drive with a disc and one without, and
-# the plumbing lsblk also reports: loop devices and zram.
 prepare() {
     "$PYTHON" - "$TMP/lsblk.json" <<'PY'
 import json

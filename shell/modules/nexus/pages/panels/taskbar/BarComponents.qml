@@ -35,6 +35,7 @@ PageBase {
             "tray": { icon: "expand_more", name: qsTr("System tray"), category: "system" },
             "pinnedTray": { icon: "push_pin", name: qsTr("Pinned tray icons"), category: "system" },
             "updateIndicator": { icon: "update", name: qsTr("Updates"), category: "system" },
+            "shellHealth": { icon: "health_and_safety", name: qsTr("Shell health"), category: "system" },
             "clock": { icon: "schedule", name: qsTr("Clock"), category: "system" },
             "statusIcons": { icon: "wifi", name: qsTr("Status icons"), category: "system" },
             "perfCpu": { icon: "memory", name: qsTr("CPU"), category: "sensors", available: Cpu.name.length > 0, unavailableText: qsTr("CPU sensor not detected") },
@@ -48,13 +49,11 @@ PageBase {
             "shortcuts": { icon: "toggle_on", name: qsTr("Shortcuts"), category: "utilities" },
             "screencapture": { icon: "screenshot_region", name: qsTr("Screen Capture"), category: "utilities" },
             "keepawake": { icon: "coffee", name: qsTr("Keep Awake"), category: "utilities" },
-            "notes": { icon: "sticky_note_2", name: qsTr("Notes"), category: "utilities" },
             "performance": { icon: "speed", name: qsTr("Performance"), category: "utilities" },
             "weather": { icon: "cloud", name: qsTr("Weather"), category: "utilities" },
             "statusIcon:clipboard": { icon: "content_paste", name: qsTr("Clipboard"), category: "utilities" }
         };
 
-        // Plugin widgets add themselves here; built-in ids win on collision.
         for (const widget of BarWidgetRegistry.widgets) {
             if (meta[widget.id])
                 continue;
@@ -326,6 +325,7 @@ PageBase {
     function save(): void {
         let newEntries = [];
         const current = BarWidgets.entriesOf(Config.bar);
+        // Tray icon rows are owned by the Tray page: keep them untouched here.
         const trayOverrides = current.filter(entry => TrayRegistry.keyOfRow(entry.id).length > 0);
         let pushedTrayOverrides = false;
 
@@ -382,7 +382,6 @@ PageBase {
         if (!pushedTrayOverrides)
             newEntries.push(...trayOverrides);
 
-        // Sync statusIcons list enabled flags for any statusIcon:* moved to/from library.
         const iconDisabled = {};
         for (let i = 0; i < libraryModel.count; i++) {
             const id = libraryModel.get(i).compId;

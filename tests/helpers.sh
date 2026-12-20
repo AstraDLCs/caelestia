@@ -142,9 +142,6 @@ extract_function() {
     ' "$file"
 }
 
-# Runs its command with PATH holding only $1, so the command can only reach the
-# stubs that are in there. $2 is the lrelease fallback path the toolchain tests set,
-# and is unused by callers that do not care.
 with_path() {
     local dir="$1" fallback="$2"
     shift 2
@@ -159,8 +156,6 @@ with_path() {
 # grepped. run_js evaluates one the way the engine does — the pragma stripped, its
 # top-level functions and vars exposed as one object under the given namespace — and runs
 # the given script with node's assert available. Prints "ok" when every assertion held.
-#
-#   run_js <module.js> <Namespace> <script>
 run_js() {
     local module="$1" ns="$2" script="$3"
     JS_MODULE="$module" JS_NS="$ns" node -e '
@@ -173,10 +168,41 @@ globalThis[process.env.JS_NS] = new Function(src + "\nreturn {" + names.join(","
 console.log("ok");' 2>&1
 }
 
-# check_js <message> <module.js> <Namespace> <script>
 check_js() {
     local message="$1" out
     out="$(run_js "$2" "$3" "$4")"
+    [[ "$out" == "ok" ]] || fail_with_output "$message" "$out"
+}
+
+# Prints "ok" when every assertion held.
+run_qml_function() {
+    local file="$1" name="$2" script="$3"
+    QML_FILE="$file" QML_FN="$name" node -e '
+const fs = require("fs");
+const assert = require("assert");
+const name = process.env.QML_FN;
+const src = fs.readFileSync(process.env.QML_FILE, "utf8");
+const m = src.match(new RegExp("function " + name + "\\([\\s\\S]*?\\n    \\}"));
+if (!m) {
+    console.log(name + " not found in " + process.env.QML_FILE);
+    process.exit(1);
+}
+const body = m[0]
+    .replace(/: real/g, "")
+    .replace(/: int/g, "")
+    .replace(/: string/g, "")
+    .replace(/: bool/g, "")
+    .replace(/: var/g, "")
+    .replace(/\): \w+ \{/, ") {");
+const run = new Function(body + "\nreturn " + name + ";")();
+globalThis[name] = run;
+'"$script"'
+console.log("ok");' 2>&1
+}
+
+check_qml_function() {
+    local message="$1" out
+    out="$(run_qml_function "$2" "$3" "$4")"
     [[ "$out" == "ok" ]] || fail_with_output "$message" "$out"
 }
 

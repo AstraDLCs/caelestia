@@ -92,7 +92,7 @@ StyledRect {
     y: isHorizontal ? 0 : offset + mask.y - offsetAmt
     implicitWidth: isHorizontal ? size + expandAmt : barThickness - Tokens.padding.small + expandAmt
     implicitHeight: isHorizontal ? barThickness - Tokens.padding.small + expandAmt : size + expandAmt
-    radius: Tokens.rounding.full
+    radius: Config.bar.roundedWidgets ? Tokens.rounding.small : Tokens.rounding.full
     color: Colours.palette.m3primary
 
     Timer {

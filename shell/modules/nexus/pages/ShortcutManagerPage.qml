@@ -86,7 +86,7 @@ PageBase {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: Tokens.spacing.extraSmall / 2
+        spacing: Tokens.spacing.large
 
         Component.onCompleted: updateLists()
 
@@ -153,119 +153,118 @@ PageBase {
             }
         }
 
-        SectionHeader {
-            first: true
-            text: qsTr("Shell UI")
+        SettingsSection {
+            title: qsTr("Shell UI")
             visible: root.shellShortcuts.length > 0
-        }
 
-        Repeater {
-            model: root.shellShortcuts
-            delegate: ShortcutRow {
-                required property var modelData
-                required property int index
+            Repeater {
+                model: root.shellShortcuts
+                delegate: ShortcutRow {
+                    required property var modelData
+                    required property int index
 
-                first: index === 0
-                last: index === root.shellShortcuts.length - 1
-                actionName: modelData.name
-                label: modelData.description
-                keybind: modelData.bind
-                isOverridden: modelData.isOverridden
-                isShell: true
+                    first: index === 0
+                    last: index === root.shellShortcuts.length - 1
+                    actionName: modelData.name
+                    label: modelData.description
+                    keybind: modelData.bind
+                    isOverridden: modelData.isOverridden
+                    isShell: true
 
-                onAddClicked: (target) => root.openCaptureDialog(modelData.name, modelData.bind, target)
-                onKeybindEdited: (newKey) => KeybindsModel.setKey(modelData.name, newKey)
-                onResetClicked: KeybindsModel.resetKey(modelData.name)
+                    onAddClicked: (target) => root.openCaptureDialog(modelData.name, modelData.bind, target)
+                    onKeybindEdited: (newKey) => KeybindsModel.setKey(modelData.name, newKey)
+                    onResetClicked: KeybindsModel.resetKey(modelData.name)
+                }
             }
         }
 
-        SectionHeader {
-            first: root.shellShortcuts.length === 0
-            text: qsTr("Applications")
+        SettingsSection {
+            title: qsTr("Applications")
+            firstGroup: root.shellShortcuts.length === 0
             visible: root.appShortcuts.length > 0
-        }
 
-        Repeater {
-            model: root.appShortcuts
-            delegate: ShortcutRow {
-                required property var modelData
-                required property int index
+            Repeater {
+                model: root.appShortcuts
+                delegate: ShortcutRow {
+                    required property var modelData
+                    required property int index
 
-                first: index === 0
-                last: index === root.appShortcuts.length - 1
-                actionName: modelData.name
-                label: modelData.description
-                keybind: modelData.bind
-                isOverridden: modelData.isOverridden
+                    first: index === 0
+                    last: index === root.appShortcuts.length - 1
+                    actionName: modelData.name
+                    label: modelData.description
+                    keybind: modelData.bind
+                    isOverridden: modelData.isOverridden
 
-                onAddClicked: (target) => root.openCaptureDialog(modelData.name, modelData.bind, target)
-                onKeybindEdited: (newKey) => KeybindsModel.setKey(modelData.name, newKey)
-                onResetClicked: KeybindsModel.resetKey(modelData.name)
+                    onAddClicked: (target) => root.openCaptureDialog(modelData.name, modelData.bind, target)
+                    onKeybindEdited: (newKey) => KeybindsModel.setKey(modelData.name, newKey)
+                    onResetClicked: KeybindsModel.resetKey(modelData.name)
+                }
             }
         }
 
-        SectionHeader {
-            first: root.shellShortcuts.length === 0 && root.appShortcuts.length === 0
-            text: qsTr("Workspaces")
+        SettingsSection {
+            title: qsTr("Workspaces")
+            firstGroup: root.shellShortcuts.length === 0 && root.appShortcuts.length === 0
             visible: root.workspaceShortcuts.length > 0
-        }
 
-        Repeater {
-            model: root.workspaceShortcuts
-            delegate: ShortcutRow {
-                required property var modelData
-                required property int index
+            Repeater {
+                model: root.workspaceShortcuts
+                delegate: ShortcutRow {
+                    required property var modelData
+                    required property int index
 
-                first: index === 0
-                last: index === root.workspaceShortcuts.length - 1
-                actionName: modelData.name
-                label: modelData.description
-                keybind: modelData.bind
-                isOverridden: modelData.isOverridden
+                    first: index === 0
+                    last: index === root.workspaceShortcuts.length - 1
+                    actionName: modelData.name
+                    label: modelData.description
+                    keybind: modelData.bind
+                    isOverridden: modelData.isOverridden
 
-                onAddClicked: (target) => root.openCaptureDialog(modelData.name, modelData.bind, target)
-                onKeybindEdited: (newKey) => KeybindsModel.setKey(modelData.name, newKey)
-                onResetClicked: KeybindsModel.resetKey(modelData.name)
+                    onAddClicked: (target) => root.openCaptureDialog(modelData.name, modelData.bind, target)
+                    onKeybindEdited: (newKey) => KeybindsModel.setKey(modelData.name, newKey)
+                    onResetClicked: KeybindsModel.resetKey(modelData.name)
+                }
             }
         }
 
-        SectionHeader {
-            first: root.shellShortcuts.length === 0 && root.appShortcuts.length === 0 && root.workspaceShortcuts.length === 0
-            text: qsTr("Window Tiling (Krohnkite)")
+        SettingsSection {
+            title: qsTr("Window tiling")
+            firstGroup: root.shellShortcuts.length === 0 && root.appShortcuts.length === 0 && root.workspaceShortcuts.length === 0
             visible: Config.general.krohnkiteEnabled && root.tilingShortcuts.length > 0
-        }
 
-        Repeater {
-            model: Config.general.krohnkiteEnabled ? root.tilingShortcuts : []
-            delegate: ShortcutRow {
-                required property var modelData
-                required property int index
+            Repeater {
+                model: Config.general.krohnkiteEnabled ? root.tilingShortcuts : []
+                delegate: ShortcutRow {
+                    required property var modelData
+                    required property int index
 
-                first: index === 0
-                last: index === root.tilingShortcuts.length - 1
-                actionName: modelData.name
-                label: modelData.description
-                keybind: modelData.bind
-                isOverridden: modelData.isOverridden
+                    first: index === 0
+                    last: index === root.tilingShortcuts.length - 1
+                    actionName: modelData.name
+                    label: modelData.description
+                    keybind: modelData.bind
+                    isOverridden: modelData.isOverridden
 
-                onAddClicked: (target) => root.openCaptureDialog(modelData.name, modelData.bind, target)
-                onKeybindEdited: (newKey) => KeybindsModel.setKey(modelData.name, newKey)
-                onResetClicked: KeybindsModel.resetKey(modelData.name)
+                    onAddClicked: (target) => root.openCaptureDialog(modelData.name, modelData.bind, target)
+                    onKeybindEdited: (newKey) => KeybindsModel.setKey(modelData.name, newKey)
+                    onResetClicked: KeybindsModel.resetKey(modelData.name)
+                }
             }
-        }
 
-        StyledText {
-            Layout.fillWidth: true
-            Layout.topMargin: Tokens.spacing.large
-            visible: root.shortcutQuery.length > 0
-                     && root.shellShortcuts.length === 0
-                     && root.appShortcuts.length === 0
-                     && root.workspaceShortcuts.length === 0
-                     && root.tilingShortcuts.length === 0
-            text: qsTr("No shortcuts found")
-            color: Colours.palette.m3onSurfaceVariant
-            font: Tokens.font.body.medium
-            horizontalAlignment: Text.AlignHCenter
+            StyledText {
+                Layout.fillWidth: true
+                Layout.topMargin: Tokens.spacing.large
+                visible: root.shortcutQuery.length > 0
+                         && root.shellShortcuts.length === 0
+                         && root.appShortcuts.length === 0
+                         && root.workspaceShortcuts.length === 0
+                         && root.tilingShortcuts.length === 0
+                text: qsTr("No shortcuts found")
+                color: Colours.palette.m3onSurfaceVariant
+                font: Tokens.font.body.medium
+                horizontalAlignment: Text.AlignHCenter
+            }
         }
     }
 }

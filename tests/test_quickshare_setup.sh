@@ -401,7 +401,6 @@ test_the_elevated_run_is_never_the_copy_in_the_checkout() {
     out="$(run_configure_quick_share "$bundle" 1 "$log" 2>&1)"
 
     # The checkout is this user's to rewrite, so sudo must not be handed a path in it:
-    # what is elevated is the copy the installer puts where only root can change it.
     assert_not_contains "$(cat "$log")" "ESCALATE bash $bundle/shell/scripts/quickshare_setup.sh" \
         "the user-writable helper must never be what root runs"
     assert_contains "$(cat "$log")" "ESCALATE bash /usr/lib/caelestia/scripts/quickshare_setup.sh --port $PORT" \

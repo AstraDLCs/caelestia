@@ -1,4 +1,3 @@
-
 import QtQuick
 import ".."
 import QtQuick.Layouts
@@ -17,6 +16,9 @@ FocusScope {
     property bool graceLocked: pamTimeout
     property bool hasFingerprint: false
     property bool fprintDisabledDueToTries: false
+    property bool hasFace: false
+    property bool faceActive: false
+    property bool faceDisabledDueToTries: false
     property bool lockoutActive: false
     property string lockoutText: ""
 
@@ -32,17 +34,32 @@ FocusScope {
     property alias text: passwordBox.text
     property real shakeX: 0
 
-    // Shows the typed password as text instead of the shape-per-character drawing the
-    // pill normally shows. Cleared whenever the field empties, so an attempt never
-    // starts with the previous attempt's password on screen.
     property bool showPassword: false
+    property bool editing: false
+
+    property bool outputVisible: true
     readonly property bool canReveal: !root.pamTimeout
 
     signal loginRequested(string password)
+    signal passwordEdited()
 
     function focusInput() {
-        if (passwordBox.enabled)
+        if (passwordBox.enabled) {
             passwordBox.forceActiveFocus();
+            passwordBox.cursorPosition = passwordBox.text.length;
+        }
+    }
+
+    function activateInput() {
+        root.editing = true;
+        root.focusInput();
+    }
+
+    function collapseInput() {
+        if (passwordBox.text.length > 0)
+            return;
+        root.showPassword = false;
+        root.editing = false;
     }
 
     property bool isError: false
@@ -63,16 +80,28 @@ FocusScope {
     function clearPassword() {
         root.isError = false;
         errorResetTimer.stop();
+        root.editing = false;
         root.showPassword = false;
-        root.focusInput();
+        if (root.focus)
+            root.focusInput();
         passwordBox.text = "";
         passwordBox.text = Qt.binding(() => PasswordSync.password);
     }
 
-    onActiveFocusChanged: if (activeFocus) root.focusInput()
-    onVisibleChanged: if (visible) root.focusInput()
+    onActiveFocusChanged: {
+        if (activeFocus) {
+            root.focusInput();
+        } else {
+            root.collapseInput();
+        }
+    }
+    onVisibleChanged: if (visible && root.focus) root.focusInput()
+    onShowPasswordChanged: {
+        if (!showPassword)
+            passwordBox.deselect();
+    }
 
-    Component.onCompleted: root.focusInput()
+    Component.onCompleted: if (root.focus) root.focusInput()
 
     readonly property var shapeQueue: {
         var shapes = [
@@ -92,7 +121,7 @@ FocusScope {
 
     TextMetrics {
         id: placeholderMetrics
-        text: root.pamTimeout ? qsTr("Please wait...") : (root.lockoutActive && root.lockoutText.length > 0 ? root.lockoutText : qsTr("Enter your password"))
+        text: root.pamTimeout ? qsTr("Please wait...") : (root.faceActive ? qsTr("Scanning face...") : (root.lockoutActive && root.lockoutText.length > 0 ? root.lockoutText : qsTr("Enter your password")))
         font { pixelSize: Math.max(11, Math.round(13 * root.centerScale)); family: LockScreenConfig.fontHeading; weight: Font.Normal }
     }
 
@@ -109,7 +138,7 @@ FocusScope {
     readonly property real targetExpandedWidth: root.pillWidth > 0 ? root.pillWidth : root.centerWidth
     readonly property real expandedWidth: Math.max(collapsedWidth, targetExpandedWidth)
 
-    implicitWidth: passwordBox.text.length > 0 ? expandedWidth : collapsedWidth
+    implicitWidth: (root.editing || passwordBox.text.length > 0) ? expandedWidth : collapsedWidth
     implicitHeight: Math.max(28, Math.round(42 * root.centerScale))
     transform: Translate { x: root.shakeX }
 
@@ -130,14 +159,16 @@ FocusScope {
         anchors.fill: parent
         radius: height / 2
         color: root.clSurfaceContainer
-        border.color: (root.lockoutActive || root.graceLocked || root.isError || rejectAnim.running) ? root.clError : "transparent"
-        border.width: (root.lockoutActive || root.graceLocked || root.isError || rejectAnim.running) ? Math.max(1, Math.round(1.5 * root.centerScale)) : 0
+        border.color: (root.lockoutActive || root.graceLocked || root.isError || rejectAnim.running) ? root.clError : (root.editing ? Qt.alpha(root.clPrimary, 0.55) : "transparent")
+        border.width: (root.lockoutActive || root.graceLocked || root.isError || rejectAnim.running) ? Math.max(1, Math.round(1.5 * root.centerScale)) : (root.editing ? Math.max(1, Math.round(1 * root.centerScale)) : 0)
         Behavior on border.color { ColorAnimation { duration: 250 } }
+        Behavior on border.width { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
         MouseArea {
             anchors.fill: parent
-            cursorShape: Qt.IBeamCursor
-            onClicked: root.focusInput()
+            hoverEnabled: true
+            cursorShape: root.outputVisible && root.showPassword ? Qt.IBeamCursor : Qt.ArrowCursor
+            onClicked: root.activateInput()
         }
 
         RowLayout {
@@ -154,11 +185,17 @@ FocusScope {
 
                 Text {
                     anchors.centerIn: parent
-                    text: root.showPassword ? "visibility" : (root.fprintDisabledDueToTries ? "fingerprint_off" : (root.hasFingerprint ? "fingerprint" : "lock"))
+                    text: root.showPassword ? "visibility"
+                        : (root.faceActive ? "face"
+                        : (root.fprintDisabledDueToTries ? (root.hasFace ? "face" : "fingerprint_off")
+                        : (root.hasFace ? "face"
+                        : (root.hasFingerprint ? "fingerprint" : "lock"))))
                     font.family: LockScreenConfig.fontIcon
                     font.pixelSize: Math.max(12, Math.round(16 * root.centerScale))
-                    color: (root.graceLocked || root.lockoutActive || root.isError || rejectAnim.running) ? root.clError : (root.fprintDisabledDueToTries ? root.clError : root.clSurfaceVariantFg)
-                    visible: !root.isAuthenticating
+                    color: (root.graceLocked || root.lockoutActive || root.isError || rejectAnim.running) ? root.clError
+                        : (((root.fprintDisabledDueToTries && !root.hasFace) || (root.faceDisabledDueToTries && !root.hasFingerprint))
+                            ? root.clError : root.clSurfaceVariantFg)
+                    visible: !(root.isAuthenticating || root.faceActive)
                     Behavior on color { ColorAnimation { duration: 250 } }
                 }
 
@@ -166,14 +203,19 @@ FocusScope {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: root.canReveal ? Qt.PointingHandCursor : Qt.ArrowCursor
-                    onClicked: if (root.canReveal) root.showPassword = !root.showPassword
+                    onClicked: {
+                        if (!root.canReveal)
+                            return;
+                        root.showPassword = !root.showPassword;
+                        root.activateInput();
+                    }
                 }
 
                 Item {
                     id: spinner
                     anchors.centerIn: parent
                     width: 18 * root.centerScale; height: width
-                    visible: root.isAuthenticating
+                    visible: root.isAuthenticating || root.faceActive
                     Rectangle {
                         width: parent.width * 0.3; height: width; radius: width / 2
                         color: root.clPrimary
@@ -194,13 +236,16 @@ FocusScope {
 
                 Text {
                     id: placeholder
+                    objectName: "placeholder"
                     anchors.centerIn: parent
                     text: placeholderMetrics.text
                     font: placeholderMetrics.font
                     color: (root.lockoutActive && !root.isAuthenticating && !root.graceLocked) ? root.clError : (root.isAuthenticating ? root.clSecondary : root.clSurfaceVariantFg)
-                    opacity: passwordBox.text.length > 0 ? 0 : 1
+                    opacity: (root.pamTimeout || root.lockoutActive) ? 1 : ((root.editing || passwordBox.text.length > 0) ? 0 : 1)
+                    scale: (root.editing || passwordBox.text.length > 0) ? 0.92 : 1
                     Behavior on color { ColorAnimation { duration: 250 } }
-                    Behavior on opacity { NumberAnimation { duration: 150 } }
+                    Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                    Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                 }
 
                 ListModel {
@@ -267,35 +312,47 @@ FocusScope {
                     }
                 }
 
-                Text {
-                    anchors.fill: parent
-                    anchors.leftMargin: 2
-                    anchors.rightMargin: 2
-                    elide: Text.ElideMiddle
-                    font.family: LockScreenConfig.fontBody
-                    font.pixelSize: Math.max(11, Math.round(14 * root.centerScale))
-                    color: root.clSurfaceFg
-                    horizontalAlignment: Text.AlignHCenter
-                    maximumLineCount: 1
-                    text: root.showPassword ? passwordBox.text : ""
-                    verticalAlignment: Text.AlignVCenter
-                    visible: root.showPassword && passwordBox.text.length > 0
+                Component {
+                    id: hiddenCursorDelegate
+                    Item { width: 0; height: 0 }
+                }
+
+                Component {
+                    id: revealedCursorDelegate
+                    Item {
+                        width: Math.max(1.5, Math.round(2 * root.centerScale))
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: width / 2
+                            color: root.clSurfaceFg
+                            visible: root.showPassword && passwordBox.text.length > 0
+                            opacity: blinkTimer.blinkOn ? 1 : 0
+                        }
+                    }
                 }
 
                 TextInput {
                     id: passwordBox
                     anchors.fill: parent
-                    color: "transparent"
-                    cursorVisible: false
-                    cursorDelegate: Item {}
-                    echoMode: TextInput.NoEcho
+                    cursorDelegate: root.outputVisible && root.showPassword ? revealedCursorDelegate : hiddenCursorDelegate
+                    color: root.showPassword ? root.clSurfaceFg : "transparent"
+                    selectionColor: Qt.alpha(root.clPrimary, 0.4)
+                    selectedTextColor: root.clSurfaceFg
+                    cursorVisible: root.showPassword && passwordBox.text.length > 0
+                    echoMode: root.showPassword ? TextInput.Normal : TextInput.NoEcho
+                    selectByMouse: true
+                    horizontalAlignment: TextInput.AlignHCenter
+                    verticalAlignment: TextInput.AlignVCenter
+                    font.family: LockScreenConfig.fontBody
+                    font.pixelSize: Math.max(12, Math.round(16 * root.centerScale))
                     focus: true
                     enabled: !root.pamTimeout
                     text: PasswordSync.password
 
                     onTextChanged: {
-                        // Never leave a revealed password on screen once the field empties
                         if (text.length === 0) root.showPassword = false;
+                        if (text.length > 0) root.editing = true;
                         var targetLen = text.length;
                         while (charModel.count < targetLen) {
                             var idx = charModel.count;
@@ -311,10 +368,54 @@ FocusScope {
                             root.isError = false;
                             errorResetTimer.stop();
                         }
+                        root.passwordEdited();
                     }
 
                     onAccepted: if (!root.pamTimeout) root.loginRequested(passwordBox.text)
+
+                    Keys.onPressed: event => {
+                        if ((event.key === Qt.Key_U || event.key === Qt.Key_Backspace) && (event.modifiers & Qt.ControlModifier)) {
+                            passwordBox.text = "";
+                            event.accepted = true;
+                        }
+                    }
                 }
+
+                Rectangle {
+                    id: caret
+                    objectName: "caret"
+
+                    anchors.verticalCenter: parent.verticalCenter
+                    x: charList.count > 0
+                        ? (parent.width + charList.width) / 2 + Math.max(2, Math.round(4 * root.centerScale))
+                        : (parent.width - width) / 2
+                    width: Math.max(1.5, Math.round(2 * root.centerScale))
+                    height: Math.max(16, Math.round(20 * root.centerScale))
+                    radius: width / 2
+                    color: root.clSurfaceFg
+                    visible: root.editing && passwordBox.activeFocus && !root.showPassword && !root.pamTimeout && !root.lockoutActive
+                    opacity: blinkTimer.blinkOn ? 1 : 0
+                }
+
+                Timer {
+                    id: blinkTimer
+
+                    interval: 520
+                    repeat: true
+                    running: caret.visible || (root.showPassword && passwordBox.activeFocus && passwordBox.text.length > 0 && !root.pamTimeout && !root.lockoutActive)
+                    property bool blinkOn: true
+                    onRunningChanged: if (running) blinkOn = true
+                    onTriggered: blinkOn = !blinkOn
+                }
+
+                MouseArea {
+                    id: inputClickArea
+                    anchors.fill: parent
+                    visible: !root.showPassword
+                    hoverEnabled: true
+                    onClicked: root.activateInput()
+                }
+
                 Binding { target: PasswordSync; property: "password"; value: passwordBox.text }
             }
 
@@ -343,7 +444,7 @@ FocusScope {
                         hoverEnabled: true
                         cursorShape: (passwordBox.text.length > 0 && !root.pamTimeout) ? Qt.PointingHandCursor : Qt.ArrowCursor
                         onClicked: {
-                            root.focusInput();
+                            root.activateInput();
                             if (passwordBox.text.length > 0 && !root.pamTimeout)
                                 root.loginRequested(passwordBox.text);
                         }

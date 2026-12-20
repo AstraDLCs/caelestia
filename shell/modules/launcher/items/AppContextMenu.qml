@@ -30,7 +30,7 @@ Controls.Menu {
         return mapped.y + _menuH > parent.height;
     }
 
-    readonly property bool isPinnedToDock: app ? DockManager.isPinned(app.id) : false
+    readonly property bool isPinnedToDock: app ? DockManager.isPinned(app.id, DockManager.configuredDock) : false
     readonly property bool isHidden: app ? Strings.testRegexList(GlobalConfig.launcher.hiddenApps, app.id) : false
     property bool isPinnedToDesktop: false
 
@@ -59,9 +59,9 @@ Controls.Menu {
                 if (!root.app?.id)
                     return;
                 if (root.isPinnedToDock)
-                    DockManager.unpinApp(root.app.id);
+                    DockManager.unpinApp(root.app.id, DockManager.configuredDock);
                 else
-                    DockManager.pinApp(root.app.id);
+                    DockManager.pinApp(root.app.id, DockManager.configuredDock);
             }
         },
         Controls.MenuItem {

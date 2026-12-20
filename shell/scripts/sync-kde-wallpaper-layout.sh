@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Syncs KDE Plasma desktop wallpaper layout between Desktop View (org.kde.desktopcontainment)
 # and Folder View (org.kde.plasma.folder).
-# Usage: sync-kde-wallpaper-layout.sh [desktop|folder|true|false]
 
 set -euo pipefail
 

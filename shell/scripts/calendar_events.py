@@ -353,8 +353,6 @@ def main() -> int:
     args = parser.parse_args()
 
     now = datetime.now().astimezone()
-    # From the start of today, not from now: the day's agenda should still list the
-    # meeting that already happened, which is what the shell shows when a day is picked.
     window_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
     window_end = now + timedelta(days=max(1, args.days))
     cache_dir = Path(os.path.expanduser(args.cache_dir))

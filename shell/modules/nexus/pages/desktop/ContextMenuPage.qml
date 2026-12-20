@@ -42,8 +42,6 @@ PageBase {
 
             property string sourceList: delegateWrapper.ListView.view.model === activeModel ? "active" : "library"
             property bool isDraggingThis: activeDragArea.drag.active
-            // Where the tile sat in the page content when the drag began, so
-            // reparenting it to the content item does not move it.
             property real dragStartX: 0
             property real dragStartY: 0
 
@@ -83,9 +81,6 @@ PageBase {
                     if (from === -1 || to === -1) return;
 
                     if (sourceItem.sourceList === sourceList) {
-                        // Use the middle of the tile as the insertion point, so
-                        // the gap follows the cursor instead of only opening
-                        // once the cursor sits on top of another tile.
                         const belowMiddle = drag.y > delegateWrapper.height / 2;
                         const insertAt = to + (belowMiddle ? 1 : 0);
                         let target = from < insertAt ? insertAt - 1 : insertAt;
@@ -260,6 +255,7 @@ PageBase {
 
     property var componentMeta: ({
         "paste": { icon: "content_paste", name: qsTr("Paste") },
+        "create_new": { icon: "add", name: qsTr("Create New") },
         "add_widget": { icon: "widgets", name: qsTr("Add Widget") },
         "arrange_icons": { icon: "apps", name: qsTr("Icons") },
         "enter_edit_mode": { icon: "edit", name: qsTr("Enter edit mode") },
@@ -351,7 +347,7 @@ PageBase {
         }
     }
 
-    title: qsTr("Right Click Menu")
+    title: qsTr("Right-click menu")
     isSubPage: true
     scrollable: true
 
@@ -596,6 +592,50 @@ PageBase {
                     moveDisplaced: Transition { Anim { properties: "y"; type: Anim.FastSpatial } }
 
                     delegate: root.panelDelegate
+                }
+            }
+
+            Text {
+                Layout.topMargin: Tokens.spacing.medium
+                visible: MenuRegistry.desktopItems.length > 0
+                text: qsTr("Plugin items")
+                font: Tokens.font.title.small
+                color: Colours.palette.m3onSurface
+            }
+
+            Text {
+                Layout.fillWidth: true
+                visible: MenuRegistry.desktopItems.length > 0
+                text: qsTr("Added by a plugin. A plugin that was not granted menu access is listed dimmed, and turning the plugin off removes its entries.")
+                font: Tokens.font.body.small
+                color: Colours.palette.m3onSurfaceVariant
+                wrapMode: Text.Wrap
+            }
+
+            Repeater {
+                model: MenuRegistry.desktopItems
+
+                delegate: RowLayout {
+                    id: pluginEntryRow
+
+                    required property var modelData
+
+                    Layout.fillWidth: true
+                    opacity: pluginEntryRow.modelData.granted ? 1 : 0.45
+                    spacing: Tokens.spacing.small
+
+                    MaterialIcon {
+                        fontStyle: Tokens.font.icon.small
+                        text: pluginEntryRow.modelData.icon === "" ? "extension" : pluginEntryRow.modelData.icon
+                        color: Colours.palette.m3onSurfaceVariant
+                    }
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: pluginEntryRow.modelData.label + "  ·  " + pluginEntryRow.modelData.pluginName
+                        color: Colours.palette.m3onSurface
+                        elide: Text.ElideRight
+                    }
                 }
             }
         }

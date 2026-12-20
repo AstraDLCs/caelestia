@@ -11,8 +11,6 @@ import qs.services
 ColumnLayout {
     id: root
 
-    readonly property var excluded: Config.bar.status.peripheralBatteryExcluded
-
     property real scaleOffset: 1.0
     property real fontScale: 1.0
     property bool _isSidebarOpen: false
@@ -21,36 +19,19 @@ ColumnLayout {
 
     Repeater {
         model: ScriptModel {
-            values: UPower.devices.values.filter(d => !d.isLaptopBattery && d.type !== UPowerDeviceType.LinePower && d.isPresent && !root.excluded.some(e => e === d.model || e === d.nativePath))
+            values: DeviceBatteries.batteries
         }
 
         RowLayout {
             id: peripheralRow
 
-            required property UPowerDevice modelData
+            required property var modelData
 
             Layout.fillWidth: true
             spacing: Tokens.spacing.small * root.scaleOffset
 
             MaterialIcon {
-                text: {
-                    const t = peripheralRow.modelData.type;
-                    if (t === UPowerDeviceType.Mouse || t === UPowerDeviceType.Touchpad)
-                        return "mouse";
-                    if (t === UPowerDeviceType.Keyboard)
-                        return "keyboard";
-                    if (t === UPowerDeviceType.Headset || t === UPowerDeviceType.Headphones)
-                        return "headphones";
-                    if (t === UPowerDeviceType.GamingInput)
-                        return "sports_esports";
-                    if (t === UPowerDeviceType.Pen)
-                        return "stylus";
-                    if (t === UPowerDeviceType.Speakers || t === UPowerDeviceType.OtherAudio)
-                        return "speaker";
-                    if (t === UPowerDeviceType.Phone)
-                        return "smartphone";
-                    return "battery_full";
-                }
+                text: DeviceBatteries.glyph(peripheralRow.modelData.type)
                 color: Colours.palette.m3onSurface
                 fontStyle.pointSize: Tokens.font.icon.medium.pointSize * root.fontScale
             }

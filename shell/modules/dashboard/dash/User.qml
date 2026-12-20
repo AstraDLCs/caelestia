@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import Quickshell.Io
 import M3Shapes
 import Caelestia.Config
 import qs.components
@@ -18,23 +17,26 @@ Item {
     required property FileDialog facePicker
 
     property color pfpFallbackColour: Colours.layer(Colours.palette.m3surfaceContainerHighest, 2)
-    property string hyprlandSplashText: ""
+    readonly property list<string> kdeSplashes: [
+        "Woo, animations!",
+        "It's not awesome, it's KDE Plasma!",
+        "This text is random.",
+        "Read the wiki.",
+        "If it's finally done, start again",
+        "So you reset 'cause it broke… Right? Right??",
+        "KWin is watching.",
+        "Powered by Qt 6 and caffeine.",
+        "My desktop, my rules."
+    ]
+    property string kdeSplashText: kdeSplashes[Math.floor(Math.random() * kdeSplashes.length)]
+    readonly property string welcomeText: Config.dashboard.welcomeMessage.trim() || kdeSplashText
+    readonly property string wmDisplay: (SysInfo.wm || "").toLowerCase() === "kde" ? "KDE Plasma" : (SysInfo.wm || "")
 
     anchors.fill: parent
     anchors.margins: Tokens.padding.large
 
     Behavior on pfpFallbackColour {
         CAnim {}
-    }
-
-    Process {
-        running: Config.dashboard.showHyprlandSplash
-        command: ["sh", "-c", "echo \"Welcome back, $USER\""]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                hyprlandSplashText = text.trim();
-            }
-        }
     }
 
     Item {
@@ -54,7 +56,7 @@ Item {
             shape: GlobalConfig.dashboard.profilePicShape
             color: Qt.alpha(root.pfpFallbackColour, 1)
             opacity: root.pfpFallbackColour.a
-            layer.enabled: true
+            layer.enabled: root.visible
 
             MouseArea {
                 id: mouse
@@ -77,7 +79,7 @@ Item {
 
         Item {
             anchors.fill: parent
-            layer.enabled: true
+            layer.enabled: root.visible
             layer.effect: Mask {
                 maskSource: shape
             }
@@ -213,7 +215,7 @@ Item {
         anchors.leftMargin: Tokens.spacing.small
         anchors.verticalCenterOffset: Math.round(fontInfo.pointSize * 0.1)
 
-        text: qsTr("up %1").arg(SysInfo.uptime.split(",").slice(0, 2).join(","))
+        text: qsTr("Up %1").arg(SysInfo.uptime.split(",").slice(0, 2).join(","))
         width: Tokens.sizes.dashboard.userWidth - x - Tokens.padding.extraLarge
         elide: Text.ElideRight
     }
@@ -266,7 +268,7 @@ Item {
             MaterialIcon {
                 id: wmIcon
 
-                visible: !Config.dashboard.showHyprlandSplash
+                visible: !Config.dashboard.showKdeSplash
                 anchors.verticalCenter: parent.verticalCenter
                 text: "select_window"
                 color: Colours.palette.m3onSecondaryContainer
@@ -277,12 +279,12 @@ Item {
                 id: wmText
 
                 anchors.verticalCenter: parent.verticalCenter
-                text: Config.dashboard.showHyprlandSplash && hyprlandSplashText !== "" ? hyprlandSplashText : SysInfo.wm + "..."
+                text: Config.dashboard.showKdeSplash && root.welcomeText !== "" ? root.welcomeText : root.wmDisplay
                 color: Colours.palette.m3onSecondaryContainer
                 font: Tokens.font.body.builders.small.vaxis("slnt", -4).build()
                 width: Math.min(implicitWidth, Tokens.sizes.dashboard.userWidth - wmContainer.x - Tokens.padding.medium * 2 - (wmIcon.visible ? wmIcon.implicitWidth + wmLabel.spacing : 0) - Tokens.padding.extraLarge)
-                wrapMode: Config.dashboard.showHyprlandSplash ? Text.WordWrap : Text.NoWrap
-                maximumLineCount: Config.dashboard.showHyprlandSplash ? 2 : 1
+                wrapMode: Config.dashboard.showKdeSplash ? Text.WordWrap : Text.NoWrap
+                maximumLineCount: Config.dashboard.showKdeSplash ? 2 : 1
                 elide: Text.ElideRight
             }
         }

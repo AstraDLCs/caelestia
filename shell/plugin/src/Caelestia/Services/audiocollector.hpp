@@ -21,7 +21,6 @@ namespace ac {
 constexpr quint32 SAMPLE_RATE = 44100;
 constexpr quint32 CHUNK_SIZE = 512;
 
-// Lockable which never makes the RT writer wait, as it only try_locks. Readers spin, they only wait on a short copy.
 class SpinLock {
 public:
     void lock() {
@@ -89,7 +88,7 @@ private:
     std::jthread m_thread;
     util::RingBuffer<float> m_samples;
     ac::SpinLock m_samplesLock;
-    util::RingBuffer<float> m_pending; // Writer thread only, holds chunks which arrived while a reader had the lock
+    util::RingBuffer<float> m_pending;
     std::atomic<bool> m_discardPending;
 
     template <typename T> quint32 readLatest(T* out, quint32 count);

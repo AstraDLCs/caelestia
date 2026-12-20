@@ -1,10 +1,6 @@
 #!/usr/bin/env bash
 # Plasma Configuration & Widget Management Tool
 
-# General tool for KDE Plasma desktop widget interaction, configuration export,
-# and desktop layout synchronization. Supports both direct generic plasma widget
-# interactions and modular per-widget helper extensions.
-
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -12,7 +8,6 @@ CONFIG_DIR="${CAELESTIA_CONFIG_DIR:-$SCRIPT_DIR/plasma-config}"
 USER_CONFIG_DIR="${CAELESTIA_USER_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}}"
 WIDGETS_DIR="${CONFIG_DIR}/scripts"
 
-# Source modular widget helpers
 if [[ -d "$WIDGETS_DIR" ]]; then
     for mod in "$WIDGETS_DIR"/*.sh; do
         if [[ -f "$mod" ]]; then
@@ -28,8 +23,6 @@ elif [[ -d "$SCRIPT_DIR/plasma-config/scripts" ]]; then
         fi
     done
 fi
-
-# General Plasma Desktop & Applet Helpers
 
 get_plasma_shell_pkg() {
     local shell_pkg=""
@@ -129,9 +122,6 @@ get_widget_applet_count() {
     echo "$default_count"
 }
 
-# Generic Plasma Applet Synchronization & Live Operations
-
-# Syncs N applet instances from template or existing configuration into appletsrc files.
 sync_kde_applets() {
     python3 - "$@" << 'PYEOF'
 import glob, json, os, re, subprocess, sys
@@ -469,7 +459,6 @@ for appletsrc in candidate_files:
 PYEOF
 }
 
-# Live widget manipulation in Plasmashell via evaluateScript.
 add_kde_applets_live() {
     local conf_path="$1"
     local plugin_id="$2"
@@ -772,7 +761,6 @@ if need_update:
 PYEOF
 }
 
-# Removes all live widgets of the given plugin_id from all Plasma desktops.
 remove_kde_applets_live() {
     local plugin_id="$1"
 
@@ -820,10 +808,6 @@ except Exception:
     pass
 PYEOF
 }
-
-
-# General Applet CLI Command Handler
-
 
 handle_general_applet_command() {
     local subcmd="${1:-list}"
@@ -896,9 +880,6 @@ Options:
   -h, --help                                          Show this help message
 EOF
 }
-
-
-# CLI Entry Point & Dispatcher
 
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
 DO_SKWD=false

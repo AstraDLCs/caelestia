@@ -17,8 +17,6 @@ class ScreenEdges : public QObject {
     QML_SINGLETON
 
 public:
-    /// KWin's ElectricBorder enum, corners only — the only edges Caelestia
-    /// ever asks for. Values match KWin so they can be written straight out.
     enum Corner {
         TopRight = 1,
         BottomRight = 3,
@@ -32,7 +30,6 @@ public:
 
     bool available() const;
 
-    /// Take @p corner from KWin, stashing whatever held it. Idempotent.
     Q_INVOKABLE void claim(int corner);
 
     Q_INVOKABLE void release(int corner);
