@@ -148,26 +148,36 @@ if [ -d "$BUNDLE_DIR/.git" ]; then
         info "Using provided branch: $BRANCH"
     else
         if [ -t 1 ]; then
-            BRANCHES="main dev"
             echo
             info "Available remote branches (default: main):"
+            printf '    1) main\n    2) dev\n'
             BRANCH=""
-            select BRANCH in $BRANCHES; do
-                if [ -z "$REPLY" ]; then
-                    BRANCH="main"
-                    info "Defaulted to branch: $BRANCH"
-                    break
-                elif [ -n "$BRANCH" ]; then
-                    info "Selected branch: $BRANCH"
-                    break
-                else
-                    warn "Invalid selection. Please enter a valid number or press Enter for main."
-                fi
+            while [[ -z "$BRANCH" ]]; do
+                # A prompt goes to stdout, not stderr: the installer TUI runs this script
+                # with stderr redirected to its error log, so anything written there is
+                # never shown to the person expected to answer it.
+                printf '  Select a branch [1-2, Enter for main]: '
+                REPLY=""
+                # EOF means nobody can answer, so the default is taken instead of waiting.
+                read -r REPLY || REPLY=""
+                case "$REPLY" in
+                    "")
+                        BRANCH="main"
+                        info "Defaulted to branch: $BRANCH"
+                        ;;
+                    1)
+                        BRANCH="main"
+                        info "Selected branch: $BRANCH"
+                        ;;
+                    2)
+                        BRANCH="dev"
+                        info "Selected branch: $BRANCH"
+                        ;;
+                    *)
+                        warn "Invalid selection. Please enter a valid number or press Enter for main."
+                        ;;
+                esac
             done
-            if [ -z "$BRANCH" ]; then
-                BRANCH="main"
-                info "Defaulted to branch: $BRANCH"
-            fi
         else
             BRANCH=$(git -C "$BUNDLE_DIR" rev-parse --abbrev-ref HEAD)
             if [ -z "$BRANCH" ] || [ "$BRANCH" == "HEAD" ]; then
