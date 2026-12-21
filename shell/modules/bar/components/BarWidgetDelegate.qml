@@ -358,7 +358,7 @@ DelegateChooser {
         active: enabled
 
         Behavior on x {
-            enabled: wrapper.barZonePlaced
+            enabled: wrapper.barZonePlaced && (wrapper.kind !== "dock" || (wrapper.item?.startupComplete ?? false))
 
             Anim {
                 type: Anim.DefaultSpatial
@@ -366,7 +366,7 @@ DelegateChooser {
         }
 
         Behavior on y {
-            enabled: wrapper.barZonePlaced
+            enabled: wrapper.barZonePlaced && (wrapper.kind !== "dock" || (wrapper.item?.startupComplete ?? false))
 
             Anim {
                 type: Anim.DefaultSpatial

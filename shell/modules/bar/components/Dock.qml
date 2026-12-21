@@ -33,6 +33,8 @@ Item {
     readonly property real launcherAdvance: launcherShown ? container.itemSize + root.spacing : 0
     readonly property bool contextMenuOpen: Boolean(bar.popouts && bar.popouts.hasCurrent && (bar.popouts.currentName === "dockcontext" || bar.popouts.currentName === "dockbgcontext" || bar.popouts.currentName === "osiconcontext"))
     readonly property string screenName: (root.bar && root.bar.screen) ? root.bar.screen.name : ""
+    property bool startupAnimating: true
+    readonly property bool startupComplete: !root.startupAnimating
 
     function schedulePublishMinimizeGeometry(): void {
         if (!root.visible || !DockManager._shown("bar"))
@@ -155,6 +157,12 @@ Item {
     Component.onDestruction: {
         if (root.bar && root.bar.screen)
             Visibilities.unregisterDock(root.bar.screen);
+    }
+
+    Timer {
+        interval: 1200
+        running: root.startupAnimating
+        onTriggered: root.startupAnimating = false
     }
 
     Item {
@@ -544,6 +552,7 @@ Item {
                 labelWidth: Config.bar.dock.labelWidth
                 maxLabelWidth: Config.bar.dock.maxLabelWidth
                 labelSize: Config.bar.dock.labelSize
+                animateOnLoad: root.startupAnimating
                 isHovered: {
                     if (!dockHover.hovered || root.contextMenuOpen)
                         return false;

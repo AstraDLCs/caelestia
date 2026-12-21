@@ -43,6 +43,7 @@ Item {
         return itemCount * root.itemSize + (itemCount - 1) * root.spacing;
     }
     readonly property int contentThickness: root.itemSize + root.padding * 2
+    property bool startupAnimating: true
     readonly property int islandMargin: isIsland ? Config.dockPanel.floatingMargin : 0
     readonly property bool dodgeEnabled: Config.dockPanel.dodgeWindows && !Config.dockPanel.persistent && !disabled
     readonly property rect dodgeRect: {
@@ -542,6 +543,7 @@ Item {
             labelWidth: Config.dockPanel.labelWidth
             maxLabelWidth: Config.dockPanel.maxLabelWidth
             labelSize: Config.dockPanel.labelSize
+            animateOnLoad: root.startupAnimating
             isHovered: {
                 if (!dockHoverTracker.hovered)
                     return false;
@@ -584,6 +586,12 @@ Item {
                 return 1.0 + (Config.dockPanel.maxMagnification - 1.0) * factor;
             }
         }
+    }
+
+    Timer {
+        interval: 1200
+        running: root.startupAnimating
+        onTriggered: root.startupAnimating = false
     }
 
     Timer {
