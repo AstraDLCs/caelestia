@@ -424,7 +424,7 @@ test_adopt_script_registers_pack_and_restarts_daemon() {
     assert_file_contains "$tmp/restart.log" "try-restart skwd-walld.service" \
         "adoption should restart skwd-walld so autoPrepare scans and runs"
     local expected_notify
-    expected_notify=$'-a\nCaelestia\n-u\nnormal\nPreparing Drawing wallpapers\nPreparing bundled wallpapers for Drawing transitions. This runs in the background and may take some time.'
+    expected_notify=$'-a\nCaelestia\n-u\nnormal\nPreparing Drawing wallpapers\nWallpaper transitions are being prepared. This takes time and power. Please be patient.'
     assert_eq "$expected_notify" "$(cat "$tmp/notify.log" 2>/dev/null || true)" \
         "adoption notification should send exact notify-send arguments"
 }
