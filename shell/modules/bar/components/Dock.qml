@@ -160,7 +160,7 @@ Item {
     }
 
     Timer {
-        interval: 1200
+        interval: Math.min(Math.max(0, container.__itemCount - 1), 20) * 40 + 420
         running: root.startupAnimating
         onTriggered: root.startupAnimating = false
     }
