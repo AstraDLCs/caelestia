@@ -333,6 +333,9 @@ Singleton {
     }
 
     function appDisplayName(appClass: string): string {
+        const lower = (appClass || "").toLowerCase();
+        if (lower === "org.quickshell" || lower === "quickshell")
+            return qsTr("Nexus");
         const entry = _resolveEntry(appClass).entry;
         if (entry?.name)
             return entry.name;

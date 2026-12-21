@@ -67,10 +67,10 @@ Item {
                 if (tops[0] && tops[0].title)
                     return tops[0].title;
             }
-            return root.tile.entry?.name || root.tile.appClass || "";
+            return DockManager.appDisplayName(root.tile.appClass) || root.tile.entry?.name || "";
         }
         if (root.labelMode === "name") {
-            return root.tile.entry?.name || root.tile.appClass || "";
+            return DockManager.appDisplayName(root.tile.appClass) || root.tile.entry?.name || "";
         }
         return "";
     }
