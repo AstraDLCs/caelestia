@@ -344,15 +344,16 @@ Item {
                 height: bar.isHorizontal ? (container.height + crossMargin) : (container.height - root.padding * 2)
                 clip: listView.interactive
 
-                ListView {
+                Flickable {
                     id: listView
 
                     x: bar.isHorizontal ? 0 : (Config.bar.position === "left" ? Math.round((container.width - container.itemSize) / 2) : listClip.width - container.width + Math.round((container.width - container.itemSize) / 2))
                     y: bar.isHorizontal ? (Config.bar.position === "top" ? Math.round((container.height - container.itemSize) / 2) : listClip.height - container.height + Math.round((container.height - container.itemSize) / 2)) : 0
                     width: bar.isHorizontal ? listClip.width : container.itemSize
                     height: bar.isHorizontal ? container.itemSize : listClip.height
-                    orientation: bar.isHorizontal ? ListView.Horizontal : ListView.Vertical
-                    spacing: root.spacing
+                    contentWidth: bar.isHorizontal ? itemsGrid.width : width
+                    contentHeight: !bar.isHorizontal ? itemsGrid.height : height
+                    flickableDirection: bar.isHorizontal ? Flickable.HorizontalFlick : Flickable.VerticalFlick
                     interactive: bar.isHorizontal ? contentWidth > width + 1 : contentHeight > height + 1
                     clip: false
 
@@ -377,27 +378,24 @@ Item {
                         root.schedulePublishMinimizeGeometry();
                     }
 
-                    add: Transition {
-                        Anim { property: "scale"; from: 0.9; to: 1; type: Anim.FastSpatial }
-                    }
-                    remove: Transition {
-                        Anim { property: "scale"; from: 1; to: 0.9; type: Anim.FastEffects }
-                    }
+                    Grid {
+                        id: itemsGrid
 
-                    move: Transition {
-                        Anim { properties: "x,y"; type: Anim.FastSpatial }
-                    }
-                    moveDisplaced: Transition {
-                        Anim { properties: "x,y"; type: Anim.FastSpatial }
-                    }
+                        columns: bar.isHorizontal ? 9999 : 1
+                        spacing: root.spacing
 
-                    header: launcherTile
+                        Loader {
+                            active: root.launcherShown
+                            visible: active
+                            width: active ? container.itemSize : 0
+                            height: active ? container.itemSize : 0
+                            sourceComponent: launcherTile
+                        }
 
-                    model: DelegateModel {
-                        id: visualModel
-
-                        model: DockManager.dock(root.screenName, "bar").model
-                        delegate: dockDelegate
+                        Repeater {
+                            model: DockManager.dock(root.screenName, "bar").model
+                            delegate: dockDelegate
+                        }
                     }
                 }
 
@@ -449,8 +447,10 @@ Item {
                     return cursorPos >= itemStart && cursorPos < itemStart + container.itemSize;
                 }
 
-                width: root.bar.isHorizontal ? (root.launcherShown ? container.itemSize + root.spacing : 0) : container.itemSize
-                height: root.bar.isHorizontal ? container.itemSize : (root.launcherShown ? container.itemSize + root.spacing : 0)
+                implicitWidth: container.itemSize
+                implicitHeight: container.itemSize
+                width: container.itemSize
+                height: container.itemSize
                 visible: root.launcherShown
 
                 StyledRect {

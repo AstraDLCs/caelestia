@@ -352,10 +352,18 @@ test_dock_launcher_tile_adapts_to_vertical_bar() {
     local dock
     dock="$(cat "$REPO_ROOT/shell/modules/bar/components/Dock.qml")"
 
-    assert_contains "$dock" 'width: root.bar.isHorizontal ? (root.launcherShown ? container.itemSize + root.spacing : 0) : container.itemSize' \
-        "dock launcher tile width must collapse only on horizontal bars"
-    assert_contains "$dock" 'height: root.bar.isHorizontal ? container.itemSize : (root.launcherShown ? container.itemSize + root.spacing : 0)' \
-        "dock launcher tile height must collapse when hidden and include spacing when shown on vertical bars"
+    assert_contains "$dock" 'columns: bar.isHorizontal ? 9999 : 1' \
+        "dock grid must arrange items in a row horizontally and a column vertically"
+    assert_contains "$dock" 'active: root.launcherShown' \
+        "dock launcher tile loader must unload when hidden so Grid removes its slot and spacing"
+    assert_contains "$dock" 'width: active ? container.itemSize : 0' \
+        "dock launcher tile loader must reserve itemSize width inside Grid"
+    assert_contains "$dock" 'height: active ? container.itemSize : 0' \
+        "dock launcher tile loader must reserve itemSize height inside Grid"
+    assert_contains "$dock" 'implicitWidth: container.itemSize' \
+        "dock launcher tile must expose implicitWidth for Loader sizing"
+    assert_contains "$dock" 'implicitHeight: container.itemSize' \
+        "dock launcher tile must expose implicitHeight for Loader sizing"
 }
 
 # A dock lists the windows of its own monitor unless allMonitors is on, and while
@@ -430,20 +438,24 @@ test_label_opened_only_wiring_and_relayout() {
     bar_cfg="$(cat "$REPO_ROOT/shell/plugin/src/Caelestia/Config/barconfig.hpp")"
     dock_cfg="$(cat "$REPO_ROOT/shell/plugin/src/Caelestia/Config/dockconfig.hpp")"
 
-    assert_contains "$bar_cfg" 'CONFIG_PROPERTY(bool, labelOpenedOnly, false)' \
-        "bar.dock.labelOpenedOnly must default off to preserve existing label behavior"
-    assert_contains "$dock_cfg" 'CONFIG_PROPERTY(bool, labelOpenedOnly, false)' \
-        "dockPanel.labelOpenedOnly must default off to preserve existing label behavior"
+    assert_contains "$bar_cfg" 'CONFIG_PROPERTY(bool, labelOpenedOnly, true)' \
+        "bar.dock.labelOpenedOnly defaults on"
+    assert_contains "$dock_cfg" 'CONFIG_PROPERTY(bool, labelOpenedOnly, true)' \
+        "dockPanel.labelOpenedOnly defaults on"
     assert_contains "$bar_dock" 'labelOpenedOnly: Config.bar.dock.labelOpenedOnly' \
         "bar dock must pass labelOpenedOnly to DockItem"
     assert_contains "$dock_wrapper" 'labelOpenedOnly: Config.dockPanel.labelOpenedOnly' \
         "dock panel must pass labelOpenedOnly to DockItem"
     assert_contains "$item" 'if (root.labelOpenedOnly && tops.length === 0)' \
         "DockItem must hide labels on closed apps when labelOpenedOnly is enabled"
-    assert_contains "$item" 'onBaseWidthChanged: root.scheduleListLayout()' \
-        "DockItem must schedule a ListView relayout when its base width changes"
-    assert_contains "$item" 'root.listView.forceLayout()' \
-        "DockItem relayout must call forceLayout so siblings do not overlap"
+    assert_contains "$bar_dock" 'Flickable {' \
+        "bar dock must use Flickable + Grid instead of horizontal ListView so variable widths never overlap"
+    assert_contains "$bar_dock" 'id: itemsGrid' \
+        "bar dock must pack items synchronously in a Grid positioner"
+    assert_contains "$dock_wrapper" 'Flickable {' \
+        "dock panel must use Flickable + Grid instead of horizontal ListView so variable widths never overlap"
+    assert_contains "$dock_wrapper" 'id: itemsGrid' \
+        "dock panel must pack items synchronously in a Grid positioner"
     assert_contains "$panel_page" 'resetProperties: ["labelMode", "labelOpenedOnly"' \
         "DockPanel reset must include labelOpenedOnly"
     assert_contains "$panel_page" 'dst.labelOpenedOnly = src.labelOpenedOnly;' \

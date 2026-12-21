@@ -440,15 +440,16 @@ Item {
                     height: root.isHorizontal ? (parent.height + crossMargin) : (parent.height - mainY)
                     clip: listView.interactive
 
-                    ListView {
+                    Flickable {
                         id: listView
 
                         x: root.isHorizontal ? 0 : (root.position === "left" ? 0 : listClip.crossMargin)
                         y: root.isHorizontal ? (root.position === "top" ? 0 : listClip.crossMargin) : 0
                         width: root.isHorizontal ? listClip.width : innerArea.width
                         height: root.isHorizontal ? innerArea.height : listClip.height
-                        orientation: root.isHorizontal ? ListView.Horizontal : ListView.Vertical
-                        spacing: root.spacing
+                        contentWidth: root.isHorizontal ? itemsGrid.width : width
+                        contentHeight: !root.isHorizontal ? itemsGrid.height : height
+                        flickableDirection: root.isHorizontal ? Flickable.HorizontalFlick : Flickable.VerticalFlick
                         interactive: root.isHorizontal ? contentWidth > width + 1 : contentHeight > height + 1
                         clip: false
 
@@ -473,40 +474,16 @@ Item {
                             root.schedulePublishMinimizeGeometry();
                         }
 
-                        add: Transition {
-                            Anim {
-                                property: "scale"
-                                from: 0.9
-                                to: 1
-                                type: Anim.FastSpatial
-                            }
-                        }
-                        remove: Transition {
-                            Anim {
-                                property: "scale"
-                                from: 1
-                                to: 0.9
-                                type: Anim.FastEffects
-                            }
-                        }
-                        move: Transition {
-                            Anim {
-                                properties: "x,y"
-                                type: Anim.FastSpatial
-                            }
-                        }
-                        moveDisplaced: Transition {
-                            Anim {
-                                properties: "x,y"
-                                type: Anim.FastSpatial
-                            }
-                        }
+                        Grid {
+                            id: itemsGrid
 
-                        model: DelegateModel {
-                            id: visualModel
+                            columns: root.isHorizontal ? 9999 : 1
+                            spacing: root.spacing
 
-                            model: DockManager.dock(root.screen.name, "dockPanel").model
-                            delegate: dockDelegate
+                            Repeater {
+                                model: DockManager.dock(root.screen.name, "dockPanel").model
+                                delegate: dockDelegate
+                            }
                         }
                     }
 

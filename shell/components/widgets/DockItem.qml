@@ -112,27 +112,12 @@ Item {
             root.openDockHover();
     }
 
-    function scheduleListLayout(): void {
-        if (!root.isHorizontal || !root.listView)
-            return;
-        Qt.callLater(() => {
-            if (root.listView)
-                root.listView.forceLayout();
-        });
-    }
-
     // Deferred: opening the preview moves the popouts, which can change what isHovered
     // reads while it is still being evaluated (a binding loop on isHovered).
     onIsHoveredChanged: {
         if (root.isHovered)
             Qt.callLater(root.openDockHoverIfHovered);
     }
-
-    // Horizontal ListView can leave siblings at stale x positions when a delegate's
-    // label width changes after startup (e.g. toplevels arriving with labelOpenedOnly).
-    onBaseWidthChanged: root.scheduleListLayout()
-
-    Component.onCompleted: root.scheduleListLayout()
 
     width: root.isHorizontal ? Math.round(root.baseWidth * root.tileScale) : root.baseWidth
     height: !root.isHorizontal ? Math.round(root.baseHeight * root.tileScale) : root.baseHeight
