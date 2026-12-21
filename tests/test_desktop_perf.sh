@@ -91,6 +91,10 @@ test_liquid_glass_cards_avoid_double_fbo_and_double_border() {
         "static fallback glassSource must not continuously re-copy unchanged textures"
     assert_contains "$BIG_SRC" 'glassSource?.scheduleUpdate()' \
         "static fallback glassSource must refresh on sourceItem or sourceRect changes"
+    assert_contains "$BIG_SRC" 'readonly property int glassRev: root.controller.glassRevision' \
+        "static fallback glassSource must refresh when glassRevision advances"
+    assert_contains "$BIG_SRC" 'id: glassRefreshTimer' \
+        "static fallback glassSource must settle after MultiEffect renders its frame"
     assert_contains "$BIG_SRC" '((root.frameless || !!root.controller.glass) ? 0 : 1)' \
         "DesktopOverlay outline must be hidden while liquid glass renders its own specular rim"
     assert_contains "$BIG_SRC" 'color: (root.frameless || !!root.controller.glass) ? "transparent"' \
@@ -114,6 +118,10 @@ test_liquid_glass_fallback_is_lazy_static_and_quarter_res() {
         "shared blur texture must render at quarter resolution"
     assert_contains "$ICONS_SRC" 'fallbackGlassImageLoader.item?.status === Image.Ready' \
         "glassLoader must wait until the fallback image is Ready before blurring"
+    assert_contains "$ICONS_SRC" 'path.split("/").map(encodeURIComponent).join("/")' \
+        "fallback glass URL must percent-encode special path characters"
+    assert_contains "$ICONS_SRC" 'property int glassRevision: 0' \
+        "DesktopIcons must expose glassRevision for static fallback refreshes"
 }
 
 test_the_desktop_layer_stays_above_plasmas_desktop_window() {

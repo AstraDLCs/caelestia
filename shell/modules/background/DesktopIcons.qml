@@ -41,6 +41,15 @@ Item {
             return "";
         return path;
     }
+    readonly property string fallbackGlassUrl: {
+        const path = root.fallbackGlassPath;
+        if (!path)
+            return "";
+        if (path.startsWith("file://"))
+            return path;
+        return "file://" + path.split("/").map(encodeURIComponent).join("/");
+    }
+    property int glassRevision: 0
     readonly property int fallbackGlassFillMode: {
         const m = Wallpapers.fillModeFor(root.screenData.name);
         return m >= 0 ? m : Image.PreserveAspectCrop;
@@ -1985,8 +1994,13 @@ wl-paste --no-newline --type text/uri-list`]
             cache: false
             fillMode: root.fallbackGlassFillMode
             sourceSize: Qt.size(Math.max(1, Math.ceil(root.width / 4)), Math.max(1, Math.ceil(root.height / 4)))
-            source: root.fallbackGlassPath !== "" ? (root.fallbackGlassPath.startsWith("file://") ? root.fallbackGlassPath : "file://" + root.fallbackGlassPath) : ""
+            source: root.fallbackGlassUrl
             visible: false
+
+            onStatusChanged: {
+                if (status === Image.Ready)
+                    root.glassRevision++;
+            }
         }
     }
 
@@ -1996,6 +2010,11 @@ wl-paste --no-newline --type text/uri-list`]
         anchors.fill: parent
         visible: false
         active: !!root.glassSourceItem && root.needsGlass && !GameMode.enabled && root.widgetsActive && bigModel.count > 0
+
+        onItemChanged: {
+            if (item)
+                root.glassRevision++;
+        }
 
         sourceComponent: MultiEffect {
             source: ShaderEffectSource {

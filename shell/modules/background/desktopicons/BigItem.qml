@@ -158,6 +158,8 @@ Item {
             ShaderEffectSource {
                 id: glassSource
 
+                readonly property int glassRev: root.controller.glassRevision
+
                 // Set only while this source has a window: Qt takes an extra reference on the source
                 // item's window if this is set before placement, and never releases it, crashing on unplug.
                 sourceItem: glassSource.Window.window ? root.controller.glass : null
@@ -169,12 +171,32 @@ Item {
                     card.height + root.glassPad * 2
                 )
                 onSourceItemChanged: {
-                    if (!live && sourceItem)
+                    if (!live && sourceItem) {
                         Qt.callLater(() => glassSource?.scheduleUpdate());
+                        glassRefreshTimer.restart();
+                    }
                 }
                 onSourceRectChanged: {
-                    if (!live && sourceItem)
+                    if (!live && sourceItem) {
                         Qt.callLater(() => glassSource?.scheduleUpdate());
+                        glassRefreshTimer.restart();
+                    }
+                }
+                onGlassRevChanged: {
+                    if (!live && sourceItem) {
+                        Qt.callLater(() => glassSource?.scheduleUpdate());
+                        glassRefreshTimer.restart();
+                    }
+                }
+
+                Timer {
+                    id: glassRefreshTimer
+
+                    interval: 32
+                    onTriggered: {
+                        if (!glassSource.live && glassSource.sourceItem)
+                            glassSource.scheduleUpdate();
+                    }
                 }
             }
         }
