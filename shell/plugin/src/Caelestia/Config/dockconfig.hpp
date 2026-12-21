@@ -50,6 +50,7 @@ class DockConfig : public settings::ObjectNode {
     CONFIG_PROPERTY(bool, fixedLength, false)
     CONFIG_PROPERTY(int, length, 100)
     CONFIG_PROPERTY(QString, labelMode, u"none"_s)
+    CONFIG_PROPERTY(bool, labelOpenedOnly, true)
     CONFIG_PROPERTY(bool, fixedLabelWidth, false)
     CONFIG_PROPERTY(int, labelWidth, 120)
     CONFIG_PROPERTY(int, maxLabelWidth, 180)

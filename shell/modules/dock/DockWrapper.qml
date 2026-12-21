@@ -560,6 +560,7 @@ Item {
             popouts: root.popouts
             listView: listView
             labelMode: Config.dockPanel.labelMode
+            labelOpenedOnly: Config.dockPanel.labelOpenedOnly
             fixedLabelWidth: Config.dockPanel.fixedLabelWidth
             labelWidth: Config.dockPanel.labelWidth
             maxLabelWidth: Config.dockPanel.maxLabelWidth

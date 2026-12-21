@@ -539,6 +539,7 @@ Item {
                 popouts: bar.popouts
                 listView: listView
                 labelMode: Config.bar.dock.labelMode
+                labelOpenedOnly: Config.bar.dock.labelOpenedOnly
                 fixedLabelWidth: Config.bar.dock.fixedLabelWidth
                 labelWidth: Config.bar.dock.labelWidth
                 maxLabelWidth: Config.bar.dock.maxLabelWidth

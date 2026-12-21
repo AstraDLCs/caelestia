@@ -296,13 +296,14 @@ PageBase {
                 tabs: root.dockTabs
                 showReset: true
                 resetTooltip: labelsRow.paired ? qsTr("Reset Panel and Bar settings") : qsTr("Reset %1 settings").arg(labelsRow.activeTabLabel)
-                resetProperties: ["labelMode", "labelSize", "fixedLabelWidth", "labelWidth", "maxLabelWidth"]
+                resetProperties: ["labelMode", "labelOpenedOnly", "labelSize", "fixedLabelWidth", "labelWidth", "maxLabelWidth"]
                 headerActions: DockPairButton {
                     row: labelsRow
                     onSyncRequested: fromTab => {
                         const src = fromTab === "bar" ? GlobalConfig.bar.dock : GlobalConfig.dockPanel;
                         const dst = fromTab === "bar" ? GlobalConfig.dockPanel : GlobalConfig.bar.dock;
                         dst.labelMode = src.labelMode;
+                        dst.labelOpenedOnly = src.labelOpenedOnly;
                         dst.labelSize = src.labelSize;
                         dst.fixedLabelWidth = src.fixedLabelWidth;
                         dst.labelWidth = src.labelWidth;
@@ -323,6 +324,16 @@ PageBase {
                     }
                     fallbackIcon: "label"
                     onSelected: item => labelsRow.setSetting("labelMode", item.value)
+                }
+
+                ToggleRow {
+                    Layout.fillWidth: true
+                    enabled: labelsRow.activeConfig.labelMode !== "none"
+                    opacity: enabled ? 1.0 : 0.5
+                    text: qsTr("Only show label for opened apps")
+                    reset: labelsRow.resetFor("labelOpenedOnly")
+                    checked: labelsRow.activeConfig.labelOpenedOnly
+                    onToggled: labelsRow.setSetting("labelOpenedOnly", checked)
                 }
 
                 StepperRow {

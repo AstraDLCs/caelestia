@@ -421,4 +421,33 @@ test_all_monitors_defaults_off_for_both_docks() {
         "toggling the dock panel's allMonitors must schedule a rebuild"
 }
 
+test_label_opened_only_wiring_and_relayout() {
+    local item bar_dock dock_wrapper panel_page bar_cfg dock_cfg
+    item="$(cat "$REPO_ROOT/shell/components/widgets/DockItem.qml")"
+    bar_dock="$(cat "$REPO_ROOT/shell/modules/bar/components/Dock.qml")"
+    dock_wrapper="$(cat "$REPO_ROOT/shell/modules/dock/DockWrapper.qml")"
+    panel_page="$(cat "$REPO_ROOT/shell/modules/nexus/pages/panels/DockPanel.qml")"
+    bar_cfg="$(cat "$REPO_ROOT/shell/plugin/src/Caelestia/Config/barconfig.hpp")"
+    dock_cfg="$(cat "$REPO_ROOT/shell/plugin/src/Caelestia/Config/dockconfig.hpp")"
+
+    assert_contains "$bar_cfg" 'CONFIG_PROPERTY(bool, labelOpenedOnly, false)' \
+        "bar.dock.labelOpenedOnly must default off to preserve existing label behavior"
+    assert_contains "$dock_cfg" 'CONFIG_PROPERTY(bool, labelOpenedOnly, false)' \
+        "dockPanel.labelOpenedOnly must default off to preserve existing label behavior"
+    assert_contains "$bar_dock" 'labelOpenedOnly: Config.bar.dock.labelOpenedOnly' \
+        "bar dock must pass labelOpenedOnly to DockItem"
+    assert_contains "$dock_wrapper" 'labelOpenedOnly: Config.dockPanel.labelOpenedOnly' \
+        "dock panel must pass labelOpenedOnly to DockItem"
+    assert_contains "$item" 'if (root.labelOpenedOnly && tops.length === 0)' \
+        "DockItem must hide labels on closed apps when labelOpenedOnly is enabled"
+    assert_contains "$item" 'onBaseWidthChanged: root.scheduleListLayout()' \
+        "DockItem must schedule a ListView relayout when its base width changes"
+    assert_contains "$item" 'root.listView.forceLayout()' \
+        "DockItem relayout must call forceLayout so siblings do not overlap"
+    assert_contains "$panel_page" 'resetProperties: ["labelMode", "labelOpenedOnly"' \
+        "DockPanel reset must include labelOpenedOnly"
+    assert_contains "$panel_page" 'dst.labelOpenedOnly = src.labelOpenedOnly;' \
+        "DockPanel pairing sync must copy labelOpenedOnly"
+}
+
 run_tests

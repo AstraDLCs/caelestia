@@ -45,6 +45,7 @@ Item {
     readonly property bool isLaunching: root.tile?.isLaunching ?? false
 
     property string labelMode: root.sourcePanel === "dockPanel" ? Config.dockPanel.labelMode : Config.bar.dock.labelMode
+    property bool labelOpenedOnly: root.sourcePanel === "dockPanel" ? Config.dockPanel.labelOpenedOnly : Config.bar.dock.labelOpenedOnly
     readonly property bool previewOnHover: root.sourcePanel === "dockPanel" ? Config.dockPanel.previewOnHover : Config.bar.dock.previewOnHover
     property bool fixedLabelWidth: root.sourcePanel === "dockPanel" ? Config.dockPanel.fixedLabelWidth : Config.bar.dock.fixedLabelWidth
     property int labelWidth: root.sourcePanel === "dockPanel" ? Config.dockPanel.labelWidth : Config.bar.dock.labelWidth
@@ -54,8 +55,10 @@ Item {
     readonly property string labelText: {
         if (!root.tile || root.labelMode === "none")
             return "";
+        const tops = root.tile.toplevels ?? [];
+        if (root.labelOpenedOnly && tops.length === 0)
+            return "";
         if (root.labelMode === "title") {
-            const tops = root.tile.toplevels ?? [];
             if (tops.length > 0) {
                 for (let i = 0; i < tops.length; i++) {
                     if (tops[i].focused && tops[i].title)
@@ -109,12 +112,27 @@ Item {
             root.openDockHover();
     }
 
+    function scheduleListLayout(): void {
+        if (!root.isHorizontal || !root.listView)
+            return;
+        Qt.callLater(() => {
+            if (root.listView)
+                root.listView.forceLayout();
+        });
+    }
+
     // Deferred: opening the preview moves the popouts, which can change what isHovered
     // reads while it is still being evaluated (a binding loop on isHovered).
     onIsHoveredChanged: {
         if (root.isHovered)
             Qt.callLater(root.openDockHoverIfHovered);
     }
+
+    // Horizontal ListView can leave siblings at stale x positions when a delegate's
+    // label width changes after startup (e.g. toplevels arriving with labelOpenedOnly).
+    onBaseWidthChanged: root.scheduleListLayout()
+
+    Component.onCompleted: root.scheduleListLayout()
 
     width: root.isHorizontal ? Math.round(root.baseWidth * root.tileScale) : root.baseWidth
     height: !root.isHorizontal ? Math.round(root.baseHeight * root.tileScale) : root.baseHeight

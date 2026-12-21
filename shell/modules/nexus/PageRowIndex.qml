@@ -1553,6 +1553,12 @@ QtObject {
             subPage: "dockPanel"
         },
         {
+            label: qsTr("Only show label for opened apps"),
+            section: qsTr("Dock"),
+            pageIdx: 2,
+            subPage: "dockPanel"
+        },
+        {
             label: qsTr("Label size"),
             section: qsTr("Dock"),
             pageIdx: 2,
