@@ -65,7 +65,11 @@ PageBase {
             StepperRow {
                 label: qsTr("Size")
                 subtext: qsTr("In pixels; a theme uses its nearest available size")
-                reset: ({ node: GlobalConfig.appearance, setting: "cursorSize" })
+                reset: ({
+                    customGet: () => GlobalConfig.appearance.cursorSize,
+                    customDef: GlobalConfig.appearance.descriptorFor("cursorSize").defaultValue,
+                    customSet: v => GlobalConfig.appearance.cursorSize = v
+                })
                 value: GlobalConfig.appearance.cursorSize
                 from: 16
                 to: 128

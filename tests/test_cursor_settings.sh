@@ -111,6 +111,8 @@ test_the_pointer_follows_the_mode_without_explicit_configuration() {
         "there is no unconfigured state that skips applying the mode's theme"
     assert_contains "$service" ': CursorThemeBridge.currentSize' \
         "an unconfigured size keeps the desktop's size when only the theme changed"
+    assert_contains "$(cat "$PAGE")" 'customSet: v => GlobalConfig.appearance.cursorSize = v' \
+        "resetting cursor size writes the default so Cursors.size applies it immediately"
 }
 
 test_the_bridge_sets_kde_and_gtk() {
