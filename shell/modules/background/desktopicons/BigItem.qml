@@ -143,27 +143,39 @@ Item {
         anchors.margins: -root.glassPad
         active: !root.frameless && !!root.controller.glass
 
-        sourceComponent: ShaderEffectSource {
-            id: glassSource
+        sourceComponent: ShaderEffect {
+            id: glassEffect
 
-            // Set only while this source has a window: Qt takes an extra reference on the source
-            // item's window if this is set before placement, and never releases it, crashing on unplug.
-            sourceItem: glassSource.Window.window ? root.controller.glass : null
-            sourceRect: Qt.rect(
-                root.controller.gridOrigin.x + root.x + card.x - root.glassPad,
-                root.controller.gridOrigin.y + root.y + card.y - root.glassPad,
-                card.width + root.glassPad * 2,
-                card.height + root.glassPad * 2
-            )
-            layer.enabled: true
-            layer.effect: ShaderEffect {
-                property size size: Qt.size(width, height)
-                property real radius: card.radius
-                property real pad: root.glassPad
-                property color tintColor: GlobalConfig.appearance.pitchBlack ? "#000000" : Colours.palette.m3surfaceContainer
-                property real tintStrength: root.backgroundOpacity
+            property var source: glassSource
+            property size size: Qt.size(width, height)
+            property real radius: card.radius
+            property real pad: root.glassPad
+            property color tintColor: GlobalConfig.appearance.pitchBlack ? "#000000" : Colours.palette.m3surfaceContainer
+            property real tintStrength: root.backgroundOpacity
 
-                fragmentShader: "qrc:/shaders/liquidglass.frag.qsb"
+            fragmentShader: "qrc:/shaders/liquidglass.frag.qsb"
+
+            ShaderEffectSource {
+                id: glassSource
+
+                // Set only while this source has a window: Qt takes an extra reference on the source
+                // item's window if this is set before placement, and never releases it, crashing on unplug.
+                sourceItem: glassSource.Window.window ? root.controller.glass : null
+                live: root.controller.quickshellWallpaperActive
+                sourceRect: Qt.rect(
+                    root.controller.gridOrigin.x + root.x + card.x - root.glassPad,
+                    root.controller.gridOrigin.y + root.y + card.y - root.glassPad,
+                    card.width + root.glassPad * 2,
+                    card.height + root.glassPad * 2
+                )
+                onSourceItemChanged: {
+                    if (!live && sourceItem)
+                        Qt.callLater(() => glassSource?.scheduleUpdate());
+                }
+                onSourceRectChanged: {
+                    if (!live && sourceItem)
+                        Qt.callLater(() => glassSource?.scheduleUpdate());
+                }
             }
         }
     }
