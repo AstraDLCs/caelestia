@@ -7,6 +7,15 @@ CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/skwd-wall-v2/config.json"
 MANIFEST="${SKWD_DRAWING_HOME:-/usr/share/skwd-deck/models/drawing}/pack.json"
 SOCKET="${SKWD_WALL_V2_SOCK:-${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/skwd-wall-v2/wall.sock}"
 
+notify_drawing_started() {
+    command -v notify-send >/dev/null 2>&1 || return 0
+    command -v timeout >/dev/null 2>&1 || return 0
+    timeout 2s notify-send -a Caelestia -u normal \
+        "Preparing Drawing wallpapers" \
+        "Wallpaper transitions are being prepared. This takes time and power. Please be patient." \
+        >/dev/null 2>&1 || true
+}
+
 [[ -f "$CONFIG" && -f "$MANIFEST" ]] || exit 0
 command -v python3 >/dev/null 2>&1 || exit 0
 
@@ -110,6 +119,9 @@ case "$adopt_rc" in
 esac
 
 if command -v systemctl >/dev/null 2>&1; then
-    systemctl --user try-restart skwd-walld.service >/dev/null 2>&1 || true
+    if systemctl --user is-active --quiet skwd-walld.service >/dev/null 2>&1 &&
+        systemctl --user try-restart skwd-walld.service >/dev/null 2>&1; then
+        notify_drawing_started
+    fi
 fi
 exit 0

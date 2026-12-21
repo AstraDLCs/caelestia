@@ -348,9 +348,8 @@ test_gpu_stream_layer_source_compiles() {
     skip_test "no C compiler available"
 }
 
-test_adopt_script_registers_pack_and_restarts_daemon() {
-    local tmp
-    tmp="$(new_tmpdir)"
+run_adopt_with_mock_server() {
+    local tmp="$1" systemctl_body="$2" path_override="${3:-}"
     mkdir -p "$tmp/config/skwd-wall-v2" "$tmp/models" "$tmp/bin" "$tmp/runtime"
     cat > "$tmp/config/skwd-wall-v2/config.json" <<'EOF'
 {"drawing": {"enabled": false, "autoPrepare": true, "wallpapers": {"static:caelestia-digital/a.png": true}}}
@@ -360,7 +359,6 @@ EOF
 
     python3 - "$socket_path" <<'PY' &
 import json
-import os
 import socket
 import sys
 
@@ -387,24 +385,84 @@ PY
     local i
     for i in $(seq 1 50); do
         [[ -S "$socket_path" ]] && break
+        if ! kill -0 "$server_pid" 2>/dev/null; then
+            wait "$server_pid" 2>/dev/null || true
+            return 1
+        fi
         sleep 0.1
     done
+    if [[ ! -S "$socket_path" ]]; then
+        kill "$server_pid" 2>/dev/null || true
+        wait "$server_pid" 2>/dev/null || true
+        return 1
+    fi
 
-    stub_bin "$tmp/bin" systemctl "printf '%s\\n' \"\$*\" >> \"$tmp/restart.log\""
+    stub_bin "$tmp/bin" systemctl "$systemctl_body"
+    stub_bin "$tmp/bin" notify-send "printf '%s\\n' \"\$@\" >> \"$tmp/notify.log\""
 
+    local rc=0
     (
         export XDG_CONFIG_HOME="$tmp/config"
         export SKWD_DRAWING_HOME="$tmp/models"
         export SKWD_WALL_V2_SOCK="$socket_path"
         export XDG_RUNTIME_DIR="$tmp/runtime"
-        export PATH="$tmp/bin:$PATH"
+        export PATH="${path_override:-$tmp/bin:$PATH}"
         bash "$ADOPT_SCRIPT"
-    ) || fail "adopt-skwd-drawing-pack.sh should succeed"
+    ) || rc=$?
 
     kill "$server_pid" 2>/dev/null || true
     wait "$server_pid" 2>/dev/null || true
+    return "$rc"
+}
+
+test_adopt_script_registers_pack_and_restarts_daemon() {
+    local tmp
+    tmp="$(new_tmpdir)"
+    run_adopt_with_mock_server "$tmp" "printf '%s\\n' \"\$*\" >> \"$tmp/restart.log\"" \
+        || fail "adopt-skwd-drawing-pack.sh should succeed"
+
     assert_file_contains "$tmp/restart.log" "try-restart skwd-walld.service" \
         "adoption should restart skwd-walld so autoPrepare scans and runs"
+    local expected_notify
+    expected_notify=$'-a\nCaelestia\n-u\nnormal\nPreparing Drawing wallpapers\nPreparing bundled wallpapers for Drawing transitions. This runs in the background and may take some time.'
+    assert_eq "$expected_notify" "$(cat "$tmp/notify.log" 2>/dev/null || true)" \
+        "adoption notification should send exact notify-send arguments"
+}
+
+test_adopt_script_skips_notification_when_restart_fails() {
+    local tmp
+    tmp="$(new_tmpdir)"
+    run_adopt_with_mock_server "$tmp" '[[ "${2:-}" == "is-active" ]] && exit 0; exit 1' \
+        || fail "adopt-skwd-drawing-pack.sh should still exit 0 when try-restart fails"
+
+    assert_file_missing "$tmp/notify.log" \
+        "failed skwd-walld restart must not send the started notification"
+}
+
+test_adopt_script_skips_notification_when_service_inactive() {
+    local tmp
+    tmp="$(new_tmpdir)"
+    run_adopt_with_mock_server "$tmp" "printf '%s\\n' \"\$*\" >> \"$tmp/systemctl.log\"; [[ \"\${2:-}\" == \"is-active\" ]] && exit 3; exit 0" \
+        || fail "adopt-skwd-drawing-pack.sh should exit 0 when service is inactive"
+
+    assert_file_missing "$tmp/notify.log" \
+        "inactive skwd-walld.service must not send the started notification"
+    assert_file_not_contains "$tmp/systemctl.log" "try-restart" \
+        "inactive skwd-walld.service must not trigger try-restart"
+}
+
+test_adopt_script_skips_notification_without_timeout() {
+    local tmp tool
+    tmp="$(new_tmpdir)"
+    mkdir -p "$tmp/minbin"
+    for tool in bash python3 id; do
+        ln -s "$(command -v "$tool")" "$tmp/minbin/$tool"
+    done
+    run_adopt_with_mock_server "$tmp" "exit 0" "$tmp/bin:$tmp/minbin" \
+        || fail "adopt-skwd-drawing-pack.sh should exit 0 when timeout is unavailable"
+
+    assert_file_missing "$tmp/notify.log" \
+        "missing timeout must skip notify-send to avoid unbounded blocking"
 }
 
 test_drawing_adoption_startup_task_runs_helper() {
@@ -494,6 +552,7 @@ test_adopt_script_skips_restart_when_drawing_disabled() {
 EOF
     printf '{}\n' > "$tmp/models/pack.json"
     stub_bin "$tmp/bin" systemctl "printf '%s\\n' \"\$*\" >> \"$tmp/systemctl.log\""
+    stub_bin "$tmp/bin" notify-send "printf '%s\\n' \"\$*\" >> \"$tmp/notify.log\""
 
     (
         export XDG_CONFIG_HOME="$tmp/config"
@@ -504,6 +563,8 @@ EOF
 
     assert_file_missing "$tmp/systemctl.log" \
         "disabled Drawing must not restart skwd-walld"
+    assert_file_missing "$tmp/notify.log" \
+        "disabled Drawing must not send the started notification"
 }
 
 test_startup_tasks_registers_drawing_adoption() {
