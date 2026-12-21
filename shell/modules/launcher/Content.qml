@@ -39,8 +39,8 @@ Item {
     readonly property int headerHeight: root.modernStyle && !root.windowSwitcherMode ? Math.round(root.avatarSize / 2 - 6) : 0
     readonly property bool isBrowsing: list.showAppsBrowser
     readonly property bool windowSwitcherMode: list.showWindowSwitcher
-    // Classic keeps the launcher as it shipped (session row under the search
-    // field); Modern is the profile picture header with the corner actions.
+    // Classic keeps the compact launcher; Modern adds the profile picture header
+    // and corner actions.
     readonly property bool modernStyle: Style.launcherStyle === "modern"
     readonly property bool topAnchored: root.modernStyle && root.panels?.launcher?.vAnchor === "top"
     // The drawers window reads this to draw the circle behind the avatar. The
@@ -108,7 +108,7 @@ Item {
     enabled: root.visibilities.launcher
 
     implicitWidth: listWrapper.width + padding * 2
-    implicitHeight: listWrapper.height + sessionFooter.height + searchWrapper.height + (root.topAnchored ? listWrapper.anchors.topMargin : listWrapper.anchors.bottomMargin) + (root.topAnchored ? sessionFooter.anchors.topMargin : sessionFooter.anchors.bottomMargin) + (root.topAnchored ? searchWrapper.anchors.topMargin : searchWrapper.anchors.bottomMargin) + root.headerHeight
+    implicitHeight: listWrapper.height + searchWrapper.height + (root.topAnchored ? listWrapper.anchors.topMargin : listWrapper.anchors.bottomMargin) + (root.topAnchored ? searchWrapper.anchors.topMargin : searchWrapper.anchors.bottomMargin) + root.headerHeight
 
     Connections {
         function onClearHistoryFinished(success: bool): void {
@@ -130,7 +130,7 @@ Item {
         implicitHeight: list.implicitHeight + root.padding
 
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: root.modernStyle ? searchWrapper.top : sessionFooter.top
+        anchors.bottom: searchWrapper.top
         anchors.topMargin: root.topAnchored ? (root.windowSwitcherMode ? root.padding : root.footerSpacing) : 0
         anchors.bottomMargin: root.topAnchored ? 0 : (root.windowSwitcherMode ? root.padding : root.footerSpacing)
 
@@ -141,7 +141,7 @@ Item {
             visibilities: root.visibilities
             panels: root.panels
             maxWidth: root.maxWidth - root.padding * 2
-            maxHeight: root.maxHeight - searchWrapper.implicitHeight - root.padding * 2 - (root.modernStyle ? root.headerHeight + root.footerSpacing : sessionFooter.implicitHeight + (sessionFooter.visible ? root.footerSpacing * 2 : root.footerSpacing))
+            maxHeight: root.maxHeight - searchWrapper.implicitHeight - root.padding * 2 - (root.modernStyle ? root.headerHeight + root.footerSpacing : root.footerSpacing)
             search: search
             padding: root.padding
             rounding: root.rounding
@@ -223,74 +223,6 @@ Item {
         }
     }
 
-    StyledRect {
-        id: sessionFooter
-
-        visible: !root.modernStyle && Config.launcher.showPowerMenu && !list.showWindowSwitcher
-
-        color: Colours.layer(Colours.palette.m3surfaceContainerLow, 2)
-        radius: Tokens.rounding.extraLarge
-
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.bottom: searchWrapper.top
-        anchors.topMargin: root.topAnchored ? (visible ? root.footerSpacing : 0) : 0
-        anchors.bottomMargin: root.topAnchored ? 0 : (visible ? root.footerSpacing : 0)
-        anchors.leftMargin: root.padding
-        anchors.rightMargin: root.padding
-
-        implicitHeight: visible ? (footerLayout.implicitHeight + Tokens.padding.medium * 2) : 0
-
-        ColumnLayout {
-            id: footerLayout
-
-            anchors.fill: parent
-            anchors.margins: Tokens.padding.medium
-            spacing: Tokens.spacing.small
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Tokens.spacing.small
-
-                IconTextButton {
-                    Layout.fillWidth: true
-                    type: TextButton.Tonal
-                    icon: "logout"
-                    text: qsTr("Log Out")
-                    onClicked: root.triggerSessionCommand(Config.session.commands.logout)
-                }
-
-                IconTextButton {
-                    Layout.fillWidth: true
-                    type: TextButton.Tonal
-                    icon: "bedtime"
-                    text: qsTr("Sleep")
-                    onClicked: root.triggerSessionCommand(Config.session.commands.sleep)
-                }
-
-                IconTextButton {
-                    Layout.fillWidth: true
-                    type: TextButton.Tonal
-                    icon: "restart_alt"
-                    text: qsTr("Restart")
-                    inactiveColour: Colours.palette.m3secondaryContainer
-                    inactiveOnColour: Colours.palette.m3onSecondaryContainer
-                    onClicked: root.triggerSessionCommand(Config.session.commands.reboot)
-                }
-
-                IconTextButton {
-                    Layout.fillWidth: true
-                    type: TextButton.Tonal
-                    icon: "power_settings_new"
-                    text: qsTr("Shut Down")
-                    inactiveColour: Colours.palette.m3errorContainer
-                    inactiveOnColour: Colours.palette.m3onErrorContainer
-                    onClicked: root.triggerSessionCommand(Config.session.commands.shutdown)
-                }
-            }
-        }
-    }
-
     StyledText {
         id: greeting
 
@@ -323,17 +255,6 @@ Item {
             icon: list.currentList?.sortMode === "alpha" ? "sort_by_alpha" : "trending_up"
 
             onClicked: sortMenu.expanded = !sortMenu.expanded
-        }
-
-        IconButton {
-            id: powerBtn
-
-            visible: root.modernStyle && Config.launcher.showPowerMenu && !list.showWindowSwitcher
-            isRound: true
-            type: IconButton.Tonal
-            icon: "power_settings_new"
-
-            onClicked: powerMenu.expanded = !powerMenu.expanded
         }
     }
 
@@ -377,8 +298,8 @@ Item {
         attachTo: powerBtn
         attachSideX: Menu.Right
         thisSideX: Menu.Right
-        attachSideY: root.topAnchored ? Menu.Top : Menu.Bottom
-        thisSideY: root.topAnchored ? Menu.Bottom : Menu.Top
+        attachSideY: root.topAnchored ? Menu.Bottom : Menu.Top
+        thisSideY: root.topAnchored ? Menu.Top : Menu.Bottom
         marginY: Tokens.spacing.extraSmall
 
         items: [
@@ -448,13 +369,8 @@ Item {
                     anchors.bottom: undefined
                 }
                 AnchorChanges {
-                    target: sessionFooter
-                    anchors.top: searchWrapper.bottom
-                    anchors.bottom: undefined
-                }
-                AnchorChanges {
                     target: listWrapper
-                    anchors.top: root.modernStyle ? searchWrapper.bottom : sessionFooter.bottom
+                    anchors.top: searchWrapper.bottom
                     anchors.bottom: undefined
                 }
                 AnchorChanges {
@@ -466,7 +382,7 @@ Item {
         ]
 
         opacity: collapsed ? 0 : 1
-        implicitHeight: collapsed ? 0 : Math.max(searchIcon.implicitHeight, search.implicitHeight, clearClipboardIcon.implicitHeight, clearIcon.implicitHeight, commandsBtn.implicitHeight)
+        implicitHeight: collapsed ? 0 : Math.max(searchIcon.implicitHeight, search.implicitHeight, clearClipboardIcon.implicitHeight, clearIcon.implicitHeight, powerBtn.implicitHeight, commandsBtn.implicitHeight)
 
         MaterialIcon {
             id: searchIcon
@@ -647,6 +563,7 @@ Item {
                         search.forceActiveFocus();
                         keyboardRetry.restart();
                     } else {
+                        powerMenu.expanded = false;
                         Wallpapers.stopPreview();
                     }
                 }
@@ -733,7 +650,7 @@ Item {
             id: clearIcon
 
             anchors.verticalCenter: parent.verticalCenter
-            anchors.right: commandsBtn.left
+            anchors.right: powerBtn.left
             anchors.rightMargin: search.text ? Tokens.spacing.small : 0
 
             width: search.text ? implicitWidth : 0
@@ -769,23 +686,30 @@ Item {
             }
         }
 
-        IconButton {
+        SearchBarButton {
+            id: powerBtn
+
+            visible: Config.launcher.showPowerMenu && !root.windowSwitcherMode
+            icon: "power_settings_new"
+            checked: powerMenu.expanded
+            Accessible.name: qsTr("Power menu")
+
+            anchors.right: commandsBtn.visible ? commandsBtn.left : parent.right
+            anchors.rightMargin: commandsBtn.visible ? (visible ? Tokens.spacing.extraSmall : 0) : root.padding
+
+            onVisibleChanged: if (!visible) powerMenu.expanded = false
+            onClicked: powerMenu.expanded = !powerMenu.expanded
+        }
+
+        SearchBarButton {
             id: commandsBtn
 
             visible: !root.windowSwitcherMode
-            width: visible ? implicitWidth : 0
-            isToggle: true
-            type: IconButton.Text
-            implicitWidth: 32
-            implicitHeight: 32
-            radius: Tokens.rounding.full
-            radiusMorph: false
             icon: "menu"
+            checked: search.text.startsWith(GlobalConfig.launcher.actionPrefix)
 
-            anchors.verticalCenter: parent.verticalCenter
             anchors.right: parent.right
             anchors.rightMargin: root.padding
-            checked: search.text.startsWith(GlobalConfig.launcher.actionPrefix)
 
             onClicked: {
                 if (search.text.startsWith(GlobalConfig.launcher.actionPrefix)) {
@@ -850,5 +774,16 @@ Item {
             radius: Tokens.rounding.large
             color: Colours.palette.m3surfaceContainer
         }
+    }
+
+    component SearchBarButton: IconButton {
+        width: visible ? implicitWidth : 0
+        isToggle: true
+        type: IconButton.Text
+        implicitWidth: 32
+        implicitHeight: 32
+        radius: Tokens.rounding.full
+        radiusMorph: false
+        anchors.verticalCenter: parent.verticalCenter
     }
 }
