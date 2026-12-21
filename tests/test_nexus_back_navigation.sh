@@ -90,6 +90,21 @@ test_the_plugin_detail_page_is_a_sub_page_so_it_gets_a_back_button() {
         "the plugins page is the root it hangs off"
 }
 
-run_tests
+test_back_button_is_pinned_per_page_without_flicker() {
+    local page_base stack_page
+    page_base="$(cat "$NEXUS/common/PageBase.qml")"
+    stack_page="$(cat "$NEXUS/common/StackPage.qml")"
+
+    assert_contains "$page_base" 'property bool showBackButton: false' \
+        "PageBase should keep back button state per page instance"
+    assert_contains "$page_base" 'active: root.isSubPage && root.showBackButton' \
+        "back button should not depend on live global openPages state"
+    assert_not_contains "$page_base" 'asynchronous: true' \
+        "back button loader must be synchronous to avoid pop-in flicker"
+    assert_contains "$page_base" 'root.StackView.status !== StackView.Active' \
+        "back button should ignore extra clicks while exiting"
+    assert_contains "$stack_page" 'showBackButton: !PageCompRegistry.isRootPage(root.pageIdx, target)' \
+        "StackPage should stamp showBackButton when pushing or replacing a page"
+}
 
 run_tests

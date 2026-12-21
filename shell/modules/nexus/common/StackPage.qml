@@ -28,7 +28,8 @@ StackView {
         const page = pageMap[target];
         if (page) {
             push(page, {
-                nState
+                nState,
+                showBackButton: !PageCompRegistry.isRootPage(root.pageIdx, target)
             }, immediate ? StackView.Immediate : StackView.PushTransition);
         } else {
             console.warn(logCat, "Attempted to open invalid sub-page key:", target);
@@ -41,7 +42,8 @@ StackView {
         if (page) {
             root.popToIndex(0, StackView.Immediate);
             root.replace(page, {
-                nState
+                nState,
+                showBackButton: !PageCompRegistry.isRootPage(root.pageIdx, target)
             }, StackView.Immediate);
         }
     }

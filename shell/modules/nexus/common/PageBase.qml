@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import Caelestia.Config
 import qs.components
@@ -16,6 +17,7 @@ ColumnLayout {
     required property string title
     required property NexusState nState
     property bool isSubPage: true
+    property bool showBackButton: false
     property bool scrollable: true
     property bool showTitle: true
     readonly property int scrollBarWidth: 3
@@ -357,8 +359,7 @@ ColumnLayout {
 
             Loader {
                 visible: active
-                active: root.isSubPage && (root.nState ? root.nState.hasOpenPages && !PageCompRegistry.isRootPage(root.nState.currentPageIdx, root.nState.activeSubPageKey) : false)
-                asynchronous: true
+                active: root.isSubPage && root.showBackButton
                 sourceComponent: IconButton {
                     icon: "arrow_back"
                     font: Tokens.font.icon.medium
@@ -366,7 +367,11 @@ ColumnLayout {
                     isRound: true
                     inactiveColour: Colours.tPalette.m3surfaceContainerHigh
                     inactiveOnColour: Colours.palette.m3onSurfaceVariant
-                    onClicked: root.nState.closeSubPage()
+                    onClicked: {
+                        if (root.StackView.view && root.StackView.status !== StackView.Active)
+                            return;
+                        root.nState.closeSubPage();
+                    }
                 }
             }
 
