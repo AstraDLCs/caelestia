@@ -202,7 +202,6 @@ BarIcon {
         id: audioComp
 
         MaterialIcon {
-            animate: true
             text: Icons.getVolumeIcon(Audio.volume, Audio.muted)
             fontScale: root.iconScale
             color: root.colour
@@ -213,7 +212,6 @@ BarIcon {
         id: microphoneComp
 
         MaterialIcon {
-            animate: true
             text: Icons.getMicVolumeIcon(Audio.sourceVolume, Audio.sourceMuted)
             fontScale: root.iconScale
             color: root.colour
@@ -224,7 +222,6 @@ BarIcon {
         id: privacyComp
 
         MaterialIcon {
-            animate: true
             text: Privacy.microphoneApps.length > 0 ? "mic" : "videocam"
             fontScale: root.iconScale
             color: Colours.palette.m3primary
@@ -247,7 +244,6 @@ BarIcon {
         id: networkComp
 
         MaterialIcon {
-            animate: true
             text: Nmcli.active ? Icons.getNetworkIcon(WifiSignal.strength) : "wifi_off"
             fontScale: root.iconScale
             color: root.colour
@@ -258,7 +254,6 @@ BarIcon {
         id: ethernetComp
 
         MaterialIcon {
-            animate: true
             text: "cable"
             fontScale: root.iconScale
             color: root.colour
@@ -269,7 +264,6 @@ BarIcon {
         id: bluetoothComp
 
         MaterialIcon {
-            animate: true
             text: Icons.getBluetoothStatusIcon(Bluetooth.defaultAdapter?.enabled ?? false, Bluetooth.devices.values.some(d => d.state === BluetoothDeviceState.Connected)) // qmllint disable unresolved-type
             fontScale: root.iconScale
             color: root.colour
@@ -280,7 +274,6 @@ BarIcon {
         id: batteryComp
 
         MaterialIcon {
-            animate: true
             text: {
                 if (!UPower.displayDevice.isLaptopBattery) {
                     if (PowerProfiles.profile === PowerProfile.PowerSaver)
@@ -317,7 +310,6 @@ BarIcon {
                 MaterialIcon {
                     required property var modelData
 
-                    animate: true
                     text: DeviceBatteries.glyph(modelData.type)
                     color: modelData.percentage > 0.2 ? root.colour : Colours.palette.m3error
                     fill: modelData.state === UPowerDeviceState.Charging || modelData.state === UPowerDeviceState.FullyCharged ? 1 : 0
@@ -331,7 +323,6 @@ BarIcon {
         id: nightlightComp
 
         MaterialIcon {
-            animate: true
             text: "bedtime"
             fontScale: root.iconScale
             color: root.colour
