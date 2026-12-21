@@ -359,7 +359,8 @@ Item {
                     y: bar.isHorizontal ? (Config.bar.position === "top" ? Math.round((container.height - container.itemSize) / 2) : listClip.height - container.height + Math.round((container.height - container.itemSize) / 2)) : 0
                     width: bar.isHorizontal ? listClip.width : container.itemSize
                     height: bar.isHorizontal ? container.itemSize : listClip.height
-                    contentWidth: bar.isHorizontal ? itemsGrid.width : width
+                    // QQuickGrid adds a trailing spacing slot for Repeater in horizontal mode.
+                    contentWidth: bar.isHorizontal ? Math.max(0, itemsGrid.width - root.spacing) : width
                     contentHeight: !bar.isHorizontal ? itemsGrid.height : height
                     flickableDirection: bar.isHorizontal ? Flickable.HorizontalFlick : Flickable.VerticalFlick
                     interactive: bar.isHorizontal ? contentWidth > width + 1 : contentHeight > height + 1
