@@ -58,8 +58,8 @@ test_hidden_desktop_widgets_can_be_paused() {
         "plugin background widgets pause while hidden"
     assert_contains "$ICONS_SRC" 'required property bool widgetsActive' \
         "desktop widgets receive their activity gate explicitly"
-    assert_contains "$ICONS_SRC" 'active: !!root.wallpaper && !GameMode.enabled && root.widgetsActive && bigModel.count > 0' \
-        "the shared card blur pauses while hidden"
+    assert_contains "$ICONS_SRC" 'active: !!root.glassSourceItem && root.needsGlass && !GameMode.enabled && root.widgetsActive && bigModel.count > 0' \
+        "the shared card blur pauses while hidden or unused"
     assert_contains "$BIG_SRC" 'active: root.controller.widgetsActive' \
         "each desktop widget unloads while hidden and comes back when the desktop is visible"
 }

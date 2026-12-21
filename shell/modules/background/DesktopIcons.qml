@@ -31,6 +31,21 @@ Item {
     readonly property bool bandShown: bandArea.bandShown
     readonly property rect bandRect: Qt.rect(root.x + bandArea.bandRect.x, root.y + bandArea.bandRect.y, bandArea.bandRect.width, bandArea.bandRect.height)
     readonly property Item glass: glassLoader.item
+    readonly property bool quickshellWallpaperActive: Config.background.wallpaperEnabled && !ContextMenuStore.editMode && !Config.background.disableQuickshellDesktop
+    readonly property bool needsGlass: !GameMode.enabled && root.widgetsActive && bigModel.count > 0 && root.cardTiles.some(t => t && t.visible && !t.frameless && !t.hiddenByContent)
+    readonly property string fallbackGlassPath: {
+        if (!root.needsGlass || root.quickshellWallpaperActive)
+            return "";
+        const path = Wallpapers.forScreen(root.screenData.name) || Wallpapers.current;
+        if (!path || Images.isVideo(path) || Images.isAnimated(path))
+            return "";
+        return path;
+    }
+    readonly property int fallbackGlassFillMode: {
+        const m = Wallpapers.fillModeFor(root.screenData.name);
+        return m >= 0 ? m : Image.PreserveAspectCrop;
+    }
+    readonly property Item glassSourceItem: root.quickshellWallpaperActive ? root.wallpaper : (fallbackGlassImageLoader.item?.status === Image.Ready ? fallbackGlassImageLoader.item : null)
 
     readonly property var screenConfig: GlobalConfig.forScreen(screenData.name).background
     readonly property bool iconsEnabled: screenConfig.desktopIconsEnabled
@@ -1959,11 +1974,28 @@ wl-paste --no-newline --type text/uri-list`]
     }
 
     Loader {
+        id: fallbackGlassImageLoader
+
+        anchors.fill: parent
+        visible: false
+        active: root.fallbackGlassPath !== "" && root.width > 0 && root.height > 0
+
+        sourceComponent: Image {
+            asynchronous: true
+            cache: false
+            fillMode: root.fallbackGlassFillMode
+            sourceSize: Qt.size(Math.max(1, Math.ceil(root.width / 4)), Math.max(1, Math.ceil(root.height / 4)))
+            source: root.fallbackGlassPath !== "" ? (root.fallbackGlassPath.startsWith("file://") ? root.fallbackGlassPath : "file://" + root.fallbackGlassPath) : ""
+            visible: false
+        }
+    }
+
+    Loader {
         id: glassLoader
 
         anchors.fill: parent
         visible: false
-        active: !!root.wallpaper && !GameMode.enabled && root.widgetsActive && bigModel.count > 0
+        active: !!root.glassSourceItem && root.needsGlass && !GameMode.enabled && root.widgetsActive && bigModel.count > 0
 
         sourceComponent: MultiEffect {
             source: ShaderEffectSource {
@@ -1972,12 +2004,12 @@ wl-paste --no-newline --type text/uri-list`]
                 // Set only while this source has a window: Qt takes an extra reference on the source
                 // item's window if this is set before the effect places it in a window, and never
                 // releases it, which crashes the shell when the screen goes away.
-                sourceItem: wallpaperSource.Window.window ? root.wallpaper : null
-                textureSize: Qt.size(Math.ceil(root.width / 2), Math.ceil(root.height / 2))
+                sourceItem: wallpaperSource.Window.window ? root.glassSourceItem : null
+                textureSize: Qt.size(Math.max(1, Math.ceil(root.width / 4)), Math.max(1, Math.ceil(root.height / 4)))
             }
             blurEnabled: true
             blur: 1
-            blurMax: 48
+            blurMax: 16
             autoPaddingEnabled: false
         }
     }
