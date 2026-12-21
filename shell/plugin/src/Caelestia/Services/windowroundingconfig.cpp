@@ -105,7 +105,7 @@ bool WindowRoundingConfig::writeEffectConfig(
 
     // Keep maximized and tiled windows rounded, but leave fullscreen windows square.
     setBool(rc, QStringLiteral("DisableRoundMaximize"), false);
-    setBool(rc, QStringLiteral("DisableOutlineMaximize"), false);
+    setBool(rc, QStringLiteral("DisableOutlineMaximize"), true);
     setBool(rc, QStringLiteral("DisableRoundTile"), false);
     setBool(rc, QStringLiteral("DisableOutlineTile"), false);
     setBool(rc, QStringLiteral("DisableRoundFullScreen"), true);

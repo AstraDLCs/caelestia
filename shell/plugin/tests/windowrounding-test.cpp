@@ -42,6 +42,7 @@ private slots:
         QCOMPARE(rc.readEntry(QStringLiteral("Size"), 0), 20);
         QCOMPARE(rc.readEntry(QStringLiteral("InactiveCornerRadius"), 0), 20);
         QCOMPARE(rc.readEntry(QStringLiteral("DisableRoundMaximize"), true), false);
+        QCOMPARE(rc.readEntry(QStringLiteral("DisableOutlineMaximize"), false), true);
         QCOMPARE(rc.readEntry(QStringLiteral("DisableRoundTile"), true), false);
         QCOMPARE(rc.readEntry(QStringLiteral("DisableRoundFullScreen"), false), true);
         QCOMPARE(rc.readEntry(QStringLiteral("DisableOutlineFullScreen"), false), true);
