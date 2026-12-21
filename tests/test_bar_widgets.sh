@@ -220,6 +220,22 @@ test_the_right_zone_is_one_system_tray_plus_the_clock() {
         "structural widgets, tray, and statusIcons cannot be nested inside each other"
 }
 
+test_status_icon_glyphs_do_not_fade_on_update() {
+    local animated
+    animated="$(awk '
+        /MaterialIcon[[:space:]]*\{/ { depth = 1; start = NR; next }
+        depth > 0 {
+            if ($0 ~ /animate:[[:space:]]*true/) {
+                print start ":" NR ": " $0
+            }
+            opens = gsub(/\{/, "{")
+            closes = gsub(/\}/, "}")
+            depth += opens - closes
+        }
+    ' "$STATUS_ICON")"
+    assert_eq "" "$animated" "status icon MaterialIcon glyphs must switch immediately without animate: true fade"
+}
+
 test_the_bluetooth_icon_stays_bluetooth_when_devices_connect() {
     assert_file_not_contains "$STATUS_ICON" 'visible: !Bluetooth.defaultAdapter?.enabled' \
         "the Bluetooth glyph is not hidden while a device is connected"
