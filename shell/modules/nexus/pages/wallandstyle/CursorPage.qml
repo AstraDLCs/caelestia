@@ -13,6 +13,7 @@ import qs.modules.nexus.common
 PageBase {
     id: root
 
+    readonly property var appearance: GlobalConfig.appearance
     readonly property var themes: Cursors.themes
 
     function labelFor(theme: string): string {
@@ -67,7 +68,7 @@ PageBase {
                 subtext: qsTr("In pixels; a theme uses its nearest available size")
                 reset: ({
                     customGet: () => GlobalConfig.appearance.cursorSize,
-                    customDef: GlobalConfig.appearance.descriptorFor("cursorSize").defaultValue,
+                    customDef: root.appearance.descriptorFor("cursorSize").defaultValue,
                     customSet: v => GlobalConfig.appearance.cursorSize = v
                 })
                 value: GlobalConfig.appearance.cursorSize
