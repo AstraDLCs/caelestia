@@ -115,6 +115,13 @@ QtObject {
                 description: qsTr("Blur, opacity, pitch black bezel mode, and corner radius")
                 keywords: ["theme", "effects", "blur", "opacity", "corner radius", "font", "monospace", "bezel"]
                 component: Component { AppearancePage {} }
+
+                SubPage {
+                    key: "windowCorners"
+                    label: qsTr("Window Corners")
+                    keywords: ["window corners", "rounded corners", "shapecorners", "outline", "maximized", "tiled", "fullscreen", "shadow"]
+                    component: Component { WindowCornersPage {} }
+                }
             }
 
             Page {

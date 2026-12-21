@@ -266,23 +266,11 @@ PageBase {
                 onMoved: v => GlobalConfig.appearance.rounding.scale = v
             }
 
-            ToggleRow {
-                reset: ({ node: GlobalConfig.appearance, setting: "windowRounding" })
-                text: qsTr("Rounded window corners")
-                subtext: !WindowRounding.available ? qsTr("The rounded corners effect is not installed") : WindowRounding.failed ? qsTr("The rounded corners effect could not be loaded") : qsTr("Round the corners of application windows")
-                checked: WindowRounding.available && GlobalConfig.appearance.windowRounding
-                enabled: WindowRounding.available
-                onToggled: GlobalConfig.appearance.windowRounding = checked
-            }
-
             NavRow {
-                readonly property bool configAvailable: WindowRounding.available && Launch.effectKcmAvailable("kwin_shapecorners_config")
-
-                icon: "open_in_new"
-                label: qsTr("Rounded corners effect settings")
-                status: !WindowRounding.available ? qsTr("The rounded corners effect is not installed") : configAvailable ? qsTr("Open Rounded Corners dialog (shell-managed keys reset on theme/shell reload)") : qsTr("The Rounded Corners settings module is not installed")
-                enabled: configAvailable
-                onClicked: Launch.effectKcm("kwin_shapecorners_config")
+                icon: "rounded_corner"
+                label: qsTr("Window Corners")
+                status: !WindowRounding.available ? qsTr("The rounded corners effect is not installed") : WindowRounding.failed ? qsTr("The rounded corners effect could not be loaded") : GlobalConfig.appearance.windowRounding ? qsTr("Enabled") : qsTr("Disabled")
+                onClicked: root.nState.openSubPage("windowCorners")
             }
 
             StepperRow {

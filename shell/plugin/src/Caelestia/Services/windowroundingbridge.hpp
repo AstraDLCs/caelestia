@@ -3,6 +3,9 @@
 #include <qcolor.h>
 #include <qobject.h>
 #include <qqmlintegration.h>
+#include <qvariant.h>
+
+#include "windowroundingconfig.hpp"
 
 class QTimer;
 
@@ -27,7 +30,8 @@ public:
 
     [[nodiscard]] bool failed() const { return m_failed; }
 
-    Q_INVOKABLE bool apply(bool enabled, int radius, const QColor& activeOutline, const QColor& inactiveOutline);
+    Q_INVOKABLE bool apply(bool enabled, int radius, const QColor& activeOutline, const QColor& inactiveOutline,
+        const QVariantMap& options = {});
     Q_INVOKABLE void refresh();
 
 signals:
@@ -41,6 +45,7 @@ private:
         int radius = 0;
         QColor activeOutline;
         QColor inactiveOutline;
+        WindowRoundingOptions options;
     };
 
     void refreshAvailability();

@@ -61,9 +61,48 @@ QColor WindowRoundingConfig::normalizedOutline(const QColor& color) {
     return normalized;
 }
 
-bool WindowRoundingConfig::writeEffectConfig(
-    bool enabled, int radius, const QColor& activeOutline, const QColor& inactiveOutline) {
+WindowRoundingOptions WindowRoundingConfig::parseOptions(const QVariantMap& map) {
+    WindowRoundingOptions opts;
+    const auto readBool = [&map](const QString& key, bool fallback) {
+        return map.contains(key) ? map.value(key).toBool() : fallback;
+    };
+    const auto readDouble = [&map](const QString& key, double fallback) {
+        bool ok = false;
+        const double value = map.contains(key) ? map.value(key).toDouble(&ok) : fallback;
+        return ok ? value : fallback;
+    };
+    const auto readInt = [&map](const QString& key, int fallback) {
+        bool ok = false;
+        const int value = map.contains(key) ? map.value(key).toInt(&ok) : fallback;
+        return ok ? value : fallback;
+    };
+
+    opts.roundMaximize = readBool(QStringLiteral("roundMaximize"), opts.roundMaximize);
+    opts.outlineMaximize = readBool(QStringLiteral("outlineMaximize"), opts.outlineMaximize);
+    opts.roundTile = readBool(QStringLiteral("roundTile"), opts.roundTile);
+    opts.outlineTile = readBool(QStringLiteral("outlineTile"), opts.outlineTile);
+    opts.roundFullScreen = readBool(QStringLiteral("roundFullScreen"), opts.roundFullScreen);
+    opts.outlineFullScreen = readBool(QStringLiteral("outlineFullScreen"), opts.outlineFullScreen);
+    opts.nativeShadows = readBool(QStringLiteral("nativeShadows"), opts.nativeShadows);
+    opts.outlineThickness =
+        std::clamp(readDouble(QStringLiteral("outlineThickness"), opts.outlineThickness), 0.0, kMaxOutlineThickness);
+    opts.inactiveOutlineThickness =
+        std::clamp(readDouble(QStringLiteral("inactiveOutlineThickness"), opts.inactiveOutlineThickness), 0.0,
+            kMaxOutlineThickness);
+    opts.activeOutlineAlpha =
+        std::clamp(readInt(QStringLiteral("activeOutlineAlpha"), opts.activeOutlineAlpha), 0, 255);
+    opts.inactiveOutlineAlpha =
+        std::clamp(readInt(QStringLiteral("inactiveOutlineAlpha"), opts.inactiveOutlineAlpha), 0, 255);
+    return opts;
+}
+
+bool WindowRoundingConfig::writeEffectConfig(bool enabled, int radius, const QColor& activeOutline,
+    const QColor& inactiveOutline, const WindowRoundingOptions& options) {
     const int clamped = std::clamp(radius, 0, kMaxRadius);
+    const double activeThickness = std::clamp(options.outlineThickness, 0.0, kMaxOutlineThickness);
+    const double inactiveThickness = std::clamp(options.inactiveOutlineThickness, 0.0, kMaxOutlineThickness);
+    const int activeAlpha = std::clamp(options.activeOutlineAlpha, 0, 255);
+    const int inactiveAlpha = std::clamp(options.inactiveOutlineAlpha, 0, 255);
     auto config = KSharedConfig::openConfig(QStringLiteral("kwinrc"), KConfig::NoGlobals);
     config->reparseConfiguration();
 
@@ -103,15 +142,14 @@ bool WindowRoundingConfig::writeEffectConfig(
     setInt(rc, QStringLiteral("Size"), clamped);
     setInt(rc, QStringLiteral("InactiveCornerRadius"), clamped);
 
-    // Keep maximized and tiled windows rounded, but leave fullscreen windows square.
-    setBool(rc, QStringLiteral("DisableRoundMaximize"), false);
-    setBool(rc, QStringLiteral("DisableOutlineMaximize"), true);
-    setBool(rc, QStringLiteral("DisableRoundTile"), false);
-    setBool(rc, QStringLiteral("DisableOutlineTile"), false);
-    setBool(rc, QStringLiteral("DisableRoundFullScreen"), true);
-    setBool(rc, QStringLiteral("DisableOutlineFullScreen"), true);
+    setBool(rc, QStringLiteral("DisableRoundMaximize"), !options.roundMaximize);
+    setBool(rc, QStringLiteral("DisableOutlineMaximize"), !options.outlineMaximize);
+    setBool(rc, QStringLiteral("DisableRoundTile"), !options.roundTile);
+    setBool(rc, QStringLiteral("DisableOutlineTile"), !options.outlineTile);
+    setBool(rc, QStringLiteral("DisableRoundFullScreen"), !options.roundFullScreen);
+    setBool(rc, QStringLiteral("DisableOutlineFullScreen"), !options.outlineFullScreen);
 
-    setBool(rc, QStringLiteral("UseNativeDecorationShadows"), true);
+    setBool(rc, QStringLiteral("UseNativeDecorationShadows"), options.nativeShadows);
 
     setBool(rc, QStringLiteral("ActiveOutlineUseCustom"), true);
     setBool(rc, QStringLiteral("InactiveOutlineUseCustom"), true);
@@ -119,10 +157,10 @@ bool WindowRoundingConfig::writeEffectConfig(
     setBool(rc, QStringLiteral("InactiveOutlineUsePalette"), false);
     setColor(rc, QStringLiteral("OutlineColor"), activeOutline);
     setColor(rc, QStringLiteral("InactiveOutlineColor"), inactiveOutline);
-    setInt(rc, QStringLiteral("ActiveOutlineAlpha"), 255);
-    setInt(rc, QStringLiteral("InactiveOutlineAlpha"), 255);
-    setDouble(rc, QStringLiteral("OutlineThickness"), 1.0);
-    setDouble(rc, QStringLiteral("InactiveOutlineThickness"), 1.0);
+    setInt(rc, QStringLiteral("ActiveOutlineAlpha"), activeAlpha);
+    setInt(rc, QStringLiteral("InactiveOutlineAlpha"), inactiveAlpha);
+    setDouble(rc, QStringLiteral("OutlineThickness"), activeThickness);
+    setDouble(rc, QStringLiteral("InactiveOutlineThickness"), inactiveThickness);
 
     setBool(rc, QStringLiteral("OutlineIsGradient"), false);
     setBool(rc, QStringLiteral("InactiveOutlineIsGradient"), false);

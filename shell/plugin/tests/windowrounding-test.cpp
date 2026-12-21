@@ -60,6 +60,48 @@ private slots:
         QCOMPARE(rc.readEntry(QStringLiteral("InactiveOutlineColor"), QColor()), QColor(QStringLiteral("#514347")));
     }
 
+    void customOptionsOverrideDefaultsAndClamp() {
+        QTemporaryDir configDir;
+        QTemporaryDir stateDir;
+        QVERIFY(configDir.isValid());
+        QVERIFY(stateDir.isValid());
+        qputenv("XDG_CONFIG_HOME", configDir.path().toUtf8());
+        qputenv("XDG_STATE_HOME", stateDir.path().toUtf8());
+
+        const QVariantMap options{
+            { QStringLiteral("roundMaximize"), false },
+            { QStringLiteral("outlineMaximize"), true },
+            { QStringLiteral("roundTile"), false },
+            { QStringLiteral("outlineTile"), false },
+            { QStringLiteral("roundFullScreen"), true },
+            { QStringLiteral("outlineFullScreen"), true },
+            { QStringLiteral("nativeShadows"), false },
+            { QStringLiteral("outlineThickness"), 25.0 },
+            { QStringLiteral("inactiveOutlineThickness"), -2.0 },
+            { QStringLiteral("activeOutlineAlpha"), 300 },
+            { QStringLiteral("inactiveOutlineAlpha"), -10 },
+        };
+
+        WindowRoundingBridge bridge;
+        QVERIFY(bridge.apply(false, 20, QColor(Qt::red), QColor(Qt::blue), options));
+
+        auto config = KSharedConfig::openConfig(QStringLiteral("kwinrc"), KConfig::NoGlobals);
+        config->reparseConfiguration();
+        const KConfigGroup rc = config->group(QStringLiteral("Round-Corners"));
+
+        QCOMPARE(rc.readEntry(QStringLiteral("DisableRoundMaximize"), false), true);
+        QCOMPARE(rc.readEntry(QStringLiteral("DisableOutlineMaximize"), true), false);
+        QCOMPARE(rc.readEntry(QStringLiteral("DisableRoundTile"), false), true);
+        QCOMPARE(rc.readEntry(QStringLiteral("DisableOutlineTile"), false), true);
+        QCOMPARE(rc.readEntry(QStringLiteral("DisableRoundFullScreen"), true), false);
+        QCOMPARE(rc.readEntry(QStringLiteral("DisableOutlineFullScreen"), true), false);
+        QCOMPARE(rc.readEntry(QStringLiteral("UseNativeDecorationShadows"), true), false);
+        QCOMPARE(rc.readEntry(QStringLiteral("OutlineThickness"), 0.0), WindowRoundingConfig::kMaxOutlineThickness);
+        QCOMPARE(rc.readEntry(QStringLiteral("InactiveOutlineThickness"), 1.0), 0.0);
+        QCOMPARE(rc.readEntry(QStringLiteral("ActiveOutlineAlpha"), 0), 255);
+        QCOMPARE(rc.readEntry(QStringLiteral("InactiveOutlineAlpha"), 1), 0);
+    }
+
     void radiusIsClamped() {
         QTemporaryDir configDir;
         QTemporaryDir stateDir;

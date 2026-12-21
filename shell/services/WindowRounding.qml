@@ -14,6 +14,7 @@ Singleton {
     id: root
 
     readonly property var appearance: GlobalConfig.appearance
+    readonly property var windowCorners: root.appearance.windowCorners
     readonly property bool available: WindowRoundingBridge.available
     readonly property bool loaded: WindowRoundingBridge.loaded
     readonly property bool failed: WindowRoundingBridge.failed
@@ -21,11 +22,24 @@ Singleton {
     readonly property int radius: Math.max(0, Math.round(GlobalConfig.appearance.rounding.largeIncreased))
     readonly property color activeOutline: Colours.current.m3primary
     readonly property color inactiveOutline: Colours.current.m3outlineVariant
+    readonly property var effectOptions: ({
+            roundMaximize: root.windowCorners.roundMaximize,
+            outlineMaximize: root.windowCorners.outlineMaximize,
+            roundTile: root.windowCorners.roundTile,
+            outlineTile: root.windowCorners.outlineTile,
+            roundFullScreen: root.windowCorners.roundFullScreen,
+            outlineFullScreen: root.windowCorners.outlineFullScreen,
+            nativeShadows: root.windowCorners.nativeShadows,
+            outlineThickness: root.windowCorners.outlineThickness,
+            inactiveOutlineThickness: root.windowCorners.inactiveOutlineThickness,
+            activeOutlineAlpha: root.windowCorners.activeOutlineAlpha,
+            inactiveOutlineAlpha: root.windowCorners.inactiveOutlineAlpha
+        })
 
     function apply(): void {
         if (!Colours.schemeLoaded)
             return;
-        WindowRoundingBridge.apply(root.wanted, root.radius, root.activeOutline, root.inactiveOutline);
+        WindowRoundingBridge.apply(root.wanted, root.radius, root.activeOutline, root.inactiveOutline, root.effectOptions);
     }
 
     function scheduleApply(): void {
@@ -34,6 +48,7 @@ Singleton {
 
     onWantedChanged: scheduleApply()
     onRadiusChanged: scheduleApply()
+    onEffectOptionsChanged: scheduleApply()
 
     Component.onCompleted: if (Colours.schemeLoaded) apply()
 

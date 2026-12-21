@@ -320,13 +320,7 @@ QtObject {
             subPage: "appearance"
         },
         {
-            label: qsTr("Rounded window corners"),
-            section: qsTr("Theme & Effects"),
-            pageIdx: 0,
-            subPage: "appearance"
-        },
-        {
-            label: qsTr("Rounded corners effect settings"),
+            label: qsTr("Window Corners"),
             section: qsTr("Theme & Effects"),
             pageIdx: 0,
             subPage: "appearance"
@@ -3812,6 +3806,18 @@ QtObject {
             section: qsTr("Wallpaper Settings"),
             pageIdx: 0,
             subPage: "wallpaperSettings"
+        },
+        {
+            label: qsTr("Rounded window corners"),
+            section: qsTr("Window Corners"),
+            pageIdx: 0,
+            subPage: "windowCorners"
+        },
+        {
+            label: qsTr("ShapeCorners effect dialog"),
+            section: qsTr("Window Corners"),
+            pageIdx: 0,
+            subPage: "windowCorners"
         },
     ]
 }
