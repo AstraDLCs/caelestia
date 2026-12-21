@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Effects
 import QtQuick.Layouts
 import Caelestia.Config
 import qs.components
@@ -51,10 +50,9 @@ Item {
     readonly property rect edgeRect: Qt.rect(root.x + card.x, root.y + card.y, card.width, card.height)
     readonly property real edgeRadius: card.radius
     // A card with a background gets an edge, because the edge is what says where that
-    // card ends. One the user turned the background off for has no card to outline, and a
-    // widget whose type is frameless never had one -- those stay clean unless a selection,
-    // the editor or the outlines option asks for something.
-    readonly property int edgeWidth: root.emphasized ? (root.widgetEditMode ? 3 : 2) : (root.frameless ? 0 : 1)
+    // card ends. When liquid glass is active its shader renders the 45-degree specular rim itself.
+    readonly property int glassPad: 24
+    readonly property int edgeWidth: root.emphasized ? (root.widgetEditMode ? 3 : 2) : ((root.frameless || !!root.controller.glass) ? 0 : 1)
     readonly property color edgeColor: root.emphasized ? Colours.palette.m3primary : Qt.alpha(Colours.palette.m3onSurface, 0.22)
     readonly property bool edgeShown: root.visible && root.opacity > 0.01 && card.width > 0 && card.height > 0
     readonly property bool frameShown: root.outlined && !root.emphasized
@@ -142,31 +140,66 @@ Item {
 
     Loader {
         anchors.fill: card
-        active: !root.frameless && !!root.controller.glass
+        anchors.margins: -root.glassPad
+        active: root.visible && !root.hiddenByContent && !root.frameless && !!root.controller.glass
 
-        sourceComponent: MultiEffect {
-            source: ShaderEffectSource {
+        sourceComponent: ShaderEffect {
+            id: glassEffect
+
+            property var source: glassSource
+            property size size: Qt.size(width, height)
+            property real radius: card.radius
+            property real pad: root.glassPad
+            property color tintColor: GlobalConfig.appearance.pitchBlack ? "#000000" : Colours.palette.m3surfaceContainer
+            property real tintStrength: root.backgroundOpacity
+
+            fragmentShader: "qrc:/shaders/liquidglass.frag.qsb"
+
+            ShaderEffectSource {
                 id: glassSource
 
+                readonly property int glassRev: root.controller.glassRevision
+
                 // Set only while this source has a window: Qt takes an extra reference on the source
-                // item's window if this is set before the effect places it in a window, and never
-                // releases it, which crashes the shell when the screen goes away.
+                // item's window if this is set before placement, and never releases it, crashing on unplug.
                 sourceItem: glassSource.Window.window ? root.controller.glass : null
-                sourceRect: Qt.rect(root.controller.gridOrigin.x + root.x + card.x, root.controller.gridOrigin.y + root.y + card.y, card.width, card.height)
+                live: root.controller.quickshellWallpaperActive
+                sourceRect: Qt.rect(
+                    root.controller.gridOrigin.x + root.x + card.x - root.glassPad,
+                    root.controller.gridOrigin.y + root.y + card.y - root.glassPad,
+                    card.width + root.glassPad * 2,
+                    card.height + root.glassPad * 2
+                )
+                onSourceItemChanged: {
+                    if (!live && sourceItem) {
+                        Qt.callLater(() => glassSource?.scheduleUpdate());
+                        glassRefreshTimer.restart();
+                    }
+                }
+                onSourceRectChanged: {
+                    if (!live && sourceItem) {
+                        Qt.callLater(() => glassSource?.scheduleUpdate());
+                        glassRefreshTimer.restart();
+                    }
+                }
+                onGlassRevChanged: {
+                    if (!live && sourceItem) {
+                        Qt.callLater(() => glassSource?.scheduleUpdate());
+                        glassRefreshTimer.restart();
+                    }
+                }
+
+                Timer {
+                    id: glassRefreshTimer
+
+                    interval: 32
+                    onTriggered: {
+                        if (!glassSource.live && glassSource.sourceItem)
+                            glassSource.scheduleUpdate();
+                    }
+                }
             }
-            maskSource: cardMask
-            maskEnabled: true
-            autoPaddingEnabled: false
         }
-    }
-
-    StyledRect {
-        id: cardMask
-
-        anchors.fill: card
-        radius: card.radius
-        visible: false
-        layer.enabled: true
     }
 
     StyledRect {
@@ -178,7 +211,7 @@ Item {
         anchors.topMargin: root.frameless ? 0 : root.topGap
         anchors.bottomMargin: root.frameless ? 0 : root.labelHeight
         radius: root.frameless ? Tokens.rounding.medium : root.backgroundRadius
-        color: root.frameless ? "transparent" : Qt.alpha(GlobalConfig.appearance.pitchBlack ? "#000000" : Colours.palette.m3surfaceContainer, root.backgroundOpacity)
+        color: (root.frameless || !!root.controller.glass) ? "transparent" : Qt.alpha(GlobalConfig.appearance.pitchBlack ? "#000000" : Colours.palette.m3surfaceContainer, root.backgroundOpacity)
 
         // Controls inside the content take their own clicks first. In edit mode the
         // content above is disabled and this area is raised over it, so a press

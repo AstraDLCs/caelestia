@@ -40,6 +40,32 @@ GridLayout {
     property var kwinWindowList: Kwin.windowList
 
     property var _cache: ({ colKeys: "", colIcons: [], rowKeys: "", rowIcons: [] })
+    readonly property bool animEnabled: Tokens.anim.durations.expressiveDefaultSpatial > 0
+    readonly property int startupStagger: Math.round(Tokens.anim.durations.expressiveFastEffects * 0.45)
+    readonly property real startupLift: Math.round(root.barThickness * 0.28)
+    property bool animateOnLoad: false
+    property bool startReady: false
+    property int startupIndex: 0
+    property bool startupPlayed: !root.animEnabled
+    property real startupScale: (root.animateOnLoad && root.animEnabled) ? 0.25 : 1
+    property real startupOffset: (root.animateOnLoad && root.animEnabled) ? root.startupLift : 0
+    property real startupOpacity: (root.animateOnLoad && root.animEnabled) ? 0 : 1
+
+    function tryStartIntro(): void {
+        if (root.startupPlayed || !root.animateOnLoad || !root.startReady)
+            return;
+        if (!root.animEnabled) {
+            root.startupScale = 1;
+            root.startupOffset = 0;
+            root.startupOpacity = 1;
+            root.startupPlayed = true;
+            return;
+        }
+        if (indicator.status !== Loader.Ready)
+            return;
+        root.startupPlayed = true;
+        startupAnim.start();
+    }
 
     columns: isHorizontal ? -1 : 1
     rows: isHorizontal ? 1 : -1
@@ -53,7 +79,65 @@ GridLayout {
     rowSpacing: 0
 
     visible: shouldShow || revealProgress > 0
-    opacity: revealProgress
+    opacity: revealProgress * root.startupOpacity
+    transform: [
+        Scale {
+            origin.x: root.width / 2
+            origin.y: root.height / 2
+            xScale: root.startupScale
+            yScale: root.startupScale
+        },
+        Translate {
+            x: Config.bar.position === "left" ? -root.startupOffset : (Config.bar.position === "right" ? root.startupOffset : 0)
+            y: Config.bar.position === "bottom" ? root.startupOffset : (Config.bar.position === "top" ? -root.startupOffset : 0)
+        }
+    ]
+
+    onStartReadyChanged: root.tryStartIntro()
+    onAnimateOnLoadChanged: {
+        if (!root.animateOnLoad && !root.startupPlayed) {
+            startupAnim.stop();
+            root.startupScale = 1;
+            root.startupOffset = 0;
+            root.startupOpacity = 1;
+            root.startupPlayed = true;
+        }
+    }
+    Component.onCompleted: root.tryStartIntro()
+
+    SequentialAnimation {
+        id: startupAnim
+
+        PauseAnimation {
+            duration: Math.min(root.startupIndex, 12) * root.startupStagger
+        }
+
+        ParallelAnimation {
+            Anim {
+                target: root
+                property: "startupScale"
+                from: 0.25
+                to: 1
+                type: Anim.SlowSpatial
+            }
+
+            Anim {
+                target: root
+                property: "startupOffset"
+                from: root.startupLift
+                to: 0
+                type: Anim.DefaultSpatial
+            }
+
+            Anim {
+                target: root
+                property: "startupOpacity"
+                from: 0
+                to: 1
+                type: Anim.DefaultEffects
+            }
+        }
+    }
 
     Behavior on reveal {
         Anim {
@@ -70,6 +154,7 @@ GridLayout {
 
         asynchronous: true
         sourceComponent: Config.bar.workspaces.displayType === BarWorkspaceDisplay.Text ? textComponent : iconComponent
+        onStatusChanged: root.tryStartIntro()
     }
 
     Component {

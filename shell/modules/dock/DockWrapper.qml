@@ -43,6 +43,9 @@ Item {
         return itemCount * root.itemSize + (itemCount - 1) * root.spacing;
     }
     readonly property int contentThickness: root.itemSize + root.padding * 2
+    readonly property bool startupAnimEnabled: Tokens.anim.durations.expressiveDefaultSpatial > 0
+    readonly property int startupStagger: Math.round(Tokens.anim.durations.expressiveFastEffects * 0.27)
+    property bool startupAnimating: root.startupAnimEnabled
     readonly property int islandMargin: isIsland ? Config.dockPanel.floatingMargin : 0
     readonly property bool dodgeEnabled: Config.dockPanel.dodgeWindows && !Config.dockPanel.persistent && !disabled
     readonly property rect dodgeRect: {
@@ -447,7 +450,8 @@ Item {
                         y: root.isHorizontal ? (root.position === "top" ? 0 : listClip.crossMargin) : 0
                         width: root.isHorizontal ? listClip.width : innerArea.width
                         height: root.isHorizontal ? innerArea.height : listClip.height
-                        contentWidth: root.isHorizontal ? itemsGrid.width : width
+                        // QQuickGrid adds a trailing spacing slot for Repeater in horizontal mode.
+                        contentWidth: root.isHorizontal ? Math.max(0, itemsGrid.width - root.spacing) : width
                         contentHeight: !root.isHorizontal ? itemsGrid.height : height
                         flickableDirection: root.isHorizontal ? Flickable.HorizontalFlick : Flickable.VerticalFlick
                         interactive: root.isHorizontal ? contentWidth > width + 1 : contentHeight > height + 1
@@ -542,6 +546,7 @@ Item {
             labelWidth: Config.dockPanel.labelWidth
             maxLabelWidth: Config.dockPanel.maxLabelWidth
             labelSize: Config.dockPanel.labelSize
+            animateOnLoad: root.startupAnimating
             isHovered: {
                 if (!dockHoverTracker.hovered)
                     return false;
@@ -584,6 +589,12 @@ Item {
                 return 1.0 + (Config.dockPanel.maxMagnification - 1.0) * factor;
             }
         }
+    }
+
+    Timer {
+        interval: Math.min(Math.max(0, root.itemCount - 1), 20) * root.startupStagger + Tokens.anim.durations.expressiveDefaultSpatial
+        running: root.startupAnimating && root.itemCount > 0
+        onTriggered: root.startupAnimating = false
     }
 
     Timer {

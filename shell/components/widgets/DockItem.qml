@@ -51,6 +51,11 @@ Item {
     property int labelWidth: root.sourcePanel === "dockPanel" ? Config.dockPanel.labelWidth : Config.bar.dock.labelWidth
     property int maxLabelWidth: root.sourcePanel === "dockPanel" ? Config.dockPanel.maxLabelWidth : Config.bar.dock.maxLabelWidth
     property int labelSize: root.sourcePanel === "dockPanel" ? Config.dockPanel.labelSize : Config.bar.dock.labelSize
+    readonly property bool startupAnimEnabled: Tokens.anim.durations.expressiveDefaultSpatial > 0
+    readonly property int startupStagger: Math.round(Tokens.anim.durations.expressiveFastEffects * 0.27)
+    property bool animateOnLoad: false
+    property real startupOffset: (root.animateOnLoad && root.startupAnimEnabled) ? Math.round(root.itemSize * 0.9) : 0
+    property real startupOpacity: (root.animateOnLoad && root.startupAnimEnabled) ? 0 : 1
 
     readonly property string labelText: {
         if (!root.tile || root.labelMode === "none")
@@ -121,6 +126,11 @@ Item {
     onIsHoveredChanged: {
         if (root.isHovered)
             Qt.callLater(root.openDockHoverIfHovered);
+    }
+
+    Component.onCompleted: {
+        if (root.animateOnLoad && root.startupAnimEnabled)
+            startupAnim.start();
     }
 
     width: root.isHorizontal ? Math.round(root.baseWidth * root.tileScale) : root.baseWidth
@@ -240,6 +250,32 @@ Item {
         }
     }
 
+    SequentialAnimation {
+        id: startupAnim
+
+        PauseAnimation {
+            duration: Math.min(root.index, 20) * root.startupStagger
+        }
+
+        ParallelAnimation {
+            Anim {
+                target: root
+                property: "startupOffset"
+                from: Math.round(root.itemSize * 0.9)
+                to: 0
+                type: Anim.DefaultSpatial
+            }
+
+            Anim {
+                target: root
+                property: "startupOpacity"
+                from: 0
+                to: 1
+                type: Anim.DefaultEffects
+            }
+        }
+    }
+
     TextMetrics {
         id: labelMetrics
 
@@ -278,6 +314,11 @@ Item {
 
         width: root.isHorizontal ? root.width : Math.round(root.baseWidth * root.tileScale)
         height: root.isHorizontal ? Math.round(root.baseHeight * root.tileScale) : root.height
+        opacity: root.startupOpacity
+        transform: Translate {
+            x: root.position === "left" ? -root.startupOffset : (root.position === "right" ? root.startupOffset : 0)
+            y: root.position === "bottom" ? root.startupOffset : (root.position === "top" ? -root.startupOffset : 0)
+        }
 
         Drag.active: dragArea.held
         Drag.source: delegateItem

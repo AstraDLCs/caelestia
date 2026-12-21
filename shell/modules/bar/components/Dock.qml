@@ -33,6 +33,10 @@ Item {
     readonly property real launcherAdvance: launcherShown ? container.itemSize + root.spacing : 0
     readonly property bool contextMenuOpen: Boolean(bar.popouts && bar.popouts.hasCurrent && (bar.popouts.currentName === "dockcontext" || bar.popouts.currentName === "dockbgcontext" || bar.popouts.currentName === "osiconcontext"))
     readonly property string screenName: (root.bar && root.bar.screen) ? root.bar.screen.name : ""
+    readonly property bool startupAnimEnabled: Tokens.anim.durations.expressiveDefaultSpatial > 0
+    readonly property int startupStagger: Math.round(Tokens.anim.durations.expressiveFastEffects * 0.27)
+    property bool startupAnimating: root.startupAnimEnabled
+    readonly property bool startupComplete: !root.startupAnimating
 
     function schedulePublishMinimizeGeometry(): void {
         if (!root.visible || !DockManager._shown("bar"))
@@ -155,6 +159,12 @@ Item {
     Component.onDestruction: {
         if (root.bar && root.bar.screen)
             Visibilities.unregisterDock(root.bar.screen);
+    }
+
+    Timer {
+        interval: Math.min(Math.max(0, container.__itemCount - 1), 20) * root.startupStagger + Tokens.anim.durations.expressiveDefaultSpatial
+        running: root.startupAnimating && container.__itemCount > 0
+        onTriggered: root.startupAnimating = false
     }
 
     Item {
@@ -351,7 +361,8 @@ Item {
                     y: bar.isHorizontal ? (Config.bar.position === "top" ? Math.round((container.height - container.itemSize) / 2) : listClip.height - container.height + Math.round((container.height - container.itemSize) / 2)) : 0
                     width: bar.isHorizontal ? listClip.width : container.itemSize
                     height: bar.isHorizontal ? container.itemSize : listClip.height
-                    contentWidth: bar.isHorizontal ? itemsGrid.width : width
+                    // QQuickGrid adds a trailing spacing slot for Repeater in horizontal mode.
+                    contentWidth: bar.isHorizontal ? Math.max(0, itemsGrid.width - root.spacing) : width
                     contentHeight: !bar.isHorizontal ? itemsGrid.height : height
                     flickableDirection: bar.isHorizontal ? Flickable.HorizontalFlick : Flickable.VerticalFlick
                     interactive: bar.isHorizontal ? contentWidth > width + 1 : contentHeight > height + 1
@@ -544,6 +555,7 @@ Item {
                 labelWidth: Config.bar.dock.labelWidth
                 maxLabelWidth: Config.bar.dock.maxLabelWidth
                 labelSize: Config.bar.dock.labelSize
+                animateOnLoad: root.startupAnimating
                 isHovered: {
                     if (!dockHover.hovered || root.contextMenuOpen)
                         return false;
