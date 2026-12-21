@@ -15,33 +15,12 @@ import qs.modules.nexus.common
 PageBase {
     id: root
 
-    property var lightSchemes: []
-    property var darkSchemes: []
-
-    function parseSchemeList(json: string): void {
-        const light = [];
-        const dark = [];
-        try {
-            const entries = JSON.parse(json);
-            for (const s of entries) {
-                const entry = { name: s.name, flavour: s.flavour, mode: s.mode, colours: s.colours };
-                if (String(s.mode).toLowerCase().includes("light"))
-                    light.push(entry);
-                else
-                    dark.push(entry);
-            }
-        } catch (e) {
-        }
-        root.lightSchemes = light;
-        root.darkSchemes = dark;
-    }
-
     title: qsTr("Colors")
     isSubPage: true
 
     Component.onCompleted: {
         Schemes.reload();
-        schemeListProc.running = true;
+        Schemes.ensureFlatSchemes();
     }
 
     ColumnLayout {
@@ -98,129 +77,126 @@ PageBase {
             }
         }
 
-        StyledText {
-            Layout.topMargin: Tokens.spacing.large
-            text: qsTr("Light")
-            font: Tokens.font.title.medium
-        }
-
-        GridLayout {
+        ColumnLayout {
+            visible: Schemes.flatLoaded || Schemes.flatFailed
             Layout.fillWidth: true
-            columns: 2
-            rowSpacing: Tokens.spacing.medium
-            columnSpacing: Tokens.spacing.medium
+            spacing: Tokens.spacing.large
 
-            Repeater {
-                model: root.lightSchemes
-
-                PaletteCard {}
+            StyledText {
+                visible: Schemes.flatLoaded
+                Layout.topMargin: Tokens.spacing.large
+                text: qsTr("Light")
+                font: Tokens.font.title.medium
             }
-        }
 
-        StyledText {
-            Layout.topMargin: Tokens.spacing.large
-            text: qsTr("Dark")
-            font: Tokens.font.title.medium
-        }
+            GridLayout {
+                visible: Schemes.flatLoaded
+                Layout.fillWidth: true
+                columns: 2
+                rowSpacing: Tokens.spacing.medium
+                columnSpacing: Tokens.spacing.medium
 
-        GridLayout {
-            Layout.fillWidth: true
-            columns: 2
-            rowSpacing: Tokens.spacing.medium
-            columnSpacing: Tokens.spacing.medium
+                Repeater {
+                    model: Schemes.lightSchemes
 
-            Repeater {
-                model: root.darkSchemes
-
-                PaletteCard {}
+                    PaletteCard {}
+                }
             }
-        }
 
-        StyledText {
-            Layout.topMargin: Tokens.spacing.large
-            text: qsTr("Variants")
-            font: Tokens.font.title.medium
-        }
+            StyledText {
+                visible: Schemes.flatLoaded
+                Layout.topMargin: Tokens.spacing.large
+                text: qsTr("Dark")
+                font: Tokens.font.title.medium
+            }
 
-        GridLayout {
-            Layout.fillWidth: true
-            columns: 2
-            rowSpacing: Tokens.spacing.medium
-            columnSpacing: Tokens.spacing.medium
+            GridLayout {
+                visible: Schemes.flatLoaded
+                Layout.fillWidth: true
+                columns: 2
+                rowSpacing: Tokens.spacing.medium
+                columnSpacing: Tokens.spacing.medium
 
-            Repeater {
-                model: M3Variants.list
+                Repeater {
+                    model: Schemes.darkSchemes
 
-                StyledRect {
-                    id: varDelegateRect
+                    PaletteCard {}
+                }
+            }
 
-                    required property var modelData
+            StyledText {
+                Layout.topMargin: Tokens.spacing.large
+                text: qsTr("Variants")
+                font: Tokens.font.title.medium
+            }
 
-                    readonly property bool isSelected: modelData?.variant === Schemes.currentVariant
+            GridLayout {
+                Layout.fillWidth: true
+                columns: 2
+                rowSpacing: Tokens.spacing.medium
+                columnSpacing: Tokens.spacing.medium
 
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.preferredWidth: 1
-                    implicitHeight: varCol.implicitHeight + Tokens.padding.large * 2
-                    radius: Tokens.rounding.large
-                    color: isSelected ? Colours.palette.m3secondaryContainer : Colours.tPalette.m3surfaceContainer
-                    border.width: isSelected ? 2 : 1
-                    border.color: isSelected ? Colours.palette.m3secondary : Colours.palette.m3surfaceVariant
+                Repeater {
+                    model: M3Variants.list
 
-                    StateLayer {
-                        radius: parent.radius
-                        onClicked: varDelegateRect.modelData?.onClicked(null)
-                    }
+                    StyledRect {
+                        id: varDelegateRect
 
-                    RowLayout {
-                        id: varCol
+                        required property var modelData
 
-                        anchors.top: parent.top
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.margins: Tokens.padding.large
-                        spacing: Tokens.spacing.large
+                        readonly property bool isSelected: modelData?.variant === Schemes.currentVariant
 
-                        MaterialIcon {
-                            Layout.alignment: Qt.AlignTop
-                            text: varDelegateRect.modelData?.icon ?? ""
-                            fontStyle: Tokens.font.icon.extraLarge
-                            color: varDelegateRect.isSelected ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.preferredWidth: 1
+                        implicitHeight: varCol.implicitHeight + Tokens.padding.large * 2
+                        radius: Tokens.rounding.large
+                        color: isSelected ? Colours.palette.m3secondaryContainer : Colours.tPalette.m3surfaceContainer
+                        border.width: isSelected ? 2 : 1
+                        border.color: isSelected ? Colours.palette.m3secondary : Colours.palette.m3surfaceVariant
+
+                        StateLayer {
+                            radius: parent.radius
+                            onClicked: varDelegateRect.modelData?.onClicked(null)
                         }
 
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: Tokens.spacing.extraSmall
+                        RowLayout {
+                            id: varCol
 
-                            StyledText {
-                                Layout.fillWidth: true
-                                text: varDelegateRect.modelData?.name ?? ""
-                                font: Tokens.font.title.small
+                            anchors.top: parent.top
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.margins: Tokens.padding.large
+                            spacing: Tokens.spacing.large
+
+                            MaterialIcon {
+                                Layout.alignment: Qt.AlignTop
+                                text: varDelegateRect.modelData?.icon ?? ""
+                                fontStyle: Tokens.font.icon.extraLarge
                                 color: varDelegateRect.isSelected ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
                             }
-                            StyledText {
+
+                            ColumnLayout {
                                 Layout.fillWidth: true
-                                text: varDelegateRect.modelData?.description ?? ""
-                                font: Tokens.font.body.medium
-                                color: varDelegateRect.isSelected ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurfaceVariant
-                                wrapMode: Text.Wrap
+                                spacing: Tokens.spacing.extraSmall
+
+                                StyledText {
+                                    Layout.fillWidth: true
+                                    text: varDelegateRect.modelData?.name ?? ""
+                                    font: Tokens.font.title.small
+                                    color: varDelegateRect.isSelected ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
+                                }
+                                StyledText {
+                                    Layout.fillWidth: true
+                                    text: varDelegateRect.modelData?.description ?? ""
+                                    font: Tokens.font.body.medium
+                                    color: varDelegateRect.isSelected ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurfaceVariant
+                                    wrapMode: Text.Wrap
+                                }
                             }
                         }
                     }
                 }
-            }
-        }
-
-
-
-
-
-        Process {
-            id: schemeListProc
-
-            command: ["caelestia", "scheme", "list", "--flat"]
-            stdout: StdioCollector {
-                onStreamFinished: root.parseSchemeList(text)
             }
         }
     }
