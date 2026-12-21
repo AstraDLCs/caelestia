@@ -171,6 +171,18 @@ Item {
         return root.sideColumnOnLeft ? Math.max(baseX, column + gap) : Math.min(baseX, root.width - column - itemWidth - gap);
     }
 
+    function settledLauncherY(itemHeight: real): real {
+        if (!root.launcherAtOsLogo) {
+            const bottomMargin = root.launcherDetached ? Math.max(0, (root.height - itemHeight) / 2) : 0;
+            return root.height - itemHeight - bottomMargin;
+        }
+        if (bar.position === "top")
+            return 0;
+        if (bar.position === "bottom")
+            return root.height - itemHeight;
+        return Math.max(0, Math.min(root.height - itemHeight, root.osLogoPos.y - itemHeight / 2));
+    }
+
     function updateOsLogoPos(): void {
         const item = root.bar?.osIconItem;
         if (!item)
@@ -358,6 +370,17 @@ Item {
             return "bottom";
         }
         property string hAnchor: root.launcherHorizontalAnchor(launcher.x, launcher.width, root.width, bar.position, root.launcherAtOsLogo)
+        readonly property bool avatarAtBottom: {
+            if (launcher.vAnchor === "top")
+                return true;
+            if (launcher.vAnchor === "bottom" || launcher.avatarSize <= 0)
+                return false;
+            const halfAvatar = launcher.avatarSize / 2;
+            const settledH = launcher.implicitHeight;
+            const roomAbove = root.settledLauncherY(settledH);
+            const roomBelow = root.height - (roomAbove + settledH);
+            return roomAbove < halfAvatar && roomBelow > roomAbove;
+        }
 
         screen: root.screen
         visibilities: root.visibilities
@@ -384,7 +407,7 @@ Item {
                 return -height * offsetScale;
             if (bar.position === "bottom")
                 return launcher.collapsesToBottom ? (parent.height - height) : (parent.height - height * (1 - offsetScale));
-            return Math.max(0, Math.min(parent.height - height, root.osLogoPos.y - height / 2));
+            return root.settledLauncherY(height);
         }
     }
     // Geometry for the circle the launcher's profile picture sits in. The
@@ -399,7 +422,7 @@ Item {
         width: launcher.avatarSize
         height: width
         x: launcher.x + (launcher.width - width) / 2
-        y: launcher.vAnchor === "top"
+        y: launcher.avatarAtBottom
             ? (launcher.y + launcher.height - 4 + (4 - height / 2) * launcher.avatarOpenScale)
             : (launcher.y + 4 - (height / 2 + 4) * launcher.avatarOpenScale)
     }

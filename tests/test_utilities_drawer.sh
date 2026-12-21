@@ -188,4 +188,24 @@ test_open_capture_menu_keeps_utilities_drawer_open() {
         "moving onto an overflowing capture menu does not clear shortcut hover lock"
 }
 
+test_launcher_avatar_flips_below_when_top_lacks_room() {
+    local panels content wrapper
+    panels="$(cat "$REPO_ROOT/shell/modules/drawers/Panels.qml")"
+    content="$(cat "$REPO_ROOT/shell/modules/launcher/Content.qml")"
+    wrapper="$(cat "$REPO_ROOT/shell/modules/launcher/Wrapper.qml")"
+
+    assert_contains "$panels" 'function settledLauncherY(itemHeight: real): real' \
+        "settled launcher Y math should live in one helper"
+    assert_contains "$panels" 'return roomAbove < halfAvatar && roomBelow > roomAbove;' \
+        "avatar should flip below when top lacks half-avatar clearance and bottom has more room"
+    assert_contains "$panels" 'y: launcher.avatarAtBottom' \
+        "launcherAvatar backdrop should follow avatarAtBottom"
+    assert_contains "$content" 'root.panels?.launcher?.avatarAtBottom' \
+        "Content.topAnchored should follow avatarAtBottom"
+    assert_not_contains "$(grep '^    implicitHeight:' "$REPO_ROOT/shell/modules/launcher/Content.qml")" 'topAnchored' \
+        "Content.implicitHeight must not depend on topAnchored (avoids avatarAtBottom binding loop)"
+    assert_contains "$wrapper" 'Math.round(Tokens.sizes.launcher.browseTileHeight * 1.3)' \
+        "Wrapper.avatarSize should have a fallback before content.item mounts"
+}
+
 run_tests

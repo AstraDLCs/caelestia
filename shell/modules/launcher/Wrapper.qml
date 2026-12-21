@@ -29,7 +29,7 @@ Item {
     property bool anchoredToOsLogo: false
 
     readonly property bool avatarVisible: root.visible && (content.item?.showAvatar ?? false)
-    readonly property int avatarSize: content.item?.avatarSize ?? 0
+    readonly property int avatarSize: content.item?.avatarSize ?? Math.round(Tokens.sizes.launcher.browseTileHeight * 1.3)
 
     readonly property bool hasBarBottom: Config.bar.position === "bottom" && (panels?.bar?.visible ?? true)
     readonly property bool hasDockBottom: Config.dockPanel.position === "bottom" && Config.dockPanel.enabled && (panels?.dockPanel?.visible ?? false)

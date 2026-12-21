@@ -42,7 +42,7 @@ Item {
     // Classic keeps the compact launcher; Modern adds the profile picture header
     // and corner actions.
     readonly property bool modernStyle: Style.launcherStyle === "modern"
-    readonly property bool topAnchored: root.modernStyle && root.panels?.launcher?.vAnchor === "top"
+    readonly property bool topAnchored: root.modernStyle && (root.panels?.launcher?.avatarAtBottom ?? root.panels?.launcher?.vAnchor === "top")
     // The drawers window reads this to draw the circle behind the avatar. The
     // greeting and the profile picture are part of modern Launcher style, so they stay out of the
     // window switcher.
@@ -108,7 +108,7 @@ Item {
     enabled: root.visibilities.launcher
 
     implicitWidth: listWrapper.width + padding * 2
-    implicitHeight: listWrapper.height + searchWrapper.height + (root.topAnchored ? listWrapper.anchors.topMargin : listWrapper.anchors.bottomMargin) + (root.topAnchored ? searchWrapper.anchors.topMargin : searchWrapper.anchors.bottomMargin) + root.headerHeight
+    implicitHeight: listWrapper.height + searchWrapper.height + (root.windowSwitcherMode ? root.padding : root.footerSpacing) + (root.windowSwitcherMode ? 0 : CUtils.clamp(root.padding - Config.border.thickness, 0, root.padding)) + root.headerHeight
 
     Connections {
         function onClearHistoryFinished(success: bool): void {
