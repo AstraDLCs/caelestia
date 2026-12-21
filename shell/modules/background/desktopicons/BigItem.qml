@@ -141,7 +141,7 @@ Item {
     Loader {
         anchors.fill: card
         anchors.margins: -root.glassPad
-        active: !root.frameless && !!root.controller.glass
+        active: root.visible && !root.hiddenByContent && !root.frameless && !!root.controller.glass
 
         sourceComponent: ShaderEffect {
             id: glassEffect

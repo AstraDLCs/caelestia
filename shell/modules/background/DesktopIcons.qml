@@ -32,7 +32,7 @@ Item {
     readonly property rect bandRect: Qt.rect(root.x + bandArea.bandRect.x, root.y + bandArea.bandRect.y, bandArea.bandRect.width, bandArea.bandRect.height)
     readonly property Item glass: glassLoader.item
     readonly property bool quickshellWallpaperActive: Config.background.wallpaperEnabled && !ContextMenuStore.editMode && !Config.background.disableQuickshellDesktop
-    readonly property bool needsGlass: !GameMode.enabled && root.widgetsActive && bigModel.count > 0 && root.cardTiles.some(t => t && t.visible && !t.frameless && !t.hiddenByContent)
+    readonly property bool needsGlass: root.visible && !GameMode.enabled && root.widgetsActive && bigModel.count > 0 && root.cardTiles.some(t => t && t.visible && !t.frameless && !t.hiddenByContent)
     readonly property string fallbackGlassPath: {
         if (!root.needsGlass || root.quickshellWallpaperActive)
             return "";
