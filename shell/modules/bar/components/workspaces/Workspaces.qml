@@ -19,16 +19,10 @@ Item {
     readonly property bool animEnabled: Tokens.anim.durations.expressiveDefaultSpatial > 0
     readonly property int startDelay: Math.round(Tokens.anim.durations.expressiveFastEffects * 0.6)
     readonly property int pillStagger: Math.round(Tokens.anim.durations.expressiveFastEffects * 0.45)
-    readonly property int indicatorDelay: Math.round(Tokens.anim.durations.expressiveDefaultEffects * 0.45)
-    readonly property int dockItemCount: DockManager.dock(root.screen.name, "bar").count + (Config.bar.dock.showLauncher ? 1 : 0)
-    readonly property int dockAnimEndMs: root.dockItemCount > 0
-        ? (Math.min(root.dockItemCount - 1, 20) * 40 + 420)
-        : (Math.min(Math.max(1, container.wsIds.length), 12) * root.pillStagger + root.indicatorDelay)
     property bool startupStarted: !root.animEnabled
     property bool startupAnimating: root.animEnabled
     property bool startupRevealing: !root.animEnabled
     property bool startupOverlaysVisible: !root.animEnabled
-    property bool startupIndicatorVisible: !root.animEnabled
     readonly property bool startupComplete: !root.startupAnimating
 
     function maybeStartIntro(): void {
@@ -38,7 +32,6 @@ Item {
         if (!root.animEnabled) {
             root.startupRevealing = true;
             root.startupOverlaysVisible = true;
-            root.startupIndicatorVisible = true;
             root.startupAnimating = false;
             return;
         }
@@ -59,7 +52,6 @@ Item {
             root.startupRevealing = true;
             containerIntroAnim.start();
             overlaysTimer.restart();
-            indicatorTimer.restart();
         }
     }
 
@@ -69,15 +61,6 @@ Item {
         interval: Math.min(Math.max(1, container.wsIds.length), 12) * root.pillStagger + Math.round(Tokens.anim.durations.expressiveFastEffects * 0.6)
         onTriggered: {
             root.startupOverlaysVisible = true;
-        }
-    }
-
-    Timer {
-        id: indicatorTimer
-
-        interval: Math.max(0, root.dockAnimEndMs - root.startDelay)
-        onTriggered: {
-            root.startupIndicatorVisible = true;
             finishTimer.restart();
         }
     }
@@ -273,7 +256,7 @@ Item {
                     mask: layout
                     screenName: root.screen.name
                     animateOnLoad: true
-                    introShown: root.startupIndicatorVisible
+                    introShown: root.startupRevealing
                 }
             }
             MouseArea {

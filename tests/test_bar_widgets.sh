@@ -223,13 +223,26 @@ test_the_right_zone_is_one_system_tray_plus_the_clock() {
 test_status_icon_glyphs_do_not_fade_on_update() {
     local animated
     animated="$(awk '
-        /MaterialIcon[[:space:]]*\{/ { depth = 1; start = NR; next }
-        depth > 0 {
-            if ($0 ~ /animate:[[:space:]]*true/) {
+        {
+            line = $0
+            sub(/\/\/.*/, "", line)
+        }
+        depth == 0 && line ~ /MaterialIcon[[:space:]]*\{/ {
+            start = NR
+            opens = gsub(/\{/, "{", line)
+            closes = gsub(/\}/, "}", line)
+            if (line ~ /animate:[[:space:]]*true/) {
                 print start ":" NR ": " $0
             }
-            opens = gsub(/\{/, "{")
-            closes = gsub(/\}/, "}")
+            depth = opens - closes
+            next
+        }
+        depth > 0 {
+            if (line ~ /animate:[[:space:]]*true/) {
+                print start ":" NR ": " $0
+            }
+            opens = gsub(/\{/, "{", line)
+            closes = gsub(/\}/, "}", line)
             depth += opens - closes
         }
     ' "$STATUS_ICON")"

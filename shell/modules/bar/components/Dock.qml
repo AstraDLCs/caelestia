@@ -33,7 +33,9 @@ Item {
     readonly property real launcherAdvance: launcherShown ? container.itemSize + root.spacing : 0
     readonly property bool contextMenuOpen: Boolean(bar.popouts && bar.popouts.hasCurrent && (bar.popouts.currentName === "dockcontext" || bar.popouts.currentName === "dockbgcontext" || bar.popouts.currentName === "osiconcontext"))
     readonly property string screenName: (root.bar && root.bar.screen) ? root.bar.screen.name : ""
-    property bool startupAnimating: true
+    readonly property bool startupAnimEnabled: Tokens.anim.durations.expressiveDefaultSpatial > 0
+    readonly property int startupStagger: Math.round(Tokens.anim.durations.expressiveFastEffects * 0.27)
+    property bool startupAnimating: root.startupAnimEnabled
     readonly property bool startupComplete: !root.startupAnimating
 
     function schedulePublishMinimizeGeometry(): void {
@@ -160,8 +162,8 @@ Item {
     }
 
     Timer {
-        interval: Math.min(Math.max(0, container.__itemCount - 1), 20) * 40 + 420
-        running: root.startupAnimating
+        interval: Math.min(Math.max(0, container.__itemCount - 1), 20) * root.startupStagger + Tokens.anim.durations.expressiveDefaultSpatial
+        running: root.startupAnimating && container.__itemCount > 0
         onTriggered: root.startupAnimating = false
     }
 

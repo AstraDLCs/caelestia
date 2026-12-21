@@ -51,9 +51,11 @@ Item {
     property int labelWidth: root.sourcePanel === "dockPanel" ? Config.dockPanel.labelWidth : Config.bar.dock.labelWidth
     property int maxLabelWidth: root.sourcePanel === "dockPanel" ? Config.dockPanel.maxLabelWidth : Config.bar.dock.maxLabelWidth
     property int labelSize: root.sourcePanel === "dockPanel" ? Config.dockPanel.labelSize : Config.bar.dock.labelSize
+    readonly property bool startupAnimEnabled: Tokens.anim.durations.expressiveDefaultSpatial > 0
+    readonly property int startupStagger: Math.round(Tokens.anim.durations.expressiveFastEffects * 0.27)
     property bool animateOnLoad: false
-    property real startupOffset: root.animateOnLoad ? Math.round(root.itemSize * 0.9) : 0
-    property real startupOpacity: root.animateOnLoad ? 0 : 1
+    property real startupOffset: (root.animateOnLoad && root.startupAnimEnabled) ? Math.round(root.itemSize * 0.9) : 0
+    property real startupOpacity: (root.animateOnLoad && root.startupAnimEnabled) ? 0 : 1
 
     readonly property string labelText: {
         if (!root.tile || root.labelMode === "none")
@@ -127,7 +129,7 @@ Item {
     }
 
     Component.onCompleted: {
-        if (root.animateOnLoad)
+        if (root.animateOnLoad && root.startupAnimEnabled)
             startupAnim.start();
     }
 
@@ -252,27 +254,24 @@ Item {
         id: startupAnim
 
         PauseAnimation {
-            duration: Math.min(root.index, 20) * 40
+            duration: Math.min(root.index, 20) * root.startupStagger
         }
 
         ParallelAnimation {
-            NumberAnimation {
+            Anim {
                 target: root
                 property: "startupOffset"
                 from: Math.round(root.itemSize * 0.9)
                 to: 0
-                duration: 420
-                easing.type: Easing.OutBack
-                easing.overshoot: 1.35
+                type: Anim.DefaultSpatial
             }
 
-            NumberAnimation {
+            Anim {
                 target: root
                 property: "startupOpacity"
                 from: 0
                 to: 1
-                duration: 240
-                easing.type: Easing.OutCubic
+                type: Anim.DefaultEffects
             }
         }
     }

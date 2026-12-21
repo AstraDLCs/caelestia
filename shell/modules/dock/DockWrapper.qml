@@ -43,7 +43,9 @@ Item {
         return itemCount * root.itemSize + (itemCount - 1) * root.spacing;
     }
     readonly property int contentThickness: root.itemSize + root.padding * 2
-    property bool startupAnimating: true
+    readonly property bool startupAnimEnabled: Tokens.anim.durations.expressiveDefaultSpatial > 0
+    readonly property int startupStagger: Math.round(Tokens.anim.durations.expressiveFastEffects * 0.27)
+    property bool startupAnimating: root.startupAnimEnabled
     readonly property int islandMargin: isIsland ? Config.dockPanel.floatingMargin : 0
     readonly property bool dodgeEnabled: Config.dockPanel.dodgeWindows && !Config.dockPanel.persistent && !disabled
     readonly property rect dodgeRect: {
@@ -590,8 +592,8 @@ Item {
     }
 
     Timer {
-        interval: 1200
-        running: root.startupAnimating
+        interval: Math.min(Math.max(0, root.itemCount - 1), 20) * root.startupStagger + Tokens.anim.durations.expressiveDefaultSpatial
+        running: root.startupAnimating && root.itemCount > 0
         onTriggered: root.startupAnimating = false
     }
 

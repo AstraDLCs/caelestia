@@ -282,7 +282,7 @@ Singleton {
     }
 
     function getVolumeIcon(volume: real, isMuted: bool): string {
-        if (isMuted || volume <= 0)
+        if (isMuted || !(volume > 0))
             return "no_sound";
         if (volume >= 0.67)
             return "volume_up";
