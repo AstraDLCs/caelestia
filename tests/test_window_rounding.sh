@@ -90,6 +90,8 @@ test_the_bridge_owns_the_expected_kwin_and_darkly_settings() {
     assert_contains "$config_cpp" 'kwin4_effect_shapecornersEnabled' "the plugin enabled key is managed"
     assert_contains "$config_cpp" 'QStringLiteral("Round-Corners")' "the effect config group is managed"
     assert_contains "$config_cpp" 'DisableRoundMaximize' "maximized windows stay rounded"
+    assert_contains "$config_cpp" 'setBool(rc, QStringLiteral("DisableOutlineMaximize"), true);' \
+        "maximized windows disable the outline by default"
     assert_contains "$config_cpp" 'DisableRoundFullScreen' "fullscreen windows stay square"
     assert_contains "$config_cpp" 'UseNativeDecorationShadows' "native decoration shadows are kept"
     assert_contains "$config_cpp" 'OutlineColor' "the active outline is set"
@@ -218,6 +220,23 @@ kwin_remove_config_group kwinrc Round-Corners
         "the maximize key is removed"
     assert_not_contains "$out" '--key Number' "keys from other groups are left alone"
     assert_not_contains "$out" '--key Layout' "later groups are parsed correctly"
+}
+
+test_appearance_page_opens_shapecorners_settings_dialog() {
+    local launch page
+    launch="$(cat "$REPO_ROOT/shell/utils/Launch.qml")"
+    page="$(cat "$REPO_ROOT/shell/modules/nexus/pages/wallandstyle/AppearancePage.qml")"
+
+    assert_contains "$launch" 'function isValidKcmName' "effect KCM helper validates module names"
+    assert_contains "$launch" 'arm-linux-gnueabihf/qt6/plugins' "effect KCM lookup covers Debian armhf plugin dir"
+    assert_contains "$launch" 'root.exec(["kcmshell6", `kwin/effects/configs/${name}`])' \
+        "effectKcm launches the KWin effect settings module via kcmshell6"
+    assert_contains "$page" 'WindowRounding.available && Launch.effectKcmAvailable("kwin_shapecorners_config")' \
+        "row availability reacts to WindowRounding.available changes"
+    assert_contains "$page" 'onClicked: Launch.effectKcm("kwin_shapecorners_config")' \
+        "row opens the ShapeCorners settings dialog directly"
+    assert_contains "$page" 'shell-managed keys reset on theme/shell reload' \
+        "row warns that shell-managed keys are overwritten on reload"
 }
 
 run_tests

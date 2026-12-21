@@ -275,6 +275,16 @@ PageBase {
                 onToggled: GlobalConfig.appearance.windowRounding = checked
             }
 
+            NavRow {
+                readonly property bool configAvailable: WindowRounding.available && Launch.effectKcmAvailable("kwin_shapecorners_config")
+
+                icon: "open_in_new"
+                label: qsTr("Rounded corners effect settings")
+                status: !WindowRounding.available ? qsTr("The rounded corners effect is not installed") : configAvailable ? qsTr("Open Rounded Corners dialog (shell-managed keys reset on theme/shell reload)") : qsTr("The Rounded Corners settings module is not installed")
+                enabled: configAvailable
+                onClicked: Launch.effectKcm("kwin_shapecorners_config")
+            }
+
             StepperRow {
                 reset: ({ node: GlobalConfig.appearance, setting: "deformScale" })
                 label: qsTr("Blur deform")

@@ -73,6 +73,23 @@ Singleton {
         root.exec(["systemsettings", name]);
     }
 
+    function isValidKcmName(name: string): bool {
+        return /^[A-Za-z0-9_-]+$/.test(name);
+    }
+
+    function effectKcmAvailable(name: string): bool {
+        if (!root.isValidKcmName(name))
+            return false;
+        const roots = ["/usr/lib/qt6/plugins", "/usr/lib64/qt6/plugins", "/usr/local/lib/qt6/plugins", "/usr/local/lib64/qt6/plugins", "/usr/lib/x86_64-linux-gnu/qt6/plugins", "/usr/lib/aarch64-linux-gnu/qt6/plugins", "/usr/lib/arm-linux-gnueabihf/qt6/plugins"];
+        return roots.some(r => IUtils.fileExists(`${r}/kwin/effects/configs/${name}.so`));
+    }
+
+    function effectKcm(name: string): void {
+        if (!root.isValidKcmName(name))
+            return;
+        root.exec(["kcmshell6", `kwin/effects/configs/${name}`]);
+    }
+
     function terminalCommand(command: list<string>): list<string> {
         return root.terminalCommandFor([`${Quickshell.shellDir}/assets/wrap_term_launch.sh`, ...command]);
     }

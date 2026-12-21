@@ -326,6 +326,12 @@ QtObject {
             subPage: "appearance"
         },
         {
+            label: qsTr("Rounded corners effect settings"),
+            section: qsTr("Theme & Effects"),
+            pageIdx: 0,
+            subPage: "appearance"
+        },
+        {
             label: qsTr("Blur deform"),
             section: qsTr("Theme & Effects"),
             pageIdx: 0,
