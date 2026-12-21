@@ -11,6 +11,8 @@ BG_CONFIG="$(cat "$REPO_ROOT/shell/plugin/src/Caelestia/Config/backgroundconfig.
 ICONS_SRC="$(cat "$DESKTOP/DesktopIcons.qml")"
 BIG_SRC="$(cat "$DESKTOP/desktopicons/BigItem.qml")"
 SYSTEM_SRC="$(cat "$DESKTOP/desktopicons/widgets/SystemWidget.qml")"
+SHADER_SRC="$(cat "$REPO_ROOT/shell/plugin/src/Caelestia/Components/shaders/liquidglass.frag")"
+COMPONENTS_CMAKE="$(cat "$REPO_ROOT/shell/plugin/src/Caelestia/Components/CMakeLists.txt")"
 
 test_the_system_widget_only_builds_the_layout_it_shows() {
     assert_contains "$SYSTEM_SRC" 'active: root.tier === 0' "the ring layout must be a Loader tied to its tier"
@@ -34,6 +36,84 @@ test_the_frosted_cards_share_one_blurred_wallpaper() {
     assert_contains "$ICONS_SRC" 'readonly property Item glass: glassLoader.item' "the blurred wallpaper is exposed to the cards"
     assert_contains "$BIG_SRC" 'sourceItem: glassSource.Window.window ? root.controller.glass : null' "cards sample the shared blur"
     assert_not_contains "$BIG_SRC" 'blurEnabled: true' "cards must not blur the wallpaper themselves"
+}
+
+test_liquid_glass_shader_handles_radius_zero_and_transparent_source() {
+    assert_contains "$COMPONENTS_CMAKE" 'shaders/liquidglass.frag' "liquidglass.frag must be compiled by CMake"
+    assert_not_contains "$COMPONENTS_CMAKE" 'shaders/liquidglass.vert' "Qt built-in vertex shader must be used instead of custom liquidglass.vert"
+    assert_contains "$SHADER_SRC" 'if (r <= 0.001 || q.x <= 0.0 || q.y <= 0.0)' \
+        "sdSquircleBox must return exact Euclidean box SDF when radius is zero"
+    assert_contains "$SHADER_SRC" 'if (srcAlpha > 0.001)' \
+        "transparent wallpaper textures must not render opaque black"
+    assert_contains "$SHADER_SRC" 'float shadowEnabled = pad > 0.0 ? smoothstep(0.0, 0.15, clamp(tintStrength, 0.0, 1.0)) : 0.0;' \
+        "drop shadow must be guarded for zero pad and zero opacity"
+    assert_contains "$SHADER_SRC" 'if (mask <= 0.001 && shadowEnabled <= 0.001)' \
+        "shader must early-out outside card margin when shadow is disabled"
+    assert_contains "$SHADER_SRC" 'if (mask < 0.999 && shadowEnabled > 0.001)' \
+        "shadow SDF must not run inside opaque card pixels"
+    assert_contains "$SHADER_SRC" 'if (baseTint < 0.999)' \
+        "solid cards must skip refraction taps and tone mapping"
+
+    if command -v python3 >/dev/null 2>&1; then
+        python3 - <<'PY' || fail "sdSquircleBox radius=0 corner distance must match Euclidean box distance"
+import math
+def sd_squircle(px, py, bx, by, r):
+    qx = abs(px) - bx + r
+    qy = abs(py) - by + r
+    circ = math.hypot(max(qx, 0.0), max(qy, 0.0))
+    inside = min(max(qx, qy), 0.0)
+    if r <= 0.001 or qx <= 0.0 or qy <= 0.0:
+        return circ + inside - r
+    qcx = max(qx / r, 1e-5)
+    qcy = max(qy / r, 1e-5)
+    super_d = (qcx ** 3.2 + qcy ** 3.2) ** (1.0 / 3.2) * r
+    return (circ * 0.35 + super_d * 0.65) + inside - r
+
+# At r=0 outside a 50x50 box, corner (60,60) and edge (64.1421356,0) must have identical distance.
+dc = sd_squircle(60.0, 60.0, 50.0, 50.0, 0.0)
+de = sd_squircle(50.0 + math.hypot(10.0, 10.0), 0.0, 50.0, 50.0, 0.0)
+assert abs(dc - de) < 1e-6, f"r=0 corner mismatch: {dc} vs {de}"
+assert sd_squircle(60.0, 60.0, 50.0, 50.0, 16.0) > 0.0
+PY
+    fi
+}
+
+test_liquid_glass_cards_avoid_double_fbo_and_double_border() {
+    assert_contains "$BIG_SRC" 'sourceComponent: ShaderEffect {' "ShaderEffect must own glassSource directly to avoid an extra layer FBO"
+    assert_not_contains "$BIG_SRC" 'layer.enabled: true' "BigItem must not wrap ShaderEffectSource in a second layer FBO"
+    assert_contains "$BIG_SRC" 'active: root.visible && !root.hiddenByContent && !root.frameless && !!root.controller.glass' \
+        "hidden or hiddenByContent cards must unload their glass FBO"
+    assert_contains "$BIG_SRC" 'anchors.margins: -root.glassPad' \
+        "glass loader must expand by glassPad for shadow and un-clamped edge refraction"
+    assert_contains "$BIG_SRC" 'property real tintStrength: root.backgroundOpacity' \
+        "shader tintStrength must follow the per-widget backgroundOpacity slider directly"
+    assert_contains "$BIG_SRC" 'live: root.controller.quickshellWallpaperActive' \
+        "static fallback glassSource must not continuously re-copy unchanged textures"
+    assert_contains "$BIG_SRC" 'glassSource?.scheduleUpdate()' \
+        "static fallback glassSource must refresh on sourceItem or sourceRect changes"
+    assert_contains "$BIG_SRC" '((root.frameless || !!root.controller.glass) ? 0 : 1)' \
+        "DesktopOverlay outline must be hidden while liquid glass renders its own specular rim"
+    assert_contains "$BIG_SRC" 'color: (root.frameless || !!root.controller.glass) ? "transparent"' \
+        "card fill must be transparent while liquid glass is active"
+}
+
+test_liquid_glass_fallback_is_lazy_static_and_quarter_res() {
+    assert_contains "$ICONS_SRC" 'readonly property bool needsGlass: root.visible && !GameMode.enabled && root.widgetsActive && bigModel.count > 0 && root.cardTiles.some(t => t && t.visible && !t.frameless && !t.hiddenByContent)' \
+        "needsGlass must gate on DesktopIcons.visible and active non-frameless widgets"
+    assert_contains "$ICONS_SRC" 'Images.isVideo(path) || Images.isAnimated(path)' \
+        "fallback glass image loader must skip video and animated wallpapers"
+    assert_contains "$ICONS_SRC" 'Wallpapers.forScreen(root.screenData.name) || Wallpapers.current' \
+        "fallback glass path must fall back to Wallpapers.current when per-screen mode is off"
+    assert_contains "$ICONS_SRC" 'return m >= 0 ? m : Image.PreserveAspectCrop;' \
+        "fallback fillMode must handle -1 from Wallpapers.fillModeFor"
+    assert_contains "$ICONS_SRC" 'asynchronous: true' "fallback glass image must decode asynchronously"
+    assert_contains "$ICONS_SRC" 'cache: false' "fallback glass image must not bloat the pixmap cache"
+    assert_contains "$ICONS_SRC" 'sourceSize: Qt.size(Math.max(1, Math.ceil(root.width / 4)), Math.max(1, Math.ceil(root.height / 4)))' \
+        "fallback glass image must load at quarter resolution"
+    assert_contains "$ICONS_SRC" 'textureSize: Qt.size(Math.max(1, Math.ceil(root.width / 4)), Math.max(1, Math.ceil(root.height / 4)))' \
+        "shared blur texture must render at quarter resolution"
+    assert_contains "$ICONS_SRC" 'fallbackGlassImageLoader.item?.status === Image.Ready' \
+        "glassLoader must wait until the fallback image is Ready before blurring"
 }
 
 test_the_desktop_layer_stays_above_plasmas_desktop_window() {
