@@ -14,10 +14,12 @@ assert.strictEqual(getVolumeIcon(0, true), "no_sound");'
 }
 
 test_the_icon_still_follows_the_level_above_zero() {
-    check_qml_function "the waves come back with any volume at all" "$ICONS" getVolumeIcon '
-assert.strictEqual(getVolumeIcon(0.01, false), "volume_down");
-assert.strictEqual(getVolumeIcon(0.49, false), "volume_down");
-assert.strictEqual(getVolumeIcon(0.5, false), "volume_up");
+    check_qml_function "the waves step up with the volume level" "$ICONS" getVolumeIcon '
+assert.strictEqual(getVolumeIcon(0.01, false), "volume_mute");
+assert.strictEqual(getVolumeIcon(0.33, false), "volume_mute");
+assert.strictEqual(getVolumeIcon(0.34, false), "volume_down");
+assert.strictEqual(getVolumeIcon(0.66, false), "volume_down");
+assert.strictEqual(getVolumeIcon(0.67, false), "volume_up");
 assert.strictEqual(getVolumeIcon(1, false), "volume_up");
 assert.strictEqual(getVolumeIcon(1, true), "no_sound");'
 }
