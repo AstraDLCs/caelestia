@@ -77,7 +77,7 @@ Item {
             return 0;
         if (root.fixedLabelWidth)
             return Math.max(20, root.labelWidth);
-        return Math.min(Math.max(20, root.maxLabelWidth), Math.ceil(labelMetrics.width));
+        return Math.min(Math.max(20, root.maxLabelWidth), Math.ceil(Math.max(labelMetrics.advanceWidth, labelMetrics.width)) + 1);
     }
 
     readonly property real baseWidth: (root.isHorizontal && root.hasLabel)
