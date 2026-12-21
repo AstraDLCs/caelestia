@@ -82,9 +82,13 @@ Item {
             return Math.max(20, root.labelWidth);
         return Math.min(Math.max(20, root.maxLabelWidth), Math.ceil(Math.max(labelMetrics.advanceWidth, labelMetrics.width)) + 1);
     }
+    property real displayedLabelWidth: root.calculatedLabelWidth
+    readonly property real labelExtraWidth: root.displayedLabelWidth > 0
+        ? (root.displayedLabelWidth + (Tokens.spacing.small + Tokens.padding.small) * Math.min(1, root.displayedLabelWidth / 20))
+        : 0
 
-    readonly property real baseWidth: (root.isHorizontal && root.hasLabel)
-        ? (root.itemSize + Tokens.spacing.small + root.calculatedLabelWidth + Tokens.padding.small)
+    readonly property real baseWidth: root.isHorizontal
+        ? (root.itemSize + root.labelExtraWidth)
         : root.itemSize
     readonly property real baseHeight: root.itemSize
     property real currentScale: root.magnificationScale
@@ -225,6 +229,12 @@ Item {
     ]
 
     Behavior on currentScale {
+        Anim {
+            type: Anim.FastSpatial
+        }
+    }
+
+    Behavior on displayedLabelWidth {
         Anim {
             type: Anim.FastSpatial
         }
@@ -462,11 +472,11 @@ Item {
         Text {
             id: labelTextItem
 
-            visible: root.hasLabel && root.isHorizontal
+            visible: root.isHorizontal && root.displayedLabelWidth > 1
             anchors.left: iconContainer.right
             anchors.leftMargin: Math.round(Tokens.spacing.small * root.currentScale)
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.round(root.calculatedLabelWidth * root.currentScale)
+            width: Math.round(root.displayedLabelWidth * root.currentScale)
             text: root.labelText
             textFormat: Text.PlainText
             elide: Text.ElideRight
