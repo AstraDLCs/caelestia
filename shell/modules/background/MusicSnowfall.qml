@@ -16,7 +16,10 @@ Item {
         && !Kwin.windowHidesDesktopWidgets(root.screen ? root.screen.name : "", false)
     readonly property var values: Audio.cava?.values ?? []
     readonly property real bass: values.length > 3 ? Math.min(1, Math.max(0, (values[0] + values[1] + values[2] + values[3]) / 4)) : 0
+    readonly property url snowflakeSource: Quickshell.shellPath("assets/snowflake-soft.png")
+    readonly property real twoPi: Math.PI * 2
     property real phase: 0
+    property double lastTickMs: 0
 
     visible: running
 
@@ -25,12 +28,20 @@ Item {
         sourceComponent: ServiceRef { service: Audio.cava }
     }
 
-    NumberAnimation on phase {
-        from: 0
-        to: 1
-        duration: 30000
-        loops: Animation.Infinite
+    Timer {
+        interval: 33
+        repeat: true
         running: root.running && Tokens.anim.enabled
+        onRunningChanged: {
+            if (running)
+                root.lastTickMs = Date.now();
+        }
+        onTriggered: {
+            const now = Date.now();
+            const dt = root.lastTickMs > 0 ? Math.min(200, Math.max(0, now - root.lastTickMs)) : 0;
+            root.lastTickMs = now;
+            root.phase = (root.phase + dt / 30000) % 1;
+        }
     }
 
     Repeater {
@@ -40,14 +51,17 @@ Item {
             required property int index
             readonly property real xSeed: (index * 0.61803398875 + 0.09) % 1
             readonly property real ySeed: (index * 0.75487766625) % 1
+            readonly property real baseSize: 11 + (index % 3) * 1.2
             readonly property real travel: (root.phase * (index % 3 === 0 ? 2 : 1) + ySeed) % 1
             readonly property real pulse: root.bass * (0.45 + (index % 4) * 0.16)
 
-            source: Quickshell.shellPath("assets/snowflake-soft.png")
-            width: 11 + (index % 3) * 1.2 + pulse * 2
-            height: width
+            source: root.snowflakeSource
+            sourceSize: Qt.size(32, 32)
+            width: baseSize
+            height: baseSize
+            scale: 1 + (pulse * 2) / baseSize
             smooth: true
-            x: xSeed * root.width + Math.sin(root.phase * Math.PI * 2 + index * 2.4) * 10 - width / 2
+            x: xSeed * root.width + Math.sin(root.phase * root.twoPi + index * 2.4) * 10 - baseSize / 2
             y: travel * (root.height + 24) - 12
             opacity: (0.7 + pulse * 0.25) * Math.min(1, travel * 10, (1 - travel) * 10)
         }
