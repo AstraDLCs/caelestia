@@ -306,7 +306,7 @@ test_a_card_edge_is_always_visible() {
     # The edge of a card that has a background must be drawn above whatever a plugin
     # paints, but a widget whose type is frameless never had one and gains nothing from
     # being outlined when the outlines option is off.
-    assert_file_contains "$BIG" '? (root.widgetEditMode ? 3 : 2) : (root.frameless ? 0 : 1)' "only a card that has a background carries an edge"
+    assert_file_contains "$BIG" '? (root.widgetEditMode ? 3 : 2) : ((root.frameless || !!root.controller.glass) ? 0 : 1)' "only a card that has a fallback background carries an overlay edge (liquid glass draws its own rim)"
     assert_file_contains "$BIG" 'Qt.alpha(Colours.palette.m3onSurface, 0.22)' "and it is one colour, not a per-kind brightness"
     assert_file_not_contains "$BIG" 'root.frameless ? 0.42 : 0.22' "a frameless widget must not be outlined behind the option's back"
     # Selection brightens the edge: the card being edited must not be the faintest.
@@ -318,7 +318,7 @@ test_a_card_edge_is_always_visible() {
 test_a_card_with_no_background_draws_no_border() {
     assert_file_contains "$BIG" 'readonly property bool backgroundOff: !isGroup && (config.background === false || config.frameless === true)' "the user's toggle must be told apart from the type's own look"
     assert_file_contains "$BIG" 'readonly property bool frameless: !isGroup && (info.frameless === true || root.backgroundOff)' "a turned-off background is still frameless"
-    assert_file_contains "$BIG" '(root.frameless ? 0 : 1)' "and a card with no background draws no edge of its own"
+    assert_file_contains "$BIG" '((root.frameless || !!root.controller.glass) ? 0 : 1)' "and a card with no background or with liquid glass draws no overlay edge of its own"
     assert_file_contains "$BIG" 'readonly property bool frameless: !isGroup && (info.frameless === true || root.backgroundOff)' "a frameless type and a turned-off background both count"
 }
 
