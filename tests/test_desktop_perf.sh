@@ -167,6 +167,10 @@ test_music_snowfall_uses_snow_shader_and_honors_visibility_setting() {
         "SnowShader must hide itself once faded out"
     assert_contains "$shader_src" 'active: (root.active || root.opacity > 0) && root.width > 0 && root.height > 0' \
         "SnowShader must unload its shader host after fading out"
+    assert_contains "$shader_src" 'running: (root.active || root.opacity > 0) && Tokens.anim.enabled' \
+        "SnowShader must stop its infinite animation when animations are disabled"
+    assert_contains "$BG_SRC" 'z: 9' \
+        "Background must layer MusicSnowfall above desktop icons (z: 9)"
 }
 
 test_desktop_widget_activity_follows_the_setting_and_overlays() {
