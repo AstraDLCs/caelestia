@@ -1,8 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Shapes
-import Quickshell
 import Caelestia.Config
 import Caelestia.Services
 import qs.components
@@ -22,65 +20,53 @@ Item {
 
     readonly property real centerX: width / 2
     readonly property real centerY: height / 2
+    readonly property bool roundCaps: root.Tokens.rounding.scale !== 0
+    readonly property var cavaValues: Audio.cava?.values ?? []
 
     ServiceRef {
         service: root.active ? Audio.cava : null
     }
 
-    Shape {
-        anchors.fill: parent
-        asynchronous: true
-        preferredRendererType: Shape.CurveRenderer
-        data: bars.instances
-    }
+    Repeater {
+        model: root.visible ? Math.max(0, root.barCount) : 0
 
-    Variants {
-        id: bars
-
-        model: root.visible ? Array.from({
-            length: root.barCount
-        }, (_, i) => i) : []
-
-        ShapePath {
+        Rectangle {
             id: bar
 
-            required property int modelData
+            required property int index
 
             readonly property real value: {
-                const values = Audio.cava?.values ?? [];
+                const values = root.cavaValues;
                 if (values.length === 0)
                     return 1e-2;
-                const idx = Math.floor(modelData * values.length / root.barCount);
+                const idx = Math.floor(index * values.length / Math.max(1, root.barCount));
                 return Math.max(1e-2, Math.min(1, values[idx] ?? 0));
             }
-            readonly property real angle: modelData * 2 * Math.PI / root.barCount
-            readonly property real dist: shapeEdgeDist + value * root.maxMagnitude
-            readonly property real shapeEdgeDist: {
+            readonly property real angleDeg: index * 360 / Math.max(1, root.barCount)
+            readonly property real innerDist: {
                 if (root.shape) {
                     root.shape.rotation;
-                    return root.shape.distanceAtAngle(modelData * 360 / root.barCount + 90) + root.spacing + strokeWidth / 2;
+                    return root.shape.distanceAtAngle(angleDeg + 90) + root.spacing;
                 }
-                return root.baseRadius + strokeWidth / 2;
-            }
-            readonly property real cos: Math.cos(angle)
-            readonly property real sin: Math.sin(angle)
-
-            asynchronous: true
-            capStyle: root.Tokens.rounding.scale === 0 ? ShapePath.SquareCap : ShapePath.RoundCap
-            strokeWidth: root.strokeWidth
-            strokeColor: root.barColor
-
-            startX: root.centerX + shapeEdgeDist * cos
-            startY: root.centerY + shapeEdgeDist * sin
-
-            PathLine {
-                x: root.centerX + bar.dist * bar.cos
-                y: root.centerY + bar.dist * bar.sin
+                return root.baseRadius;
             }
 
-            Behavior on strokeColor {
-                CAnim {}
+            x: root.centerX + bar.innerDist
+            y: root.centerY - root.strokeWidth / 2
+            width: bar.value * root.maxMagnitude + root.strokeWidth
+            height: root.strokeWidth
+            radius: root.roundCaps ? height / 2 : 0
+            color: root.barColor
+            antialiasing: true
+            transform: Rotation {
+                origin.x: -bar.innerDist
+                origin.y: root.strokeWidth / 2
+                angle: bar.angleDeg
             }
         }
+    }
+
+    Behavior on barColor {
+        CAnim {}
     }
 }
