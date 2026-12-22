@@ -2,12 +2,17 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Caelestia
 import qs.components
 import qs.services
+import qs.utils
 
 Singleton {
+    id: root
+
     property ShellRoot shellRoot
+    property int faceRevision: 0
 
     function anySidebarOpen(): bool {
         return states.instances.some(s => s.sidebar);
@@ -41,6 +46,16 @@ Singleton {
             if (Kwin.monitorFor(c.modelData) === mon)
                 return c;
         return null;
+    }
+
+    FileView {
+        id: faceWatch
+
+        path: `${Paths.home}/.face`
+        watchChanges: true
+        preload: false
+        printErrors: false
+        onFileChanged: root.faceRevision++
     }
 
     Variants {

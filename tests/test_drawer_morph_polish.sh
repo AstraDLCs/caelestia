@@ -11,6 +11,9 @@ LAUNCHER_CONTENT="$REPO_ROOT/shell/modules/launcher/Content.qml"
 PANELS="$REPO_ROOT/shell/modules/drawers/Panels.qml"
 CONTENT_WINDOW="$REPO_ROOT/shell/modules/drawers/ContentWindow.qml"
 BLOB_FRAG="$REPO_ROOT/shell/plugin/src/Caelestia/Blobs/shaders/blob.frag"
+CACHING_IMAGE="$REPO_ROOT/shell/components/images/CachingImage.qml"
+SHELL_STATE="$REPO_ROOT/shell/services/ShellState.qml"
+DASH_USER="$REPO_ROOT/shell/modules/dashboard/dash/User.qml"
 
 test_launcher_collapses_to_bottom_and_handles_os_logo() {
     local wrapper panels
@@ -107,6 +110,39 @@ test_blob_shader_preserves_full_fillet_flare() {
         "blob.frag must preserve full smoothFactor fillet blending against the frame"
     assert_not_contains "$frag" 'kArr' \
         "blob.frag must not clamp per-rect blend radius and flatten closing fillets"
+}
+
+test_avatar_face_revision_reloads_cleanly() {
+    local caching_image shell_state dash_user launcher_content
+    caching_image="$(cat "$CACHING_IMAGE")"
+    shell_state="$(cat "$SHELL_STATE")"
+    dash_user="$(cat "$DASH_USER")"
+    launcher_content="$(cat "$LAUNCHER_CONTENT")"
+
+    assert_contains "$caching_image" 'if (!root._ready || root.path === "")' \
+        "CachingImage must skip revision reload before completion or when path is empty"
+    assert_contains "$caching_image" 'if (root)' \
+        "CachingImage must guard root inside Qt.callLater"
+    assert_contains "$caching_image" 'source: root._reloading ? "" : IUtils.urlForPath(path, fillMode)' \
+        "CachingImage must toggle source through empty string to bypass image provider cache"
+
+    assert_contains "$shell_state" 'preload: false' \
+        "faceWatch must not load binary ~/.face bytes into memory"
+    assert_contains "$shell_state" 'watchChanges: true' \
+        "faceWatch must watch ~/.face changes"
+    assert_not_contains "$shell_state" 'blockLoading: true' \
+        "faceWatch must not block the GUI thread"
+    assert_not_contains "$shell_state" 'faceWatch.reload()' \
+        "faceWatch must not reload binary ~/.face contents on change"
+
+    assert_contains "$dash_user" 'cache: false' \
+        "dashboard avatar must disable QQuickPixmapCache so source toggle refetches"
+    assert_contains "$dash_user" 'revision: ShellState.faceRevision' \
+        "dashboard avatar must bind revision to ShellState.faceRevision"
+    assert_contains "$launcher_content" 'cache: false' \
+        "launcher avatar must disable QQuickPixmapCache so source toggle refetches"
+    assert_contains "$launcher_content" 'revision: Style.avatarPath !== "" ? 0 : ShellState.faceRevision' \
+        "launcher avatar must bind revision only when showing ~/.face"
 }
 
 run_tests

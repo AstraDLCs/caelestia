@@ -102,7 +102,9 @@ Item {
                 id: pfp
 
                 anchors.fill: parent
+                cache: false
                 path: `${Paths.home}/.face`
+                revision: ShellState.faceRevision
             }
 
             StyledRect {

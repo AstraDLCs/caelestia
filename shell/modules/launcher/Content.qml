@@ -191,7 +191,9 @@ Item {
                     id: face
 
                     anchors.fill: parent
+                    cache: false
                     path: (avatar.visible && root.visible) ? (Style.avatarPath !== "" ? Style.avatarPath : `${Paths.home}/.face`) : ""
+                    revision: Style.avatarPath !== "" ? 0 : ShellState.faceRevision
                 }
 
                 Loader {
