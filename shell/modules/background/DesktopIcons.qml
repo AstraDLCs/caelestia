@@ -112,6 +112,7 @@ Item {
     property string dragAnchor: ""
     property point dragHotSpot
     property var previewPositions: null
+    property var fittedPositions: null
     property var dropCells: []
     property string mergeKey: ""
     // The drop plan the preview was last built for. Drag moves arrive for
@@ -137,7 +138,7 @@ Item {
     readonly property bool renameActive: renamingDelegate !== null
     readonly property bool hasSelection: Object.keys(selection).length > 0
     readonly property bool needsKeyboard: hasSelection || openGroupId !== "" || noteFocused
-    readonly property var displayPositions: previewPositions ?? DesktopLayout.positions
+    readonly property var displayPositions: previewPositions ?? fittedPositions ?? DesktopLayout.positions
     readonly property var spans: {
         const out = {};
         for (const id in DesktopLayout.groups) {
@@ -271,7 +272,7 @@ Item {
     }
 
     function cellOccupant(col: int, row: int, exclude: var): string {
-        return Engine.occupantAt(contextPositionsTopLevel(), col, row, exclude, spans);
+        return Engine.occupantAt(visiblePositionsTopLevel(), col, row, exclude, spans);
     }
 
     function registerFile(entry: var): void {
@@ -509,13 +510,23 @@ Item {
         if (!DesktopLayout.loaded || !gridReady)
             return;
         const current = contextPositionsTopLevel();
-        const next = DesktopLayout.autoArrange ? arranged(current, []) : Engine.fitIntoGrid(current, cols, rows, spans);
+        const next = DesktopLayout.autoArrange
+            ? arranged(current, [])
+            : Engine.fitIntoGrid(current, cols, rows, spans, lockedKeys());
         for (const k in next) {
             if (next[k])
                 next[k] = Object.assign({}, next[k], { screen: screenData.name });
         }
-        if (!samePositions(next, current))
-            DesktopLayout.setPositions(Object.assign({}, DesktopLayout.positions, next));
+        fittedPositions = samePositions(next, current) ? null : next;
+    }
+
+    function visiblePositionsTopLevel(): var {
+        const src = fittedPositions ?? DesktopLayout.positions;
+        const out = {};
+        for (const key of topLevelKeys())
+            if (src[key])
+                out[key] = src[key];
+        return out;
     }
 
     function contextPositionsTopLevel(): var {
@@ -1776,8 +1787,15 @@ Item {
             Qt.callLater(root.syncEntries);
         }
 
+        function onPositionsChanged(): void {
+            if (root.fittedPositions !== null)
+                root.refit();
+        }
+
         function onWidgetsChanged(): void {
             Qt.callLater(root.syncEntries);
+            if (root.fittedPositions !== null)
+                Qt.callLater(root.refit);
         }
 
         function onScreenAssignmentsChanged(): void {
@@ -1785,8 +1803,21 @@ Item {
         }
 
         function onAutoArrangeChanged(): void {
-            if (DesktopLayout.autoArrange)
+            if (DesktopLayout.autoArrange) {
+                if (!DesktopLayout.loaded || !gridReady)
+                    return;
+                const current = contextPositionsTopLevel();
+                const next = root.arranged(current, []);
+                for (const k in next) {
+                    if (next[k])
+                        next[k] = Object.assign({}, next[k], { screen: root.screenData.name });
+                }
+                root.fittedPositions = null;
+                if (!root.samePositions(next, current))
+                    DesktopLayout.setPositions(Object.assign({}, DesktopLayout.positions, next));
+            } else {
                 root.refit();
+            }
         }
 
         function onPasteRequested(screenName: string, x: real, y: real): void {
@@ -1934,7 +1965,7 @@ wl-paste --no-newline --type text/uri-list`]
                 if (!active)
                     return;
                 const r = bandArea.bandRect;
-                const hit = Engine.keysInRect(root.contextPositionsTopLevel(), Qt.rect(r.x - gridItem.x, r.y - gridItem.y, r.width, r.height), root.cellWidth, root.cellHeight, bandArea.bandPadding, root.spans);
+                const hit = Engine.keysInRect(root.visiblePositionsTopLevel(), Qt.rect(r.x - gridItem.x, r.y - gridItem.y, r.width, r.height), root.cellWidth, root.cellHeight, bandArea.bandPadding, root.spans);
                 const next = Object.assign({}, bandArea.base);
                 for (const k of hit)
                     if (root.iconsEnabled || root.isWidgetKey(k))

@@ -271,4 +271,49 @@ for (const [w, h, s] of [[1695, 1130, 64], [2560, 1440, 64], [3440, 1440, 64], [
 }
 '
 }
+test_refit_keeps_saved_positions_and_preserves_locked_widgets() {
+    local refit_body
+    refit_body="$(function_body "$ICONS" refit)"
+    assert_not_contains "$refit_body" 'DesktopLayout.setPositions' \
+        "refit must not destructively overwrite saved DesktopLayout.positions on resolution change"
+    assert_contains "$refit_body" 'Engine.fitIntoGrid(current, cols, rows, spans, lockedKeys())' \
+        "refit must pass lockedKeys() so locked widgets are preserved"
+    assert_contains "$refit_body" 'fittedPositions = samePositions(next, current) ? null : next;' \
+        "refit must store temporary fits separately and clear them when returning to the original grid"
+    assert_contains "$ICONS_SRC" 'readonly property var displayPositions: previewPositions ?? fittedPositions ?? DesktopLayout.positions' \
+        "displayPositions must fall back from previewPositions to fittedPositions to canonical DesktopLayout.positions"
+    assert_contains "$ICONS_SRC" 'Engine.occupantAt(visiblePositionsTopLevel()' \
+        "cellOccupant must hit-test fitted visual positions when active"
+    assert_contains "$ICONS_SRC" 'Engine.keysInRect(root.visiblePositionsTopLevel()' \
+        "marquee selection must hit-test fitted visual positions when active"
+    assert_contains "$ENGINE_SRC" 'markRect(occ, clampToGrid(p, cols, rows, s), s, key);' \
+        "out-of-bounds locked widgets must reserve their clamped visible cells in keepAndPlace"
+
+    have_node || { skip_test "node is not installed"; return 0; }
+    check_engine_js "fitIntoGrid must keep locked widgets at their saved positions and restore cleanly" '
+const positions = {
+    "w/locked_in": { col: 6, row: 1 },
+    "w/locked_out": { col: 18, row: 0 },
+    "f/free": { col: 15, row: 0 }
+};
+const spans = {
+    "w/locked_in": { w: 2, h: 2 },
+    "w/locked_out": { w: 2, h: 2 },
+    "f/free": { w: 1, h: 1 }
+};
+const fitted = Engine.fitIntoGrid(positions, 10, 6, spans, ["w/locked_in", "w/locked_out"]);
+assert.strictEqual(fitted["w/locked_in"].col, 6, "in-bounds locked widget must not move");
+assert.strictEqual(fitted["w/locked_in"].row, 1, "in-bounds locked widget must not move");
+assert.strictEqual(fitted["w/locked_out"].col, 18, "out-of-bounds locked widget keeps its saved col");
+assert.strictEqual(fitted["w/locked_out"].row, 0, "out-of-bounds locked widget keeps its saved row");
+assert.ok(Engine.inGrid(fitted["f/free"], 10, 6, { w: 1, h: 1 }), "unlocked item fits inside smaller grid");
+const fp = fitted["f/free"];
+assert.ok(!(fp.col >= 8 && fp.col <= 9 && fp.row >= 0 && fp.row <= 1),
+    "unlocked item must not overlap clamped out-of-bounds locked widget at (8,0,2x2)");
+const restored = Engine.fitIntoGrid(positions, 20, 10, spans, ["w/locked_in", "w/locked_out"]);
+assert.deepStrictEqual(restored["w/locked_in"], { col: 6, row: 1 });
+assert.deepStrictEqual(restored["w/locked_out"], { col: 18, row: 0 });
+assert.deepStrictEqual(restored["f/free"], { col: 15, row: 0 });'
+}
+
 run_tests
