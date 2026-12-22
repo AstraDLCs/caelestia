@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Caelestia
 import Caelestia.Config
+import Caelestia.Services
 import qs.components
 import qs.components.filedialog
 import qs.utils
@@ -15,15 +16,13 @@ Item {
     required property ScreenState screenState
     property ShellScreen screen: null
     property var panels: null
+    property int _pendingAvatarRequestId: 0
     readonly property FileDialog facePicker: FileDialog {
         title: qsTr("Select a profile picture")
         filterLabel: qsTr("Image files")
         filters: Images.validImageExtensions
         onAccepted: path => {
-            if (CUtils.copyFile(Qt.resolvedUrl(path), Qt.resolvedUrl(`${Paths.home}/.face`)))
-                Quickshell.execDetached(["notify-send", "-a", "caelestia-shell", "-u", "low", "-h", `STRING:image-path:${path}`, qsTr("Profile picture changed"), qsTr("Profile picture changed to %1").arg(Paths.shortenHome(path))]);
-            else
-                Quickshell.execDetached(["notify-send", "-a", "caelestia-shell", "-u", "critical", qsTr("Unable to change profile picture"), qsTr("Failed to change profile picture to %1").arg(Paths.shortenHome(path))]);
+            root._pendingAvatarRequestId = UserAvatar.setAvatar(path);
         }
     }
     readonly property real nonAnimHeight: (content.item as Content)?.nonAnimHeight ?? 0
@@ -53,6 +52,20 @@ Item {
     implicitHeight: content.implicitHeight
     implicitWidth: content.implicitWidth || 854
     opacity: 1 - offsetScale
+
+    Connections {
+        function onAvatarUpdateFinished(requestId: int, success: bool, sourcePath: string): void {
+            if (requestId === 0 || requestId !== root._pendingAvatarRequestId)
+                return;
+            root._pendingAvatarRequestId = 0;
+            if (success)
+                Quickshell.execDetached(["notify-send", "-a", "caelestia-shell", "-u", "low", "-h", `STRING:image-path:${sourcePath}`, qsTr("Profile picture changed"), qsTr("Profile picture changed to %1").arg(Paths.shortenHome(sourcePath))]);
+            else
+                Quickshell.execDetached(["notify-send", "-a", "caelestia-shell", "-u", "critical", qsTr("Unable to change profile picture"), qsTr("Failed to change profile picture to %1").arg(Paths.shortenHome(sourcePath))]);
+        }
+
+        target: UserAvatar
+    }
 
     Timer {
         running: Config.dashboard.enabled && !root.keepAlive

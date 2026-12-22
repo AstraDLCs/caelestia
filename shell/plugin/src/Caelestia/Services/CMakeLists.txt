@@ -125,6 +125,8 @@ qml_module(caelestia-services
         NmQt.hpp
         HotspotController.cpp
         HotspotController.hpp
+        useravatar.cpp
+        useravatar.hpp
     LIBRARIES
         Qt::Concurrent
         Qt::DBus
@@ -215,4 +217,12 @@ if(CAELESTIA_BUILD_WINDOW_ROUNDING_TESTS)
     target_link_libraries(caelestia-window-rounding-test PRIVATE caelestia-services KF6::ConfigCore KF6::ConfigGui Qt6::Gui Qt6::Test Qt6::Qml caelestia-cxx-flags)
     add_test(NAME window-rounding-bridge COMMAND caelestia-window-rounding-test)
     set_tests_properties(window-rounding-bridge PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()
+
+if(CAELESTIA_BUILD_USERAVATAR_TESTS)
+    qt_add_executable(caelestia-useravatar-test ../../../tests/useravatar-test.cpp)
+    target_include_directories(caelestia-useravatar-test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(caelestia-useravatar-test PRIVATE caelestia-services Qt6::Test Qt6::Qml caelestia-cxx-flags)
+    add_test(NAME user-avatar COMMAND caelestia-useravatar-test)
+    set_tests_properties(user-avatar PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
