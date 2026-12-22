@@ -87,6 +87,8 @@ Item {
     implicitWidth: root._isSidebarOpen ? Math.max(300 * root.scaleOffset, Visibilities.sidebarWidthFor(Tokens.sizes.sidebar.width) * root.scaleOffset - Tokens.padding.extraLargeIncreased) : Tokens.sizes.bar.batteryWidth * root.widthScale * root.scaleOffset
     implicitHeight: mainCol.implicitHeight
 
+    Component.onCompleted: ChargeLimit.refresh()
+
     Behavior on animPerc {
         Anim {}
     }
@@ -392,6 +394,25 @@ Item {
                 profile: PowerProfile.Performance
                 icon: "rocket_launch"
             }
+        }
+
+        PopoutToggleRow {
+            visible: ChargeLimit.supported
+            scaleOffset: root.scaleOffset
+            fontScale: root.fontScale
+            label: ChargeLimit.level > 0 ? qsTr("Limit charge to %1%").arg(ChargeLimit.level) : qsTr("Limit charge")
+            checked: ChargeLimit.enabled
+            toggle.enabled: !ChargeLimit.busy
+            toggle.onToggled: ChargeLimit.setEnabled(checked)
+        }
+
+        StyledText {
+            Layout.fillWidth: true
+            visible: ChargeLimit.supported && text !== ""
+            text: ChargeLimit.error
+            color: Colours.palette.m3error
+            wrapMode: Text.WordWrap
+            font.pointSize: Tokens.font.body.small.pointSize * root.fontScale
         }
     }
 

@@ -64,6 +64,14 @@ Singleton {
         return !isNaN(value) && value > 0 && value < 100 ? value : 0;
     }
 
+    /// Reads the limit again and waits for it, so the caller sees the new value on return.
+    function reloadChargeLimit(): void {
+        for (const file of [chargeControlEndFile, chargeStopFile]) {
+            file.reload();
+            file.waitForJob();
+        }
+    }
+
     function chargeLimitReached(percentage: real, limit: int): bool {
         return limit > 0 && percentage < 1 && Math.round(percentage * 100) >= limit;
     }
