@@ -8,10 +8,13 @@ layout(std140, binding = 0) uniform buf {
     float qt_Opacity;
     float time;
     vec2 resolution;
-    float bass;
     float baseSpeed;
     float windSpeed;
     float density;
+    float sizeScale;
+    float opacityScale;
+    float edgeSoftness;
+    vec4 tint;
 };
 
 vec3 hash32(vec2 p) {
@@ -26,27 +29,29 @@ float snowLayer(vec2 px, float cell, float speed, float wind, float seed, float 
     vec2 local = fract(shifted / cell) * cell - cell * 0.5;
 
     vec3 h = hash32(cellId + vec2(seed, seed * 1.7));
-    float alive = density > 0.001 ? 1.0 - smoothstep(density - 0.18, density, h.z) : 0.0;
+    float alive = density > 0.001 ? 1.0 - smoothstep(density - 0.06, density + 0.06, h.z) : 0.0;
     if (alive <= 0.001)
         return 0.0;
 
-    float maxJitter = max(0.0, cell * 0.5 - radius - 14.0);
-    vec2 sway = vec2(sin(time * (0.9 + h.x * 0.8) + h.y * 6.2831853) * 12.0, 0.0);
+    float maxRadius = radius * 1.2;
+    float maxJitter = max(0.0, cell * 0.5 - maxRadius - 10.5);
+    vec2 sway = vec2(sin(time * (0.9 + h.x * 0.8) + h.y * 6.2831853) * 10.0, 0.0);
     vec2 center = (h.xy - 0.5) * 2.0 * maxJitter + sway;
 
     float r = radius * (0.72 + h.z * 0.48);
     float d = length(local - center);
-    float flake = 1.0 - smoothstep(r * 0.15, r, d);
-    return flake * alive;
+    float edgeStart = mix(0.72, 0.15, clamp(edgeSoftness, 0.0, 1.0));
+    return (1.0 - smoothstep(r * edgeStart, r, d)) * alive;
 }
 
 void main() {
     vec2 px = qt_TexCoord0 * max(resolution, vec2(1.0));
-    float sizeScale = mix(0.85, 1.35, clamp(bass, 0.0, 1.0));
+    float s = max(0.1, sizeScale);
 
-    float back = snowLayer(px, 220.0, baseSpeed * 0.75, windSpeed * 0.65, 11.3, 9.0 * sizeScale) * 0.72;
-    float front = snowLayer(px, 280.0, baseSpeed, windSpeed, 47.9, 11.0 * sizeScale);
-    float alpha = clamp(back + front, 0.0, 1.0) * (0.62 + 0.38 * clamp(bass, 0.0, 1.0)) * qt_Opacity;
+    float back = snowLayer(px, 110.0, baseSpeed * 0.75, windSpeed * 0.55, 11.3, 4.8 * s) * mix(0.7, 0.55, clamp(edgeSoftness, 0.0, 1.0));
+    float mid = snowLayer(px, 140.0, baseSpeed, windSpeed * 0.8, 29.7, 6.4 * s) * mix(0.85, 0.78, clamp(edgeSoftness, 0.0, 1.0));
+    float front = snowLayer(px, 180.0, baseSpeed * 1.25, windSpeed, 47.9, 8.6 * s);
 
-    fragColor = vec4(alpha);
+    float alpha = clamp(back + mid + front, 0.0, 1.0) * clamp(opacityScale, 0.0, 1.0) * tint.a * qt_Opacity;
+    fragColor = vec4(tint.rgb * alpha, alpha);
 }
