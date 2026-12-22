@@ -40,7 +40,7 @@ Item {
                 to: 3600
                 duration: 3600000
                 loops: Animation.Infinite
-                running: (root.active || root.opacity > 0) && shaderHost.visible
+                running: root.active || root.opacity > 0
             }
 
             ShaderEffect {
