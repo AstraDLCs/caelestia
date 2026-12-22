@@ -10,7 +10,10 @@
 #include <qfile.h>
 #include <qfileinfo.h>
 #include <qfilesystemwatcher.h>
+#include <qimage.h>
+#include <qimagereader.h>
 #include <qloggingcategory.h>
+#include <qstandardpaths.h>
 #include <qtemporaryfile.h>
 #include <qtimer.h>
 #include <qurl.h>
@@ -19,6 +22,7 @@
 #include <unistd.h>
 
 #include <cstdio>
+#include <memory>
 #include <utility>
 
 namespace caelestia::services {
@@ -32,6 +36,9 @@ constexpr auto kAccountsUserInterface = "org.freedesktop.Accounts.User";
 constexpr auto kPropertiesInterface = "org.freedesktop.DBus.Properties";
 constexpr int kRefreshDebounceMs = 50;
 constexpr qint64 kCopyBufferBytes = 65536;
+constexpr qint64 kMaxAccountsIconBytes = 1024LL * 1024LL;
+constexpr int kAccountsIconMaxDim = 512;
+constexpr int kFallbackJpegQuality = 90;
 constexpr mode_t kFaceFileMode = 0644;
 
 bool isReadableFile(const QString& filePath) {
@@ -39,6 +46,24 @@ bool isReadableFile(const QString& filePath) {
         return false;
     const QFileInfo info(filePath);
     return info.exists() && info.isFile() && info.isReadable();
+}
+
+using FileStamp = UserAvatar::FileStamp;
+using SymlinkPolicy = UserAvatar::SymlinkPolicy;
+using TimestampPolicy = UserAvatar::TimestampPolicy;
+
+FileStamp fileStampFor(const QString& filePath) {
+    if (filePath.isEmpty())
+        return {};
+    struct stat st{};
+    if (::stat(QFile::encodeName(filePath).constData(), &st) != 0 || !S_ISREG(st.st_mode))
+        return {};
+    return {
+        .size = static_cast<qint64>(st.st_size),
+        .mtimeSec = static_cast<qint64>(st.st_mtim.tv_sec),
+        .mtimeNsec = static_cast<qint64>(st.st_mtim.tv_nsec),
+        .inode = static_cast<quint64>(st.st_ino),
+    };
 }
 
 QString toLocalPath(const QString& source) {
@@ -56,9 +81,47 @@ bool isSameFile(const QString& a, const QString& b) {
     return !canonA.isEmpty() && canonA == canonB;
 }
 
+bool isNewer(const FileStamp& a, const FileStamp& b) {
+    if (a.mtimeSec != b.mtimeSec)
+        return a.mtimeSec > b.mtimeSec;
+    return a.mtimeNsec > b.mtimeNsec;
+}
+
+bool stampDiffers(const FileStamp& a, const FileStamp& b) {
+    return a.size != b.size || a.mtimeSec != b.mtimeSec || a.mtimeNsec != b.mtimeNsec || a.inode != b.inode;
+}
+
+QString avatarTempDir() {
+    QString tempDir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+    if (tempDir.isEmpty())
+        tempDir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+    return tempDir;
+}
+
+bool saveScaledIcon(const QString& localPath, QTemporaryFile& tmp, const char* format, int quality = -1) {
+    if (!tmp.open())
+        return false;
+
+    QImageReader reader(localPath);
+    reader.setAutoTransform(true);
+    const QSize origSize = reader.size();
+    if (origSize.isValid() && (origSize.width() > kAccountsIconMaxDim || origSize.height() > kAccountsIconMaxDim))
+        reader.setScaledSize(origSize.scaled(kAccountsIconMaxDim, kAccountsIconMaxDim, Qt::KeepAspectRatio));
+
+    const QImage image = reader.read();
+    if (image.isNull())
+        return false;
+
+    if (!image.save(&tmp, format, quality) || tmp.size() > kMaxAccountsIconBytes || !tmp.flush())
+        return false;
+
+    (void)::fchmod(tmp.handle(), kFaceFileMode);
+    return true;
+}
+
 // Writes to a sibling temp file and renames over targetPath so POSIX rename(2)
 // replaces any symlink atomically instead of following it (unlike QSaveFile).
-bool copyFileAtomically(const QString& sourcePath, const QString& targetPath) {
+bool copyFileAtomically(const QString& sourcePath, const QString& targetPath, TimestampPolicy timestampPolicy) {
     QFile src(sourcePath);
     if (!src.open(QIODevice::ReadOnly)) {
         qCWarning(lcUserAvatar) << "Failed to open avatar source for reading:" << sourcePath << src.errorString();
@@ -104,6 +167,14 @@ bool copyFileAtomically(const QString& sourcePath, const QString& targetPath) {
     if (::fchmod(tmp.handle(), kFaceFileMode) != 0)
         qCWarning(lcUserAvatar) << "Failed setting permissions on temporary avatar file:" << tmpPath;
 
+    if (timestampPolicy == TimestampPolicy::Preserve) {
+        struct stat srcSt{};
+        if (::fstat(src.handle(), &srcSt) == 0) {
+            const struct timespec times[2] = { srcSt.st_atim, srcSt.st_mtim };
+            (void)::futimens(tmp.handle(), times);
+        }
+    }
+
     tmp.close();
 
     if (::rename(QFile::encodeName(tmpPath).constData(), QFile::encodeName(targetPath).constData()) != 0) {
@@ -116,7 +187,40 @@ bool copyFileAtomically(const QString& sourcePath, const QString& targetPath) {
 
 } // namespace
 
-bool UserAvatar::writeFaceFile(const QString& sourcePath, const QString& faceFile, bool allowReplaceSymlink) {
+// accounts-daemon rejects icons larger than 1 MiB, so downscale oversized picks
+// during decode into a temp file with a matching extension.
+QString UserAvatar::prepareAccountsIconPath(const QString& localPath, QString* outTempPath) {
+    if (QFileInfo(localPath).size() <= kMaxAccountsIconBytes)
+        return localPath;
+
+    const QString tempDir = avatarTempDir();
+    if (tempDir.isEmpty() || !QDir().mkpath(tempDir))
+        return localPath;
+
+    auto pngTmp = std::make_unique<QTemporaryFile>(tempDir + QStringLiteral("/caelestia-avatar-XXXXXX.png"));
+    pngTmp->setAutoRemove(false);
+    if (saveScaledIcon(localPath, *pngTmp, "PNG")) {
+        const QString path = pngTmp->fileName();
+        if (outTempPath)
+            *outTempPath = path;
+        return path;
+    }
+    QFile::remove(pngTmp->fileName());
+
+    auto jpgTmp = std::make_unique<QTemporaryFile>(tempDir + QStringLiteral("/caelestia-avatar-XXXXXX.jpg"));
+    jpgTmp->setAutoRemove(false);
+    if (saveScaledIcon(localPath, *jpgTmp, "JPEG", kFallbackJpegQuality)) {
+        const QString path = jpgTmp->fileName();
+        if (outTempPath)
+            *outTempPath = path;
+        return path;
+    }
+    QFile::remove(jpgTmp->fileName());
+    return localPath;
+}
+
+bool UserAvatar::writeFaceFile(
+    const QString& sourcePath, const QString& faceFile, SymlinkPolicy symlinkPolicy, TimestampPolicy timestampPolicy) {
     if (!isReadableFile(sourcePath))
         return false;
     if (isSameFile(sourcePath, faceFile))
@@ -124,11 +228,11 @@ bool UserAvatar::writeFaceFile(const QString& sourcePath, const QString& faceFil
 
     struct stat st{};
     if (::lstat(QFile::encodeName(faceFile).constData(), &st) == 0 && S_ISLNK(st.st_mode)) {
-        if (!allowReplaceSymlink)
+        if (symlinkPolicy == SymlinkPolicy::Preserve)
             return true;
     }
 
-    return copyFileAtomically(sourcePath, faceFile);
+    return copyFileAtomically(sourcePath, faceFile, timestampPolicy);
 }
 
 UserAvatar::UserAvatar(QObject* parent)
@@ -157,7 +261,10 @@ UserAvatar::UserAvatar(QString faceFile, QObject* parent)
     syncWatches();
 }
 
-UserAvatar::~UserAvatar() = default;
+UserAvatar::~UserAvatar() {
+    if (!m_inFlightTempIconPath.isEmpty())
+        QFile::remove(m_inFlightTempIconPath);
+}
 
 QString UserAvatar::path() const {
     return m_path;
@@ -187,22 +294,39 @@ void UserAvatar::fetchIconFileAsync(bool allowBump) {
         }
 
         const QString iconFile = reply.value().variant().toString().trimmed();
-        const bool sameAccountsPath = iconFile == m_accountsIconFile;
-        m_accountsIconFile = iconFile;
-        if (allowBump) {
-            if (sameAccountsPath && !m_accountsIconFile.isEmpty() && m_path == m_accountsIconFile)
-                m_activePathTouched = true;
-            m_refreshTimer->start();
-            return;
-        }
-        refreshState();
+        applyAccountsIcon(iconFile, allowBump);
     });
     // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks): the watcher is parented to this object.
+}
+
+void UserAvatar::applyAccountsIcon(QString iconFile, bool syncAndBump) {
+    const bool sameAccountsPath = iconFile == m_accountsIconFile;
+    const FileStamp stamp = fileStampFor(iconFile);
+    const bool changed = !sameAccountsPath || stampDiffers(stamp, m_accountsStamp);
+
+    m_accountsIconFile = std::move(iconFile);
+    m_accountsStamp = stamp;
+
+    if (syncAndBump) {
+        if (!changed)
+            return;
+        if (!m_accountsIconFile.isEmpty())
+            m_syncFaceFromAccounts = true;
+        if (sameAccountsPath && !m_accountsIconFile.isEmpty() && m_path == m_accountsIconFile)
+            m_activePathTouched = true;
+        m_refreshTimer->start();
+        return;
+    }
+    if (!m_accountsIconFile.isEmpty() && !isReadableFile(m_faceFile))
+        m_syncFaceFromAccounts = true;
+    refreshState();
 }
 
 void UserAvatar::onWatchedFileChanged(const QString& changedPath) {
     if (changedPath == m_path)
         m_activePathTouched = true;
+    if (changedPath == m_accountsIconFile && m_accountsIconFile != m_faceFile)
+        m_syncFaceFromAccounts = true;
     m_refreshTimer->start();
 }
 
@@ -213,12 +337,26 @@ void UserAvatar::onWatchedDirChanged() {
 
 void UserAvatar::refreshState() {
     const bool accountsReadable = isReadableFile(m_accountsIconFile);
+    const bool syncFace = m_syncFaceFromAccounts;
+    m_syncFaceFromAccounts = false;
+
+    if (syncFace && accountsReadable) {
+        m_accountsStamp = fileStampFor(m_accountsIconFile);
+        if (!writeFaceFile(m_accountsIconFile, m_faceFile, SymlinkPolicy::Preserve, TimestampPolicy::Preserve))
+            qCWarning(lcUserAvatar) << "Failed syncing AccountsService avatar to ~/.face";
+    }
+
     const bool faceReadable = isReadableFile(m_faceFile);
     QString nextPath;
-    if (accountsReadable)
+    if (accountsReadable && faceReadable) {
+        const bool preferFace = !isSameFile(m_accountsIconFile, m_faceFile) &&
+                                isNewer(fileStampFor(m_faceFile), fileStampFor(m_accountsIconFile));
+        nextPath = preferFace ? m_faceFile : m_accountsIconFile;
+    } else if (accountsReadable) {
         nextPath = m_accountsIconFile;
-    else if (faceReadable)
+    } else if (faceReadable) {
         nextPath = m_faceFile;
+    }
 
     const bool activeTouched = m_activePathTouched;
     m_activePathTouched = false;
@@ -281,26 +419,30 @@ int UserAvatar::setAvatar(const QString& source) {
     }
 
     m_setInFlight = true;
+    m_inFlightTempIconPath.clear();
+    const QString dbusIconPath = prepareAccountsIconPath(localPath, &m_inFlightTempIconPath);
     QDBusMessage msg = QDBusMessage::createMethodCall(QLatin1String(kAccountsService), m_userObjectPath,
         QLatin1String(kAccountsUserInterface), QStringLiteral("SetIconFile"));
-    msg << localPath;
+    msg << dbusIconPath;
 
     const QDBusPendingCall call = QDBusConnection::systemBus().asyncCall(msg);
     const auto* const watcher = new QDBusPendingCallWatcher(call, this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this,
         [this, requestId, source, localPath](QDBusPendingCallWatcher* w) {
             w->deleteLater();
+            if (!m_inFlightTempIconPath.isEmpty()) {
+                QFile::remove(m_inFlightTempIconPath);
+                m_inFlightTempIconPath.clear();
+            }
             const QDBusReply<void> reply = *w;
             if (reply.isValid()) {
-                if (!writeFaceFile(localPath, m_faceFile, false))
-                    qCWarning(lcUserAvatar) << "AccountsService updated, but failed syncing ~/.face";
                 fetchIconFileAsync(true);
                 finishSetAvatar(requestId, true, source);
                 return;
             }
 
             qCInfo(lcUserAvatar) << "SetIconFile failed, falling back to ~/.face:" << reply.error().message();
-            const bool ok = writeFaceFile(localPath, m_faceFile, true);
+            const bool ok = writeFaceFile(localPath, m_faceFile, SymlinkPolicy::Replace);
             if (ok && m_path == m_faceFile)
                 m_activePathTouched = true;
             m_refreshTimer->start();
