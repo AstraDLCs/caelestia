@@ -5368,7 +5368,7 @@
       <translation>Échec de l&apos;effacement de l&apos;historique du presse-papiers</translation>
     </message>
     <message>
-      <location line="+114"/>
+      <location line="+116"/>
       <source>Hello, %1</source>
       <translation>Bonjour, %1</translation>
     </message>
@@ -5780,7 +5780,7 @@
   <context>
     <name>CursorPage</name>
     <message>
-      <location filename="../modules/nexus/pages/wallandstyle/CursorPage.qml" line="+24"/>
+      <location filename="../modules/nexus/pages/wallandstyle/CursorPage.qml" line="+25"/>
       <source>Cursor</source>
       <translation type="unfinished"/>
     </message>
@@ -6574,7 +6574,7 @@
   <context>
     <name>DesktopIcons</name>
     <message>
-      <location filename="../modules/background/DesktopIcons.qml" line="+697"/>
+      <location filename="../modules/background/DesktopIcons.qml" line="+732"/>
       <location line="+3"/>
       <source>Group</source>
       <translation>Groupe</translation>
@@ -6608,7 +6608,7 @@
       <translation>Impossible de créer le fichier</translation>
     </message>
     <message>
-      <location line="+615"/>
+      <location line="+635"/>
       <source>%1 could not complete the request</source>
       <translation>%1 n&apos;a pas pu exécuter la requête</translation>
     </message>
@@ -25839,7 +25839,7 @@ La barre disparaît pendant son exécution : le bureau et le panneau de Plasma r
   <context>
     <name>User</name>
     <message>
-      <location filename="../modules/dashboard/dash/User.qml" line="+218"/>
+      <location filename="../modules/dashboard/dash/User.qml" line="+221"/>
       <source>Up %1</source>
       <translation type="unfinished"/>
     </message>
@@ -27807,7 +27807,7 @@ La barre disparaît pendant son exécution : le bureau et le panneau de Plasma r
   <context>
     <name>Wrapper</name>
     <message>
-      <location filename="../modules/dashboard/Wrapper.qml" line="+19"/>
+      <location filename="../modules/dashboard/Wrapper.qml" line="+21"/>
       <source>Select a profile picture</source>
       <translation>Sélectionnez une photo de profil</translation>
     </message>
@@ -27817,7 +27817,7 @@ La barre disparaît pendant son exécution : le bureau et le panneau de Plasma r
       <translation>Fichiers image</translation>
     </message>
     <message>
-      <location line="+4"/>
+      <location line="+40"/>
       <source>Profile picture changed</source>
       <translation>Photo de profil modifiée</translation>
     </message>
