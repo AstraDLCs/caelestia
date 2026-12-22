@@ -2,6 +2,7 @@
 #include "useravatar.hpp"
 
 #include <qdbusconnection.h>
+#include <qdbusextratypes.h>
 #include <qdbusmessage.h>
 #include <qdbuspendingcall.h>
 #include <qdbusreply.h>
@@ -17,14 +18,14 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#include <QDBusVariant>
 #include <cstdio>
-
-Q_LOGGING_CATEGORY(lcUserAvatar, "caelestia.services.useravatar", QtInfoMsg)
+#include <utility>
 
 namespace caelestia::services {
 
 namespace {
+
+Q_LOGGING_CATEGORY(lcUserAvatar, "caelestia.services.useravatar", QtInfoMsg)
 
 constexpr auto kAccountsService = "org.freedesktop.Accounts";
 constexpr auto kAccountsUserInterface = "org.freedesktop.Accounts.User";
@@ -138,9 +139,9 @@ UserAvatar::UserAvatar(QObject* parent)
     fetchIconFileAsync(false);
 }
 
-UserAvatar::UserAvatar(const QString& faceFile, QObject* parent)
+UserAvatar::UserAvatar(QString faceFile, QObject* parent)
     : QObject(parent)
-    , m_faceFile(faceFile)
+    , m_faceFile(std::move(faceFile))
     , m_watcher(new QFileSystemWatcher(this))
     , m_refreshTimer(new QTimer(this)) {
     m_refreshTimer->setSingleShot(true);
@@ -176,7 +177,7 @@ void UserAvatar::fetchIconFileAsync(bool allowBump) {
     msg << QLatin1String(kAccountsUserInterface) << QStringLiteral("IconFile");
 
     const QDBusPendingCall call = QDBusConnection::systemBus().asyncCall(msg);
-    auto* watcher = new QDBusPendingCallWatcher(call, this);
+    const auto* const watcher = new QDBusPendingCallWatcher(call, this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, allowBump](QDBusPendingCallWatcher* w) {
         w->deleteLater();
         const QDBusReply<QDBusVariant> reply = *w;
@@ -196,6 +197,7 @@ void UserAvatar::fetchIconFileAsync(bool allowBump) {
         }
         refreshState();
     });
+    // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks): the watcher is parented to this object.
 }
 
 void UserAvatar::onWatchedFileChanged(const QString& changedPath) {
@@ -212,7 +214,11 @@ void UserAvatar::onWatchedDirChanged() {
 void UserAvatar::refreshState() {
     const bool accountsReadable = isReadableFile(m_accountsIconFile);
     const bool faceReadable = isReadableFile(m_faceFile);
-    const QString nextPath = accountsReadable ? m_accountsIconFile : (faceReadable ? m_faceFile : QString());
+    QString nextPath;
+    if (accountsReadable)
+        nextPath = m_accountsIconFile;
+    else if (faceReadable)
+        nextPath = m_faceFile;
 
     const bool activeTouched = m_activePathTouched;
     m_activePathTouched = false;
@@ -220,7 +226,7 @@ void UserAvatar::refreshState() {
     syncWatches();
 
     if (nextPath != m_path) {
-        m_path = nextPath;
+        m_path = std::move(nextPath);
         emit pathChanged();
         return;
     }
@@ -280,7 +286,7 @@ int UserAvatar::setAvatar(const QString& source) {
     msg << localPath;
 
     const QDBusPendingCall call = QDBusConnection::systemBus().asyncCall(msg);
-    auto* watcher = new QDBusPendingCallWatcher(call, this);
+    const auto* const watcher = new QDBusPendingCallWatcher(call, this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this,
         [this, requestId, source, localPath](QDBusPendingCallWatcher* w) {
             w->deleteLater();
@@ -301,6 +307,7 @@ int UserAvatar::setAvatar(const QString& source) {
             finishSetAvatar(requestId, ok, source);
         });
     return requestId;
+    // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks): the watcher is parented to this object.
 }
 
 void UserAvatar::finishSetAvatar(int requestId, bool ok, const QString& source) {

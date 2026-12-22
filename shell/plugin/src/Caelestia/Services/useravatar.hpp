@@ -23,7 +23,7 @@ class UserAvatar : public QObject {
 
 public:
     explicit UserAvatar(QObject* parent = nullptr);
-    explicit UserAvatar(const QString& faceFile, QObject* parent);
+    explicit UserAvatar(QString faceFile, QObject* parent);
     ~UserAvatar() override;
 
     [[nodiscard]] QString path() const;

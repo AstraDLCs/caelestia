@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include <QFile>
-#include <QFileInfo>
-#include <QSignalSpy>
-#include <QTemporaryDir>
-#include <QtTest>
+#include <qfile.h>
+#include <qfileinfo.h>
+#include <qsignalspy.h>
+#include <qtemporarydir.h>
+#include <qtest.h>
 
 #include "useravatar.hpp"
 
@@ -25,22 +25,20 @@ QByteArray readBytes(const QString& path) {
     return file.readAll();
 }
 
-} // namespace
-
 class UserAvatarTest : public QObject {
     Q_OBJECT
 
 private slots:
-    void preservesSymlinkWhenNotReplacing();
-    void replacesSymlinkAtomicallyWithoutFollowingTarget();
-    void copiesRegularFileWithReadableMode();
-    void skipsSelfCopyAndRejectsMissingSource();
-    void detectsExternalFaceCreationAndUpdate();
-    void rejectsInvalidSourceWithMatchingRequestId();
+    static void preservesSymlinkWhenNotReplacing();
+    static void replacesSymlinkAtomicallyWithoutFollowingTarget();
+    static void copiesRegularFileWithReadableMode();
+    static void skipsSelfCopyAndRejectsMissingSource();
+    static void detectsExternalFaceCreationAndUpdate();
+    static void rejectsInvalidSourceWithMatchingRequestId();
 };
 
 void UserAvatarTest::preservesSymlinkWhenNotReplacing() {
-    QTemporaryDir dir;
+    const QTemporaryDir dir;
     QVERIFY(dir.isValid());
 
     const QString src = dir.filePath(QStringLiteral("src.png"));
@@ -57,7 +55,7 @@ void UserAvatarTest::preservesSymlinkWhenNotReplacing() {
 }
 
 void UserAvatarTest::replacesSymlinkAtomicallyWithoutFollowingTarget() {
-    QTemporaryDir dir;
+    const QTemporaryDir dir;
     QVERIFY(dir.isValid());
 
     const QString src = dir.filePath(QStringLiteral("src.png"));
@@ -75,7 +73,7 @@ void UserAvatarTest::replacesSymlinkAtomicallyWithoutFollowingTarget() {
 }
 
 void UserAvatarTest::copiesRegularFileWithReadableMode() {
-    QTemporaryDir dir;
+    const QTemporaryDir dir;
     QVERIFY(dir.isValid());
 
     const QString src = dir.filePath(QStringLiteral("my pic#1.png"));
@@ -93,7 +91,7 @@ void UserAvatarTest::copiesRegularFileWithReadableMode() {
 }
 
 void UserAvatarTest::skipsSelfCopyAndRejectsMissingSource() {
-    QTemporaryDir dir;
+    const QTemporaryDir dir;
     QVERIFY(dir.isValid());
 
     const QString same = dir.filePath(QStringLiteral(".face"));
@@ -107,15 +105,15 @@ void UserAvatarTest::skipsSelfCopyAndRejectsMissingSource() {
 }
 
 void UserAvatarTest::detectsExternalFaceCreationAndUpdate() {
-    QTemporaryDir home;
+    const QTemporaryDir home;
     QVERIFY(home.isValid());
 
     const QString facePath = home.filePath(QStringLiteral(".face"));
     UserAvatar avatar(facePath, nullptr);
     QCOMPARE(avatar.path(), QString());
 
-    QSignalSpy pathSpy(&avatar, &UserAvatar::pathChanged);
-    QSignalSpy revSpy(&avatar, &UserAvatar::revisionChanged);
+    const QSignalSpy pathSpy(&avatar, &UserAvatar::pathChanged);
+    const QSignalSpy revSpy(&avatar, &UserAvatar::revisionChanged);
 
     QVERIFY(writeBytes(facePath, "FIRST"));
     QTRY_COMPARE(avatar.path(), facePath);
@@ -125,16 +123,16 @@ void UserAvatarTest::detectsExternalFaceCreationAndUpdate() {
     const QString staged = home.filePath(QStringLiteral(".face.new"));
     QVERIFY(writeBytes(staged, "SECOND"));
     QVERIFY(UserAvatar::writeFaceFile(staged, facePath, true));
-    QTRY_VERIFY(revSpy.size() >= 1);
+    QTRY_VERIFY(!revSpy.empty());
 }
 
 void UserAvatarTest::rejectsInvalidSourceWithMatchingRequestId() {
-    QTemporaryDir dir;
+    const QTemporaryDir dir;
     QVERIFY(dir.isValid());
 
     const QString facePath = dir.filePath(QStringLiteral(".face"));
     UserAvatar avatar(facePath, nullptr);
-    QSignalSpy doneSpy(&avatar, &UserAvatar::avatarUpdateFinished);
+    const QSignalSpy doneSpy(&avatar, &UserAvatar::avatarUpdateFinished);
 
     const QString missing = dir.filePath(QStringLiteral("missing.png"));
     const int reqId = avatar.setAvatar(missing);
@@ -144,6 +142,8 @@ void UserAvatarTest::rejectsInvalidSourceWithMatchingRequestId() {
     QCOMPARE(doneSpy.at(0).at(1).toBool(), false);
     QCOMPARE(doneSpy.at(0).at(2).toString(), missing);
 }
+
+} // namespace
 
 QTEST_MAIN(UserAvatarTest)
 #include "useravatar-test.moc"
