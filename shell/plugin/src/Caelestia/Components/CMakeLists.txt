@@ -26,6 +26,7 @@ qt_add_shaders(caelestia-components "components_shaders"
         shaders/roundedmask.frag
         shaders/roundedmask.vert
         shaders/liquidglass.frag
+        shaders/musicsnow.frag
 )
 
 if(CAELESTIA_BUILD_VISUALISERBARS_TESTS)
