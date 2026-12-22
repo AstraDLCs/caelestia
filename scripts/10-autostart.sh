@@ -68,6 +68,8 @@ export QS_DROP_EXPENSIVE_FONTS=1
 # Quickshell's own tracker.
 export QS_CRASHREPORT_URL="https://github.com/caelestia-kde/caelestia/issues/new?template=crash.yml"
 export QSG_RENDER_LOOP=threaded
+export QSG_ATLAS_WIDTH="\${QSG_ATLAS_WIDTH:-1024}"
+export QSG_ATLAS_HEIGHT="\${QSG_ATLAS_HEIGHT:-1024}"
 export QT_QUICK_FLICKABLE_WHEEL_DECELERATION=10000
 # Quickshell imports its Hyprland IPC module even on KDE for API compatibility.
 # Its missing-socket warning is expected when this KDE port has no Hyprland instance.
