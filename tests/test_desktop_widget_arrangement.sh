@@ -316,4 +316,15 @@ assert.deepStrictEqual(restored["w/locked_out"], { col: 18, row: 0 });
 assert.deepStrictEqual(restored["f/free"], { col: 15, row: 0 });'
 }
 
+test_grid_margins_reserve_pinned_sidebar_from_exclusions() {
+    assert_contains "$ICONS_SRC" 'readonly property var screenExclusions: Visibilities.exclusionsFor(root.screenData)' \
+        "DesktopIcons must reuse Visibilities.exclusionsFor as the single source of truth for sidebar reservation"
+    assert_contains "$ICONS_SRC" 'readonly property int sidebarZone: screenExclusions?.reserveSidebar ? Math.round(screenExclusions.sidebarWidth) : 0' \
+        "sidebarZone must come from screenExclusions.reserveSidebar and sidebarWidth"
+    assert_contains "$ICONS_SRC" 'readonly property int marginLeft: baseMargin + (barPosition === "left" ? barZone : 0) + (barPosition === "right" ? sidebarZone : 0)' \
+        "marginLeft must reserve sidebarZone when the bar is on the right"
+    assert_contains "$ICONS_SRC" 'readonly property int marginRight: baseMargin + (barPosition === "right" ? barZone : 0) + (barPosition !== "right" ? sidebarZone : 0)' \
+        "marginRight must reserve sidebarZone when the bar is not on the right"
+}
+
 run_tests
