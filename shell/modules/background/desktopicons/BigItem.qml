@@ -54,7 +54,7 @@ Item {
     readonly property int glassPad: 24
     readonly property int edgeWidth: root.emphasized ? (root.widgetEditMode ? 3 : 2) : ((root.frameless || !!root.controller.glass) ? 0 : 1)
     readonly property color edgeColor: root.emphasized ? Colours.palette.m3primary : Qt.alpha(Colours.palette.m3onSurface, 0.22)
-    readonly property bool edgeShown: root.visible && root.opacity > 0.01 && card.width > 0 && card.height > 0
+    readonly property bool edgeShown: root.visible && (root.isGroup || root.controller.widgetsActive) && root.opacity > 0.01 && card.width > 0 && card.height > 0
     readonly property bool frameShown: root.outlined && !root.emphasized
 
     property bool selected: false
@@ -211,6 +211,7 @@ Item {
         anchors.topMargin: root.frameless ? 0 : root.topGap
         anchors.bottomMargin: root.frameless ? 0 : root.labelHeight
         radius: root.frameless ? Tokens.rounding.medium : root.backgroundRadius
+        visible: root.isGroup || root.controller.widgetsActive
         color: (root.frameless || !!root.controller.glass) ? "transparent" : Qt.alpha(GlobalConfig.appearance.pitchBlack ? "#000000" : Colours.palette.m3surfaceContainer, root.backgroundOpacity)
 
         // Controls inside the content take their own clicks first. In edit mode the
