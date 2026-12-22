@@ -103,7 +103,7 @@ Item {
 
                 anchors.fill: parent
                 cache: false
-                path: `${Paths.home}/.face`
+                path: ShellState.facePath
                 revision: ShellState.faceRevision
             }
 

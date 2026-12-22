@@ -192,7 +192,7 @@ Item {
 
                     anchors.fill: parent
                     cache: false
-                    path: (avatar.visible && root.visible) ? (Style.avatarPath !== "" ? Style.avatarPath : `${Paths.home}/.face`) : ""
+                    path: (avatar.visible && root.visible) ? (Style.avatarPath !== "" ? Style.avatarPath : ShellState.facePath) : ""
                     revision: Style.avatarPath !== "" ? 0 : ShellState.faceRevision
                 }
 

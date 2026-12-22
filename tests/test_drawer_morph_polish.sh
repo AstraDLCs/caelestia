@@ -47,8 +47,8 @@ test_launcher_avatar_gates_layers_image_and_fallback() {
         'layer.enabled: avatarClip.visible && root.visible' \
         "avatar layers must not bind to local avatarClip.visible (stays true when parent is hidden)"
     assert_contains "$content" \
-        'path: (avatar.visible && root.visible) ? (Style.avatarPath !== "" ? Style.avatarPath : `${Paths.home}/.face`) : ""' \
-        "avatar CachingImage path must be cleared when hidden"
+        'path: (avatar.visible && root.visible) ? (Style.avatarPath !== "" ? Style.avatarPath : ShellState.facePath) : ""' \
+        "avatar CachingImage path must be cleared when hidden and guarded by ShellState.facePath"
     assert_contains "$content" \
         'active: avatar.visible && root.visible && face.status !== Image.Ready' \
         "avatar fallback icon Loader must be gated on avatar.visible && root.visible"
@@ -126,6 +126,14 @@ test_avatar_face_revision_reloads_cleanly() {
     assert_contains "$caching_image" 'source: root._reloading ? "" : IUtils.urlForPath(path, fillMode)' \
         "CachingImage must toggle source through empty string to bypass image provider cache"
 
+    assert_contains "$shell_state" 'property bool faceExists: IUtils.fileExists(_faceFile)' \
+        "ShellState must guard missing ~/.face via IUtils.fileExists"
+    assert_contains "$shell_state" 'readonly property string facePath: faceExists ? _faceFile : ""' \
+        "ShellState must expose empty facePath when ~/.face is missing"
+    assert_contains "$shell_state" 'path: root._faceFile' \
+        "faceWatch must watch the raw _faceFile path even when missing"
+    assert_contains "$shell_state" 'if (wasExisting && exists)' \
+        "faceWatch must only bump faceRevision on updates to an existing ~/.face"
     assert_contains "$shell_state" 'preload: false' \
         "faceWatch must not load binary ~/.face bytes into memory"
     assert_contains "$shell_state" 'watchChanges: true' \
@@ -137,6 +145,8 @@ test_avatar_face_revision_reloads_cleanly() {
 
     assert_contains "$dash_user" 'cache: false' \
         "dashboard avatar must disable QQuickPixmapCache so source toggle refetches"
+    assert_contains "$dash_user" 'path: ShellState.facePath' \
+        "dashboard avatar must use guarded ShellState.facePath"
     assert_contains "$dash_user" 'revision: ShellState.faceRevision' \
         "dashboard avatar must bind revision to ShellState.faceRevision"
     assert_contains "$launcher_content" 'cache: false' \

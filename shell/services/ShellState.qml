@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Caelestia
+import Caelestia.Images
 import qs.components
 import qs.services
 import qs.utils
@@ -11,7 +12,10 @@ import qs.utils
 Singleton {
     id: root
 
+    readonly property string _faceFile: `${Paths.home}/.face`
     property ShellRoot shellRoot
+    property bool faceExists: IUtils.fileExists(_faceFile)
+    readonly property string facePath: faceExists ? _faceFile : ""
     property int faceRevision: 0
 
     function anySidebarOpen(): bool {
@@ -51,11 +55,17 @@ Singleton {
     FileView {
         id: faceWatch
 
-        path: `${Paths.home}/.face`
+        path: root._faceFile
         watchChanges: true
         preload: false
         printErrors: false
-        onFileChanged: root.faceRevision++
+        onFileChanged: {
+            const exists = IUtils.fileExists(root._faceFile);
+            const wasExisting = root.faceExists;
+            root.faceExists = exists;
+            if (wasExisting && exists)
+                root.faceRevision++;
+        }
     }
 
     Variants {
