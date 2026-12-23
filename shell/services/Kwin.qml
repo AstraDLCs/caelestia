@@ -14,9 +14,9 @@ import qs.services
 Singleton {
     id: root
 
-    readonly property var activeWindow: KWinActiveWindowBridge.activeWindow
-    readonly property var lastActiveWindow: KWinActiveWindowBridge.lastActiveWindow
-    readonly property var windowList: KWinActiveWindowBridge.windowList || []
+    readonly property var activeWindow: root.isXwaylandVideoBridge(KWinActiveWindowBridge.activeWindow) ? null : KWinActiveWindowBridge.activeWindow
+    readonly property var lastActiveWindow: root.isXwaylandVideoBridge(KWinActiveWindowBridge.lastActiveWindow) ? null : KWinActiveWindowBridge.lastActiveWindow
+    readonly property var windowList: (KWinActiveWindowBridge.windowList || []).filter(w => !root.isXwaylandVideoBridge(w))
     readonly property string activeOutputName: KWinActiveWindowBridge.activeOutputName
     readonly property string pendingFocusAddress: KWinActiveWindowBridge.pendingFocusAddress
     readonly property string highlightedAddress: KWinActiveWindowBridge.highlightedAddress
@@ -166,7 +166,7 @@ Singleton {
     }
 
     function windowsForWorkspace(workspace: var, includeAll: bool): var {
-        return KWinActiveWindowBridge.windowsForWorkspace(workspace, includeAll ?? true);
+        return (KWinActiveWindowBridge.windowsForWorkspace(workspace, includeAll ?? true) || []).filter(w => !root.isXwaylandVideoBridge(w));
     }
 
     function openedApp(screenName: string): var {
@@ -405,8 +405,14 @@ Singleton {
         return m;
     }
 
+    function isXwaylandVideoBridge(win: var): bool {
+        return String(win?.["class"] ?? "").toLowerCase().includes("xwaylandvideobridge");
+    }
+
     function isIgnoredWindow(win: var): bool {
         if (!win)
+            return true;
+        if (root.isXwaylandVideoBridge(win))
             return true;
         const cls = String(win["class"] ?? "");
         if (cls === "quickshell" || cls === "plasmashell")
