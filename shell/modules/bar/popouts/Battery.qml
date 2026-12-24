@@ -276,7 +276,7 @@ Item {
 
                         StyledText {
                             anchors.verticalCenter: parent.verticalCenter
-                            // TRANSLATORS: charger or thermal warning: the battery cannot draw full power
+                            //: charger or thermal warning: the battery cannot draw full power
                             text: qsTr("Performance degraded")
                             color: Colours.palette.m3onError
                             font.pointSize: Tokens.font.title.small.pointSize * root.fontScale
