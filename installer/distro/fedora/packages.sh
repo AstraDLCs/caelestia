@@ -209,10 +209,15 @@ for pkg in "${COPR_PKGS[@]}"; do
     if [[ "$_needed" == "no" ]]; then continue; fi
 
     if [[ "$pkg" == "matugen" ]]; then
-        if package_present matugen; then
+        if matugen_package_current && matugen_present; then
             cleanup_legacy_cargo_matugen
             continue
         fi
+        if install_matugen_fedora; then
+            continue
+        fi
+        FAILED_PKGS+=("$pkg")
+        continue
     elif package_present "$pkg" || command -v "$pkg" >/dev/null 2>&1; then
         continue
     fi
@@ -222,9 +227,6 @@ for pkg in "${COPR_PKGS[@]}"; do
     fi
 
     if caelestia_sudo dnf install -y "$pkg" 2>/dev/null; then
-        if [[ "$pkg" == "matugen" ]] && package_present matugen; then
-            cleanup_legacy_cargo_matugen
-        fi
         continue
     fi
 
@@ -233,11 +235,6 @@ for pkg in "${COPR_PKGS[@]}"; do
     case "$pkg" in
         quickshell-git|quickshell)
             if caelestia_sudo dnf copr enable -y errornointernet/quickshell && caelestia_sudo dnf install -y quickshell-git; then
-                COPR_FAILED="no"
-            fi
-            ;;
-        matugen)
-            if install_matugen_fedora; then
                 COPR_FAILED="no"
             fi
             ;;
