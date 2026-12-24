@@ -195,8 +195,20 @@ install_matugen_cargo() {
 
 install_matugen_fedora() {
     info "Installing/updating matugen from COPR (avengemedia/danklinux)..."
-    if caelestia_sudo dnf copr enable -y avengemedia/danklinux && (caelestia_sudo dnf install -y matugen || caelestia_sudo dnf upgrade -y matugen); then
-        if package_present matugen; then
+    local repo_id="copr:copr.fedorainfracloud.org:avengemedia:danklinux"
+    local dnf_action="install"
+    if package_present matugen; then
+        dnf_action="upgrade"
+    fi
+
+    if caelestia_sudo dnf copr enable -y avengemedia/danklinux; then
+        # Scope the COPR to matugen so it does not shadow quickshell-git or
+        # cpptrace from errornointernet/quickshell. Try DNF5 syntax first, then DNF4.
+        caelestia_sudo dnf config-manager setopt "${repo_id}.includepkgs=matugen" 2>/dev/null \
+            || caelestia_sudo dnf config-manager --save --setopt="${repo_id}.includepkgs=matugen" 2>/dev/null \
+            || true
+
+        if caelestia_sudo dnf "$dnf_action" -y matugen && package_present matugen && matugen_present; then
             cleanup_legacy_cargo_matugen
             ok "matugen is installed via dnf (avengemedia/danklinux)."
             return 0

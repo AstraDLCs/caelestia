@@ -390,4 +390,110 @@ test_install_matugen_fedora_falls_back_to_cargo_when_copr_and_github_fail() {
     assert_file_exists "$tmp/.cargo/bin/matugen" "cargo should install matugen when fedora copr and github fail"
 }
 
+test_install_matugen_fedora_upgrades_and_scopes_copr_when_old_package_present() {
+    local tmp calls
+    tmp="$(new_tmpdir)"
+    mkdir -p "$tmp/bin"
+    printf '#!/bin/sh\necho "matugen 3.1.0"\n' > "$tmp/bin/matugen"
+    chmod +x "$tmp/bin/matugen"
+
+    (
+        HOME="$tmp"
+        BASE_DISTRO="fedora"
+        PATH="$tmp/bin:/usr/bin:/bin"
+        package_present() { [[ "$1" == "matugen" ]]; }
+        caelestia_sudo() {
+            printf '%s\n' "$*" >> "$tmp/calls.log"
+            if [[ "$1" == "dnf" && "$2" == "upgrade" ]]; then
+                printf '#!/bin/sh\necho "matugen 4.2.0"\n' > "$tmp/bin/matugen"
+                chmod +x "$tmp/bin/matugen"
+                return 0
+            fi
+            [[ "$1" == "dnf" ]]
+        }
+        curl() { return 1; }
+        export -f package_present caelestia_sudo curl
+
+        if ! install_matugen_fedora; then
+            exit 1
+        fi
+    ) || fail "install_matugen_fedora should upgrade matugen when an older RPM is already installed"
+
+    calls="$(cat "$tmp/calls.log")"
+    assert_contains "$calls" "dnf copr enable -y avengemedia/danklinux" "should enable the COPR repo"
+    assert_contains "$calls" "dnf config-manager setopt copr:copr.fedorainfracloud.org:avengemedia:danklinux.includepkgs=matugen" "should scope the COPR to matugen"
+    assert_contains "$calls" "dnf upgrade -y matugen" "should run dnf upgrade when matugen RPM is already installed"
+    assert_not_contains "$calls" "dnf install -y matugen" "should not short-circuit on a no-op dnf install"
+}
+
+test_install_matugen_fedora_installs_and_scopes_copr_when_not_present() {
+    local tmp calls
+    tmp="$(new_tmpdir)"
+    mkdir -p "$tmp/bin"
+
+    (
+        HOME="$tmp"
+        BASE_DISTRO="fedora"
+        PATH="$tmp/bin:/usr/bin:/bin"
+        package_present() { [[ -f "$tmp/installed" ]]; }
+        caelestia_sudo() {
+            printf '%s\n' "$*" >> "$tmp/calls.log"
+            if [[ "$1" == "dnf" && "$2" == "install" ]]; then
+                touch "$tmp/installed"
+                printf '#!/bin/sh\necho "matugen 4.2.0"\n' > "$tmp/bin/matugen"
+                chmod +x "$tmp/bin/matugen"
+                return 0
+            fi
+            [[ "$1" == "dnf" ]]
+        }
+        curl() { return 1; }
+        export -f package_present caelestia_sudo curl
+
+        if ! install_matugen_fedora; then
+            exit 1
+        fi
+    ) || fail "install_matugen_fedora should install matugen when no RPM is present"
+
+    calls="$(cat "$tmp/calls.log")"
+    assert_contains "$calls" "dnf config-manager setopt copr:copr.fedorainfracloud.org:avengemedia:danklinux.includepkgs=matugen" "should scope the COPR to matugen on fresh install"
+    assert_contains "$calls" "dnf install -y matugen" "should run dnf install when matugen is not installed yet"
+}
+
+test_install_matugen_fedora_falls_back_to_github_when_copr_leaves_old_version() {
+    local tmp
+    tmp="$(new_tmpdir)"
+    mkdir -p "$tmp/bin" "$tmp/usr/local/bin" "$tmp/assets"
+    printf '#!/bin/sh\necho "matugen 3.1.0"\n' > "$tmp/bin/matugen"
+    chmod +x "$tmp/bin/matugen"
+
+    touch "$tmp/assets/matugen"
+    chmod +x "$tmp/assets/matugen"
+    tar -czf "$tmp/assets/matugen-4.2.0-x86_64.tar.gz" -C "$tmp/assets" matugen
+
+    (
+        HOME="$tmp"
+        BASE_DISTRO="fedora"
+        PATH="$tmp/bin:/usr/bin:/bin"
+        package_present() { [[ "$1" == "matugen" ]]; }
+        caelestia_sudo() {
+            if [[ "$1" == "dnf" ]]; then
+                return 0
+            fi
+            if [[ "$1" == "install" ]]; then
+                cp "$4" "$tmp/usr/local/bin/matugen"
+                return 0
+            fi
+            "$@"
+        }
+        stub_asset_curl "$tmp/assets/matugen-4.2.0-x86_64.tar.gz"
+        export -f package_present caelestia_sudo curl
+
+        if ! install_matugen_fedora; then
+            exit 1
+        fi
+    ) || fail "install_matugen_fedora should fall back to GitHub when COPR still leaves matugen < 4.2"
+
+    assert_file_exists "$tmp/usr/local/bin/matugen" "github fallback should run if matugen remains outdated after dnf upgrade"
+}
+
 run_tests
