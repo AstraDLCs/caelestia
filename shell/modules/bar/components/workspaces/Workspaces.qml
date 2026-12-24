@@ -111,6 +111,8 @@ Item {
             if (kwinList) {
                 for (let i = 0; i < kwinList.length; ++i) {
                     const w = kwinList[i];
+                    if (Kwin.isIgnoredWindow(w))
+                        continue;
                     if (Config.bar.workspaces.perMonitor && w.output !== root.screen.name)
                         continue;
                     if (w.workspace && typeof w.workspace.id === "number") {
