@@ -59,4 +59,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
           EVENT_PATH: ${{ github.event_path }}
-        run: python3 .github/scripts/pr_ai_detection.py --event "$EVENT_PATH" --repo "$REPO"
+        run: |
+          set -euo pipefail
+
+          event_path="${EVENT_PATH:-${GITHUB_EVENT_PATH:-}}"
+          if [[ -z "$event_path" || ! -f "$event_path" ]]; then
+            echo "::error::no event payload available to read the pull request from"
+            exit 1
+          fi
+          python3 .github/scripts/pr_ai_detection.py --event "$event_path" --repo "$REPO"

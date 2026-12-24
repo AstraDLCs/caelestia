@@ -30,7 +30,13 @@ jobs:
         run: |
           set -euo pipefail
 
-          title="$(jq -r '.pull_request.title' "$EVENT_PATH")"
+          event_path="${EVENT_PATH:-${GITHUB_EVENT_PATH:-}}"
+          if [[ -z "$event_path" || ! -f "$event_path" ]]; then
+            echo "::error::no event payload available to read the pull request from"
+            exit 1
+          fi
+
+          title="$(jq -r '.pull_request.title' "$event_path")"
           desired=""
           case "$title" in
             fix:* | fix\(*\):* | fix!:* | fix\(*\)!:*) desired="bug" ;;
@@ -38,7 +44,7 @@ jobs:
             docs:* | docs\(*\):* | docs!:* | docs\(*\)!:*) desired="docs" ;;
           esac
 
-          current="$(jq -r '.pull_request.labels[]?.name' "$EVENT_PATH")"
+          current="$(jq -r '.pull_request.labels[]?.name' "$event_path")"
           edit_args=()
           for label in bug feature docs; do
             if grep -Fxq -- "$label" <<< "$current"; then
