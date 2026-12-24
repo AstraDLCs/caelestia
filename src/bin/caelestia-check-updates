@@ -160,7 +160,7 @@ if [ "$BRANCH" = "main" ]; then
     if [ -n "$TAGS" ]; then
         CAELESTIA_NEWEST="$(printf '%s\n' "$TAGS" | sed -n '1p')"
         CAELESTIA_PENDING="$(printf '%s\n' "$TAGS" | awk -v local="$INSTALLED_VERSION" '
-            { if ($1 == local) { print count; found = 1; exit } count++ }
+            { if ($1 == local) { print count + 0; found = 1; exit } count++ }
             END { if (!found) print 0 }
         ')"
     fi
@@ -192,8 +192,14 @@ if [ "${CHECK_SYSTEM_UPDATES:-true}" != "false" ]; then
     fi
 
     if command -v dnf >/dev/null; then
-        DNF_OUTPUT=$(dnf check-update --quiet 2>/dev/null) || true
-        DNF_PENDING=$(echo "$DNF_OUTPUT" | wc -l)
+        DNF_PENDING=$(LC_ALL=C dnf check-update --quiet 2>/dev/null | awk '
+            /^[[:space:]]*$/ { next }
+            /^Obsoleting [Pp]ackages/ { exit }
+            /^Security:/ { exit }
+            /^[[:space:]]/ { next }
+            NF >= 3 { count++ }
+            END { print count + 0 }
+        ')
         SYSTEM_PENDING=$((SYSTEM_PENDING + DNF_PENDING))
     fi
 
@@ -202,6 +208,9 @@ if [ "${CHECK_SYSTEM_UPDATES:-true}" != "false" ]; then
         SYSTEM_PENDING=$((SYSTEM_PENDING + APT_PENDING))
     fi
 fi
+
+CAELESTIA_PENDING="${CAELESTIA_PENDING:-0}"
+SYSTEM_PENDING="${SYSTEM_PENDING:-0}"
 
 # Notify only when a count went up, so a standing backlog does not re-nag.
 CACHE_FILE="$HOME/.cache/caelestia-kde/last_update_counts"
