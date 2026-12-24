@@ -149,6 +149,53 @@ exit 100"
     assert_file_matches "$notice" '^0\|2\|main\|' "notice reports the 2 real package updates"
 }
 
+test_dnf_error_exit_ignores_stdout_messages() {
+    local root counts notice
+    root="$(new_tmpdir)"
+    TMPDIRS+=("$root")
+
+    setup_env "$root" "3.0.0" "echo 'Error: Failed to download metadata'
+exit 1"
+
+    run_checker "$root"
+    assert_status 0 $? "checker exits cleanly when dnf fails"
+
+    counts="$root/home/.cache/caelestia-kde/last_update_counts"
+    notice="$root/home/.local/state/caelestia/update-notice"
+    assert_eq "0 0" "$(cat "$counts")" "dnf error exit must not count stdout messages as updates"
+    assert_file_missing "$notice"
+}
+
+test_dnf_ignores_headers_handles_security_before_upgrades_and_wrapped_rows() {
+    local root counts notice
+    root="$(new_tmpdir)"
+    TMPDIRS+=("$root")
+
+    setup_env "$root" "3.0.0" "cat <<'EOF'
+Last metadata expiration check: 0:12:34 ago on Mon Jan 01 00:00:00 2026.
+Updating and loading repositories:
+Fedora 45 - x86_64
+Repositories loaded.
+Security: kernel-core-6.12.0 is an installed security update
+
+very-long-package-name-that-wraps.x86_64
+    1.2.3-4.fc45    updates
+normal.noarch    1.0-1.fc45    fedora
+Obsoleting packages
+darkly.x86_64    0.6.1-1.fc45    copr
+EOF
+exit 100"
+
+    run_checker "$root"
+    assert_status 0 $? "checker exits cleanly on headers, security lines, and wrapped rows"
+
+    counts="$root/home/.cache/caelestia-kde/last_update_counts"
+    notice="$root/home/.local/state/caelestia/update-notice"
+    assert_eq "0 2" "$(cat "$counts")" "headers and obsoleting rows ignored while wrapped and normal upgrades count"
+    assert_file_exists "$notice"
+    assert_file_matches "$notice" '^0\|2\|main\|' "notice reports the 2 real package updates"
+}
+
 test_older_installed_release_counts_newer_tags() {
     local root counts notice
     root="$(new_tmpdir)"
