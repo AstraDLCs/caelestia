@@ -157,11 +157,20 @@ tweak_default_scheme() {
             return
         fi
 
+        # The color command leaves the shell's smartScheme setting for its caller to state. Without
+        # it, an update on a bright wallpaper turns a dark desktop light.
+        local -a smart_arg=()
+        local shell_config="${XDG_CONFIG_HOME:-$HOME/.config}/caelestia/shell.json"
+        if [[ -s "$shell_config" ]] && command -v python3 >/dev/null 2>&1 \
+            && python3 -c 'import json,sys; sys.exit(json.load(open(sys.argv[1])).get("services", {}).get("smartScheme") is not False)' "$shell_config" 2>/dev/null; then
+            smart_arg=(--no-smart)
+        fi
+
         WALLPAPER="$(cat "$STATE_DIR/wallpaper/path.txt" 2>/dev/null || true)"
         if [[ -n "$WALLPAPER" && -f "$WALLPAPER" ]]; then
-            timeout 10s caelestia wallpaper -f "$WALLPAPER" >/dev/null 2>&1 || true
+            timeout 10s caelestia wallpaper -f "$WALLPAPER" "${smart_arg[@]}" >/dev/null 2>&1 || true
         fi
-        timeout 10s caelestia scheme set -n dynamic >/dev/null 2>&1 || true
+        timeout 10s caelestia scheme set -n dynamic "${smart_arg[@]}" >/dev/null 2>&1 || true
     fi
     ok "Default Caelestia color scheme set."
 }
