@@ -5771,14 +5771,6 @@
     </message>
   </context>
   <context>
-    <name>CurrentItem</name>
-    <message>
-      <location filename="../components/filedialog/CurrentItem.qml" line="+85"/>
-      <source>&quot;%1&quot; selected</source>
-      <translation>&quot;%1&quot; sélectionné</translation>
-    </message>
-  </context>
-  <context>
     <name>CursorGuide</name>
     <message>
       <location filename="../modules/screenshot/regionSelector/CursorGuide.qml" line="+27"/>
@@ -9641,7 +9633,6 @@ Cliquez pour continuer</translation>
     <name>KeepAwakeWidget</name>
     <message>
       <location filename="../modules/bar/components/KeepAwakeWidget.qml" line="+19"/>
-      <location line="+0"/>
       <source>Keep awake</source>
       <translation>Empêcher la veille</translation>
     </message>
@@ -11295,14 +11286,6 @@ Cliquez pour continuer</translation>
     </message>
   </context>
   <context>
-    <name>Menu</name>
-    <message>
-      <location filename="../components/controls/Menu.qml" line="+145"/>
-      <source>(Recommended)</source>
-      <translation>(recommandé)</translation>
-    </message>
-  </context>
-  <context>
     <name>MultiTabRow</name>
     <message>
       <location filename="../modules/nexus/common/MultiTabRow.qml" line="+22"/>
@@ -11871,7 +11854,6 @@ Cliquez pour continuer</translation>
     <message>
       <location filename="../modules/dashboard/NotesTab.qml" line="+360"/>
       <location line="+361"/>
-      <location line="+0"/>
       <source>Untitled</source>
       <translation>Sans titre</translation>
     </message>
@@ -21578,22 +21560,7 @@ Check that %1 shows this code before accepting: %2</source>
       <translation>Entrée sans titre</translation>
     </message>
     <message>
-      <location line="+5"/>
-      <source>Animation</source>
-      <translation>Animation</translation>
-    </message>
-    <message>
-      <location line="+3"/>
-      <source>Predefined</source>
-      <translation>Prédéfinie</translation>
-    </message>
-    <message>
-      <location line="+1"/>
-      <source>Custom</source>
-      <translation>Personnalisée</translation>
-    </message>
-    <message>
-      <location line="+99"/>
+      <location line="+108"/>
       <location line="+66"/>
       <source>Label</source>
       <translation>Libellé</translation>
