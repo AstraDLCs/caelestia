@@ -1,13 +1,11 @@
 .pragma library
 
-function activeScreen(names, cursor, focused, fallback) {
+function activeScreen(names, cursor, focused) {
     const list = names || [];
     if (cursor && list.indexOf(cursor) !== -1)
         return cursor;
     if (focused && list.indexOf(focused) !== -1)
         return focused;
-    if (fallback)
-        return fallback;
     return list.length > 0 ? list[0] : "";
 }
 
@@ -15,10 +13,6 @@ function tileAtIndex(tiles, index) {
     if (!tiles || index < 0 || index >= tiles.length)
         return null;
     return tiles[index];
-}
-
-function reorderSnapshot(tiles) {
-    return tiles ? tiles.slice() : null;
 }
 
 function reorderMove(tiles, from, to) {

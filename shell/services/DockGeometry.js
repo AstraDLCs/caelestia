@@ -23,34 +23,34 @@ function wheelScrollTarget(current, rawDelta, step, limit) {
     return clampScroll(current - (rawDelta / 120) * step, limit);
 }
 
-function minimizeRect(input) {
-    const size = Math.round(input.itemSize);
-    const step = input.itemSize + input.spacing;
-    const offset = Math.max(0, Math.min(input.index * step - input.scrolled, input.span - size));
+function minimizeRect(index, layout) {
+    const size = Math.round(layout.itemSize);
+    const step = layout.itemSize + layout.spacing;
+    const offset = Math.max(0, Math.min(index * step - layout.scrolled, layout.span - size));
 
-    let x = Math.round(input.isHorizontal ? input.originX + offset : input.originX);
-    let y = Math.round(input.isHorizontal ? input.originY : input.originY + offset);
+    let x = Math.round(layout.isHorizontal ? layout.originX + offset : layout.originX);
+    let y = Math.round(layout.isHorizontal ? layout.originY : layout.originY + offset);
     let w = size;
     let h = size;
 
-    if (input.edgeAnchor) {
-        if (input.position === "left" || input.position === "right") {
+    if (layout.edgeAnchor) {
+        if (layout.position === "left" || layout.position === "right") {
             x = 0;
             w = 1;
         } else {
             y = 0;
             h = 1;
         }
-    } else if (input.position === "left") {
+    } else if (layout.position === "left") {
         w = x + size;
         x = 0;
-    } else if (input.position === "right") {
-        w = input.winWidth > 0 ? input.winWidth - x : size;
-    } else if (input.position === "top") {
+    } else if (layout.position === "right") {
+        w = layout.winWidth > 0 ? layout.winWidth - x : size;
+    } else if (layout.position === "top") {
         h = y + size;
         y = 0;
-    } else if (input.position === "bottom") {
-        h = input.winHeight > 0 ? input.winHeight - y : size;
+    } else if (layout.position === "bottom") {
+        h = layout.winHeight > 0 ? layout.winHeight - y : size;
     }
 
     return { x: x, y: y, w: w, h: h };

@@ -119,11 +119,12 @@ test_dock_item_badges_query_by_app_class_with_id_fallback() {
 test_dock_state_chooses_active_screen_and_activation_tile() {
     have_node || { skip_test "node is not installed"; return 0; }
 
-    check_js "active screen prefers cursor, then focused screen, then fallback" "$DOCK_STATE" DockState '
+    check_js "active screen prefers cursor, then focused screen, then the first screen" "$DOCK_STATE" DockState '
 const screens = ["DP-1", "HDMI-1"];
-assert.strictEqual(DockState.activeScreen(screens, "HDMI-1", "DP-1", "DP-1"), "HDMI-1");
-assert.strictEqual(DockState.activeScreen(screens, "missing", "DP-1", "HDMI-1"), "DP-1");
-assert.strictEqual(DockState.activeScreen(screens, "", "", ""), "DP-1");
+assert.strictEqual(DockState.activeScreen(screens, "HDMI-1", "DP-1"), "HDMI-1");
+assert.strictEqual(DockState.activeScreen(screens, "missing", "DP-1"), "DP-1");
+assert.strictEqual(DockState.activeScreen(screens, "", ""), "DP-1");
+assert.strictEqual(DockState.activeScreen([], "", ""), "");
 assert.strictEqual(DockState.tileAtIndex([{id: "a"}, {id: "b"}], 1).id, "b");
 assert.strictEqual(DockState.tileAtIndex([{id: "a"}], 2), null);
 '
@@ -169,7 +170,6 @@ assert.strictEqual(DockState.orderChanged(["a", "c"], DockState.pinnedIds(moved)
 assert.strictEqual(DockState.orderChanged(["a", "c"], ["a", "c"]), false);
 assert.strictEqual(DockState.reorderMove(tiles, 0, 0), null);
 assert.strictEqual(DockState.reorderMove(tiles, 0, 9), null);
-assert.deepStrictEqual(DockState.reorderSnapshot(tiles), tiles);
 
 const matches = (pattern, id) => pattern === id || pattern.replace(".desktop", "") === id.replace(".desktop", "");
 assert.strictEqual(DockState.isPinned(["a.desktop"], "a", matches), true);
@@ -197,8 +197,7 @@ assert.strictEqual(DockGeometry.primaryDelta({x: 1, y: 2}, true), 2);
 assert.strictEqual(DockGeometry.pixelScrollTarget(100, 20, 90), 80);
 assert.strictEqual(DockGeometry.wheelScrollTarget(0, -120, 56, 100), 56);
 
-const base = {
-    index: 0,
+const layout = {
     itemSize: 48,
     spacing: 8,
     scrolled: 0,
@@ -209,17 +208,17 @@ const base = {
     winWidth: 800,
     winHeight: 600
 };
-assert.deepStrictEqual(DockGeometry.minimizeRect({...base, position: "bottom", edgeAnchor: false}),
+assert.deepStrictEqual(DockGeometry.minimizeRect(0, {...layout, position: "bottom", edgeAnchor: false}),
     {x: 100, y: 10, w: 48, h: 590});
-assert.deepStrictEqual(DockGeometry.minimizeRect({...base, position: "top", edgeAnchor: false}),
+assert.deepStrictEqual(DockGeometry.minimizeRect(0, {...layout, position: "top", edgeAnchor: false}),
     {x: 100, y: 0, w: 48, h: 58});
-assert.deepStrictEqual(DockGeometry.minimizeRect({...base, position: "left", edgeAnchor: false}),
+assert.deepStrictEqual(DockGeometry.minimizeRect(0, {...layout, position: "left", edgeAnchor: false}),
     {x: 0, y: 10, w: 148, h: 48});
-assert.deepStrictEqual(DockGeometry.minimizeRect({...base, position: "right", edgeAnchor: false}),
+assert.deepStrictEqual(DockGeometry.minimizeRect(0, {...layout, position: "right", edgeAnchor: false}),
     {x: 100, y: 10, w: 700, h: 48});
-assert.deepStrictEqual(DockGeometry.minimizeRect({...base, position: "right", edgeAnchor: true}),
+assert.deepStrictEqual(DockGeometry.minimizeRect(0, {...layout, position: "right", edgeAnchor: true}),
     {x: 0, y: 10, w: 1, h: 48});
-assert.deepStrictEqual(DockGeometry.minimizeRect({...base, index: 2, scrolled: 100, position: "bottom", edgeAnchor: false}),
+assert.deepStrictEqual(DockGeometry.minimizeRect(2, {...layout, scrolled: 100, position: "bottom", edgeAnchor: false}),
     {x: 112, y: 10, w: 48, h: 590});
 '
 }

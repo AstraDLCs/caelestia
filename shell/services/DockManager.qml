@@ -447,9 +447,8 @@ Singleton {
     }
 
     function _activeScreen(): string {
-        const names = _screenNames;
         const focused = Kwin.focusedMonitor;
-        return DockState.activeScreen(names, Kwin.cursorOutputName(), focused && focused.name ? focused.name : "", names.length > 0 ? names[0] : "");
+        return DockState.activeScreen(root._screenNames, Kwin.cursorOutputName(), focused && focused.name ? focused.name : "");
     }
 
     function activateIndex(idx: int): void {
@@ -488,7 +487,7 @@ Singleton {
         _reorderActive = true;
 
         const rec = _screens[root._key(screen, source)];
-        _reorderSnapshot = DockState.reorderSnapshot(rec ? rec.tiles : null);
+        _reorderSnapshot = rec ? rec.tiles.slice() : null;
     }
 
     function endReorder(screen: string, source: string): void {
@@ -560,26 +559,26 @@ Singleton {
         const rawAnchor = root._minimizeAnchors[`${screen || ""}|${src}`] ?? null;
         const edgeAnchor = rawAnchor && rawAnchor.visible ? rawAnchor : null;
         const targetItem = edgeAnchor || sourceItem;
+        const layout = {
+            itemSize: itemSize,
+            spacing: spacing,
+            scrolled: scrolled,
+            span: span,
+            isHorizontal: isHorizontal,
+            originX: originX,
+            originY: originY,
+            position: position,
+            edgeAnchor: Boolean(edgeAnchor),
+            winWidth: win.width,
+            winHeight: win.height
+        };
 
         for (let i = 0; i < rec.tiles.length; i++) {
             const tops = rec.tiles[i].toplevels || [];
             if (tops.length === 0)
                 continue;
 
-            const rect = DockGeometry.minimizeRect({
-                index: i,
-                itemSize: itemSize,
-                spacing: spacing,
-                scrolled: scrolled,
-                span: span,
-                isHorizontal: isHorizontal,
-                originX: originX,
-                originY: originY,
-                position: position,
-                edgeAnchor: Boolean(edgeAnchor),
-                winWidth: win ? win.width : 0,
-                winHeight: win ? win.height : 0
-            });
+            const rect = DockGeometry.minimizeRect(i, layout);
             const x = rect.x;
             const y = rect.y;
             const w = rect.w;
