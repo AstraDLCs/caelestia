@@ -11,16 +11,66 @@ function primaryDelta(delta, isHorizontal) {
         : (Math.abs(delta.y) > Math.abs(delta.x) ? delta.y : delta.x);
 }
 
-function clampScroll(value, limit) {
+function clampValue(value, limit) {
     return Math.max(0, Math.min(limit, value));
 }
 
 function pixelScrollTarget(current, rawPixel, limit) {
-    return clampScroll(current - rawPixel, limit);
+    return clampValue(current - rawPixel, limit);
 }
 
 function wheelScrollTarget(current, rawDelta, step, limit) {
-    return clampScroll(current - (rawDelta / 120) * step, limit);
+    return clampValue(current - (rawDelta / 120) * step, limit);
+}
+
+function scrollLimit(listView, isHorizontal, contentSpan) {
+    return maxScroll(
+        isHorizontal ? listView.contentWidth : listView.contentHeight,
+        contentSpan,
+        isHorizontal ? listView.width : listView.height);
+}
+
+function clampScroll(listView, isHorizontal, contentSpan) {
+    const limit = scrollLimit(listView, isHorizontal, contentSpan);
+    if (isHorizontal) {
+        if (listView.contentX > limit)
+            listView.contentX = limit;
+    } else if (listView.contentY > limit) {
+        listView.contentY = limit;
+    }
+}
+
+// Returns true when the view jumped synchronously and the caller must republish
+// its geometry; animated wheel scrolling republishes when the animation stops.
+function scrollByWheel(listView, scrollAnim, isHorizontal, contentSpan, step, angleDelta, pixelDelta) {
+    const limit = scrollLimit(listView, isHorizontal, contentSpan);
+    if (limit <= 0)
+        return false;
+
+    const rawPixel = primaryDelta(pixelDelta, isHorizontal);
+    if (rawPixel !== 0) {
+        scrollAnim.stop();
+        const current = isHorizontal ? listView.contentX : listView.contentY;
+        const target = pixelScrollTarget(current, rawPixel, limit);
+        if (isHorizontal)
+            listView.contentX = target;
+        else
+            listView.contentY = target;
+        return true;
+    }
+
+    const rawDelta = primaryDelta(angleDelta, isHorizontal);
+    if (rawDelta === 0)
+        return false;
+
+    const current = scrollAnim.running ? scrollAnim.to : (isHorizontal ? listView.contentX : listView.contentY);
+    const target = wheelScrollTarget(current, rawDelta, step, limit);
+
+    scrollAnim.stop();
+    scrollAnim.from = isHorizontal ? listView.contentX : listView.contentY;
+    scrollAnim.to = target;
+    scrollAnim.start();
+    return false;
 }
 
 function minimizeRect(index, layout) {

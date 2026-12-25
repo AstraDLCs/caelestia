@@ -74,51 +74,20 @@ Item {
     function scrollByWheel(angleDelta: point, pixelDelta: point): void {
         if (DockManager.reordering) return;
 
-        const isH = bar.isHorizontal;
-        const maxScroll = DockGeometry.maxScroll(
-            isH ? listView.contentWidth : listView.contentHeight,
+        const moved = DockGeometry.scrollByWheel(
+            listView,
+            scrollAnim,
+            bar.isHorizontal,
             container.__computedContentWidth,
-            isH ? listView.width : listView.height);
-        if (maxScroll <= 0) return;
-
-        const rawDelta = DockGeometry.primaryDelta(angleDelta, isH);
-        const rawPixel = DockGeometry.primaryDelta(pixelDelta, isH);
-
-        if (rawPixel !== 0) {
-            scrollAnim.stop();
-            const current = isH ? listView.contentX : listView.contentY;
-            const target = DockGeometry.pixelScrollTarget(current, rawPixel, maxScroll);
-            if (isH) listView.contentX = target;
-            else listView.contentY = target;
+            container.itemSize + root.spacing,
+            angleDelta,
+            pixelDelta);
+        if (moved)
             root.publishMinimizeGeometry();
-            return;
-        }
-
-        if (rawDelta === 0) return;
-
-        const step = container.itemSize + root.spacing;
-        const current = scrollAnim.running ? scrollAnim.to : (isH ? listView.contentX : listView.contentY);
-        const target = DockGeometry.wheelScrollTarget(current, rawDelta, step, maxScroll);
-
-        scrollAnim.stop();
-        scrollAnim.from = isH ? listView.contentX : listView.contentY;
-        scrollAnim.to = target;
-        scrollAnim.start();
     }
 
     function clampScroll(): void {
-        const isH = bar.isHorizontal;
-        const maxScroll = DockGeometry.maxScroll(
-            isH ? listView.contentWidth : listView.contentHeight,
-            container.__computedContentWidth,
-            isH ? listView.width : listView.height);
-        if (isH) {
-            if (listView.contentX > maxScroll)
-                listView.contentX = maxScroll;
-        } else {
-            if (listView.contentY > maxScroll)
-                listView.contentY = maxScroll;
-        }
+        DockGeometry.clampScroll(listView, bar.isHorizontal, container.__computedContentWidth);
     }
 
     function handleHover(relPos: real, isHorizontal: bool): void {

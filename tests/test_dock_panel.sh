@@ -197,6 +197,38 @@ assert.strictEqual(DockGeometry.primaryDelta({x: 1, y: 2}, true), 2);
 assert.strictEqual(DockGeometry.pixelScrollTarget(100, 20, 90), 80);
 assert.strictEqual(DockGeometry.wheelScrollTarget(0, -120, 56, 100), 56);
 
+const view = {
+    contentX: 100, contentY: 0,
+    contentWidth: 500, contentHeight: 100,
+    width: 100, height: 100
+};
+const anim = {
+    running: false, from: 0, to: 0, starts: 0, stops: 0,
+    start() { this.starts++; this.running = true; },
+    stop() { this.stops++; this.running = false; }
+};
+assert.strictEqual(DockGeometry.scrollByWheel(view, anim, true, 500, 56, {x: 0, y: -120}, {x: 0, y: 0}), false);
+assert.strictEqual(anim.from, 100);
+assert.strictEqual(anim.to, 156);
+assert.strictEqual(anim.starts, 1);
+assert.strictEqual(anim.stops, 1);
+assert.strictEqual(view.contentX, 100);
+assert.strictEqual(DockGeometry.scrollByWheel(view, anim, true, 500, 56, {x: 0, y: -120}, {x: 0, y: 0}), false);
+assert.strictEqual(anim.to, 212);
+assert.strictEqual(DockGeometry.scrollByWheel(view, anim, true, 500, 56, {x: 0, y: 0}, {x: 60, y: 0}), true);
+assert.strictEqual(view.contentX, 40);
+assert.strictEqual(anim.running, false);
+assert.strictEqual(DockGeometry.scrollByWheel(view, anim, true, 500, 56, {x: 0, y: 0}, {x: 0, y: 0}), false);
+assert.strictEqual(DockGeometry.scrollByWheel(view, anim, false, 100, 56, {x: 0, y: -120}, {x: 0, y: 0}), false);
+assert.strictEqual(view.contentY, 0);
+
+view.contentX = 450;
+DockGeometry.clampScroll(view, true, 500);
+assert.strictEqual(view.contentX, 400);
+view.contentX = 120;
+DockGeometry.clampScroll(view, true, 500);
+assert.strictEqual(view.contentX, 120);
+
 const layout = {
     itemSize: 48,
     spacing: 8,
