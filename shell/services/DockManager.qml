@@ -8,6 +8,8 @@ import Caelestia.Services
 import qs.services
 import qs.utils
 import "DockTiles.js" as DockTiles
+import "DockState.js" as DockState
+import "DockGeometry.js" as DockGeometry
 
 Singleton {
     id: root
@@ -438,44 +440,31 @@ Singleton {
         if (!key)
             return;
 
-        const launching = Object.assign({}, _launching);
-        const timestamps = Object.assign({}, _launchTimestamps);
-        launching[key] = true;
-        timestamps[key] = Date.now();
-        _launchTimestamps = timestamps;
-        _launching = launching;
+        const next = DockState.trackLaunch(_launching, _launchTimestamps, key, Date.now());
+        _launchTimestamps = next.timestamps;
+        _launching = next.launching;
         scheduleRebuild();
     }
 
     function _activeScreen(): string {
         const names = _screenNames;
-        const cursor = Kwin.cursorOutputName();
-
-        if (cursor && names.indexOf(cursor) !== -1)
-            return cursor;
-
         const focused = Kwin.focusedMonitor;
-        const focusedName = focused && focused.name ? focused.name : "";
-
-        if (focusedName && names.indexOf(focusedName) !== -1)
-            return focusedName;
-
-        return names.length > 0 ? names[0] : "";
+        return DockState.activeScreen(names, Kwin.cursorOutputName(), focused && focused.name ? focused.name : "", names.length > 0 ? names[0] : "");
     }
 
     function activateIndex(idx: int): void {
         const rec = _screens[root._key(root._activeScreen(), root.configuredDock)];
-        if (!rec || idx < 0 || idx >= rec.tiles.length)
-            return;
-        activate(rec.tiles[idx]);
+        const tile = DockState.tileAtIndex(rec ? rec.tiles : null, idx);
+        if (tile)
+            activate(tile);
     }
 
     function activateNewIndex(idx: int): void {
         const rec = _screens[root._key(root._activeScreen(), root.configuredDock)];
-        if (!rec || idx < 0 || idx >= rec.tiles.length)
+        const tile = DockState.tileAtIndex(rec ? rec.tiles : null, idx);
+        if (!tile)
             return;
 
-        const tile = rec.tiles[idx];
         if (tile.entry) {
             _trackLaunch(tile.appClass || tile.id);
             Launch.launchEntry(tile.entry);
@@ -488,11 +477,9 @@ Singleton {
         const rec = _screens[root._key(screen, source)];
 
         if (!rec) return;
-        if (from === undefined || to === undefined || from === to) return;
-        if (from < 0 || to < 0 || from >= rec.tiles.length || to >= rec.tiles.length) return;
+        const tiles = DockState.reorderMove(rec.tiles, from, to);
+        if (!tiles) return;
 
-        const tiles = rec.tiles.slice();
-        tiles.splice(to, 0, tiles.splice(from, 1)[0]);
         rec.tiles = _syncModel(rec.model, tiles);
         _screens = Object.assign({}, _screens);
     }
@@ -501,7 +488,7 @@ Singleton {
         _reorderActive = true;
 
         const rec = _screens[root._key(screen, source)];
-        _reorderSnapshot = rec ? rec.tiles : null;
+        _reorderSnapshot = DockState.reorderSnapshot(rec ? rec.tiles : null);
     }
 
     function endReorder(screen: string, source: string): void {
@@ -527,20 +514,10 @@ Singleton {
         if (!rec)
             return;
 
-        const pinned = rec.tiles.filter(t => t.isPinned).map(t => t.id);
+        const pinned = DockState.pinnedIds(rec.tiles);
         const current = root._pinnedAppsFor(source);
-        let changed = pinned.length !== current.length;
 
-        if (!changed) {
-            for (let i = 0; i < pinned.length; i++) {
-                if (pinned[i] !== current[i]) {
-                    changed = true;
-                    break;
-                }
-            }
-        }
-
-        if (changed)
+        if (DockState.orderChanged(current, pinned))
             root._pinnedNodeFor(source).pinnedApps = pinned;
 
         rec.signature = "";
@@ -555,37 +532,21 @@ Singleton {
     }
 
     function _matchesApp(pattern: string, id: string): bool {
-        if (!pattern || !id) return false;
-        if (pattern === id) return true;
-        if (Strings.testRegex(pattern, id)) return true;
-        if (id.endsWith(".desktop") && Strings.testRegex(pattern, id.replace(".desktop", ""))) return true;
-        if (pattern.endsWith(".desktop") && Strings.testRegex(id, pattern.replace(".desktop", ""))) return true;
-        return false;
+        return DockState.matchesApp(pattern, id, (p, value) => Strings.testRegex(p, value));
     }
 
     function isPinned(id: string, source: string): bool {
-        if (!id) return false;
-        const current = root._pinnedAppsFor(source) || [];
-        for (let i = 0; i < current.length; i++) {
-            if (_matchesApp(current[i], id))
-                return true;
-        }
-        return false;
+        return DockState.isPinned(root._pinnedAppsFor(source), id, (p, value) => root._matchesApp(p, value));
     }
 
     function pinApp(id: string, source: string): void {
         const targetNode = root._pinnedNodeFor(source);
-        const current = [...(targetNode.pinnedApps || [])];
-        if (!isPinned(id, source)) {
-            current.push(id);
-            targetNode.pinnedApps = current;
-        }
+        targetNode.pinnedApps = DockState.pin(targetNode.pinnedApps, id, (p, value) => root._matchesApp(p, value));
     }
 
     function unpinApp(id: string, source: string): void {
         const targetNode = root._pinnedNodeFor(source);
-        const current = (targetNode.pinnedApps || []).filter(item => !_matchesApp(item, id));
-        targetNode.pinnedApps = current;
+        targetNode.pinnedApps = DockState.unpin(targetNode.pinnedApps, id, (p, value) => root._matchesApp(p, value));
     }
 
     function publishMinimizeGeometries(screen: string, sourceItem: var, win: var, isHorizontal: bool, originX: real, originY: real, itemSize: real, spacing: real, span: real, scrolled: real, position: string, source: string): void {
@@ -599,42 +560,30 @@ Singleton {
         const rawAnchor = root._minimizeAnchors[`${screen || ""}|${src}`] ?? null;
         const edgeAnchor = rawAnchor && rawAnchor.visible ? rawAnchor : null;
         const targetItem = edgeAnchor || sourceItem;
-        const size = Math.round(itemSize);
-        const step = itemSize + spacing;
 
         for (let i = 0; i < rec.tiles.length; i++) {
             const tops = rec.tiles[i].toplevels || [];
             if (tops.length === 0)
                 continue;
 
-            const offset = Math.max(0, Math.min(i * step - scrolled, span - size));
-
-            let x = Math.round(isHorizontal ? originX + offset : originX);
-            let y = Math.round(isHorizontal ? originY : originY + offset);
-            let w = size;
-            let h = size;
-
-            if (edgeAnchor) {
-                if (position === "left" || position === "right") {
-                    x = 0;
-                    w = 1;
-                } else {
-                    y = 0;
-                    h = 1;
-                }
-            } else if (position === "left") {
-                w = x + size;
-                x = 0;
-            } else if (position === "right") {
-                const winW = win ? win.width : 0;
-                w = winW > 0 ? winW - x : size;
-            } else if (position === "top") {
-                h = y + size;
-                y = 0;
-            } else if (position === "bottom") {
-                const winH = win ? win.height : 0;
-                h = winH > 0 ? winH - y : size;
-            }
+            const rect = DockGeometry.minimizeRect({
+                index: i,
+                itemSize: itemSize,
+                spacing: spacing,
+                scrolled: scrolled,
+                span: span,
+                isHorizontal: isHorizontal,
+                originX: originX,
+                originY: originY,
+                position: position,
+                edgeAnchor: Boolean(edgeAnchor),
+                winWidth: win ? win.width : 0,
+                winHeight: win ? win.height : 0
+            });
+            const x = rect.x;
+            const y = rect.y;
+            const w = rect.w;
+            const h = rect.h;
 
             for (let j = 0; j < tops.length; j++) {
                 const address = tops[j] && tops[j].address;
@@ -671,20 +620,10 @@ Singleton {
         repeat: true
         running: Object.keys(root._launching).length > 0
         onTriggered: {
-            const now = Date.now();
-            const launching = Object.assign({}, root._launching);
-            const timestamps = Object.assign({}, root._launchTimestamps);
-            let changed = false;
-            for (const key of Object.keys(launching)) {
-                if (timestamps[key] && (now - timestamps[key] > 15000)) {
-                    delete launching[key];
-                    delete timestamps[key];
-                    changed = true;
-                }
-            }
-            if (changed) {
-                root._launchTimestamps = timestamps;
-                root._launching = launching;
+            const next = DockState.expireLaunching(root._launching, root._launchTimestamps, Date.now(), 15000);
+            if (next.changed) {
+                root._launchTimestamps = next.timestamps;
+                root._launching = next.launching;
                 root.scheduleRebuild();
             }
         }

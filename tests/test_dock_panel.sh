@@ -14,6 +14,8 @@ CLIP_WRAPPER="$REPO_ROOT/shell/modules/bar/popouts/ClipWrapper.qml"
 DOCK_ITEM="$REPO_ROOT/shell/components/widgets/DockItem.qml"
 DOCK_MANAGER="$REPO_ROOT/shell/services/DockManager.qml"
 DOCK_TILES="$REPO_ROOT/shell/services/DockTiles.js"
+DOCK_STATE="$REPO_ROOT/shell/services/DockState.js"
+DOCK_GEOMETRY="$REPO_ROOT/shell/services/DockGeometry.js"
 WINICONS="$REPO_ROOT/shell/services/WinIcons.qml"
 BAR_DOCK="$REPO_ROOT/shell/modules/bar/components/Dock.qml"
 DOCK_HOVER="$REPO_ROOT/shell/modules/bar/popouts/DockHover.qml"
@@ -112,6 +114,114 @@ test_dock_item_badges_query_by_app_class_with_id_fallback() {
 
     assert_contains "$item" 'LauncherEntry.forApp(root.tile.appClass || root.tile.id)' \
         "dock item badges must query by appClass before per-window id to resolve launcher entry"
+}
+
+test_dock_state_chooses_active_screen_and_activation_tile() {
+    have_node || { skip_test "node is not installed"; return 0; }
+
+    check_js "active screen prefers cursor, then focused screen, then fallback" "$DOCK_STATE" DockState '
+const screens = ["DP-1", "HDMI-1"];
+assert.strictEqual(DockState.activeScreen(screens, "HDMI-1", "DP-1", "DP-1"), "HDMI-1");
+assert.strictEqual(DockState.activeScreen(screens, "missing", "DP-1", "HDMI-1"), "DP-1");
+assert.strictEqual(DockState.activeScreen(screens, "", "", ""), "DP-1");
+assert.strictEqual(DockState.tileAtIndex([{id: "a"}, {id: "b"}], 1).id, "b");
+assert.strictEqual(DockState.tileAtIndex([{id: "a"}], 2), null);
+'
+}
+
+test_activate_index_uses_the_active_screens_dock() {
+    have_node || { skip_test "node is not installed"; return 0; }
+
+    check_qml_function "Mod+1..9 selects the tile on the active screen, not the primary one" \
+        "$DOCK_MANAGER" activateIndex '
+globalThis.root = {
+    configuredDock: "bar",
+    _activeScreen: () => "HDMI-1",
+    _key: (screen, source) => source + "|" + screen
+};
+globalThis._screens = {
+    "bar|DP-1": { tiles: [{id: "primary"}] },
+    "bar|HDMI-1": { tiles: [{id: "first"}, {id: "second"}] }
+};
+let activated = null;
+globalThis.activate = tile => { activated = tile; };
+globalThis.DockState = {
+    tileAtIndex: (tiles, index) => tiles && index >= 0 && index < tiles.length ? tiles[index] : null
+};
+activateIndex(1);
+assert.strictEqual(activated.id, "second");
+'
+}
+
+test_dock_state_reorder_pin_and_launch_are_pure_transitions() {
+    have_node || { skip_test "node is not installed"; return 0; }
+
+    check_js "reorder, pinning and launch expiry are pure state transitions" "$DOCK_STATE" DockState '
+const tiles = [
+    {id: "a", isPinned: true},
+    {id: "b", isPinned: false},
+    {id: "c", isPinned: true}
+];
+const moved = DockState.reorderMove(tiles, 0, 2);
+assert.deepStrictEqual(moved.map(t => t.id), ["b", "c", "a"]);
+assert.deepStrictEqual(DockState.pinnedIds(moved), ["c", "a"]);
+assert.strictEqual(DockState.orderChanged(["a", "c"], DockState.pinnedIds(moved)), true);
+assert.strictEqual(DockState.orderChanged(["a", "c"], ["a", "c"]), false);
+assert.strictEqual(DockState.reorderMove(tiles, 0, 0), null);
+assert.strictEqual(DockState.reorderMove(tiles, 0, 9), null);
+assert.deepStrictEqual(DockState.reorderSnapshot(tiles), tiles);
+
+const matches = (pattern, id) => pattern === id || pattern.replace(".desktop", "") === id.replace(".desktop", "");
+assert.strictEqual(DockState.isPinned(["a.desktop"], "a", matches), true);
+assert.deepStrictEqual(DockState.pin(["a.desktop"], "b.desktop", matches), ["a.desktop", "b.desktop"]);
+assert.deepStrictEqual(DockState.unpin(["a.desktop", "b.desktop"], "a", matches), ["b.desktop"]);
+
+const launched = DockState.trackLaunch({}, {}, "app", 1000);
+assert.strictEqual(launched.launching.app, true);
+assert.strictEqual(launched.timestamps.app, 1000);
+const expired = DockState.expireLaunching(launched.launching, launched.timestamps, 17000, 15000);
+assert.strictEqual(expired.changed, true);
+assert.strictEqual(expired.launching.app, undefined);
+assert.strictEqual(expired.timestamps.app, undefined);
+'
+}
+
+test_dock_geometry_clamps_scroll_and_builds_minimize_rects() {
+    have_node || { skip_test "node is not installed"; return 0; }
+
+    check_js "scroll clamping and minimize rectangles are pure geometry" "$DOCK_GEOMETRY" DockGeometry '
+assert.strictEqual(DockGeometry.maxScroll(100, 80, 40), 60);
+assert.strictEqual(DockGeometry.maxScroll(20, 80, 100), 0);
+assert.strictEqual(DockGeometry.primaryDelta({x: 1, y: 2}, false), 2);
+assert.strictEqual(DockGeometry.primaryDelta({x: 1, y: 2}, true), 2);
+assert.strictEqual(DockGeometry.pixelScrollTarget(100, 20, 90), 80);
+assert.strictEqual(DockGeometry.wheelScrollTarget(0, -120, 56, 100), 56);
+
+const base = {
+    index: 0,
+    itemSize: 48,
+    spacing: 8,
+    scrolled: 0,
+    span: 200,
+    isHorizontal: true,
+    originX: 100,
+    originY: 10,
+    winWidth: 800,
+    winHeight: 600
+};
+assert.deepStrictEqual(DockGeometry.minimizeRect({...base, position: "bottom", edgeAnchor: false}),
+    {x: 100, y: 10, w: 48, h: 590});
+assert.deepStrictEqual(DockGeometry.minimizeRect({...base, position: "top", edgeAnchor: false}),
+    {x: 100, y: 0, w: 48, h: 58});
+assert.deepStrictEqual(DockGeometry.minimizeRect({...base, position: "left", edgeAnchor: false}),
+    {x: 0, y: 10, w: 148, h: 48});
+assert.deepStrictEqual(DockGeometry.minimizeRect({...base, position: "right", edgeAnchor: false}),
+    {x: 100, y: 10, w: 700, h: 48});
+assert.deepStrictEqual(DockGeometry.minimizeRect({...base, position: "right", edgeAnchor: true}),
+    {x: 0, y: 10, w: 1, h: 48});
+assert.deepStrictEqual(DockGeometry.minimizeRect({...base, index: 2, scrolled: 100, position: "bottom", edgeAnchor: false}),
+    {x: 112, y: 10, w: 48, h: 590});
+'
 }
 
 test_dock_manager_exposes_one_record_per_screen() {
