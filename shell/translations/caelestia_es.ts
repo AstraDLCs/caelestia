@@ -4141,6 +4141,22 @@
       <source>Unknown reason</source>
       <translation>Razón desconocida</translation>
     </message>
+    <message>
+      <location line="+197"/>
+      <source>Performance degraded</source>
+      <extracomment>charger or thermal warning: the battery cannot draw full power</extracomment>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+193"/>
+      <source>Battery</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+0"/>
+      <source>Power</source>
+      <translation type="unfinished"/>
+    </message>
   </context>
   <context>
     <name>BatteryMonitor</name>
@@ -9952,7 +9968,7 @@ Pulsa para continuar</translation>
   <context>
     <name>Kwin</name>
     <message>
-      <location filename="../services/Kwin.qml" line="+585"/>
+      <location filename="../services/Kwin.qml" line="+591"/>
       <source>Caps lock enabled</source>
       <translation>Bloq Mayús activado</translation>
     </message>
@@ -21064,30 +21080,6 @@ Comprueba que %1 muestra este código antes de aceptar: %2</translation>
     <message>
       <location filename="../modules/whatsnew/ReleaseHero.qml" line="+184"/>
       <source>Unread</source>
-      <translation type="unfinished"/>
-    </message>
-  </context>
-  <context>
-    <name>S:</name>
-    <message>
-      <location filename="../modules/bar/popouts/Battery.qml" line="+196"/>
-      <source/>
-      <comment>charger or thermal warning: the battery cannot draw full power</comment>
-      <translation type="unfinished"/>
-    </message>
-    <message>
-      <location line="+1"/>
-      <source>Performance degraded</source>
-      <translation type="unfinished"/>
-    </message>
-    <message>
-      <location line="+193"/>
-      <source>Battery</source>
-      <translation type="unfinished"/>
-    </message>
-    <message>
-      <location line="+0"/>
-      <source>Power</source>
       <translation type="unfinished"/>
     </message>
   </context>
