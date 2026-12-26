@@ -16,6 +16,7 @@ DOCK_MANAGER="$REPO_ROOT/shell/services/DockManager.qml"
 DOCK_TILES="$REPO_ROOT/shell/services/DockTiles.js"
 DOCK_STATE="$REPO_ROOT/shell/services/DockState.js"
 DOCK_GEOMETRY="$REPO_ROOT/shell/services/DockGeometry.js"
+export DOCK_STATE
 WINICONS="$REPO_ROOT/shell/services/WinIcons.qml"
 BAR_DOCK="$REPO_ROOT/shell/modules/bar/components/Dock.qml"
 DOCK_HOVER="$REPO_ROOT/shell/modules/bar/popouts/DockHover.qml"
@@ -25,6 +26,14 @@ NEXUS_APP_INFO="$REPO_ROOT/shell/modules/nexus/pages/apps/AppInfo.qml"
 DESKTOP_MENU="$REPO_ROOT/shell/modules/background/DesktopIconContextMenu.qml"
 
 check_tiles() { check_js "$1" "$DOCK_TILES" DockTiles "$2"; }
+
+dock_state_loader() {
+    cat <<'EOF'
+const stateSrc = fs.readFileSync(process.env.DOCK_STATE, "utf8").replace(/^\.pragma library$/m, "");
+const stateKeys = [...stateSrc.matchAll(/^(?:function|var) (\w+)/gm)].map(m => m[1]);
+globalThis.DockState = new Function(stateSrc + "\nreturn {" + stateKeys.join(",") + "};")();
+EOF
+}
 
 have_node() {
     command -v node >/dev/null 2>&1
@@ -133,8 +142,10 @@ assert.strictEqual(DockState.tileAtIndex([{id: "a"}], 2), null);
 test_activate_index_uses_the_active_screens_dock() {
     have_node || { skip_test "node is not installed"; return 0; }
 
+    local loader
+    loader="$(dock_state_loader)"
     check_qml_function "Mod+1..9 selects the tile on the active screen, not the primary one" \
-        "$DOCK_MANAGER" activateIndex '
+        "$DOCK_MANAGER" activateIndex "$loader"'
 globalThis.root = {
     configuredDock: "bar",
     _activeScreen: () => "HDMI-1",
@@ -146,9 +157,6 @@ globalThis._screens = {
 };
 let activated = null;
 globalThis.activate = tile => { activated = tile; };
-globalThis.DockState = {
-    tileAtIndex: (tiles, index) => tiles && index >= 0 && index < tiles.length ? tiles[index] : null
-};
 activateIndex(1);
 assert.strictEqual(activated.id, "second");
 '
