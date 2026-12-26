@@ -14,6 +14,7 @@ import qs.components.effects
 import qs.components.widgets
 import qs.services
 import qs.utils
+import "../../services/DockGeometry.js" as DockGeometry
 
 Item {
     id: root
@@ -131,56 +132,20 @@ Item {
     function scrollByWheel(angleDelta: point, pixelDelta: point): void {
         if (DockManager.reordering) return;
 
-        const isH = root.isHorizontal;
-        const fullSpan = Math.max(isH ? listView.contentWidth : listView.contentHeight, root.computedContentSpan);
-        const viewSpan = isH ? listView.width : listView.height;
-        const maxScroll = Math.max(0, fullSpan - viewSpan);
-        if (maxScroll <= 0) return;
-
-        const rawDelta = isH
-            ? (Math.abs(angleDelta.x) > Math.abs(angleDelta.y) ? angleDelta.x : angleDelta.y)
-            : (Math.abs(angleDelta.y) > Math.abs(angleDelta.x) ? angleDelta.y : angleDelta.x);
-
-        const rawPixel = isH
-            ? (Math.abs(pixelDelta.x) > Math.abs(pixelDelta.y) ? pixelDelta.x : pixelDelta.y)
-            : (Math.abs(pixelDelta.y) > Math.abs(pixelDelta.x) ? pixelDelta.y : pixelDelta.x);
-
-        if (rawPixel !== 0) {
-            scrollAnim.stop();
-            const current = isH ? listView.contentX : listView.contentY;
-            const target = Math.max(0, Math.min(maxScroll, current - rawPixel));
-            if (isH) listView.contentX = target;
-            else listView.contentY = target;
+        const moved = DockGeometry.scrollByWheel(
+            listView,
+            scrollAnim,
+            root.isHorizontal,
+            root.computedContentSpan,
+            root.itemSize + root.spacing,
+            angleDelta,
+            pixelDelta);
+        if (moved)
             root.publishMinimizeGeometry();
-            return;
-        }
-
-        if (rawDelta === 0) return;
-
-        const step = root.itemSize + root.spacing;
-        const scrollAmount = -(rawDelta / 120) * step;
-
-        const current = scrollAnim.running ? scrollAnim.to : (isH ? listView.contentX : listView.contentY);
-        const target = Math.max(0, Math.min(maxScroll, current + scrollAmount));
-
-        scrollAnim.stop();
-        scrollAnim.from = isH ? listView.contentX : listView.contentY;
-        scrollAnim.to = target;
-        scrollAnim.start();
     }
 
     function clampScroll(): void {
-        const isH = root.isHorizontal;
-        const fullSpan = Math.max(isH ? listView.contentWidth : listView.contentHeight, root.computedContentSpan);
-        const viewSpan = isH ? listView.width : listView.height;
-        const maxScroll = Math.max(0, fullSpan - viewSpan);
-        if (isH) {
-            if (listView.contentX > maxScroll)
-                listView.contentX = maxScroll;
-        } else {
-            if (listView.contentY > maxScroll)
-                listView.contentY = maxScroll;
-        }
+        DockGeometry.clampScroll(listView, root.isHorizontal, root.computedContentSpan);
     }
 
     onXChanged: root.schedulePublishMinimizeGeometry()

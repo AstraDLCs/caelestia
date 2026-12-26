@@ -5,7 +5,11 @@ from __future__ import annotations
 
 import contextlib
 import io
+import json
+import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
 import pr_ai_detection
 
@@ -56,6 +60,42 @@ class VerdictParsingTests(unittest.TestCase):
     def test_title_and_body_are_combined_without_empty_sections(self) -> None:
         self.assertEqual("fix: thing\n\nSome body", pr_ai_detection.title_and_body("fix: thing", "Some body"))
         self.assertEqual("fix: thing", pr_ai_detection.title_and_body("fix: thing", "   "))
+
+    def test_json_object_body_is_decoded(self) -> None:
+        self.assertEqual({"choices": []}, pr_ai_detection.decode_response('{"choices": []}'))
+
+    def test_non_json_body_is_reported_as_a_runtime_error(self) -> None:
+        for body in ("", "OK", "<html>unavailable</html>", "[1, 2]"):
+            with self.subTest(body=body):
+                with self.assertRaises(RuntimeError):
+                    pr_ai_detection.decode_response(body)
+
+
+class FailingModel:
+    def classify(self, text: str) -> bool:
+        raise RuntimeError("GitHub Models returned a non-JSON response: 'OK'")
+
+
+class MainTests(unittest.TestCase):
+    def test_classifier_failure_does_not_fail_the_run(self) -> None:
+        client = FakeLabelClient()
+        with tempfile.TemporaryDirectory() as tmp:
+            event = Path(tmp) / "event.json"
+            event.write_text(
+                json.dumps({"pull_request": {"number": 7, "title": "feat: thing", "body": "Body"}}),
+                encoding="utf-8",
+            )
+            with (
+                mock.patch.object(pr_ai_detection, "GitHub", return_value=client),
+                mock.patch.object(pr_ai_detection, "GitHubModels", return_value=FailingModel()),
+                contextlib.redirect_stdout(io.StringIO()),
+                contextlib.redirect_stderr(io.StringIO()) as stderr,
+            ):
+                status = pr_ai_detection.main(["--event", str(event), "--repo", "o/r"])
+
+        self.assertEqual(0, status)
+        self.assertEqual([], client.added)
+        self.assertIn("skipping AI-generated detection for #7", stderr.getvalue())
 
 
 class SyncTests(unittest.TestCase):

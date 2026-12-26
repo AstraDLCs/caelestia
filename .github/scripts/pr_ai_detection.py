@@ -14,6 +14,7 @@ import argparse
 import json
 import os
 import subprocess
+import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -53,6 +54,22 @@ def parse_verdict(response: dict[str, Any]) -> bool:
     return verdict.get("is_ai_generated") is True
 
 
+def decode_response(body: str) -> dict[str, Any]:
+    """Decode a chat-completions response body into its JSON payload.
+
+    The endpoint answers retired calls with plain text instead of an error, so
+    anything that is not a JSON object is reported as a runtime error rather
+    than an opaque JSON decoder traceback.
+    """
+    try:
+        payload = json.loads(body)
+    except json.JSONDecodeError as error:
+        raise RuntimeError(f"GitHub Models returned a non-JSON response: {body[:200]!r}") from error
+    if not isinstance(payload, dict):
+        raise RuntimeError(f"GitHub Models returned an unexpected payload: {body[:200]!r}")
+    return payload
+
+
 class ModelClient(Protocol):
     def classify(self, text: str) -> bool: ...
 
@@ -83,12 +100,13 @@ class GitHubModels:
         )
         try:
             with urllib.request.urlopen(request, timeout=60) as response:
-                return parse_verdict(json.loads(response.read().decode("utf-8")))
+                payload = decode_response(response.read().decode("utf-8", errors="replace"))
         except urllib.error.HTTPError as error:
             detail = error.read().decode("utf-8", errors="replace")
             raise RuntimeError(f"GitHub Models returned {error.code}: {detail}") from error
         except urllib.error.URLError as error:
             raise RuntimeError(f"could not reach GitHub Models: {error.reason}") from error
+        return parse_verdict(payload)
 
 
 class LabelClient(Protocol):
@@ -161,7 +179,10 @@ def main(argv: list[str] | None = None) -> int:
     number = int(pull["number"])
     client = GitHub(args.repo)
     model = GitHubModels(args.token, endpoint=args.endpoint, model=args.model)
-    sync_pull(client, model, number, pull.get("title") or "", pull.get("body") or "")
+    try:
+        sync_pull(client, model, number, pull.get("title") or "", pull.get("body") or "")
+    except RuntimeError as error:
+        print(f"warning: skipping AI-generated detection for #{number}: {error}", file=sys.stderr)
     return 0
 
 
