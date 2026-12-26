@@ -390,4 +390,338 @@ test_install_matugen_fedora_falls_back_to_cargo_when_copr_and_github_fail() {
     assert_file_exists "$tmp/.cargo/bin/matugen" "cargo should install matugen when fedora copr and github fail"
 }
 
+make_matugen_asset() {
+    local dir="$1"
+    mkdir -p "$dir"
+    touch "$dir/matugen"
+    chmod +x "$dir/matugen"
+    tar -czf "$dir/matugen-4.2.0-x86_64.tar.gz" -C "$dir" matugen
+}
+
+assert_call_order() {
+    local log="$1" first="$2" second="$3" message="$4"
+    local line1 line2
+    line1="$(grep -nF -- "$first" "$log" | head -n1 | cut -d: -f1)"
+    line2="$(grep -nF -- "$second" "$log" | head -n1 | cut -d: -f1)"
+    if [[ -z "$line1" || -z "$line2" || "$line1" -ge "$line2" ]]; then
+        fail "$message (expected '$first' before '$second' in $(cat "$log"))"
+    fi
+}
+
+test_install_matugen_fedora_upgrades_and_scopes_copr_when_old_package_present() {
+    local tmp calls
+    tmp="$(new_tmpdir)"
+    mkdir -p "$tmp/bin"
+    printf '#!/bin/sh\necho "matugen 3.1.0"\n' > "$tmp/bin/matugen"
+    chmod +x "$tmp/bin/matugen"
+    printf '3.1.0\n' > "$tmp/rpm_ver"
+
+    (
+        HOME="$tmp"
+        BASE_DISTRO="fedora"
+        PATH="$tmp/bin:/usr/bin:/bin"
+        package_present() { [[ "$1" == "matugen" ]]; }
+        rpm() { [[ "$1" == "-q" ]] && cat "$tmp/rpm_ver"; }
+        caelestia_sudo() {
+            printf '%s\n' "$*" >> "$tmp/calls.log"
+            if [[ "$1" == "dnf" && "$2" == "upgrade" ]]; then
+                printf '4.2.0\n' > "$tmp/rpm_ver"
+                printf '#!/bin/sh\necho "matugen 4.2.0"\n' > "$tmp/bin/matugen"
+                chmod +x "$tmp/bin/matugen"
+                return 0
+            fi
+            [[ "$1" == "dnf" ]]
+        }
+        curl() { return 1; }
+        export -f package_present rpm caelestia_sudo curl
+
+        if ! install_matugen_fedora; then
+            exit 1
+        fi
+    ) || fail "install_matugen_fedora should upgrade matugen when an older RPM is already installed"
+
+    calls="$(cat "$tmp/calls.log")"
+    assert_contains "$calls" "dnf copr enable -y avengemedia/danklinux" "should enable the COPR repo"
+    assert_contains "$calls" "dnf config-manager setopt copr:copr.fedorainfracloud.org:avengemedia:danklinux.includepkgs=matugen" "should scope the COPR to matugen"
+    assert_contains "$calls" "dnf upgrade -y matugen" "should run dnf upgrade when matugen RPM is already installed"
+    assert_not_contains "$calls" "dnf install -y matugen" "should not short-circuit on a no-op dnf install"
+    assert_call_order "$tmp/calls.log" "dnf copr enable -y avengemedia/danklinux" "dnf config-manager setopt" "should scope COPR after enabling it"
+    assert_call_order "$tmp/calls.log" "dnf config-manager setopt" "dnf upgrade -y matugen" "should scope COPR before upgrading matugen"
+}
+
+test_install_matugen_fedora_installs_and_scopes_copr_when_not_present() {
+    local tmp calls
+    tmp="$(new_tmpdir)"
+    mkdir -p "$tmp/bin"
+
+    (
+        HOME="$tmp"
+        BASE_DISTRO="fedora"
+        PATH="$tmp/bin:/usr/bin:/bin"
+        package_present() { [[ -f "$tmp/rpm_ver" ]]; }
+        rpm() { [[ "$1" == "-q" && -f "$tmp/rpm_ver" ]] && cat "$tmp/rpm_ver"; }
+        caelestia_sudo() {
+            printf '%s\n' "$*" >> "$tmp/calls.log"
+            if [[ "$1" == "dnf" && "$2" == "install" ]]; then
+                printf '4.2.0\n' > "$tmp/rpm_ver"
+                printf '#!/bin/sh\necho "matugen 4.2.0"\n' > "$tmp/bin/matugen"
+                chmod +x "$tmp/bin/matugen"
+                return 0
+            fi
+            [[ "$1" == "dnf" ]]
+        }
+        curl() { return 1; }
+        export -f package_present rpm caelestia_sudo curl
+
+        if ! install_matugen_fedora; then
+            exit 1
+        fi
+    ) || fail "install_matugen_fedora should install matugen when no RPM is present"
+
+    calls="$(cat "$tmp/calls.log")"
+    assert_contains "$calls" "dnf config-manager setopt copr:copr.fedorainfracloud.org:avengemedia:danklinux.includepkgs=matugen" "should scope the COPR to matugen on fresh install"
+    assert_contains "$calls" "dnf install -y matugen" "should run dnf install when matugen is not installed yet"
+    assert_call_order "$tmp/calls.log" "dnf copr enable -y avengemedia/danklinux" "dnf config-manager setopt" "should scope COPR after enabling it"
+    assert_call_order "$tmp/calls.log" "dnf config-manager setopt" "dnf install -y matugen" "should scope COPR before installing matugen"
+}
+
+test_install_matugen_fedora_falls_back_to_dnf4_config_manager() {
+    local tmp calls
+    tmp="$(new_tmpdir)"
+    mkdir -p "$tmp/bin"
+    printf '#!/bin/sh\necho "matugen 3.1.0"\n' > "$tmp/bin/matugen"
+    chmod +x "$tmp/bin/matugen"
+    printf '3.1.0\n' > "$tmp/rpm_ver"
+
+    (
+        HOME="$tmp"
+        BASE_DISTRO="fedora"
+        PATH="$tmp/bin:/usr/bin:/bin"
+        package_present() { [[ "$1" == "matugen" ]]; }
+        rpm() { [[ "$1" == "-q" ]] && cat "$tmp/rpm_ver"; }
+        caelestia_sudo() {
+            printf '%s\n' "$*" >> "$tmp/calls.log"
+            if [[ "$1" == "dnf" && "$2" == "config-manager" && "$3" == "setopt" ]]; then
+                return 2
+            fi
+            if [[ "$1" == "dnf" && "$2" == "upgrade" ]]; then
+                printf '4.2.0\n' > "$tmp/rpm_ver"
+                printf '#!/bin/sh\necho "matugen 4.2.0"\n' > "$tmp/bin/matugen"
+                chmod +x "$tmp/bin/matugen"
+                return 0
+            fi
+            [[ "$1" == "dnf" ]]
+        }
+        curl() { return 1; }
+        export -f package_present rpm caelestia_sudo curl
+
+        if ! install_matugen_fedora; then
+            exit 1
+        fi
+    ) || fail "install_matugen_fedora should fall back to DNF4 config-manager syntax"
+
+    calls="$(cat "$tmp/calls.log")"
+    assert_contains "$calls" "dnf config-manager --save --setopt=copr:copr.fedorainfracloud.org:avengemedia:danklinux.includepkgs=matugen" "should use DNF4 --save --setopt fallback"
+    assert_call_order "$tmp/calls.log" "dnf config-manager --save --setopt=" "dnf upgrade -y matugen" "should scope COPR via DNF4 before upgrading"
+}
+
+test_install_matugen_fedora_disables_copr_and_falls_back_when_scoping_fails() {
+    local tmp out calls
+    tmp="$(new_tmpdir)"
+    mkdir -p "$tmp/bin" "$tmp/usr/local/bin" "$tmp/assets"
+    printf '#!/bin/sh\necho "matugen 3.1.0"\n' > "$tmp/bin/matugen"
+    chmod +x "$tmp/bin/matugen"
+    printf '3.1.0\n' > "$tmp/rpm_ver"
+    make_matugen_asset "$tmp/assets"
+
+    out="$(
+        HOME="$tmp"
+        BASE_DISTRO="fedora"
+        PATH="$tmp/bin:/usr/bin:/bin"
+        package_present() { [[ "$1" == "matugen" ]]; }
+        rpm() { [[ "$1" == "-q" ]] && cat "$tmp/rpm_ver"; }
+        caelestia_sudo() {
+            printf '%s\n' "$*" >> "$tmp/calls.log"
+            if [[ "$1" == "dnf" && "$2" == "config-manager" ]]; then
+                return 1
+            fi
+            if [[ "$1" == "dnf" ]]; then
+                return 0
+            fi
+            if [[ "$1" == "install" ]]; then
+                cp "$4" "$tmp/usr/local/bin/matugen"
+                return 0
+            fi
+            "$@"
+        }
+        stub_asset_curl "$tmp/assets/matugen-4.2.0-x86_64.tar.gz"
+        export -f package_present rpm caelestia_sudo curl
+
+        install_matugen_fedora 2>&1
+    )" || fail "install_matugen_fedora should fall back to GitHub when COPR scoping fails"
+
+    calls="$(cat "$tmp/calls.log")"
+    assert_contains "$out" "Could not scope COPR" "should warn when scoping fails"
+    assert_contains "$calls" "dnf copr disable -y avengemedia/danklinux" "should disable the unscoped COPR"
+    assert_not_contains "$calls" "dnf upgrade -y matugen" "should not upgrade from an unscoped COPR"
+    assert_file_exists "$tmp/usr/local/bin/matugen" "github fallback should run when COPR cannot be scoped"
+}
+
+test_install_matugen_fedora_disables_copr_when_dnf_upgrade_fails() {
+    local tmp calls
+    tmp="$(new_tmpdir)"
+    mkdir -p "$tmp/bin" "$tmp/usr/local/bin" "$tmp/assets"
+    printf '#!/bin/sh\necho "matugen 3.1.0"\n' > "$tmp/bin/matugen"
+    chmod +x "$tmp/bin/matugen"
+    printf '3.1.0\n' > "$tmp/rpm_ver"
+    make_matugen_asset "$tmp/assets"
+
+    (
+        HOME="$tmp"
+        BASE_DISTRO="fedora"
+        PATH="$tmp/bin:/usr/bin:/bin"
+        package_present() { [[ "$1" == "matugen" ]]; }
+        rpm() { [[ "$1" == "-q" ]] && cat "$tmp/rpm_ver"; }
+        caelestia_sudo() {
+            printf '%s\n' "$*" >> "$tmp/calls.log"
+            if [[ "$1" == "dnf" && "$2" == "upgrade" ]]; then
+                return 1
+            fi
+            if [[ "$1" == "dnf" ]]; then
+                return 0
+            fi
+            if [[ "$1" == "install" ]]; then
+                cp "$4" "$tmp/usr/local/bin/matugen"
+                return 0
+            fi
+            "$@"
+        }
+        stub_asset_curl "$tmp/assets/matugen-4.2.0-x86_64.tar.gz"
+        export -f package_present rpm caelestia_sudo curl
+
+        if ! install_matugen_fedora; then
+            exit 1
+        fi
+    ) || fail "install_matugen_fedora should fall back to GitHub when dnf upgrade fails"
+
+    calls="$(cat "$tmp/calls.log")"
+    assert_contains "$calls" "dnf copr disable -y avengemedia/danklinux" "should disable COPR when dnf upgrade fails so Discover does not stall on missing GPG key"
+    assert_file_exists "$tmp/usr/local/bin/matugen" "github fallback should run when dnf upgrade fails"
+}
+
+test_install_matugen_fedora_falls_back_to_github_when_copr_leaves_old_version() {
+    local tmp
+    tmp="$(new_tmpdir)"
+    mkdir -p "$tmp/bin" "$tmp/usr/local/bin" "$tmp/assets"
+    printf '#!/bin/sh\necho "matugen 3.1.0"\n' > "$tmp/bin/matugen"
+    chmod +x "$tmp/bin/matugen"
+    printf '3.1.0\n' > "$tmp/rpm_ver"
+    make_matugen_asset "$tmp/assets"
+
+    (
+        HOME="$tmp"
+        BASE_DISTRO="fedora"
+        PATH="$tmp/bin:/usr/bin:/bin"
+        package_present() { [[ "$1" == "matugen" ]]; }
+        rpm() { [[ "$1" == "-q" ]] && cat "$tmp/rpm_ver"; }
+        caelestia_sudo() {
+            printf '%s\n' "$*" >> "$tmp/calls.log"
+            if [[ "$1" == "dnf" ]]; then
+                return 0
+            fi
+            if [[ "$1" == "install" ]]; then
+                cp "$4" "$tmp/usr/local/bin/matugen"
+                return 0
+            fi
+            "$@"
+        }
+        stub_asset_curl "$tmp/assets/matugen-4.2.0-x86_64.tar.gz"
+        export -f package_present rpm caelestia_sudo curl
+
+        if ! install_matugen_fedora; then
+            exit 1
+        fi
+    ) || fail "install_matugen_fedora should fall back to GitHub when COPR still leaves matugen < 4.2"
+
+    assert_file_exists "$tmp/usr/local/bin/matugen" "github fallback should run if matugen remains outdated after dnf upgrade"
+    assert_contains "$(cat "$tmp/calls.log")" "dnf copr disable -y avengemedia/danklinux" "should disable COPR when RPM stays outdated"
+}
+
+test_install_matugen_fedora_checks_rpm_version_even_when_path_shadows_it() {
+    local tmp
+    tmp="$(new_tmpdir)"
+    mkdir -p "$tmp/local/bin" "$tmp/usr/local/bin" "$tmp/assets"
+    printf '#!/bin/sh\necho "matugen 4.2.0"\n' > "$tmp/local/bin/matugen"
+    chmod +x "$tmp/local/bin/matugen"
+    printf '3.1.0\n' > "$tmp/rpm_ver"
+    make_matugen_asset "$tmp/assets"
+
+    (
+        HOME="$tmp"
+        BASE_DISTRO="fedora"
+        PATH="$tmp/local/bin:/usr/bin:/bin"
+        package_present() { [[ "$1" == "matugen" ]]; }
+        rpm() { [[ "$1" == "-q" ]] && cat "$tmp/rpm_ver"; }
+        caelestia_sudo() {
+            if [[ "$1" == "dnf" ]]; then
+                return 0
+            fi
+            if [[ "$1" == "install" ]]; then
+                cp "$4" "$tmp/usr/local/bin/matugen"
+                return 0
+            fi
+            "$@"
+        }
+        stub_asset_curl "$tmp/assets/matugen-4.2.0-x86_64.tar.gz"
+        export -f package_present rpm caelestia_sudo curl
+
+        if ! install_matugen_fedora; then
+            exit 1
+        fi
+    ) || fail "install_matugen_fedora should detect outdated RPM even when a newer binary shadows it on PATH"
+
+    assert_file_exists "$tmp/usr/local/bin/matugen" "should not falsely claim DNF success when RPM stays at 3.1.0"
+}
+
+test_cleanup_legacy_cargo_matugen_respects_fedora_rpm_version() {
+    local tmp
+    tmp="$(new_tmpdir)"
+    mkdir -p "$tmp/.cargo/bin"
+    printf '#!/bin/sh\necho "matugen 4.2.0"\n' > "$tmp/.cargo/bin/matugen"
+    chmod +x "$tmp/.cargo/bin/matugen"
+
+    (
+        HOME="$tmp"
+        BASE_DISTRO="fedora"
+        PATH="/usr/bin:/bin"
+        package_present() { [[ "$1" == "matugen" ]]; }
+        rpm() { printf '3.1.0\n'; }
+        export -f package_present rpm
+        cleanup_legacy_cargo_matugen
+    )
+    assert_file_exists "$tmp/.cargo/bin/matugen" "should keep working 4.2.0 fallback while Fedora RPM is still 3.1.0"
+
+    (
+        HOME="$tmp"
+        BASE_DISTRO="fedora"
+        PATH="/usr/bin:/bin"
+        package_present() { [[ "$1" == "matugen" ]]; }
+        rpm() { printf '4.2.0\n'; }
+        export -f package_present rpm
+        cleanup_legacy_cargo_matugen
+    )
+    assert_file_missing "$tmp/.cargo/bin/matugen" "should remove cargo matugen once Fedora RPM reaches 4.2.0"
+}
+
+test_fedora_packages_delegates_matugen_to_helper() {
+    local fedora
+    fedora="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/installer/distro/fedora/packages.sh"
+    assert_file_contains "$fedora" 'if matugen_package_current && matugen_present; then' \
+        "Fedora installer must verify RPM version before skipping matugen"
+    assert_file_contains "$fedora" 'if install_matugen_fedora; then' \
+        "Fedora installer must route outdated or missing matugen through install_matugen_fedora"
+    assert_file_not_contains "$fedora" 'if package_present matugen; then' \
+        "Fedora installer must not short-circuit on an outdated matugen RPM"
+}
+
 run_tests

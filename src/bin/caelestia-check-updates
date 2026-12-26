@@ -160,7 +160,7 @@ if [ "$BRANCH" = "main" ]; then
     if [ -n "$TAGS" ]; then
         CAELESTIA_NEWEST="$(printf '%s\n' "$TAGS" | sed -n '1p')"
         CAELESTIA_PENDING="$(printf '%s\n' "$TAGS" | awk -v local="$INSTALLED_VERSION" '
-            { if ($1 == local) { print count; found = 1; exit } count++ }
+            { if ($1 == local) { print count + 0; found = 1; exit } count++ }
             END { if (!found) print 0 }
         ')"
     fi
@@ -192,8 +192,28 @@ if [ "${CHECK_SYSTEM_UPDATES:-true}" != "false" ]; then
     fi
 
     if command -v dnf >/dev/null; then
-        DNF_OUTPUT=$(dnf check-update --quiet 2>/dev/null) || true
-        DNF_PENDING=$(echo "$DNF_OUTPUT" | wc -l)
+        DNF_RC=0
+        DNF_OUTPUT="$(LC_ALL=C dnf check-update --quiet 2>/dev/null)" || DNF_RC=$?
+        DNF_PENDING=0
+        if [ "$DNF_RC" -eq 100 ]; then
+            DNF_PENDING=$(printf '%s\n' "$DNF_OUTPUT" | awk '
+                /^[[:space:]]*$/ { pending_wrap = 0; next }
+                /^Obsoleting [Pp]ackages/ { exit }
+                /^Security:/ { pending_wrap = 0; next }
+                /^Last metadata expiration check:/ { pending_wrap = 0; next }
+                /^Updating and loading repositories:/ { pending_wrap = 0; next }
+                /^Repositories loaded\./ { pending_wrap = 0; next }
+                /^[[:space:]]/ {
+                    if (pending_wrap && NF >= 2) count++
+                    pending_wrap = 0
+                    next
+                }
+                NF == 1 && $1 ~ /\./ { pending_wrap = 1; next }
+                NF == 3 && $1 ~ /\./ { pending_wrap = 0; count++; next }
+                { pending_wrap = 0 }
+                END { print count + 0 }
+            ')
+        fi
         SYSTEM_PENDING=$((SYSTEM_PENDING + DNF_PENDING))
     fi
 
@@ -202,6 +222,9 @@ if [ "${CHECK_SYSTEM_UPDATES:-true}" != "false" ]; then
         SYSTEM_PENDING=$((SYSTEM_PENDING + APT_PENDING))
     fi
 fi
+
+CAELESTIA_PENDING="${CAELESTIA_PENDING:-0}"
+SYSTEM_PENDING="${SYSTEM_PENDING:-0}"
 
 # Notify only when a count went up, so a standing backlog does not re-nag.
 CACHE_FILE="$HOME/.cache/caelestia-kde/last_update_counts"

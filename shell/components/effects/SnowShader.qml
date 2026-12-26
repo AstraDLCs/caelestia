@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Caelestia.Components
+import qs.services
 
 Item {
     id: root
@@ -14,7 +15,7 @@ Item {
     property real opacityScale: 0.9
     property real edgeSoftness: 0.0
     property color tint: "white"
-    property int fadeDuration: 450
+    property int fadeDuration: Tokens.anim.enabled ? 450 : 0
 
     opacity: root.active ? 1 : 0
     visible: root.opacity > 0
@@ -40,7 +41,7 @@ Item {
                 to: 3600
                 duration: 3600000
                 loops: Animation.Infinite
-                running: (root.active || root.opacity > 0) && shaderHost.visible
+                running: (root.active || root.opacity > 0) && Tokens.anim.enabled
             }
 
             ShaderEffect {

@@ -40,29 +40,47 @@ matugen_asset_url() {
     printf '%s\n' "$asset"
 }
 
+matugen_version_ok() {
+    local ver="${1:-}"
+    [[ -n "$ver" ]] || return 1
+    [[ "$(printf '%s\n%s\n' "4.2" "$ver" | sort -V | head -n1)" == "4.2" ]]
+}
+
+matugen_binary_version() {
+    "$1" --version 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+)+' | head -n1 || true
+}
+
+matugen_package_current() {
+    package_present matugen || return 1
+    if [[ "${BASE_DISTRO:-unknown}" == "fedora" ]]; then
+        local ver
+        ver="$(rpm -q --qf '%{VERSION}\n' matugen 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+)+' | head -n1 || true)"
+        matugen_version_ok "$ver"
+        return
+    fi
+    return 0
+}
+
 matugen_present() {
     if ! command -v matugen >/dev/null 2>&1; then
         return 1
     fi
-    local ver
-    ver="$(matugen --version 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+)+' | head -n1 || true)"
-    [[ -n "$ver" ]] || return 1
-    [[ "$(printf '%s\n%s\n' "4.2" "$ver" | sort -V | head -n1)" == "4.2" ]]
+    matugen_version_ok "$(matugen_binary_version matugen)"
 }
 
 cleanup_legacy_cargo_matugen() {
     if [[ -f "/usr/local/bin/matugen" && ! -L "/usr/local/bin/matugen" ]]; then
         local local_ver
-        local_ver="$(/usr/local/bin/matugen --version 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+)+' | head -n1 || true)"
-        if [[ -z "$local_ver" || "$(printf '%s\n%s\n' "4.2" "$local_ver" | sort -V | head -n1)" != "4.2" ]] || package_present matugen; then
+        local_ver="$(matugen_binary_version "/usr/local/bin/matugen")"
+        if ! matugen_version_ok "$local_ver" || matugen_package_current; then
             info "Removing legacy /usr/local/bin/matugen binary..."
             caelestia_sudo rm -f "/usr/local/bin/matugen"
         fi
     fi
     if [[ -f "$HOME/.cargo/bin/matugen" ]]; then
         local cargo_ver
-        cargo_ver="$("$HOME/.cargo/bin/matugen" --version 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+)+' | head -n1 || true)"
-        if [[ -z "$cargo_ver" || "$(printf '%s\n%s\n' "4.2" "$cargo_ver" | sort -V | head -n1)" != "4.2" ]] || package_present matugen; then
+        cargo_ver="$(matugen_binary_version "$HOME/.cargo/bin/matugen")"
+        if ! matugen_version_ok "$cargo_ver" || matugen_package_current; then
             info "Removing legacy Cargo matugen binary..."
             if command -v cargo >/dev/null 2>&1; then
                 cargo uninstall matugen >/dev/null 2>&1 || true
@@ -195,11 +213,27 @@ install_matugen_cargo() {
 
 install_matugen_fedora() {
     info "Installing/updating matugen from COPR (avengemedia/danklinux)..."
-    if caelestia_sudo dnf copr enable -y avengemedia/danklinux && (caelestia_sudo dnf install -y matugen || caelestia_sudo dnf upgrade -y matugen); then
-        if package_present matugen; then
+    local repo_id="copr:copr.fedorainfracloud.org:avengemedia:danklinux"
+    local dnf_action="install"
+    if package_present matugen; then
+        dnf_action="upgrade"
+    fi
+
+    if caelestia_sudo dnf copr enable -y avengemedia/danklinux; then
+        # Scope the COPR to matugen so it does not shadow quickshell-git or
+        # cpptrace from errornointernet/quickshell. Try DNF5 syntax first, then DNF4.
+        if ! caelestia_sudo dnf config-manager setopt "${repo_id}.includepkgs=matugen" 2>/dev/null \
+            && ! caelestia_sudo dnf config-manager --save --setopt="${repo_id}.includepkgs=matugen" 2>/dev/null; then
+            warn "Could not scope COPR avengemedia/danklinux to matugen; disabling it."
+            caelestia_sudo dnf copr disable -y avengemedia/danklinux 2>/dev/null || true
+        elif caelestia_sudo dnf "$dnf_action" -y matugen && matugen_package_current; then
             cleanup_legacy_cargo_matugen
-            ok "matugen is installed via dnf (avengemedia/danklinux)."
-            return 0
+            if matugen_present; then
+                ok "matugen is installed via dnf (avengemedia/danklinux)."
+                return 0
+            fi
+        else
+            caelestia_sudo dnf copr disable -y avengemedia/danklinux 2>/dev/null || true
         fi
     fi
 
@@ -225,7 +259,7 @@ ensure_matugen() {
     cleanup_legacy_cargo_matugen
     case "${BASE_DISTRO:-unknown}" in
         fedora)
-            if package_present matugen && matugen_present; then
+            if matugen_package_current && matugen_present; then
                 ok "matugen is installed."
                 return 0
             fi

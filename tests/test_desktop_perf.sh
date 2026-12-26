@@ -152,6 +152,27 @@ test_hidden_desktop_widgets_can_be_paused() {
         "each desktop widget unloads while hidden and comes back when the desktop is visible"
 }
 
+test_music_snowfall_uses_snow_shader_and_honors_visibility_setting() {
+    local music_src shader_src
+    music_src="$(cat "$DESKTOP/MusicSnowfall.qml")"
+    shader_src="$(cat "$REPO_ROOT/shell/components/effects/SnowShader.qml")"
+
+    assert_not_contains "$music_src" 'windowHidesDesktopWidgets' \
+        "MusicSnowfall must rely on Background.widgetsActive instead of bypassing onlyRunWidgetsWhenVisible"
+    assert_not_contains "$music_src" 'visible: snowShader.visible' \
+        "MusicSnowfall must stay visible at startup so SnowShader can activate when Players.active settles"
+    assert_contains "$music_src" 'SnowShader {' \
+        "MusicSnowfall must render through the shared SnowShader component"
+    assert_contains "$shader_src" 'visible: root.opacity > 0' \
+        "SnowShader must hide itself once faded out"
+    assert_contains "$shader_src" 'active: (root.active || root.opacity > 0) && root.width > 0 && root.height > 0' \
+        "SnowShader must unload its shader host after fading out"
+    assert_contains "$shader_src" 'running: (root.active || root.opacity > 0) && Tokens.anim.enabled' \
+        "SnowShader must stop its infinite animation when animations are disabled"
+    assert_contains "$BG_SRC" 'z: 9' \
+        "Background must layer MusicSnowfall above desktop icons (z: 9)"
+}
+
 test_desktop_widget_activity_follows_the_setting_and_overlays() {
     local visibility="$REPO_ROOT/shell/services/DesktopVisibility.qml"
     assert_file_exists "$visibility"

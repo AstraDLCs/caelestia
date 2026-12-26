@@ -1,5 +1,6 @@
 # Runs from the base branch and never checks out the pull request, so it is
-# safe to give it write access for pull requests from forks.
+# safe to give it write access for pull requests from forks. The repository
+# Actions policy allows pull_request_target for this file only.
 name: Label PR type
 
 on:
@@ -22,14 +23,20 @@ jobs:
     steps:
       - name: Sync the type label with the PR title
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           EVENT_PATH: ${{ github.event_path }}
         run: |
           set -euo pipefail
 
-          title="$(jq -r '.pull_request.title' "$EVENT_PATH")"
+          event_path="${EVENT_PATH:-${GITHUB_EVENT_PATH:-}}"
+          if [[ -z "$event_path" || ! -f "$event_path" ]]; then
+            echo "::error::no event payload available to read the pull request from"
+            exit 1
+          fi
+
+          title="$(jq -r '.pull_request.title' "$event_path")"
           desired=""
           case "$title" in
             fix:* | fix\(*\):* | fix!:* | fix\(*\)!:*) desired="bug" ;;
@@ -37,7 +44,7 @@ jobs:
             docs:* | docs\(*\):* | docs!:* | docs\(*\)!:*) desired="docs" ;;
           esac
 
-          current="$(jq -r '.pull_request.labels[]?.name' "$EVENT_PATH")"
+          current="$(jq -r '.pull_request.labels[]?.name' "$event_path")"
           edit_args=()
           for label in bug feature docs; do
             if grep -Fxq -- "$label" <<< "$current"; then

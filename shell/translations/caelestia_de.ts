@@ -4141,6 +4141,22 @@
       <source>Unknown reason</source>
       <translation>Unbekannter Grund</translation>
     </message>
+    <message>
+      <location line="+197"/>
+      <source>Performance degraded</source>
+      <extracomment>charger or thermal warning: the battery cannot draw full power</extracomment>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+193"/>
+      <source>Battery</source>
+      <translation type="unfinished"/>
+    </message>
+    <message>
+      <location line="+0"/>
+      <source>Power</source>
+      <translation type="unfinished"/>
+    </message>
   </context>
   <context>
     <name>BatteryMonitor</name>
@@ -5368,7 +5384,7 @@
       <translation>Fehler beim Löschen der Zwischenablage</translation>
     </message>
     <message>
-      <location line="+114"/>
+      <location line="+116"/>
       <source>Hello, %1</source>
       <translation type="unfinished"/>
     </message>
@@ -5780,7 +5796,7 @@
   <context>
     <name>CursorPage</name>
     <message>
-      <location filename="../modules/nexus/pages/wallandstyle/CursorPage.qml" line="+24"/>
+      <location filename="../modules/nexus/pages/wallandstyle/CursorPage.qml" line="+25"/>
       <source>Cursor</source>
       <translation type="unfinished"/>
     </message>
@@ -6574,7 +6590,7 @@
   <context>
     <name>DesktopIcons</name>
     <message>
-      <location filename="../modules/background/DesktopIcons.qml" line="+697"/>
+      <location filename="../modules/background/DesktopIcons.qml" line="+732"/>
       <location line="+3"/>
       <source>Group</source>
       <translation type="unfinished"/>
@@ -6608,7 +6624,7 @@
       <translation type="unfinished"/>
     </message>
     <message>
-      <location line="+615"/>
+      <location line="+635"/>
       <source>%1 could not complete the request</source>
       <translation type="unfinished"/>
     </message>
@@ -9949,7 +9965,7 @@ Click to continue</source>
   <context>
     <name>Kwin</name>
     <message>
-      <location filename="../services/Kwin.qml" line="+585"/>
+      <location filename="../services/Kwin.qml" line="+591"/>
       <source>Caps lock enabled</source>
       <translation>Caps-Sperre aktiviert</translation>
     </message>
@@ -21060,30 +21076,6 @@ Check that %1 shows this code before accepting: %2</source>
     </message>
   </context>
   <context>
-    <name>S:</name>
-    <message>
-      <location filename="../modules/bar/popouts/Battery.qml" line="+196"/>
-      <source/>
-      <comment>charger or thermal warning: the battery cannot draw full power</comment>
-      <translation type="unfinished"/>
-    </message>
-    <message>
-      <location line="+1"/>
-      <source>Performance degraded</source>
-      <translation type="unfinished"/>
-    </message>
-    <message>
-      <location line="+193"/>
-      <source>Battery</source>
-      <translation type="unfinished"/>
-    </message>
-    <message>
-      <location line="+0"/>
-      <source>Power</source>
-      <translation type="unfinished"/>
-    </message>
-  </context>
-  <context>
     <name>SavedNetworksPage</name>
     <message>
       <location filename="../modules/nexus/pages/network/SavedNetworksPage.qml" line="+16"/>
@@ -25825,7 +25817,7 @@ The bar disappears while it runs: Plasma&apos;s own desktop and panel come back 
   <context>
     <name>User</name>
     <message>
-      <location filename="../modules/dashboard/dash/User.qml" line="+218"/>
+      <location filename="../modules/dashboard/dash/User.qml" line="+221"/>
       <source>Up %1</source>
       <translation type="unfinished"/>
     </message>
@@ -27793,7 +27785,7 @@ The bar disappears while it runs: Plasma&apos;s own desktop and panel come back 
   <context>
     <name>Wrapper</name>
     <message>
-      <location filename="../modules/dashboard/Wrapper.qml" line="+19"/>
+      <location filename="../modules/dashboard/Wrapper.qml" line="+21"/>
       <source>Select a profile picture</source>
       <translation>Profilbild auswählen</translation>
     </message>
@@ -27803,7 +27795,7 @@ The bar disappears while it runs: Plasma&apos;s own desktop and panel come back 
       <translation>Bilddateien</translation>
     </message>
     <message>
-      <location line="+4"/>
+      <location line="+40"/>
       <source>Profile picture changed</source>
       <translation type="unfinished"/>
     </message>
